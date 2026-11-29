@@ -1,0 +1,45 @@
+@use "styles/typo-mixins" as typo;
+
+.picker {
+  display: grid;
+  gap: var(--spacing-4);
+
+  &__shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+  }
+
+  &__browser {
+    display: grid;
+    gap: var(--spacing-2);
+    justify-items: start;
+    padding: var(--spacing-2);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-card);
+    background: var(--surface-container-low);
+  }
+
+  &__list {
+    display: grid;
+    inline-size: 100%;
+    max-block-size: 18rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  &__folder {
+    justify-content: flex-start;
+  }
+
+  &__empty {
+    padding: var(--spacing-3);
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
+  }
+
+  &__error {
+    color: var(--error);
+    @include typo.ui-caption($bold: true);
+  }
+}

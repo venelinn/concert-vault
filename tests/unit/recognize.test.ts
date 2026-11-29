@@ -1,0 +1,68 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { recognize, type DirNode, type FileEntry } from "../../src/lib/scan/recognize.ts"
+
+const f = (relPath: string): FileEntry => ({ name: relPath.split("/").pop()!, relPath, size: 100, mtimeMs: 0 })
+const d = (relPath: string, files: string[], dirs: DirNode[] = []): DirNode => ({
+  name: relPath.split("/").pop() ?? "",
+  relPath,
+  files: files.map((name) => f(relPath ? `${relPath}/${name}` : name)),
+  dirs,
+})
+
+const summary = (root: DirNode) =>
+  recognize(root)
+    .map((c) => `${c.kind}:${c.relPath}:${c.mediaFiles.length}`)
+    .sort()
+
+test("rule 1: media files directly in the source root are each a concert", () => {
+  const root = d("", ["Loose Show 2001.mp3", "Other 1999.flac", "readme.txt", "cover.jpg"])
+  assert.deepEqual(summary(root), ["file:Loose Show 2001.mp3:1", "file:Other 1999.flac:1"])
+})
+
+test("rule 2: files with different dates in one folder are one concert each", () => {
+  const root = d("", [], [d("Videos", ["Phish 1995-12-31 MSG.mkv", "Phish 1997-11-22 Hampton.mkv"])])
+  assert.deepEqual(summary(root), [
+    "file:Videos/Phish 1995-12-31 MSG.mkv:1",
+    "file:Videos/Phish 1997-11-22 Hampton.mkv:1",
+  ])
+})
+
+test("rule 3: a folder of tracks is one concert; non-media files are ignored", () => {
+  const root = d("", [], [d("Radiohead - 1997-06-28 - Glastonbury, Pilton", ["01 Lucky.flac", "02 Airbag.flac", "03 Karma.flac", "info.txt", "folder.jpg"])])
+  const [c] = recognize(root)
+  assert.equal(c.kind, "folder")
+  assert.equal(c.mediaFiles.length, 3)
+  assert.deepEqual(c.imageFiles.map((i) => i.name), ["folder.jpg"])
+})
+
+test("rule 3: tracks sharing the same date stay one concert", () => {
+  const root = d("", [], [d("Show", ["gd77-05-08 d1t01.flac", "gd77-05-08 d1t02.flac"])])
+  assert.deepEqual(summary(root), ["folder:Show:2"])
+})
+
+test("disc sub-folders (CD1, Disc 2, VIDEO_TS) merge into their parent concert", () => {
+  const show = d("Sigur Rós - 2008-11-21 - Alexandra Palace, London", [], [
+    d("Sigur Rós - 2008-11-21 - Alexandra Palace, London/CD1", ["01.flac", "02.flac"]),
+    d("Sigur Rós - 2008-11-21 - Alexandra Palace, London/Disc 2", ["01.flac"]),
+  ])
+  const dvd = d("Concert DVD 2001", [], [d("Concert DVD 2001/VIDEO_TS", ["VTS_01_1.VOB", "VTS_01_2.VOB"])])
+  assert.deepEqual(summary(d("", [], [show, dvd])), [
+    "folder:Concert DVD 2001:2",
+    "folder:Sigur Rós - 2008-11-21 - Alexandra Palace, London:3",
+  ])
+})
+
+test("non-disc sub-folders are visited independently", () => {
+  const artist = d("Phish", [], [d("Phish/1995-12-31 late show", ["a.mkv"]), d("Phish/1996-10-31", ["b.flac", "c.flac"])])
+  assert.deepEqual(summary(d("", [], [artist])), ["folder:Phish/1995-12-31 late show:1", "folder:Phish/1996-10-31:2"])
+})
+
+test("folders without media produce no concerts", () => {
+  assert.deepEqual(summary(d("", [], [d("Empty", ["notes.txt", "cover.jpg"])])), [])
+})
+
+test("Blu-ray BDMV/STREAM structures merge into the show folder", () => {
+  const show = d("Pink Floyd - PULSE 1994", [], [d("Pink Floyd - PULSE 1994/BDMV", [], [d("Pink Floyd - PULSE 1994/BDMV/STREAM", ["00001.m2ts", "00002.m2ts"])])])
+  assert.deepEqual(summary(d("", [], [show])), ["folder:Pink Floyd - PULSE 1994:2"])
+})

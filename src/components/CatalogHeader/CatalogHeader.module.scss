@@ -1,0 +1,13 @@
+@use "styles/typo-mixins" as typo;
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spacing-2) var(--spacing-4);
+
+  &__count {
+    color: var(--on-surface-variant);
+    @include typo.ui-body;
+  }
+}

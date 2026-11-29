@@ -1,0 +1,103 @@
+"use client"
+
+import Link from "next/link"
+import { useTranslations } from "next-intl"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { cx } from "@/lib/cx"
+import { GeneratedPoster } from "../GeneratedPoster"
+import styles from "./Poster.module.scss"
+
+export type PosterArtwork = { id: string; version: string; placeholder: string }
+
+type PosterProps = {
+  href: string
+  /** Accessible name of the link, e.g. "Radiohead, 1997-06-28, Glastonbury". */
+  label: string
+  artwork?: PosterArtwork | null
+  generated: { artist: string; date?: string | null; venue?: string | null; paletteKey: string | null }
+  badges?: { missing?: boolean; offline?: boolean; duplicates?: number }
+  /** Best resolution label ("4K", "HD") shown in the corner, Netflix-style (FR-051). */
+  qualityLabel?: string | null
+  /** Number of concerts this card stands for (a band group): draws a stack and a count label. */
+  stackCount?: number
+  stackLabel?: string
+  caption?: ReactNode
+  loading?: "lazy" | "eager"
+  fetchPriority?: "high" | "low"
+  id?: string
+  describedBy?: string
+}
+
+// 2:3 poster card (FR-039, FR-043, SC-011): fixed box (no layout shift), blurred placeholder under
+// the image, fade-in on load, and a generated poster whenever there is no artwork or it fails to load.
+export function Poster({
+  href,
+  label,
+  artwork,
+  generated,
+  badges,
+  qualityLabel,
+  stackCount,
+  stackLabel,
+  caption,
+  loading = "lazy",
+  fetchPriority,
+  id,
+  describedBy,
+}: PosterProps) {
+  const t = useTranslations("Poster")
+  const [failed, setFailed] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  const imgRef = useRef<HTMLImageElement>(null)
+
+  // Server-rendered images can finish loading before React hydrates and attaches onLoad/onError,
+  // so check the element's state once on mount (otherwise the poster stays faded out forever).
+  useEffect(() => {
+    const img = imgRef.current
+    if (!img || !img.complete) return
+    if (img.naturalWidth > 0) setLoaded(true)
+    else setFailed(true)
+  }, [])
+  const showImage = Boolean(artwork) && !failed
+
+  return (
+    <div className={cx(styles.poster, Boolean(stackCount && stackCount > 1) && styles["poster--stack"])}>
+      <Link href={href} className={styles.poster__link} aria-label={label} id={id} aria-describedby={describedBy}>
+        <span className={styles.poster__frame} data-loaded={showImage ? String(loaded) : "true"}>
+          {showImage && artwork ? (
+            <>
+              <img className={styles.poster__placeholder} src={artwork.placeholder} alt="" aria-hidden="true" />
+              <img
+                ref={imgRef}
+                className={styles.poster__image}
+                src={`/art/${artwork.id}/sm?v=${artwork.version}`}
+                alt=""
+                width={342}
+                height={513}
+                loading={loading}
+                decoding="async"
+                fetchPriority={fetchPriority}
+                onLoad={() => setLoaded(true)}
+                onError={() => setFailed(true)}
+              />
+            </>
+          ) : (
+            <GeneratedPoster {...generated} />
+          )}
+          {qualityLabel && !stackLabel && <span className={styles.poster__quality}>{qualityLabel}</span>}
+          {stackLabel && <span className={styles.poster__stackLabel}>{stackLabel}</span>}
+          {(badges?.missing || badges?.offline || Boolean(badges?.duplicates)) && (
+            <span className={styles.poster__badges}>
+              {badges?.missing && <span className={cx(styles.poster__badge, styles["poster__badge--warning"])}>{t("missing")}</span>}
+              {badges?.offline && <span className={styles.poster__badge}>{t("offline")}</span>}
+              {Boolean(badges?.duplicates) && (
+                <span className={styles.poster__badge}>{t("copies", { count: badges?.duplicates ?? 0 })}</span>
+              )}
+            </span>
+          )}
+        </span>
+      </Link>
+      {caption && <div className={styles.poster__caption}>{caption}</div>}
+    </div>
+  )
+}

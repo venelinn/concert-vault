@@ -1,0 +1,69 @@
+// The ONLY place that talks to the network (Constitution I, research R12). Generic User-Agent, no
+// cookies, timeouts, size caps and a per-host pace so free services aren't hammered. Callers must
+// check the `online_artwork` setting first (see `assertOnline`).
+
+import { getDb } from "../db/connection.ts"
+import { getSettings } from "../db/settings.ts"
+
+const USER_AGENT = "concert-vault/0.1 (personal media catalog)"
+const TIMEOUT_MS = 15_000
+const MAX_BYTES = 20 * 1024 * 1024
+const MIN_GAP_MS: Record<string, number> = { "musicbrainz.org": 1100, "www.theaudiodb.com": 1100 }
+
+const lastCall = new Map<string, Promise<void>>()
+
+export class OfflineDisabledError extends Error {
+  constructor() {
+    super("Online artwork is turned off")
+  }
+}
+
+export function assertOnline(): void {
+  if (!getSettings(getDb()).online_artwork) throw new OfflineDisabledError()
+}
+
+async function pace(host: string): Promise<void> {
+  const gap = MIN_GAP_MS[host] ?? 250
+  const previous = lastCall.get(host) ?? Promise.resolve()
+  const mine = previous.then(() => new Promise<void>((r) => setTimeout(r, gap)))
+  lastCall.set(host, mine)
+  await previous
+}
+
+async function request(url: string, accept: string): Promise<Response> {
+  assertOnline()
+  await pace(new URL(url).host)
+  const res = await fetch(url, {
+    headers: { "User-Agent": USER_AGENT, Accept: accept },
+    redirect: "follow",
+    credentials: "omit",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
+  return res
+}
+
+export async function getJson<T>(url: string): Promise<T | null> {
+  try {
+    const res = await request(url, "application/json")
+    if (!res.ok) return null
+    return (await res.json()) as T
+  } catch (error) {
+    if (error instanceof OfflineDisabledError) throw error
+    return null
+  }
+}
+
+/** Downloads an image (≤ 20 MB, image/* only). */
+export async function getImage(url: string): Promise<Uint8Array | null> {
+  try {
+    const res = await request(url, "image/*")
+    if (!res.ok || !(res.headers.get("content-type") ?? "").startsWith("image/")) return null
+    const length = Number(res.headers.get("content-length") ?? 0)
+    if (length > MAX_BYTES) return null
+    const buf = new Uint8Array(await res.arrayBuffer())
+    return buf.byteLength > MAX_BYTES ? null : buf
+  } catch (error) {
+    if (error instanceof OfflineDisabledError) throw error
+    return null
+  }
+}

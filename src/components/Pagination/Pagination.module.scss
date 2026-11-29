@@ -1,0 +1,14 @@
+@use "styles/typo-mixins" as typo;
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-4);
+  padding-block: var(--spacing-8);
+
+  &__status {
+    color: var(--on-surface-variant);
+    @include typo.ui-caption($bold: true);
+  }
+}

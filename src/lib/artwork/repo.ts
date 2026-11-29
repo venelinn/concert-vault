@@ -1,0 +1,246 @@
+// Artwork rows (data-model.md `artwork`) and poster/backdrop resolution for pages and lists.
+
+import { randomUUID } from "node:crypto"
+import { nowIso, type Db } from "../db/connection.ts"
+import { stmt } from "../db/statements.ts"
+import { chooseArtwork, type ArtworkOrigin, type ArtworkRef, type Role } from "./choose.ts"
+import { existingCachePath, type Processed } from "./process.ts"
+
+export type ArtworkRow = ArtworkRef & {
+  source_ref: string
+  source_size: number | null
+  source_mtime: string | null
+  cache_key: string
+  width: number
+  height: number
+  dominant_color: string
+  placeholder: string
+  created_at: string
+}
+
+/** What the UI needs to render an image without layout shift. */
+export type ArtworkView = {
+  id: string
+  /** Changes whenever the image is re-processed; appended to the URL to bust the immutable cache. */
+  version: string
+  placeholder: string
+  dominantColor: string
+  origin: ArtworkOrigin
+  role: Role
+}
+
+/** Short stable hash of the placeholder (which changes with the image). */
+export function versionOf(placeholder: string): string {
+  let h = 0
+  for (let i = 0; i < placeholder.length; i++) h = (Math.imul(31, h) + placeholder.charCodeAt(i)) | 0
+  return (h >>> 0).toString(36)
+}
+
+export function toView(row: Pick<ArtworkRow, "id" | "placeholder" | "dominant_color" | "origin" | "role">): ArtworkView {
+  return {
+    id: row.id,
+    version: versionOf(row.placeholder),
+    placeholder: row.placeholder,
+    dominantColor: row.dominant_color,
+    origin: row.origin,
+    role: row.role,
+  }
+}
+
+export function findConcertArtwork(db: Db, concertId: string, origin: ArtworkOrigin, sourceRef: string, role: Role): ArtworkRow | undefined {
+  return stmt(db, "SELECT * FROM artwork WHERE concert_id = ? AND origin = ? AND source_ref = ? AND role = ?").get(
+    concertId,
+    origin,
+    sourceRef,
+    role,
+  ) as ArtworkRow | undefined
+}
+
+export function listConcertArtwork(db: Db, concertId: string): ArtworkRow[] {
+  return stmt(db, "SELECT * FROM artwork WHERE concert_id = ? ORDER BY role, origin, rank").all(concertId) as ArtworkRow[]
+}
+
+export function listArtworkFor(db: Db, concertId: string, artistKey: string | null): ArtworkRow[] {
+  return stmt(db, "SELECT * FROM artwork WHERE concert_id = ? OR (artist_key IS NOT NULL AND artist_key = ?)").all(
+    concertId,
+    artistKey,
+  ) as ArtworkRow[]
+}
+
+export function getArtwork(db: Db, id: string): ArtworkRow | undefined {
+  return stmt(db, "SELECT * FROM artwork WHERE id = ?").get(id) as ArtworkRow | undefined
+}
+
+/** Inserts or refreshes concert artwork, keeping the id (and so the cache key) stable. */
+export function upsertConcertArtwork(
+  db: Db,
+  input: {
+    concertId: string
+    origin: ArtworkOrigin
+    role: Role
+    sourceRef: string
+    sourceSize: number | null
+    sourceMtime: string | null
+    rank: number
+    id?: string
+  },
+  processed: Processed,
+): string {
+  const existing = findConcertArtwork(db, input.concertId, input.origin, input.sourceRef, input.role)
+  const id = existing?.id ?? input.id ?? randomUUID()
+  if (existing) {
+    stmt(
+      db,
+      `UPDATE artwork SET source_size = ?, source_mtime = ?, width = ?, height = ?, dominant_color = ?, placeholder = ?, rank = ?
+       WHERE id = ?`,
+    ).run(input.sourceSize, input.sourceMtime, processed.width, processed.height, processed.dominantColor, processed.placeholder, input.rank, id)
+  } else {
+    stmt(
+      db,
+      `INSERT INTO artwork (id, concert_id, artist_key, origin, role, source_ref, source_size, source_mtime, cache_key,
+         width, height, dominant_color, placeholder, rank, created_at)
+       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      id,
+      input.concertId,
+      input.origin,
+      input.role,
+      input.sourceRef,
+      input.sourceSize,
+      input.sourceMtime,
+      id,
+      processed.width,
+      processed.height,
+      processed.dominantColor,
+      processed.placeholder,
+      input.rank,
+      nowIso(),
+    )
+  }
+  return id
+}
+
+/** Inserts or refreshes artist-owned artwork (online band photo, fanart, logo). */
+export function upsertArtistArtwork(
+  db: Db,
+  input: { artistKey: string; origin: ArtworkOrigin; role: Role; sourceRef: string; id: string },
+  processed: Processed,
+): string {
+  // The caller processed the image into the cache under `input.id`; the row MUST use that id as its
+  // cache key, or the image can't be found (this was the "broken band images" bug).
+  const existing = stmt(db, "SELECT id FROM artwork WHERE artist_key = ? AND origin = ? AND role = ?").get(input.artistKey, input.origin, input.role) as
+    | { id: string }
+    | undefined
+  if (existing && existing.id !== input.id) stmt(db, "DELETE FROM artwork WHERE id = ?").run(existing.id)
+  const id = input.id
+  if (existing && existing.id === id) {
+    stmt(db, "UPDATE artwork SET source_ref = ?, width = ?, height = ?, dominant_color = ?, placeholder = ? WHERE id = ?").run(
+      input.sourceRef, processed.width, processed.height, processed.dominantColor, processed.placeholder, id,
+    )
+  } else {
+    stmt(
+      db,
+      `INSERT INTO artwork (id, concert_id, artist_key, origin, role, source_ref, source_size, source_mtime, cache_key,
+         width, height, dominant_color, placeholder, rank, created_at)
+       VALUES (?, NULL, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, 0, ?)`,
+    ).run(id, input.artistKey, input.origin, input.role, input.sourceRef, id, processed.width, processed.height, processed.dominantColor, processed.placeholder, nowIso())
+  }
+  return id
+}
+
+/** The artist's logo (FR-053): manual first, then online. */
+export function artistLogo(db: Db, artistKey: string | null): ArtworkView | null {
+  if (!artistKey) return null
+  const row = stmt(
+    db,
+    "SELECT * FROM artwork WHERE artist_key = ? AND role = 'logo' ORDER BY CASE origin WHEN 'manual' THEN 0 ELSE 1 END LIMIT 1",
+  ).get(artistKey) as ArtworkRow | undefined
+  return row ? toView(row) : null
+}
+
+/** Deletes a concert's local artwork rows not in `keepIds`; returns their cache keys for cleanup. */
+export function pruneLocalArtwork(db: Db, concertId: string, keepIds: Set<string>): string[] {
+  const rows = stmt(
+    db,
+    "SELECT id, cache_key FROM artwork WHERE concert_id = ? AND origin IN ('folder', 'embedded', 'video_frame')",
+  ).all(concertId) as { id: string; cache_key: string }[]
+  const stale = rows.filter((r) => !keepIds.has(r.id))
+  const del = stmt(db, "DELETE FROM artwork WHERE id = ?")
+  for (const r of stale) del.run(r.id)
+  return stale.map((r) => r.cache_key)
+}
+
+/** Resolves poster + backdrop views for one concert (detail page). */
+export function resolveConcertArt(
+  db: Db,
+  concert: { id: string; artist_key: string | null; poster_artwork_id: string | null; backdrop_artwork_id: string | null },
+): { poster: ArtworkView | null; backdrop: ArtworkView | null } {
+  const rows = listArtworkFor(db, concert.id, concert.artist_key)
+  const pick = (role: "poster" | "backdrop", chosen: string | null) => {
+    const ref = chooseArtwork(rows, role, chosen, concert.id, concert.artist_key)
+    const row = ref ? rows.find((r) => r.id === ref.id) : undefined
+    return row ? toView(row) : null
+  }
+  return { poster: pick("poster", concert.poster_artwork_id), backdrop: pick("backdrop", concert.backdrop_artwork_id) }
+}
+
+/**
+ * Posters for many concerts in one query (no N+1): the owner's choice if set, else the best concert
+ * artwork by origin/rank. (Artist-level online artwork joins in with the online-artwork tasks.)
+ */
+export function postersFor(db: Db, concertIds: string[]): Map<string, ArtworkView> {
+  const out = new Map<string, ArtworkView>()
+  if (concertIds.length === 0) return out
+  const placeholders = concertIds.map(() => "?").join(",")
+  const rows = db
+    .prepare(
+      `SELECT c.id AS concert_id, a.id, a.placeholder, a.dominant_color, a.origin, a.role
+       FROM concert c
+       JOIN artwork a ON a.id = COALESCE(
+         (SELECT x.id FROM artwork x WHERE x.id = c.poster_artwork_id AND x.role = 'poster'),
+         (SELECT x.id FROM artwork x
+            WHERE x.role = 'poster' AND (x.concert_id = c.id OR (c.artist_key IS NOT NULL AND x.artist_key = c.artist_key))
+            ORDER BY CASE
+              WHEN x.concert_id IS NOT NULL AND x.origin = 'manual' THEN 0
+              WHEN x.concert_id IS NOT NULL AND x.origin = 'folder' THEN 1
+              WHEN x.concert_id IS NOT NULL AND x.origin = 'online' THEN 2
+              WHEN x.concert_id IS NOT NULL AND x.origin = 'embedded' THEN 3
+              WHEN x.concert_id IS NOT NULL AND x.origin = 'video_frame' THEN 4
+              WHEN x.artist_key IS NOT NULL AND x.origin = 'manual' THEN 5
+              ELSE 6 END, x.rank
+            LIMIT 1))
+       WHERE c.id IN (${placeholders})`,
+    )
+    .all(...concertIds) as { concert_id: string; id: string; placeholder: string; dominant_color: string; origin: ArtworkOrigin; role: Role }[]
+  for (const r of rows) out.set(r.concert_id, toView(r))
+  return out
+}
+
+/** Only returns a view whose cached image file exists (never render a broken image). */
+export function onlyCached(view: ArtworkView | null): ArtworkView | null {
+  return view && existingCachePath(view.id, "sm") ? view : null
+}
+
+export type ArtistArt = { photo: ArtworkView | null; backdrop: ArtworkView | null; logo: ArtworkView | null }
+
+/** Band photo / backdrop / logo for many artists in one query (manual before online). */
+export function artistArtFor(db: Db, artistKeys: string[]): Map<string, ArtistArt> {
+  const out = new Map<string, ArtistArt>()
+  if (artistKeys.length === 0) return out
+  const rows = db
+    .prepare(
+      `SELECT * FROM artwork WHERE artist_key IN (${artistKeys.map(() => "?").join(",")})
+       ORDER BY CASE origin WHEN 'manual' THEN 0 ELSE 1 END`,
+    )
+    .all(...artistKeys) as ArtworkRow[]
+  for (const r of rows) {
+    const key = r.artist_key as string
+    const art = out.get(key) ?? { photo: null, backdrop: null, logo: null }
+    const view = onlyCached(toView(r))
+    if (r.role === "poster") art.photo ??= view
+    if (r.role === "backdrop") art.backdrop ??= view
+    if (r.role === "logo") art.logo ??= view
+    out.set(key, art)
+  }
+  return out
+}

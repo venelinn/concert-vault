@@ -1,0 +1,73 @@
+import { redirect } from "next/navigation"
+import { getTranslations } from "next-intl/server"
+import { BandTile, type BandCard } from "@/components/BandGrid"
+import { ConcertShelf } from "@/components/ConcertShelf"
+import { HomeHero } from "@/components/HomeHero"
+import { Shelf } from "@/components/ui/Shelf"
+import { artistArtFor, onlyCached, postersFor, resolveConcertArt } from "@/lib/artwork/repo"
+import { listBands } from "@/lib/db/bands"
+import { effective, getConcert } from "@/lib/db/concerts"
+import { getDb } from "@/lib/db/connection"
+import { parseQuality, sourceCount } from "@/lib/db/queries"
+import { qualityBadges } from "@/lib/scan/quality"
+import { featuredConcertId, homeShelves } from "@/lib/shelves/home"
+import { concertHref, slugify, stripArtistPrefix } from "@/lib/slug"
+import styles from "./home.module.scss"
+
+export const dynamic = "force-dynamic"
+
+export default async function HomePage() {
+  const db = getDb()
+  if (sourceCount(db) === 0) redirect("/sources")
+  const t = await getTranslations("Home")
+  const tCommon = await getTranslations("Common")
+
+  const featuredId = featuredConcertId(db)
+  const featured = featuredId ? getConcert(db, featuredId) : undefined
+  const shelves = homeShelves(db)
+  const posters = postersFor(db, [...new Set(shelves.flatMap((s) => s.items.map((i) => i.id)))])
+
+  const bands = listBands(db, "concerts").slice(0, 24)
+  const bandArt = artistArtFor(db, bands.map((b) => b.artistKey))
+  const bandFallbacks = postersFor(db, bands.map((b) => b.latestConcertId))
+  const bandCards: BandCard[] = bands.map((b) => ({ ...b, image: bandArt.get(b.artistKey)?.photo ?? bandFallbacks.get(b.latestConcertId) ?? null }))
+
+  let hero = null
+  if (featured) {
+    const e = effective(featured)
+    const art = resolveConcertArt(db, featured)
+    const artistArt = featured.artist_key ? artistArtFor(db, [featured.artist_key]).get(featured.artist_key) : undefined
+    hero = (
+      <HomeHero
+        artist={e.artist ?? tCommon("unknownArtist")}
+        artistKey={featured.artist_key}
+        show={stripArtistPrefix(featured.title, e.artist) ?? e.venue}
+        date={e.date}
+        plot={featured.plot}
+        badges={qualityBadges(parseQuality(featured.quality))}
+        backdrop={onlyCached(art.backdrop)}
+        logo={artistArt?.logo ?? null}
+        href={concertHref({ id: featured.id, artist: e.artist, title: featured.title, venue: e.venue, date: e.date })}
+        bandHref={e.artist ? `/artists/${slugify(e.artist)}` : null}
+      />
+    )
+  }
+
+  // Bands shelf goes second, after "Recently added".
+  const [first, ...rest] = shelves
+
+  return (
+    <div className={styles.home}>
+      {hero}
+      <div className={styles.home__shelves}>
+        {first && <ConcertShelf id={first.id} title={t(`shelves.${first.titleKey}`, first.titleValues)} seeAllHref={first.seeAll} items={first.items} posters={posters} />}
+        {bandCards.length > 0 && (
+          <Shelf id="bands" title={t("shelves.bands")} seeAllHref="/artists" items={bandCards.map((b, i) => ({ key: b.artistKey, node: <BandTile band={b} eager={i < 7} /> }))} />
+        )}
+        {rest.map((s) => (
+          <ConcertShelf key={s.id} id={s.id} title={t(`shelves.${s.titleKey}`, s.titleValues)} seeAllHref={s.seeAll} items={s.items} posters={posters} />
+        ))}
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,31 @@
+@use "styles/typo-mixins" as typo;
+
+.empty {
+  --_empty-border: transparent;
+
+  display: grid;
+  justify-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-12) var(--spacing-6);
+  border: 1px dashed var(--_empty-border);
+  border-radius: var(--radius-lg);
+  text-align: center;
+
+  &--bordered {
+    --_empty-border: var(--outline);
+  }
+
+  &__icon {
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    flex-shrink: 0;
+    color: var(--on-surface-variant);
+  }
+
+  &__description {
+    max-inline-size: 36ch;
+    @include typo.ui-body;
+    color: var(--on-surface-variant);
+    text-wrap: pretty;
+  }
+}

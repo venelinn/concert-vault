@@ -1,0 +1,18 @@
+.sources {
+  display: grid;
+  gap: var(--spacing-6);
+  max-inline-size: 60rem;
+
+  &__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-4);
+  }
+
+  &__list {
+    display: grid;
+    gap: var(--spacing-3);
+  }
+}

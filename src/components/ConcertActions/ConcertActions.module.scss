@@ -1,0 +1,14 @@
+@use "styles/typo-mixins" as typo;
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-block-start: var(--spacing-2);
+
+  &__note {
+    color: var(--on-surface-variant);
+    @include typo.ui-small;
+  }
+}

@@ -1,0 +1,22 @@
+@use "styles/typo-mixins" as typo;
+
+.shelf {
+  &__artist {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @include typo.ui-body($bold: true);
+  }
+
+  &__article {
+    color: var(--on-surface-variant);
+  }
+
+  &__meta {
+    overflow: hidden;
+    color: var(--on-surface-variant);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @include typo.ui-small;
+  }
+}

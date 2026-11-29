@@ -1,0 +1,123 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins" as shared;
+
+.button {
+  --_btn-bg: var(--chip-surface);
+  --_btn-bg-hover: var(--chip-surface-strong);
+  --_btn-color: var(--on-surface);
+  --_btn-border: transparent;
+  --_btn-height: 2.5rem;
+  --_btn-padding-inline: var(--spacing-4);
+  --_btn-radius: var(--radius-card);
+  --_btn-icon-size: 1.125rem;
+  --_btn-bg-current: var(--_btn-bg);
+  --_btn-scale: 1;
+  --_btn-opacity: 1;
+  --_btn-cursor: pointer;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-2);
+  block-size: var(--_btn-height);
+  padding-inline: var(--_btn-padding-inline);
+  border: 1px solid var(--_btn-border);
+  border-radius: var(--_btn-radius);
+  background: var(--_btn-bg-current);
+  color: var(--_btn-color);
+  cursor: var(--_btn-cursor);
+  opacity: var(--_btn-opacity);
+  white-space: nowrap;
+  -webkit-appearance: none;
+  appearance: none;
+  @include typo.ui-body($bold: true);
+  @include shared.focus-ring;
+  transition: background-color var(--motion-fast) var(--ease-out);
+
+  @media (prefers-reduced-motion: no-preference) {
+    scale: var(--_btn-scale);
+    transition: background-color var(--motion-fast) var(--ease-out), scale var(--motion-fast) var(--ease-out);
+  }
+
+  &:hover:not(:disabled) {
+    --_btn-bg-current: var(--_btn-bg-hover);
+  }
+
+  &:active:not(:disabled) {
+    --_btn-scale: 0.97;
+  }
+
+  &:disabled {
+    --_btn-cursor: not-allowed;
+    --_btn-opacity: 0.45;
+  }
+
+  &__icon {
+    inline-size: var(--_btn-icon-size);
+    block-size: var(--_btn-icon-size);
+    flex-shrink: 0;
+  }
+
+  &__label {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &--primary {
+    --_btn-bg: var(--primary);
+    --_btn-bg-hover: color-mix(in srgb, var(--primary) 85%, var(--color-white));
+    --_btn-color: var(--on-primary);
+  }
+
+  &--secondary {
+    --_btn-bg: var(--on-surface);
+    --_btn-bg-hover: color-mix(in srgb, var(--on-surface) 82%, transparent);
+    --_btn-color: var(--background);
+  }
+
+  &--ghost {
+    --_btn-bg: transparent;
+    --_btn-bg-hover: var(--chip-surface);
+    --_btn-color: var(--on-surface);
+  }
+
+  &--danger {
+    --_btn-bg: transparent;
+    --_btn-bg-hover: color-mix(in srgb, var(--error) 18%, transparent);
+    --_btn-color: var(--error);
+    --_btn-border: color-mix(in srgb, var(--error) 50%, transparent);
+  }
+
+  &--overlay {
+    --_btn-bg: color-mix(in srgb, var(--color-black) 55%, transparent);
+    --_btn-bg-hover: color-mix(in srgb, var(--color-black) 75%, transparent);
+    --_btn-color: var(--color-white);
+  }
+
+  &--sm {
+    --_btn-height: 2rem;
+    --_btn-padding-inline: var(--spacing-3);
+    --_btn-icon-size: 1rem;
+  }
+
+  &--lg {
+    --_btn-height: 3rem;
+    --_btn-padding-inline: var(--spacing-6);
+    --_btn-icon-size: 1.25rem;
+  }
+
+  // Square icon-only buttons: explicit size, no padding (frontend-rules → Safari).
+  &--icon-only {
+    --_btn-padding-inline: 0;
+    inline-size: var(--_btn-height);
+  }
+
+  &--rounded {
+    --_btn-radius: var(--radius-pill);
+  }
+
+  &--full {
+    inline-size: 100%;
+  }
+}

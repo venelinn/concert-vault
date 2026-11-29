@@ -1,0 +1,1 @@
+export { QualityBadges } from "./QualityBadges"

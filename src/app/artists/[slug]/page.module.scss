@@ -1,0 +1,12 @@
+.band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+
+  &__body {
+    display: grid;
+  grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-12);
+    max-inline-size: 96rem;
+    padding: 0 var(--page-gutter) var(--spacing-16);
+  }
+}

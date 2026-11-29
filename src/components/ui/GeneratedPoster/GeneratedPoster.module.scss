@@ -1,0 +1,55 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins" as shared;
+
+.generated {
+  --_from: var(--poster-7-a);
+  --_to: var(--poster-7-b);
+
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--spacing-2);
+  padding: 12%;
+  background:
+    radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--_to) 90%, transparent), transparent 70%),
+    linear-gradient(160deg, var(--_to), var(--_from) 70%);
+  color: var(--color-white);
+  container-type: inline-size;
+  overflow: hidden;
+
+  @for $i from 0 through 11 {
+    &[data-palette="#{$i}"] {
+      --_from: var(--poster-#{$i}-a);
+      --_to: var(--poster-#{$i}-b);
+    }
+  }
+
+  &__date {
+    @include typo.ui-small($bold: true);
+    font-size: clamp(0.625rem, 7cqi, 0.875rem);
+    letter-spacing: 0.08em;
+    opacity: 0.85;
+  }
+
+  &__artist {
+    align-self: end;
+    @include typo.h2;
+    font-size: clamp(1rem, 15cqi, 2.5rem);
+    line-height: 1;
+    color: var(--color-white);
+    overflow-wrap: anywhere;
+    @include shared.line-clamp(4);
+  }
+
+  &__article {
+    opacity: 0.6;
+  }
+
+  &__venue {
+    @include typo.ui-caption;
+    font-size: clamp(0.625rem, 6.5cqi, 0.8125rem);
+    opacity: 0.8;
+    @include shared.line-clamp(2);
+  }
+}

@@ -1,0 +1,40 @@
+# Concert Vault — agent notes
+
+Local-only Next.js catalog of the owner's downloaded concerts. Governance:
+`.specify/memory/constitution.md`. Active feature: `specs/001-concert-catalog/` (spec, plan,
+research R1–R15, data-model, contracts, tasks).
+
+## Before any UI work (components, pages, SCSS)
+
+1. Load the `frontend-rules` skill (the owner's boats-web rules: `css-styling.mdc`,
+   `html-rules.mdc`, `component-patterns.mdc`) and follow it.
+2. Run Google's `modern-web-guidance`: `npx -y modern-web-guidance@latest search "<2–5 words>"`, then
+   `retrieve "<id>"`. Guides used here: `carousel`, `hovercard`, `dialog`, `navigation-drawer`,
+   `animate-to-from-top-layer`, `same-document-transitions`, `optimize-image-priority`, `motion`,
+   `accessibility`.
+3. `frontend-rules` wins conflicts. **Owner overrides**: no Storybook and no `.stories.tsx` files.
+
+## Browser policy
+
+Baseline Widely available is required. Newer features are allowed only as progressive
+enhancement (the page must work without them). No polyfill packages.
+
+## Conventions
+
+- Components: `src/components/[ui/]Name/{Name.tsx, Name.module.scss, index.ts}`; props as `type`.
+- All visible text from `messages/en.json` via next-intl. No hardcoded copy.
+- No literal colors outside `src/styles/tokens.scss`; no `!important`; no inline styles; BEM;
+  `--_` private vars swapped in states/media queries; motion only inside
+  `@media (prefers-reduced-motion: no-preference)`.
+- `src/lib/**` uses relative imports with `.ts` extensions and no Next.js imports, so
+  `node --test` can run it directly (type stripping: no enums, no parameter properties).
+- Privacy (constitution I/II): network calls only via `src/lib/online/http.ts` (gated by the
+  `online_artwork` setting; sends artist/title/year only); Next.js telemetry stays disabled.
+- Media files are never modified (constitution IV v2.0.0): `src/lib/artwork/` writes only inside
+  the data directory; `src/lib/sidecar/write.ts` is the ONLY code that writes next to media —
+  Kodi/Jellyfin sidecars, opt-in per source or "Save to folder", never overwriting files it
+  didn't write (tracked in `sidecar_file`).
+
+## Commands
+
+`pnpm dev` · `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm fixture`

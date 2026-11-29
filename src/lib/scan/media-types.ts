@@ -1,0 +1,53 @@
+// File classification (FR-003) and artwork/disc-folder patterns (research R3, R11).
+
+import path from "node:path"
+
+export const AUDIO_EXTENSIONS = new Set(["flac", "mp3", "wav", "aac", "m4a", "ogg", "opus", "aiff", "aif", "ape", "wv", "shn"])
+export const VIDEO_EXTENSIONS = new Set(["mkv", "mp4", "m4v", "avi", "vob", "mov", "ts", "m2ts", "webm"])
+export const IMAGE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp"])
+
+/** Disc sub-folders merged into their parent concert (FR-002 rule 3), incl. DVD (VIDEO_TS) and Blu-ray (BDMV) structures. */
+export const DISC_FOLDER_RE = /^(?:(?:cd|disc|disk|dvd|set)\s*[-_]?\s*\d+|video_ts|bdmv)$/i
+
+export type FileKind = "audio" | "video" | "image" | "nfo" | "other"
+
+export function extensionOf(name: string): string {
+  return path.extname(name).slice(1).toLowerCase()
+}
+
+export function classify(name: string): FileKind {
+  const ext = extensionOf(name)
+  if (AUDIO_EXTENSIONS.has(ext)) return "audio"
+  if (VIDEO_EXTENSIONS.has(ext)) return "video"
+  if (IMAGE_EXTENSIONS.has(ext)) return "image"
+  if (ext === "nfo") return "nfo"
+  return "other"
+}
+
+export function isMedia(name: string): boolean {
+  const kind = classify(name)
+  return kind === "audio" || kind === "video"
+}
+
+export function isDiscFolder(name: string): boolean {
+  return DISC_FOLDER_RE.test(name.trim())
+}
+
+/** Folder-image ranking for posters: lower wins (R11). */
+export function posterRank(fileName: string): number {
+  const stem = path.parse(fileName).name.toLowerCase()
+  if (/\bposter\b/.test(stem)) return 0
+  if (/\bfolder\b/.test(stem)) return 1
+  if (/\bcover\b/.test(stem)) return 2
+  if (/\bfront\b/.test(stem)) return 3
+  return 10
+}
+
+/** Folder-image ranking for backdrops: lower wins; null = not a named backdrop (R11). */
+export function backdropRank(fileName: string): number | null {
+  const stem = path.parse(fileName).name.toLowerCase()
+  if (/\bbackdrop\b/.test(stem)) return 0
+  if (/\bfanart\b/.test(stem)) return 1
+  if (/\bbackground\b/.test(stem)) return 2
+  return null
+}

@@ -1,0 +1,6 @@
+// Shared wrapper for regular (non-hero) pages: clears the fixed top bar and applies the gutter.
+.page {
+  display: grid;
+  gap: var(--spacing-6);
+  padding: calc(var(--topbar-height) + var(--spacing-8)) var(--page-gutter) var(--spacing-16);
+}

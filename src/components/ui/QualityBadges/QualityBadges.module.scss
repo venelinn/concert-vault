@@ -1,0 +1,36 @@
+@use "styles/typo-mixins" as typo;
+
+.badges {
+  --_badge-height: 1.5rem;
+  --_badge-pad: var(--spacing-2);
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+
+  &--sm {
+    --_badge-height: 1.125rem;
+    --_badge-pad: var(--spacing-1);
+  }
+
+  &__item {
+    --_badge-border: color-mix(in srgb, var(--on-surface) 45%, transparent);
+    --_badge-color: var(--on-surface-variant);
+
+    display: inline-flex;
+    align-items: center;
+    block-size: var(--_badge-height);
+    padding-inline: var(--_badge-pad);
+    border: 1px solid var(--_badge-border);
+    border-radius: var(--radius-sm);
+    color: var(--_badge-color);
+    white-space: nowrap;
+    letter-spacing: 0.04em;
+    @include typo.ui-small($bold: true);
+
+    &[data-strong="true"] {
+      --_badge-border: color-mix(in srgb, var(--on-surface) 80%, transparent);
+      --_badge-color: var(--on-surface);
+    }
+  }
+}

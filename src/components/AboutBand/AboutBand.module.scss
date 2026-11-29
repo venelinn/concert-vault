@@ -1,0 +1,53 @@
+@use "styles/typo-mixins" as typo;
+
+// A comfortable reading measure (~70 characters per line) with generous leading.
+.band {
+  display: grid;
+  gap: var(--spacing-4);
+  max-inline-size: 72ch;
+
+  &__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+    margin-block-end: var(--spacing-1);
+  }
+
+  &__fact {
+    padding: var(--spacing-1) var(--spacing-3);
+    border-radius: var(--radius-pill);
+    background: var(--chip-surface);
+    color: var(--on-surface);
+    @include typo.ui-caption($bold: true);
+  }
+
+  &__bio {
+    color: color-mix(in srgb, var(--on-surface) 82%, transparent);
+    @include typo.ui-body;
+    font-size: 1.0625rem;
+    line-height: 1.7;
+    text-wrap: pretty;
+    hyphens: auto;
+  }
+
+  &__more {
+    display: grid;
+    gap: var(--spacing-4);
+
+    summary {
+      inline-size: fit-content;
+      cursor: pointer;
+      color: var(--on-surface);
+      @include typo.ui-body($bold: true);
+    }
+
+    &[open] summary {
+      margin-block-end: var(--spacing-1);
+    }
+  }
+
+  &__source {
+    color: var(--on-surface-variant);
+    @include typo.ui-small;
+  }
+}

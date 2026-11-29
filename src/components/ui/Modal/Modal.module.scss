@@ -1,0 +1,107 @@
+@use "styles/base-variables" as base;
+
+// Entry/exit animation per modern-web-guidance `animate-to-from-top-layer`; exit is instant where
+// `overlay` is unsupported. All motion sits inside no-preference (frontend-rules).
+.modal {
+  --_modal-width: 32rem;
+  --_modal-opacity: 0;
+  --_modal-translate: 0 1rem;
+  --_modal-backdrop: transparent;
+
+  inline-size: min(var(--_modal-width), calc(100vw - 2 * var(--spacing-4)));
+  max-block-size: min(85dvh, 48rem);
+  padding: 0;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  background: var(--surface-container);
+  color: var(--on-surface);
+  overscroll-behavior: contain;
+  opacity: var(--_modal-opacity);
+
+  &[open] {
+    --_modal-opacity: 1;
+    --_modal-translate: 0 0;
+    --_modal-backdrop: color-mix(in srgb, var(--color-black) 70%, transparent);
+  }
+
+  &::backdrop {
+    background-color: var(--_modal-backdrop);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    translate: var(--_modal-translate);
+    transition-property: opacity, translate, display, overlay;
+    transition-duration: var(--motion-page);
+    transition-timing-function: var(--ease-out);
+    transition-behavior: allow-discrete;
+
+    &::backdrop {
+      transition-property: background-color, display, overlay;
+      transition-duration: var(--motion-page);
+      transition-behavior: allow-discrete;
+    }
+
+    &[open] {
+      @starting-style {
+        --_modal-opacity: 0;
+        --_modal-translate: 0 1rem;
+      }
+    }
+
+    &[open]::backdrop {
+      @starting-style {
+        background-color: transparent;
+      }
+    }
+  }
+
+  &--lg {
+    --_modal-width: 48rem;
+  }
+
+  // Drawer-only sheet sliding in from the inline end (modern-web-guidance `navigation-drawer`).
+  &--sheet {
+    --_modal-translate: 2rem 0;
+
+    margin-inline: auto 0;
+    max-block-size: 100dvh;
+    block-size: 100dvh;
+    border-radius: 0;
+    border-block: 0;
+    border-inline-end: 0;
+
+    &[open] {
+      --_modal-translate: 0 0;
+    }
+  }
+
+  &__inner {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    max-block-size: inherit;
+    block-size: 100%;
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-4);
+    padding: var(--spacing-5) var(--spacing-6) var(--spacing-3);
+  }
+
+  &__body {
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--spacing-2) var(--spacing-6) var(--spacing-6);
+  }
+
+  &__footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--spacing-3);
+    padding: var(--spacing-4) var(--spacing-6);
+    border-block-start: 1px solid var(--outline-variant);
+  }
+}

@@ -1,0 +1,104 @@
+// Design tokens — the ONLY file allowed to contain literal colour values (frontend-rules → Absolute Rules).
+// Concert Vault is dark-only (FR-037), so the dark values are the base values of the semantic layer.
+// Contrast: --on-surface #f5f5f7 and --on-surface-variant #a1a1aa both pass WCAG AA on --background.
+
+:root {
+  color-scheme: dark;
+  interpolate-size: allow-keywords;
+
+  // Base palette — only for fixed-colour content (image scrims, glyphs on filled badges).
+  --color-black: #000;
+  --color-white: #fff;
+
+  // Semantic layer
+  --background: #0b0b0d;
+  --on-background: #f5f5f7;
+  --surface: #0b0b0d;
+  --surface-container-low: #121215;
+  --surface-container: #16161a;
+  --surface-container-high: #1f1f24;
+  --surface-container-highest: #2a2a30;
+  --on-surface: #f5f5f7;
+  --on-surface-variant: #a1a1aa;
+  --outline: #52525b;
+  --outline-variant: #2e2e35;
+  --primary: #e5484d;
+  --on-primary: #fff;
+  --primary-container: #3b1517;
+  --on-primary-container: #ffd1d3;
+  --error: #ff6b6b;
+  --on-error: #1a0505;
+  --success: #3dd68c;
+  --on-success: #04140c;
+  --warning: #f5a524;
+  --on-warning: #1f1300;
+  --warning-container: #3a2a0c;
+  --on-warning-container: #ffd99a;
+  --inverse-surface: #f5f5f7;
+  --inverse-on-surface: #0b0b0d;
+  --chip-surface: color-mix(in srgb, var(--color-white) 8%, transparent);
+  --chip-surface-strong: color-mix(in srgb, var(--color-white) 14%, transparent);
+
+  // Generated-poster palette (R11): 12 deep gradient pairs, all AA with white text.
+  --poster-0-a: #3b0d11; --poster-0-b: #a3263b;
+  --poster-1-a: #0f1d3a; --poster-1-b: #2d5fb3;
+  --poster-2-a: #0d2a22; --poster-2-b: #1f7a5a;
+  --poster-3-a: #2a1240; --poster-3-b: #7b3fbf;
+  --poster-4-a: #3a1d05; --poster-4-b: #b35a12;
+  --poster-5-a: #08262e; --poster-5-b: #157a8c;
+  --poster-6-a: #33081f; --poster-6-b: #b01e68;
+  --poster-7-a: #1c1c1c; --poster-7-b: #5c5c66;
+  --poster-8-a: #26250a; --poster-8-b: #7d7414;
+  --poster-9-a: #11163a; --poster-9-b: #4f46b8;
+  --poster-10-a: #3a0f0a; --poster-10-b: #c2410c;
+  --poster-11-a: #0a2a3a; --poster-11-b: #0e7490;
+
+  // Spacing (4px scale)
+  --spacing-1: 0.25rem;
+  --spacing-2: 0.5rem;
+  --spacing-3: 0.75rem;
+  --spacing-4: 1rem;
+  --spacing-5: 1.25rem;
+  --spacing-6: 1.5rem;
+  --spacing-8: 2rem;
+  --spacing-10: 2.5rem;
+  --spacing-12: 3rem;
+  --spacing-16: 4rem;
+  --page-gutter: clamp(1rem, 4vw, 3.5rem);
+
+  // Radii
+  --radius-sm: 4px;
+  --radius-card: 6px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  // Typography scale (consumed via styles/typo-mixins, not directly)
+  --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+  --hero-font-size: clamp(2.25rem, 4.5vw, 3.5rem);
+  --heading-size-1-font-size: 2.25rem;
+  --heading-size-2-font-size: 1.75rem;
+  --heading-size-3-font-size: 1.25rem;
+  --heading-size-4-font-size: 1.0625rem;
+  --heading-size-5-font-size: 0.9375rem;
+  --ui-body-font-size: 0.9375rem;
+  --ui-caption-font-size: 0.8125rem;
+  --ui-small-font-size: 0.75rem;
+
+  // Motion (R13)
+  --motion-fast: 200ms;
+  --motion-page: 300ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  // Focus ring (FR-042)
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  // Layering
+  --z-sticky: 10;
+  --z-topbar: 20;
+
+  // Sizes
+  --topbar-height: 4rem;
+  --poster-min-width: 160px;
+}

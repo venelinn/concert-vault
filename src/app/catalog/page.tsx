@@ -1,0 +1,67 @@
+import type { Metadata } from "next"
+import { redirect } from "next/navigation"
+import { getTranslations } from "next-intl/server"
+import { SearchX } from "lucide-react"
+import { getSources } from "@/actions/sources"
+import { CatalogHeader } from "@/components/CatalogHeader"
+import { CatalogToolbar } from "@/components/CatalogToolbar"
+import { OfflineBanner } from "@/components/OfflineBanner"
+import { Pagination } from "@/components/Pagination"
+import { PosterGrid } from "@/components/PosterGrid"
+import { SyncPanel } from "@/components/SyncPanel"
+import { EmptyState } from "@/components/ui/EmptyState"
+import { artistArtFor, postersFor } from "@/lib/artwork/repo"
+import { getDb } from "@/lib/db/connection"
+import { catalogQuery } from "@/lib/db/queries"
+import { getLatestSyncStatus } from "@/lib/scan/runner"
+import { parseCatalogState, serializeCatalogState } from "@/lib/search/url-state"
+import styles from "../page.module.scss"
+
+export const dynamic = "force-dynamic"
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Catalog")
+  return { title: t("title") }
+}
+
+type CatalogPageProps = { searchParams: Promise<Record<string, string | string[] | undefined>> }
+
+export default async function CatalogPage({ searchParams }: CatalogPageProps) {
+  const state = parseCatalogState(await searchParams)
+  const sources = await getSources()
+  if (sources.length === 0) redirect("/sources")
+
+  const db = getDb()
+  const page = catalogQuery(db, state)
+  const posters = Object.fromEntries(postersFor(db, page.items.map((i) => i.id)))
+  // A band group card shows the band's photo; each concert inside keeps its own cover.
+  const groups = page.items.filter((i) => (i.groupCount ?? 0) > 1 && i.artistKey)
+  const bandArt = artistArtFor(db, groups.map((i) => i.artistKey as string))
+  for (const g of groups) {
+    const photo = bandArt.get(g.artistKey as string)?.photo
+    if (photo) posters[g.id] = photo
+  }
+  const offline = sources.filter((s) => !s.online)
+  const status = getLatestSyncStatus(db)
+  const t = await getTranslations("Catalog")
+  const query = serializeCatalogState({ ...state, page: page.page })
+  const hrefFor = (p: number) => {
+    const q = serializeCatalogState({ ...state, page: p })
+    return q ? `/catalog?${q}` : "/catalog"
+  }
+
+  return (
+    <div className={styles.page}>
+      <CatalogHeader total={page.concerts} />
+      <OfflineBanner names={offline.map((s) => s.name)} />
+      {status?.state === "running" && <SyncPanel initial={status} />}
+      <CatalogToolbar state={state} genres={page.genres} />
+      {page.total === 0 ? (
+        <EmptyState icon={SearchX} title={t("noMatches")} description={t("noMatchesDescription")} action={{ label: t("clear"), href: "/catalog" }} bordered />
+      ) : (
+        <PosterGrid items={page.items} posters={posters} offlineSourceIds={offline.map((s) => s.id)} backQuery={query} />
+      )}
+      <Pagination page={page.page} pageCount={page.pageCount} hrefFor={hrefFor} />
+    </div>
+  )
+}

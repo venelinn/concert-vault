@@ -1,0 +1,82 @@
+@use "styles/base-variables" as base;
+@use "styles/typo-mixins" as typo;
+
+.toolbar {
+  position: sticky;
+  inset-block-start: var(--topbar-height);
+  z-index: var(--z-sticky);
+  display: grid;
+  gap: var(--spacing-3);
+  margin-inline: calc(-1 * var(--page-gutter));
+  padding: var(--spacing-3) var(--page-gutter);
+  background: color-mix(in srgb, var(--background) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+
+  @media (min-width: base.$breakpoint-lg) {
+    grid-template-columns: minmax(16rem, 28rem) 1fr auto;
+    align-items: center;
+  }
+
+  &__search {
+    position: relative;
+    min-inline-size: 0;
+
+    input {
+      padding-inline-start: 2.5rem;
+    }
+  }
+
+  &__icon {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: var(--spacing-3);
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    flex-shrink: 0;
+    translate: 0 -50%;
+    color: var(--on-surface-variant);
+    pointer-events: none;
+  }
+
+  &__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2);
+  }
+
+  &__segment {
+    display: inline-flex;
+    padding: 2px;
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-pill);
+  }
+
+  &__segmentButton {
+    --_btn-radius: var(--radius-pill);
+
+    &[aria-pressed="true"] {
+      --_btn-bg: var(--chip-surface-strong);
+    }
+  }
+
+  &__toggle {
+    --_btn-border: var(--outline-variant);
+    --_btn-radius: var(--radius-pill);
+
+    &[aria-pressed="true"] {
+      --_btn-bg: var(--chip-surface-strong);
+      --_btn-border: transparent;
+    }
+  }
+
+  &__status {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--spacing-2);
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
+  }
+}

@@ -1,0 +1,56 @@
+"use client"
+
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { useTranslations } from "next-intl"
+import { useEffect, useState, type ReactNode } from "react"
+import styles from "./TopBar.module.scss"
+
+const NAV_ITEMS = [
+  { key: "home", href: "/" },
+  { key: "catalog", href: "/catalog" },
+  { key: "sources", href: "/sources" },
+  { key: "settings", href: "/settings" },
+] as const
+
+type TopBarProps = {
+  /** Right-hand slot: search, sync indicator, settings (filled by later stories). */
+  actions?: ReactNode
+}
+
+// Fixed bar, transparent over the hero, blurred surface once the page scrolls (contracts/ui-screens.md).
+export function TopBar({ actions }: TopBarProps) {
+  const t = useTranslations("Nav")
+  const pathname = usePathname()
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 40)
+    update()
+    window.addEventListener("scroll", update, { passive: true })
+    return () => window.removeEventListener("scroll", update)
+  }, [])
+
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href))
+
+  return (
+    <header className={styles.topbar} data-scrolled={String(scrolled)}>
+      <Link href="/" className={styles.topbar__logo}>
+        {t("logo")}
+      </Link>
+      <nav aria-label={t("label")} className={styles.topbar__nav}>
+        {NAV_ITEMS.map((item) => (
+          <Link
+            key={item.key}
+            href={item.href}
+            className={styles.topbar__pill}
+            aria-current={isActive(item.href) ? "page" : undefined}
+          >
+            {t(item.key)}
+          </Link>
+        ))}
+      </nav>
+      <div className={styles.topbar__actions}>{actions}</div>
+    </header>
+  )
+}

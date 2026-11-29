@@ -1,0 +1,68 @@
+@use "styles/typo-mixins" as typo;
+
+// Shared styles for Input, Select and Textarea.
+.field {
+  --_field-border: var(--outline-variant);
+  --_field-bg: var(--surface-container);
+
+  display: grid;
+  gap: var(--spacing-2);
+  min-inline-size: 0;
+
+  &--full {
+    inline-size: 100%;
+  }
+
+  &__label {
+    @include typo.ui-caption($bold: true);
+    color: var(--on-surface-variant);
+  }
+
+  &__control {
+    min-inline-size: 0;
+    block-size: 2.5rem;
+    padding-inline: var(--spacing-3);
+    border: 1px solid var(--_field-border);
+    border-radius: var(--radius-card);
+    background: var(--_field-bg);
+    color: var(--on-surface);
+    -webkit-appearance: none;
+    appearance: none;
+    @include typo.ui-body;
+
+    &::placeholder {
+      color: var(--on-surface-variant);
+    }
+
+    &:hover {
+      --_field-border: var(--outline);
+    }
+
+    &:focus-visible {
+      --_field-border: var(--primary);
+      outline: var(--focus-ring-width) solid var(--primary);
+      outline-offset: 0;
+    }
+
+    &[aria-invalid="true"] {
+      --_field-border: var(--error);
+    }
+  }
+
+  &__textarea {
+    block-size: auto;
+    min-block-size: 8rem;
+    padding-block: var(--spacing-3);
+    resize: vertical;
+  }
+
+  &__hint {
+    @include typo.ui-small;
+    color: var(--on-surface-variant);
+  }
+
+  &__error {
+    @include typo.ui-small($bold: true);
+    color: var(--error);
+  }
+}

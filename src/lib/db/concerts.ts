@@ -1,0 +1,247 @@
+// Concert write helper (data-model.md `concert`). Every write recomputes the derived columns
+// (`search_text`, `sort_date`, `sort_artist`, `artist_key`, `dup_key`) from the effective values,
+// and resets `is_preferred` when `dup_key` changes (research R10).
+
+import { randomUUID } from "node:crypto"
+import { artistKey, dupKey } from "../duplicates/keys.ts"
+import { sortDate } from "../parse/date.ts"
+import { normalizeText, sortKeyArtist } from "../search/normalize.ts"
+import { nowIso, type Db } from "./connection.ts"
+import { stmt } from "./statements.ts"
+import type { FileQuality } from "../scan/quality.ts"
+
+export type ConcertKind = "folder" | "file"
+export type MediaType = "audio" | "video"
+export type ConcertStatus = "present" | "missing"
+export type CorrectableField = "artist" | "date" | "venue" | "city"
+export const CORRECTABLE_FIELDS: readonly CorrectableField[] = ["artist", "date", "venue", "city"]
+
+export type ConcertRow = {
+  id: string
+  source_id: string
+  rel_path: string
+  kind: ConcertKind
+  scanned_artist: string | null
+  scanned_date: string | null
+  scanned_venue: string | null
+  scanned_city: string | null
+  artist_override: string | null
+  date_override: string | null
+  venue_override: string | null
+  city_override: string | null
+  format: string
+  media_type: MediaType
+  total_bytes: number
+  duration_seconds: number | null
+  notes: string
+  notes_updated_at: string | null
+  status: ConcertStatus
+  is_preferred: number
+  poster_artwork_id: string | null
+  backdrop_artwork_id: string | null
+  added_at: string
+  scanned_at: string
+  search_text: string
+  sort_date: string | null
+  sort_artist: string | null
+  artist_key: string | null
+  dup_key: string | null
+  quality: string | null
+  title: string | null
+  plot: string | null
+  match_provider: string | null
+  match_id: string | null
+  match_pinned: number
+}
+
+export type MediaFileRow = {
+  id: string
+  concert_id: string
+  rel_path: string
+  format: string
+  bytes: number
+  duration_seconds: number | null
+  width: number | null
+  height: number | null
+  video_codec: string | null
+  video_bit_depth: number | null
+  frame_rate: number | null
+  hdr: string | null
+  audio_codec: string | null
+  audio_profile: string | null
+  audio_channels: number | null
+  sample_rate: number | null
+  bit_depth: number | null
+  bitrate: number | null
+  lossless: number
+}
+
+/** Fields a sync owns (data-model.md "State transitions"). */
+export type ScannedFields = {
+  kind: ConcertKind
+  scanned_artist: string | null
+  scanned_date: string | null
+  scanned_venue: string | null
+  scanned_city: string | null
+  format: string
+  media_type: MediaType
+  total_bytes: number
+  duration_seconds: number | null
+  /** JSON of ConcertQuality (research R16). */
+  quality: string | null
+}
+
+export type Effective = { artist: string | null; date: string | null; venue: string | null; city: string | null }
+
+export function effective(row: Pick<ConcertRow, `${CorrectableField}_override` | `scanned_${CorrectableField}`>): Effective {
+  return {
+    artist: row.artist_override ?? row.scanned_artist,
+    date: row.date_override ?? row.scanned_date,
+    venue: row.venue_override ?? row.scanned_venue,
+    city: row.city_override ?? row.scanned_city,
+  }
+}
+
+function derived(row: ConcertRow) {
+  const e = effective(row)
+  const key = artistKey(e.artist)
+  const searchParts = [e.artist, row.title, e.venue, e.city, row.notes].filter((v): v is string => Boolean(v && v.trim()))
+  return {
+    search_text: normalizeText(searchParts.join(" ")),
+    sort_date: sortDate(e.date),
+    sort_artist: sortKeyArtist(e.artist),
+    artist_key: key,
+    dup_key: dupKey(key, e.date),
+  }
+}
+
+export function getConcert(db: Db, id: string): ConcertRow | undefined {
+  return stmt(db, "SELECT * FROM concert WHERE id = ?").get(id) as ConcertRow | undefined
+}
+
+export function findConcert(db: Db, sourceId: string, relPath: string): ConcertRow | undefined {
+  return stmt(db, "SELECT * FROM concert WHERE source_id = ? AND rel_path = ?").get(sourceId, relPath) as
+    | ConcertRow
+    | undefined
+}
+
+export function listMediaFiles(db: Db, concertId: string): MediaFileRow[] {
+  return stmt(db, "SELECT * FROM media_file WHERE concert_id = ? ORDER BY rel_path").all(concertId) as MediaFileRow[]
+}
+
+/** Bumped when derived columns change meaning; older rows are recomputed once (PRAGMA user_version). */
+const DERIVED_VERSION = 2
+
+/** Recomputes every concert's derived columns once after an upgrade (e.g. titles added to search). */
+export function ensureDerivedUpToDate(db: Db): void {
+  const { user_version } = db.prepare("PRAGMA user_version").get() as { user_version: number }
+  if (user_version >= DERIVED_VERSION) return
+  const ids = db.prepare("SELECT id FROM concert").all() as { id: string }[]
+  db.exec("BEGIN IMMEDIATE")
+  try {
+    for (const { id } of ids) recomputeDerived(db, id)
+    db.exec(`PRAGMA user_version = ${DERIVED_VERSION}`)
+    db.exec("COMMIT")
+  } catch (error) {
+    db.exec("ROLLBACK")
+    throw error
+  }
+}
+
+/** Recomputes derived columns for one concert from its stored values. */
+export function recomputeDerived(db: Db, id: string): void {
+  const row = getConcert(db, id)
+  if (!row) return
+  const d = derived(row)
+  const resetPreferred = d.dup_key !== row.dup_key
+  stmt(
+    db,
+    `UPDATE concert SET search_text = :search_text, sort_date = :sort_date, sort_artist = :sort_artist,
+       artist_key = :artist_key, dup_key = :dup_key,
+       is_preferred = CASE WHEN :reset = 1 THEN 0 ELSE is_preferred END
+     WHERE id = :id`,
+  ).run({ ...d, reset: resetPreferred ? 1 : 0, id })
+}
+
+export function insertConcert(
+  db: Db,
+  input: ScannedFields & { source_id: string; rel_path: string; now?: string },
+): string {
+  const id = randomUUID()
+  const now = input.now ?? nowIso()
+  stmt(
+    db,
+    `INSERT INTO concert (id, source_id, rel_path, kind, scanned_artist, scanned_date, scanned_venue, scanned_city,
+       format, media_type, total_bytes, duration_seconds, quality, notes, status, is_preferred, added_at, scanned_at, search_text)
+     VALUES (:id, :source_id, :rel_path, :kind, :scanned_artist, :scanned_date, :scanned_venue, :scanned_city,
+       :format, :media_type, :total_bytes, :duration_seconds, :quality, '', 'present', 0, :now, :now, '')`,
+  ).run({
+    id,
+    source_id: input.source_id,
+    rel_path: input.rel_path,
+    kind: input.kind,
+    scanned_artist: input.scanned_artist,
+    scanned_date: input.scanned_date,
+    scanned_venue: input.scanned_venue,
+    scanned_city: input.scanned_city,
+    format: input.format,
+    media_type: input.media_type,
+    total_bytes: input.total_bytes,
+    duration_seconds: input.duration_seconds,
+    quality: input.quality,
+    now,
+  })
+  recomputeDerived(db, id)
+  return id
+}
+
+/** Writes only the scan-owned fields; overrides, notes, added_at and choices are untouched (FR-009). */
+export function updateScanned(db: Db, id: string, fields: ScannedFields, now = nowIso()): void {
+  stmt(
+    db,
+    `UPDATE concert SET kind = :kind, scanned_artist = :scanned_artist, scanned_date = :scanned_date,
+       scanned_venue = :scanned_venue, scanned_city = :scanned_city, format = :format, media_type = :media_type,
+       total_bytes = :total_bytes, duration_seconds = :duration_seconds, quality = :quality, status = 'present', scanned_at = :now
+     WHERE id = :id`,
+  ).run({ ...fields, now, id })
+  recomputeDerived(db, id)
+}
+
+/** Sets or clears owner corrections (FR-021). Empty strings clear (revert) a field. */
+export function setOverrides(db: Db, id: string, partial: Partial<Record<CorrectableField, string | null>>): void {
+  for (const [field, raw] of Object.entries(partial) as [CorrectableField, string | null | undefined][]) {
+    if (raw === undefined) continue
+    if (!CORRECTABLE_FIELDS.includes(field)) throw new Error(`Unknown field: ${field}`)
+    const value = raw === null ? null : raw.trim() || null
+    stmt(db, `UPDATE concert SET ${field}_override = ? WHERE id = ?`).run(value, id)
+  }
+  recomputeDerived(db, id)
+}
+
+export function setNotes(db: Db, id: string, notes: string, now = nowIso()): void {
+  stmt(db, "UPDATE concert SET notes = ?, notes_updated_at = ? WHERE id = ?").run(notes, now, id)
+  recomputeDerived(db, id)
+}
+
+export function replaceMediaFiles(
+  db: Db,
+  concertId: string,
+  files: { rel_path: string; format: string; bytes: number; duration_seconds: number | null; quality?: FileQuality }[],
+): void {
+  stmt(db, "DELETE FROM media_file WHERE concert_id = ?").run(concertId)
+  const insert = stmt(
+    db,
+    `INSERT INTO media_file (id, concert_id, rel_path, format, bytes, duration_seconds, width, height, video_codec,
+       video_bit_depth, frame_rate, hdr, audio_codec, audio_profile, audio_channels, sample_rate, bit_depth, bitrate, lossless)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+  for (const f of files) {
+    const q = f.quality
+    insert.run(
+      randomUUID(), concertId, f.rel_path, f.format, f.bytes, f.duration_seconds,
+      q?.width ?? null, q?.height ?? null, q?.videoCodec ?? null, q?.videoBitDepth ?? null, q?.frameRate ?? null,
+      q?.hdr ?? null, q?.audioCodec ?? null, q?.audioProfile ?? null, q?.audioChannels ?? null, q?.sampleRate ?? null,
+      q?.bitDepth ?? null, q?.bitrate ?? null, q?.lossless ? 1 : 0,
+    )
+  }
+}

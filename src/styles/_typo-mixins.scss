@@ -1,0 +1,57 @@
+// Typography mixins (frontend-rules → Typography). Always style text through these.
+
+@mixin _base($size, $line-height, $weight, $tracking: normal) {
+  font-family: var(--font-family);
+  font-size: $size;
+  line-height: $line-height;
+  font-weight: $weight;
+  letter-spacing: $tracking;
+}
+
+@mixin hero($color: null) {
+  @include _base(var(--hero-font-size), 1.05, 800, -0.02em);
+  @if $color { color: $color; }
+}
+
+@mixin h1($color: null) {
+  @include _base(var(--heading-size-1-font-size), 1.1, 700, -0.02em);
+  @if $color { color: $color; }
+}
+
+@mixin h2($color: null) {
+  @include _base(var(--heading-size-2-font-size), 1.15, 700, -0.015em);
+  @if $color { color: $color; }
+}
+
+@mixin h3($color: null) {
+  @include _base(var(--heading-size-3-font-size), 1.25, 600, -0.01em);
+  @if $color { color: $color; }
+}
+
+@mixin h4($color: null) {
+  @include _base(var(--heading-size-4-font-size), 1.3, 600);
+  @if $color { color: $color; }
+}
+
+@mixin h5($color: null) {
+  @include _base(var(--heading-size-5-font-size), 1.35, 600);
+  @if $color { color: $color; }
+}
+
+@mixin ui-body($bold: false) {
+  $weight: 400;
+  @if $bold { $weight: 600; }
+  @include _base(var(--ui-body-font-size), 1.5, $weight);
+}
+
+@mixin ui-caption($bold: false) {
+  $weight: 400;
+  @if $bold { $weight: 600; }
+  @include _base(var(--ui-caption-font-size), 1.4, $weight);
+}
+
+@mixin ui-small($bold: false) {
+  $weight: 500;
+  @if $bold { $weight: 600; }
+  @include _base(var(--ui-small-font-size), 1.35, $weight, 0.01em);
+}

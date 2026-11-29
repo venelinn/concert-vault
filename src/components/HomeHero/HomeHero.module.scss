@@ -1,0 +1,92 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins" as shared;
+
+.hero {
+  --_from: var(--poster-7-a);
+  --_to: var(--poster-7-b);
+
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-block-size: max(34rem, 80vh);
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(120% 90% at 85% 10%, var(--_to), var(--_from) 70%);
+
+  @for $i from 0 through 11 {
+    &[data-palette="#{$i}"] {
+      --_from: var(--poster-#{$i}-a);
+      --_to: var(--poster-#{$i}-b);
+    }
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(90deg, var(--background) 0%, color-mix(in srgb, var(--background) 65%, transparent) 30%, transparent 60%),
+      linear-gradient(0deg, var(--background) 0%, transparent 40%);
+  }
+
+  &__placeholder,
+  &__image {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  &__placeholder {
+    filter: blur(24px);
+    scale: 1.1;
+  }
+
+  &__content {
+    display: grid;
+    gap: var(--spacing-3);
+    justify-items: start;
+    max-inline-size: 46rem;
+    padding: calc(var(--topbar-height) + var(--spacing-8)) var(--page-gutter) var(--spacing-12);
+  }
+
+  &__eyebrow {
+    color: var(--primary);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    @include typo.ui-small($bold: true);
+  }
+
+  &__title {
+    color: var(--color-white);
+  }
+
+  &__logo {
+    max-inline-size: min(30rem, 80vw);
+    max-block-size: 10rem;
+    object-fit: contain;
+    object-position: left bottom;
+  }
+
+  &__show {
+    color: var(--on-surface);
+    @include typo.h4;
+  }
+
+  &__plot {
+    max-inline-size: 60ch;
+    color: var(--on-surface-variant);
+    @include typo.ui-body;
+    @include shared.line-clamp(3);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-3);
+    margin-block-start: var(--spacing-2);
+  }
+}

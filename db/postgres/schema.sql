@@ -1,0 +1,188 @@
+-- Concert Vault catalog schema for Postgres 15+ / Supabase (research R14, contracts/postgres-export.md).
+-- Hand-maintained Postgres twin of src/lib/db/schema.ts; tests/unit/portability.test.ts checks that
+-- both declare the same tables and columns with matching portable types.
+
+CREATE TABLE IF NOT EXISTS setting (
+  key text PRIMARY KEY CHECK (key IN ('online_artwork', 'default_view', 'tmdb_api_key', 'fetch_concert_covers')),
+  value jsonb NOT NULL,
+  updated_at timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS source (
+  id uuid PRIMARY KEY,
+  name text NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 80),
+  path text NOT NULL UNIQUE,
+  added_at timestamptz NOT NULL,
+  last_synced_at timestamptz,
+  write_sidecars boolean NOT NULL DEFAULT false
+);
+CREATE UNIQUE INDEX IF NOT EXISTS source_name_ci ON source (lower(name));
+
+CREATE TABLE IF NOT EXISTS artist_lookup (
+  artist_key text PRIMARY KEY,
+  id uuid NOT NULL UNIQUE,
+  display_name text NOT NULL,
+  state text NOT NULL CHECK (state IN ('none', 'matched', 'no_match', 'error', 'rejected')),
+  provider_artist_id text,
+  musicbrainz_id text,
+  pinned boolean NOT NULL DEFAULT false,
+  query text NOT NULL,
+  error text,
+  looked_up_at timestamptz,
+  biography text,
+  genre text,
+  origin_place text,
+  formed_year bigint,
+  website text,
+  bio_source text
+);
+
+CREATE TABLE IF NOT EXISTS concert (
+  id uuid PRIMARY KEY,
+  source_id uuid NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+  rel_path text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('folder', 'file')),
+  scanned_artist text,
+  scanned_date text,
+  scanned_venue text,
+  scanned_city text,
+  artist_override text,
+  date_override text,
+  venue_override text,
+  city_override text,
+  format text NOT NULL,
+  media_type text NOT NULL CHECK (media_type IN ('audio', 'video')),
+  total_bytes bigint NOT NULL,
+  duration_seconds double precision,
+  notes text NOT NULL DEFAULT '' CHECK (length(notes) <= 100000),
+  notes_updated_at timestamptz,
+  status text NOT NULL CHECK (status IN ('present', 'missing')),
+  is_preferred boolean NOT NULL DEFAULT false,
+  poster_artwork_id uuid,
+  backdrop_artwork_id uuid,
+  added_at timestamptz NOT NULL,
+  scanned_at timestamptz NOT NULL,
+  search_text text NOT NULL,
+  sort_date text,
+  sort_artist text,
+  artist_key text,
+  dup_key text,
+  quality jsonb,
+  title text,
+  plot text,
+  match_provider text,
+  match_id text,
+  match_pinned boolean NOT NULL DEFAULT false,
+  UNIQUE (source_id, rel_path)
+);
+CREATE INDEX IF NOT EXISTS concert_sort_date ON concert (sort_date);
+CREATE INDEX IF NOT EXISTS concert_sort_artist ON concert (sort_artist);
+CREATE INDEX IF NOT EXISTS concert_artist_key ON concert (artist_key);
+CREATE INDEX IF NOT EXISTS concert_status ON concert (status);
+CREATE INDEX IF NOT EXISTS concert_format ON concert (format);
+CREATE INDEX IF NOT EXISTS concert_media_type ON concert (media_type);
+CREATE INDEX IF NOT EXISTS concert_dup_key ON concert (dup_key);
+CREATE INDEX IF NOT EXISTS concert_added_at ON concert (added_at);
+
+CREATE TABLE IF NOT EXISTS media_file (
+  id uuid PRIMARY KEY,
+  concert_id uuid NOT NULL REFERENCES concert(id) ON DELETE CASCADE,
+  rel_path text NOT NULL,
+  format text NOT NULL,
+  bytes bigint NOT NULL,
+  duration_seconds double precision,
+  width bigint,
+  height bigint,
+  video_codec text,
+  video_bit_depth bigint,
+  frame_rate double precision,
+  hdr text,
+  audio_codec text,
+  audio_profile text,
+  audio_channels bigint,
+  sample_rate bigint,
+  bit_depth bigint,
+  bitrate bigint,
+  lossless boolean NOT NULL DEFAULT false,
+  UNIQUE (concert_id, rel_path)
+);
+
+CREATE TABLE IF NOT EXISTS artwork (
+  id uuid PRIMARY KEY,
+  concert_id uuid REFERENCES concert(id) ON DELETE CASCADE,
+  artist_key text REFERENCES artist_lookup(artist_key) ON DELETE CASCADE,
+  origin text NOT NULL CHECK (origin IN ('folder', 'embedded', 'video_frame', 'online', 'manual')),
+  role text NOT NULL CHECK (role IN ('poster', 'backdrop', 'logo')),
+  source_ref text NOT NULL,
+  source_size bigint,
+  source_mtime timestamptz,
+  cache_key text NOT NULL,
+  width bigint NOT NULL,
+  height bigint NOT NULL,
+  dominant_color text NOT NULL,
+  placeholder text NOT NULL,
+  rank bigint NOT NULL,
+  created_at timestamptz NOT NULL,
+  CHECK ((concert_id IS NULL) <> (artist_key IS NULL)),
+  CHECK (role <> 'logo' OR artist_key IS NOT NULL),
+  UNIQUE (concert_id, origin, source_ref, role)
+);
+CREATE INDEX IF NOT EXISTS artwork_concert ON artwork (concert_id);
+CREATE INDEX IF NOT EXISTS artwork_artist ON artwork (artist_key);
+
+-- concert ↔ artwork is circular; add the concert → artwork references once both tables exist.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'concert_poster_artwork_fk') THEN
+    ALTER TABLE concert ADD CONSTRAINT concert_poster_artwork_fk
+      FOREIGN KEY (poster_artwork_id) REFERENCES artwork(id) ON DELETE SET NULL;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'concert_backdrop_artwork_fk') THEN
+    ALTER TABLE concert ADD CONSTRAINT concert_backdrop_artwork_fk
+      FOREIGN KEY (backdrop_artwork_id) REFERENCES artwork(id) ON DELETE SET NULL;
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS sidecar_file (
+  id uuid PRIMARY KEY,
+  source_id uuid NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+  rel_path text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('nfo', 'poster', 'fanart', 'clearlogo')),
+  bytes bigint NOT NULL,
+  sha256 text NOT NULL,
+  written_at timestamptz NOT NULL,
+  UNIQUE (source_id, rel_path)
+);
+
+CREATE TABLE IF NOT EXISTS duplicate_dismissal (
+  id uuid PRIMARY KEY,
+  dup_key text NOT NULL,
+  members_signature text NOT NULL,
+  dismissed_at timestamptz NOT NULL,
+  UNIQUE (dup_key, members_signature)
+);
+
+CREATE TABLE IF NOT EXISTS sync_run (
+  id uuid PRIMARY KEY,
+  scope text NOT NULL CHECK (scope IN ('all', 'source')),
+  started_at timestamptz NOT NULL,
+  finished_at timestamptz,
+  state text NOT NULL CHECK (state IN ('running', 'done', 'failed', 'interrupted')),
+  error text
+);
+
+CREATE TABLE IF NOT EXISTS sync_source (
+  id uuid PRIMARY KEY,
+  run_id uuid NOT NULL REFERENCES sync_run(id) ON DELETE CASCADE,
+  source_id uuid REFERENCES source(id) ON DELETE SET NULL,
+  source_name text NOT NULL,
+  state text NOT NULL CHECK (state IN ('pending', 'running', 'done', 'offline', 'failed', 'interrupted')),
+  total bigint,
+  current text,
+  found bigint NOT NULL DEFAULT 0,
+  added bigint NOT NULL DEFAULT 0,
+  updated bigint NOT NULL DEFAULT 0,
+  missing bigint NOT NULL DEFAULT 0,
+  skipped jsonb NOT NULL DEFAULT '[]'
+);
+CREATE INDEX IF NOT EXISTS sync_source_run ON sync_source (run_id);

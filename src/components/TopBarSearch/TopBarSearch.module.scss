@@ -1,0 +1,31 @@
+@use "styles/base-variables" as base;
+
+.search {
+  position: relative;
+  display: none;
+
+  @media (min-width: base.$breakpoint-md) {
+    display: block;
+    inline-size: 15rem;
+  }
+
+  input {
+    block-size: 2.25rem;
+    padding-inline-start: 2.25rem;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--color-black) 45%, transparent);
+  }
+
+  &__icon {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: var(--spacing-3);
+    z-index: 1;
+    inline-size: 1rem;
+    block-size: 1rem;
+    flex-shrink: 0;
+    translate: 0 -50%;
+    color: var(--on-surface-variant);
+    pointer-events: none;
+  }
+}

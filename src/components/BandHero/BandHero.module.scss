@@ -1,0 +1,70 @@
+@use "styles/typo-mixins" as typo;
+
+.hero {
+  --_from: var(--poster-7-a);
+  --_to: var(--poster-7-b);
+
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-block-size: max(26rem, 56vh);
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(120% 90% at 85% 10%, var(--_to), var(--_from) 70%);
+
+  @for $i from 0 through 11 {
+    &[data-palette="#{$i}"] {
+      --_from: var(--poster-#{$i}-a);
+      --_to: var(--poster-#{$i}-b);
+    }
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(90deg, var(--background) 0%, color-mix(in srgb, var(--background) 60%, transparent) 35%, transparent 70%),
+      linear-gradient(0deg, var(--background) 0%, transparent 50%);
+  }
+
+  &__placeholder,
+  &__image {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    object-position: center 25%;
+  }
+
+  &__placeholder {
+    filter: blur(24px);
+    scale: 1.1;
+  }
+
+  &__content {
+    display: grid;
+    gap: var(--spacing-3);
+    justify-items: start;
+    padding: calc(var(--topbar-height) + var(--spacing-8)) var(--page-gutter) var(--spacing-10);
+  }
+
+  &__title {
+    color: var(--color-white);
+  }
+
+  &__logo {
+    max-inline-size: min(30rem, 80vw);
+    max-block-size: 9rem;
+    object-fit: contain;
+    object-position: left bottom;
+  }
+
+  &__facts {
+    color: var(--on-surface);
+    @include typo.ui-body($bold: true);
+  }
+}

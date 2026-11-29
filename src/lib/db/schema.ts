@@ -1,0 +1,323 @@
+// Catalog schema (data-model.md). Declared as data so the SQLite DDL is generated from it and the
+// Postgres schema (db/postgres/schema.sql) can be checked for parity (research R14).
+// Portability rules: UUID text keys, only TEXT/INTEGER/REAL, no AUTOINCREMENT / WITHOUT ROWID.
+
+import { SQLITE_TYPE, type PortableType } from "../portability/types.ts"
+
+export type Column = {
+  name: string
+  type: PortableType
+  nullable?: boolean
+  primaryKey?: boolean
+  unique?: boolean
+  default?: string // SQL literal valid in both SQLite and Postgres
+  check?: string // CHECK expression valid in both dialects
+  references?: { table: string; column: string; onDelete: "CASCADE" | "SET NULL" }
+}
+
+export type Table = {
+  name: string
+  columns: Column[]
+  checks?: string[]
+  uniques?: string[][]
+  indexes?: { name: string; columns: string; unique?: boolean }[]
+}
+
+const bool = (name: string, def: "0" | "1"): Column => ({
+  name,
+  type: "bool",
+  default: def,
+  check: `${name} IN (0, 1)`,
+})
+
+export const TABLES: Table[] = [
+  {
+    name: "setting",
+    columns: [
+      { name: "key", type: "text", primaryKey: true, check: "key IN ('online_artwork', 'default_view', 'tmdb_api_key', 'fetch_concert_covers')" },
+      { name: "value", type: "json" },
+      { name: "updated_at", type: "timestamp" },
+    ],
+  },
+  {
+    name: "source",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "name", type: "text", check: "length(trim(name)) BETWEEN 1 AND 80" },
+      { name: "path", type: "text", unique: true },
+      { name: "added_at", type: "timestamp" },
+      { name: "last_synced_at", type: "timestamp", nullable: true },
+      bool("write_sidecars", "0"),
+    ],
+    indexes: [{ name: "source_name_ci", columns: "lower(name)", unique: true }],
+  },
+  {
+    name: "artist_lookup",
+    columns: [
+      { name: "artist_key", type: "text", primaryKey: true },
+      { name: "id", type: "uuid", unique: true },
+      { name: "display_name", type: "text" },
+      { name: "state", type: "text", check: "state IN ('none', 'matched', 'no_match', 'error', 'rejected')" },
+      { name: "provider_artist_id", type: "text", nullable: true },
+      { name: "musicbrainz_id", type: "text", nullable: true },
+      bool("pinned", "0"),
+      { name: "query", type: "text" },
+      { name: "error", type: "text", nullable: true },
+      { name: "looked_up_at", type: "timestamp", nullable: true },
+      { name: "biography", type: "text", nullable: true },
+      { name: "genre", type: "text", nullable: true },
+      { name: "origin_place", type: "text", nullable: true },
+      { name: "formed_year", type: "integer", nullable: true },
+      { name: "website", type: "text", nullable: true },
+      { name: "bio_source", type: "text", nullable: true },
+    ],
+  },
+  {
+    name: "concert",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "source_id", type: "uuid", references: { table: "source", column: "id", onDelete: "CASCADE" } },
+      { name: "rel_path", type: "text" },
+      { name: "kind", type: "text", check: "kind IN ('folder', 'file')" },
+      { name: "scanned_artist", type: "text", nullable: true },
+      { name: "scanned_date", type: "text", nullable: true },
+      { name: "scanned_venue", type: "text", nullable: true },
+      { name: "scanned_city", type: "text", nullable: true },
+      { name: "artist_override", type: "text", nullable: true },
+      { name: "date_override", type: "text", nullable: true },
+      { name: "venue_override", type: "text", nullable: true },
+      { name: "city_override", type: "text", nullable: true },
+      { name: "format", type: "text" },
+      { name: "media_type", type: "text", check: "media_type IN ('audio', 'video')" },
+      { name: "total_bytes", type: "integer" },
+      { name: "duration_seconds", type: "real", nullable: true },
+      { name: "notes", type: "text", default: "''", check: "length(notes) <= 100000" },
+      { name: "notes_updated_at", type: "timestamp", nullable: true },
+      { name: "status", type: "text", check: "status IN ('present', 'missing')" },
+      bool("is_preferred", "0"),
+      {
+        name: "poster_artwork_id",
+        type: "uuid",
+        nullable: true,
+        references: { table: "artwork", column: "id", onDelete: "SET NULL" },
+      },
+      {
+        name: "backdrop_artwork_id",
+        type: "uuid",
+        nullable: true,
+        references: { table: "artwork", column: "id", onDelete: "SET NULL" },
+      },
+      { name: "added_at", type: "timestamp" },
+      { name: "scanned_at", type: "timestamp" },
+      { name: "search_text", type: "text" },
+      { name: "sort_date", type: "text", nullable: true },
+      { name: "sort_artist", type: "text", nullable: true },
+      { name: "artist_key", type: "text", nullable: true },
+      { name: "dup_key", type: "text", nullable: true },
+      { name: "quality", type: "json", nullable: true },
+      { name: "title", type: "text", nullable: true },
+      { name: "plot", type: "text", nullable: true },
+      { name: "match_provider", type: "text", nullable: true },
+      { name: "match_id", type: "text", nullable: true },
+      bool("match_pinned", "0"),
+    ],
+    uniques: [["source_id", "rel_path"]],
+    indexes: [
+      { name: "concert_sort_date", columns: "sort_date" },
+      { name: "concert_sort_artist", columns: "sort_artist" },
+      { name: "concert_artist_key", columns: "artist_key" },
+      { name: "concert_status", columns: "status" },
+      { name: "concert_format", columns: "format" },
+      { name: "concert_media_type", columns: "media_type" },
+      { name: "concert_dup_key", columns: "dup_key" },
+      { name: "concert_added_at", columns: "added_at" },
+    ],
+  },
+  {
+    name: "media_file",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "concert_id", type: "uuid", references: { table: "concert", column: "id", onDelete: "CASCADE" } },
+      { name: "rel_path", type: "text" },
+      { name: "format", type: "text" },
+      { name: "bytes", type: "integer" },
+      { name: "duration_seconds", type: "real", nullable: true },
+      { name: "width", type: "integer", nullable: true },
+      { name: "height", type: "integer", nullable: true },
+      { name: "video_codec", type: "text", nullable: true },
+      { name: "video_bit_depth", type: "integer", nullable: true },
+      { name: "frame_rate", type: "real", nullable: true },
+      { name: "hdr", type: "text", nullable: true },
+      { name: "audio_codec", type: "text", nullable: true },
+      { name: "audio_profile", type: "text", nullable: true },
+      { name: "audio_channels", type: "integer", nullable: true },
+      { name: "sample_rate", type: "integer", nullable: true },
+      { name: "bit_depth", type: "integer", nullable: true },
+      { name: "bitrate", type: "integer", nullable: true },
+      bool("lossless", "0"),
+    ],
+    uniques: [["concert_id", "rel_path"]],
+  },
+  {
+    name: "artwork",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      {
+        name: "concert_id",
+        type: "uuid",
+        nullable: true,
+        references: { table: "concert", column: "id", onDelete: "CASCADE" },
+      },
+      {
+        name: "artist_key",
+        type: "text",
+        nullable: true,
+        references: { table: "artist_lookup", column: "artist_key", onDelete: "CASCADE" },
+      },
+      { name: "origin", type: "text", check: "origin IN ('folder', 'embedded', 'video_frame', 'online', 'manual')" },
+      { name: "role", type: "text", check: "role IN ('poster', 'backdrop', 'logo')" },
+      { name: "source_ref", type: "text" },
+      { name: "source_size", type: "integer", nullable: true },
+      { name: "source_mtime", type: "timestamp", nullable: true },
+      { name: "cache_key", type: "text" },
+      { name: "width", type: "integer" },
+      { name: "height", type: "integer" },
+      { name: "dominant_color", type: "text" },
+      { name: "placeholder", type: "text" },
+      { name: "rank", type: "integer" },
+      { name: "created_at", type: "timestamp" },
+    ],
+    checks: [
+      "(concert_id IS NULL) <> (artist_key IS NULL)",
+      "role <> 'logo' OR artist_key IS NOT NULL",
+    ],
+    uniques: [["concert_id", "origin", "source_ref", "role"]],
+    indexes: [
+      { name: "artwork_concert", columns: "concert_id" },
+      { name: "artwork_artist", columns: "artist_key" },
+    ],
+  },
+  {
+    name: "sidecar_file",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "source_id", type: "uuid", references: { table: "source", column: "id", onDelete: "CASCADE" } },
+      { name: "rel_path", type: "text" },
+      { name: "kind", type: "text", check: "kind IN ('nfo', 'poster', 'fanart', 'clearlogo')" },
+      { name: "bytes", type: "integer" },
+      { name: "sha256", type: "text" },
+      { name: "written_at", type: "timestamp" },
+    ],
+    uniques: [["source_id", "rel_path"]],
+  },
+  {
+    name: "duplicate_dismissal",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "dup_key", type: "text" },
+      { name: "members_signature", type: "text" },
+      { name: "dismissed_at", type: "timestamp" },
+    ],
+    uniques: [["dup_key", "members_signature"]],
+  },
+  {
+    name: "sync_run",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "scope", type: "text", check: "scope IN ('all', 'source')" },
+      { name: "started_at", type: "timestamp" },
+      { name: "finished_at", type: "timestamp", nullable: true },
+      { name: "state", type: "text", check: "state IN ('running', 'done', 'failed', 'interrupted')" },
+      { name: "error", type: "text", nullable: true },
+    ],
+  },
+  {
+    name: "sync_source",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "run_id", type: "uuid", references: { table: "sync_run", column: "id", onDelete: "CASCADE" } },
+      {
+        name: "source_id",
+        type: "uuid",
+        nullable: true,
+        references: { table: "source", column: "id", onDelete: "SET NULL" },
+      },
+      { name: "source_name", type: "text" },
+      {
+        name: "state",
+        type: "text",
+        check: "state IN ('pending', 'running', 'done', 'offline', 'failed', 'interrupted')",
+      },
+      { name: "total", type: "integer", nullable: true },
+      { name: "current", type: "text", nullable: true },
+      { name: "found", type: "integer", default: "0" },
+      { name: "added", type: "integer", default: "0" },
+      { name: "updated", type: "integer", default: "0" },
+      { name: "missing", type: "integer", default: "0" },
+      { name: "skipped", type: "json", default: "'[]'" },
+    ],
+    indexes: [{ name: "sync_source_run", columns: "run_id" }],
+  },
+]
+
+function columnSql(c: Column): string {
+  const parts = [c.name, SQLITE_TYPE[c.type]]
+  if (c.primaryKey) parts.push("PRIMARY KEY")
+  if (!c.nullable && !c.primaryKey) parts.push("NOT NULL")
+  if (c.unique) parts.push("UNIQUE")
+  if (c.default !== undefined) parts.push(`DEFAULT ${c.default}`)
+  if (c.check) parts.push(`CHECK (${c.check})`)
+  if (c.references) {
+    parts.push(`REFERENCES ${c.references.table}(${c.references.column}) ON DELETE ${c.references.onDelete}`)
+  }
+  return parts.join(" ")
+}
+
+/** Columns added after a table first shipped: applied with ALTER TABLE when missing. */
+export const ADDED_COLUMNS: { table: string; column: string }[] = [
+  { table: "sync_source", column: "total" },
+  { table: "sync_source", column: "current" },
+  ...[
+    "width", "height", "video_codec", "video_bit_depth", "frame_rate", "hdr", "audio_codec",
+    "audio_profile", "audio_channels", "sample_rate", "bit_depth", "bitrate", "lossless",
+  ].map((column) => ({ table: "media_file", column })),
+  ...["quality", "title", "plot", "match_provider", "match_id", "match_pinned"].map((column) => ({ table: "concert", column })),
+  ...["biography", "genre", "origin_place", "formed_year", "website", "bio_source"].map((column) => ({ table: "artist_lookup", column })),
+  { table: "source", column: "write_sidecars" },
+]
+
+export function columnDdl(table: string, column: string): string {
+  const t = TABLES.find((x) => x.name === table)
+  const c = t?.columns.find((x) => x.name === column)
+  if (!c) throw new Error(`Unknown column ${table}.${column}`)
+  return columnSql(c)
+}
+
+/**
+ * Tables whose CHECK constraints changed after they first shipped. SQLite can't ALTER a CHECK, so
+ * these are rebuilt (copy → drop → rename) when the stored definition lacks the marker.
+ */
+export const REBUILT_TABLES: { table: string; marker: string }[] = [{ table: "setting", marker: "tmdb_api_key" }]
+
+/** CREATE TABLE statement for one table, optionally under another name (used by rebuilds). */
+export function createTableSql(table: string, as = table): string {
+  const t = TABLES.find((x) => x.name === table)
+  if (!t) throw new Error(`Unknown table ${table}`)
+  const body = [
+    ...t.columns.map(columnSql),
+    ...(t.checks ?? []).map((c) => `CHECK (${c})`),
+    ...(t.uniques ?? []).map((u) => `UNIQUE (${u.join(", ")})`),
+  ]
+  return `CREATE TABLE IF NOT EXISTS ${as} (\n  ${body.join(",\n  ")}\n);`
+}
+
+export function sqliteDdl(): string {
+  const out: string[] = []
+  for (const t of TABLES) {
+    out.push(createTableSql(t.name))
+    for (const i of t.indexes ?? []) {
+      out.push(`CREATE ${i.unique ? "UNIQUE " : ""}INDEX IF NOT EXISTS ${i.name} ON ${t.name} (${i.columns});`)
+    }
+  }
+  return out.join("\n")
+}

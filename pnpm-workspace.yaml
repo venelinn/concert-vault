@@ -1,0 +1,23 @@
+allowBuilds:
+  '@parcel/watcher': set this to true or false
+  '@swc/core': set this to true or false
+minimumReleaseAgeExclude:
+  - '@img/sharp-darwin-arm64@0.35.6'
+  - '@img/sharp-darwin-x64@0.35.6'
+  - '@img/sharp-freebsd-wasm32@0.35.6'
+  - '@img/sharp-linux-arm64@0.35.6'
+  - '@img/sharp-linux-arm@0.35.6'
+  - '@img/sharp-linux-ppc64@0.35.6'
+  - '@img/sharp-linux-riscv64@0.35.6'
+  - '@img/sharp-linux-s390x@0.35.6'
+  - '@img/sharp-linux-x64@0.35.6'
+  - '@img/sharp-linuxmusl-arm64@0.35.6'
+  - '@img/sharp-linuxmusl-x64@0.35.6'
+  - '@img/sharp-wasm32@0.35.6'
+  - '@img/sharp-webcontainers-wasm32@0.35.6'
+  - '@img/sharp-win32-arm64@0.35.6'
+  - '@img/sharp-win32-ia32@0.35.6'
+  - '@img/sharp-win32-x64@0.35.6'
+  - lucide-react@1.84.0
+  - music-metadata@13.0.3
+  - sharp@0.35.6

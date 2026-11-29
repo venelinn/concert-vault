@@ -1,0 +1,61 @@
+.shelf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  gap: var(--spacing-3);
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-3);
+  }
+
+  &__viewport {
+    position: relative;
+  }
+
+  &__track {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: clamp(140px, 16vw, 200px);
+    gap: var(--spacing-3);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--spacing-1);
+    scrollbar-width: none;
+    padding-block: var(--spacing-2);
+  }
+
+  &__item {
+    min-inline-size: 0;
+    scroll-snap-align: start;
+  }
+
+  &__control {
+    --_ctrl-opacity: 0;
+
+    position: absolute;
+    inset-block-start: 40%;
+    z-index: 1;
+    opacity: var(--_ctrl-opacity);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: opacity var(--motion-fast) var(--ease-out);
+    }
+
+    &[data-side="start"] {
+      inset-inline-start: calc(-1 * var(--spacing-3));
+    }
+
+    &[data-side="end"] {
+      inset-inline-end: calc(-1 * var(--spacing-3));
+    }
+  }
+
+  &__viewport:hover &__control,
+  &__control:focus-within {
+    --_ctrl-opacity: 1;
+  }
+}

@@ -1,0 +1,30 @@
+@use "styles/typo-mixins" as typo;
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--poster-min-width), 1fr));
+  gap: var(--spacing-6) var(--spacing-4);
+
+  &__item {
+    min-inline-size: 0;
+  }
+
+  &__artist {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @include typo.ui-body($bold: true);
+  }
+
+  &__article {
+    color: var(--on-surface-variant);
+  }
+
+  &__meta {
+    overflow: hidden;
+    color: var(--on-surface-variant);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @include typo.ui-small;
+  }
+}

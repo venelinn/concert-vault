@@ -1,0 +1,68 @@
+@use "styles/base-variables" as base;
+@use "styles/typo-mixins" as typo;
+
+.card {
+  display: grid;
+  gap: var(--spacing-4);
+  padding: var(--spacing-5);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  background: var(--surface-container);
+
+  @media (min-width: base.$breakpoint-md) {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+
+  &__main {
+    display: grid;
+    gap: var(--spacing-1);
+    min-inline-size: 0;
+  }
+
+  &__status {
+    --_dot: var(--success);
+
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    color: var(--on-surface-variant);
+    @include typo.ui-small($bold: true);
+
+    &::before {
+      content: "";
+      inline-size: 0.5rem;
+      block-size: 0.5rem;
+      flex-shrink: 0;
+      border-radius: var(--radius-pill);
+      background: var(--_dot);
+    }
+
+    &[data-online="false"] {
+      --_dot: var(--warning);
+    }
+  }
+
+  &__path {
+    overflow: hidden;
+    color: var(--on-surface-variant);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @include typo.ui-caption;
+  }
+
+  &__meta {
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+  }
+
+  &__warning {
+    @include typo.ui-body;
+  }
+}

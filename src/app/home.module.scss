@@ -1,0 +1,16 @@
+// Grid columns default to their content's min width; a shelf's min width is its whole row of
+// posters, which would widen the page. minmax(0, 1fr) caps the column at the viewport.
+.home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+
+  &__shelves {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-10);
+    // Pull the first shelf up into the hero's fade, Netflix-style.
+    margin-block-start: calc(-1 * var(--spacing-4));
+    padding: 0 var(--page-gutter) var(--spacing-16);
+    position: relative;
+  }
+}

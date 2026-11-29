@@ -1,0 +1,75 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins" as shared;
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--spacing-8) var(--spacing-5);
+
+  &__card {
+    --_avatar-scale: 1;
+
+    display: grid;
+    justify-items: center;
+    gap: var(--spacing-1);
+    border-radius: var(--radius-card);
+    text-align: center;
+    @include shared.focus-ring;
+
+    &:hover,
+    &:focus-visible {
+      --_avatar-scale: 1.04;
+    }
+  }
+
+  &__avatar {
+    --_from: var(--poster-7-a);
+    --_to: var(--poster-7-b);
+
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    max-inline-size: 11rem;
+    aspect-ratio: 1;
+    margin-block-end: var(--spacing-2);
+    overflow: hidden;
+    border-radius: 50%;
+    background: linear-gradient(160deg, var(--_to), var(--_from));
+
+    @media (prefers-reduced-motion: no-preference) {
+      scale: var(--_avatar-scale);
+      transition: scale var(--motion-fast) var(--ease-out);
+    }
+
+    @for $i from 0 through 11 {
+      &[data-palette="#{$i}"] {
+        --_from: var(--poster-#{$i}-a);
+        --_to: var(--poster-#{$i}-b);
+      }
+    }
+  }
+
+  &__img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  &__initials {
+    color: var(--color-white);
+    @include typo.h2;
+  }
+
+  &__name {
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @include typo.ui-body($bold: true);
+  }
+
+  &__meta {
+    color: var(--on-surface-variant);
+    @include typo.ui-small;
+  }
+}

@@ -1,0 +1,164 @@
+"use client"
+
+import { FolderInput, Pencil, RefreshCw, Trash2 } from "lucide-react"
+import { useFormatter, useNow, useTranslations } from "next-intl"
+import { useState, useTransition } from "react"
+import { relocateSource, removeSource, renameSource, setSourceSidecars, type SourceSummary } from "@/actions/sources"
+import { FolderPicker } from "@/components/FolderPicker"
+import { requestSync } from "@/components/SyncPanel"
+import { Button } from "@/components/ui/Button"
+import { Input } from "@/components/ui/Field"
+import { Heading } from "@/components/ui/Heading"
+import { Modal } from "@/components/ui/Modal"
+import { Switch } from "@/components/ui/Switch"
+import type { Err } from "@/lib/result"
+import styles from "./SourceCard.module.scss"
+
+type SourceCardProps = { source: SourceSummary; syncing: boolean }
+
+export function SourceCard({ source, syncing }: SourceCardProps) {
+  const t = useTranslations("Sources")
+  const tErr = useTranslations("Errors")
+  const format = useFormatter()
+  // Starts from the request's `now` (same on server and client), then ticks every minute.
+  const now = useNow({ updateInterval: 60_000 })
+  const [dialog, setDialog] = useState<"rename" | "relocate" | "remove" | null>(null)
+  const [name, setName] = useState(source.name)
+  const [error, setError] = useState<Err | null>(null)
+  const [impact, setImpact] = useState<{ concerts: number; withNotes: number } | null>(null)
+  const [pending, startTransition] = useTransition()
+
+  const close = () => {
+    setDialog(null)
+    setError(null)
+  }
+
+  const openRemove = () =>
+    startTransition(async () => {
+      const report = await removeSource({ id: source.id })
+      if (report.ok) {
+        setImpact({ concerts: report.concerts ?? 0, withNotes: report.withNotes ?? 0 })
+        setDialog("remove")
+      }
+    })
+
+  return (
+    <article className={styles.card} aria-labelledby={`source-${source.id}-name`}>
+      <div className={styles.card__main}>
+        <span className={styles.card__status} data-online={String(source.online)}>
+          {source.online ? t("online") : t("offline")}
+        </span>
+        <Heading as="h2" size="h4" id={`source-${source.id}-name`}>
+          {source.name}
+        </Heading>
+        <p className={styles.card__path}>{source.path}</p>
+        <p className={styles.card__meta}>
+          {t("concerts", { count: source.concerts })} ·{" "}
+          {source.lastSyncedAt
+            ? t("lastSynced", { when: format.relativeTime(new Date(source.lastSyncedAt), now) })
+            : t("neverSynced")}
+        </p>
+        <Switch
+          id={`sidecars-${source.id}`}
+          label={t("sidecars")}
+          description={t("sidecarsDescription")}
+          defaultChecked={source.writeSidecars}
+          onChange={(e) => {
+            const on = e.target.checked
+            startTransition(async () => void (await setSourceSidecars({ id: source.id, on })))
+          }}
+        />
+      </div>
+      <div className={styles.card__actions}>
+        <Button
+          icon={RefreshCw}
+          label={t("sync")}
+          size="sm"
+          variant="secondary"
+          disabled={syncing || !source.online}
+          onClick={() => startTransition(async () => void (await requestSync(source.id)))}
+        />
+        <Button icon={Pencil} ariaLabel={t("rename")} size="sm" variant="ghost" onClick={() => setDialog("rename")} />
+        <Button icon={FolderInput} ariaLabel={t("relocate")} size="sm" variant="ghost" onClick={() => setDialog("relocate")} />
+        <Button icon={Trash2} ariaLabel={t("remove")} size="sm" variant="ghost" onClick={openRemove} disabled={pending} />
+      </div>
+
+      <Modal
+        id={`rename-${source.id}`}
+        open={dialog === "rename"}
+        onClose={close}
+        title={t("renameTitle")}
+        footer={
+          <>
+            <Button label={t("cancel")} variant="ghost" onClick={close} />
+            <Button
+              label={t("save")}
+              variant="primary"
+              disabled={pending}
+              onClick={() =>
+                startTransition(async () => {
+                  const result = await renameSource({ id: source.id, name })
+                  if (result.ok) close()
+                  else setError(result)
+                })
+              }
+            />
+          </>
+        }
+      >
+        <Input
+          id={`rename-${source.id}-input`}
+          label={t("nameLabel")}
+          value={name}
+          maxLength={80}
+          onChange={(e) => setName(e.target.value)}
+          error={error ? tErr(error.error, error.values) : undefined}
+          autoFocus
+          full
+        />
+      </Modal>
+
+      <FolderPicker
+        id={`relocate-${source.id}`}
+        open={dialog === "relocate"}
+        title={t("relocateTitle", { name: source.name })}
+        confirmLabel={t("relocateConfirm")}
+        initialPath={source.online ? source.path : undefined}
+        onClose={close}
+        onConfirm={async (path) => {
+          const result = await relocateSource({ id: source.id, path })
+          if (!result.ok) return result
+          close()
+        }}
+      />
+
+      <Modal
+        id={`remove-${source.id}`}
+        open={dialog === "remove"}
+        onClose={close}
+        closedBy="closerequest"
+        title={t("removeTitle", { name: source.name })}
+        footer={
+          <>
+            <Button label={t("cancel")} variant="ghost" onClick={close} autoFocus />
+            <Button
+              label={t("removeConfirm")}
+              variant="danger"
+              disabled={pending}
+              onClick={() =>
+                startTransition(async () => {
+                  const result = await removeSource({ id: source.id, confirm: true })
+                  if (result.ok) close()
+                })
+              }
+            />
+          </>
+        }
+      >
+        <p className={styles.card__warning}>
+          {t("removeWarning", { concerts: impact?.concerts ?? 0, notes: impact?.withNotes ?? 0 })}
+        </p>
+      </Modal>
+    </article>
+  )
+}

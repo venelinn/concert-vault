@@ -1,0 +1,28 @@
+.skeleton {
+  display: block;
+  border-radius: var(--radius-card);
+  background: var(--surface-container-high);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+
+  &--poster {
+    aspect-ratio: 2 / 3;
+  }
+
+  &--line {
+    block-size: 0.875rem;
+    inline-size: 70%;
+  }
+
+  &--block {
+    block-size: 100%;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}

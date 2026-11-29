@@ -1,0 +1,49 @@
+// Owner settings (data-model.md `setting.key`, `setting.value` stored as JSON).
+
+import { nowIso, type Db } from "./connection.ts"
+import { stmt } from "./statements.ts"
+
+export type Settings = {
+  online_artwork: boolean
+  default_view: "grid" | "list"
+  /** The owner's TMDb v3 API key. Stored locally only; never exported. */
+  tmdb_api_key: string
+  fetch_concert_covers: boolean
+}
+
+export const DEFAULT_SETTINGS: Settings = { online_artwork: false, default_view: "grid", tmdb_api_key: "", fetch_concert_covers: true }
+
+const VALIDATORS: { [K in keyof Settings]: (v: unknown) => v is Settings[K] } = {
+  online_artwork: (v): v is boolean => typeof v === "boolean",
+  default_view: (v): v is "grid" | "list" => v === "grid" || v === "list",
+  tmdb_api_key: (v): v is string => typeof v === "string" && v.length <= 200 && /^[\w.-]*$/.test(v),
+  fetch_concert_covers: (v): v is boolean => typeof v === "boolean",
+}
+
+export function isSettingKey(key: string): key is keyof Settings {
+  return key in VALIDATORS
+}
+
+export function getSettings(db: Db): Settings {
+  const rows = stmt(db, "SELECT key, value FROM setting").all() as { key: string; value: string }[]
+  const settings: Settings = { ...DEFAULT_SETTINGS }
+  for (const row of rows) {
+    if (!isSettingKey(row.key)) continue
+    try {
+      const parsed: unknown = JSON.parse(row.value)
+      if (VALIDATORS[row.key](parsed)) (settings as Record<string, unknown>)[row.key] = parsed
+    } catch {
+      // Ignore a corrupt value and keep the default.
+    }
+  }
+  return settings
+}
+
+export function saveSetting<K extends keyof Settings>(db: Db, key: K, value: Settings[K]): void {
+  if (!VALIDATORS[key](value)) throw new Error(`Invalid value for setting ${key}`)
+  stmt(
+    db,
+    `INSERT INTO setting (key, value, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+  ).run(key, JSON.stringify(value), nowIso())
+}

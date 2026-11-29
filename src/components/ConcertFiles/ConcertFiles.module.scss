@@ -1,0 +1,60 @@
+@use "styles/typo-mixins" as typo;
+
+.files {
+  display: grid;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+
+  &__row {
+    --_row-bg: transparent;
+
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) repeat(3, max-content);
+    align-items: center;
+    gap: var(--spacing-4);
+    padding: var(--spacing-3) var(--spacing-4);
+    background: var(--_row-bg);
+    @include typo.ui-caption;
+
+    & + & {
+      border-block-start: 1px solid var(--outline-variant);
+    }
+
+    &:hover {
+      --_row-bg: var(--surface-container-low);
+    }
+  }
+
+  &__icon {
+    inline-size: 1rem;
+    block-size: 1rem;
+    flex-shrink: 0;
+    color: var(--on-surface-variant);
+  }
+
+  &__main {
+    display: grid;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+
+  &__tech {
+    overflow: hidden;
+    color: var(--on-surface-variant);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @include typo.ui-small;
+  }
+
+  &__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__meta {
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+  }
+}

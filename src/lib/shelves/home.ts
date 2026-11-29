@@ -1,0 +1,92 @@
+// Home screen data (FR-038): a featured concert and generated shelves. Shelves link to the matching
+// catalog view; empty shelves are dropped.
+
+import { ensureDerivedUpToDate } from "../db/concerts.ts"
+import type { Db } from "../db/connection.ts"
+import { toItem, type CatalogItem } from "../db/queries.ts"
+import { serializeCatalogState } from "../search/url-state.ts"
+
+const LIMIT = 24
+
+const SELECT = `
+  SELECT c.id,
+         COALESCE(c.artist_override, c.scanned_artist) AS artist,
+         COALESCE(c.date_override, c.scanned_date) AS date,
+         COALESCE(c.venue_override, c.scanned_venue) AS venue,
+         COALESCE(c.city_override, c.scanned_city) AS city,
+         c.format, c.media_type, c.status, (c.notes <> '') AS has_notes, c.duration_seconds,
+         c.source_id, s.name AS source_name, c.artist_key, c.quality, c.title
+  FROM concert c JOIN source s ON s.id = c.source_id`
+
+export type HomeShelf = { id: string; titleKey: string; titleValues?: Record<string, string | number>; seeAll: string | null; items: CatalogItem[] }
+
+function rows(db: Db, where: string, order: string, ...args: (string | number)[]): CatalogItem[] {
+  return (db.prepare(`${SELECT} ${where ? `WHERE ${where}` : ""} ORDER BY ${order} LIMIT ${LIMIT}`).all(...args) as Parameters<typeof toItem>[0][]).map(toItem)
+}
+
+const catalog = (state: Parameters<typeof serializeCatalogState>[0]) => {
+  const q = serializeCatalogState(state)
+  return q ? `/catalog?${q}` : "/catalog"
+}
+
+/**
+ * Featured concert of the day: among concerts with a real (non video-frame) backdrop, picked by a
+ * date seed so it changes daily; falls back to any concert with artwork, then the newest.
+ */
+export function featuredConcertId(db: Db, today = new Date()): string | null {
+  const pick = (sql: string) => {
+    const ids = (db.prepare(sql).all() as { id: string }[]).map((r) => r.id)
+    if (ids.length === 0) return null
+    const seed = Number(today.toISOString().slice(0, 10).replace(/-/g, ""))
+    return ids[seed % ids.length]
+  }
+  return (
+    pick(`SELECT c.id FROM concert c WHERE EXISTS (SELECT 1 FROM artwork a WHERE a.concert_id = c.id AND a.role = 'backdrop' AND a.origin IN ('online','folder','manual')) ORDER BY c.id`) ??
+    pick(`SELECT c.id FROM concert c WHERE EXISTS (SELECT 1 FROM artwork a WHERE a.concert_id = c.id AND a.role = 'backdrop') ORDER BY c.id`) ??
+    (db.prepare("SELECT id FROM concert ORDER BY added_at DESC LIMIT 1").get() as { id: string } | undefined)?.id ??
+    null
+  )
+}
+
+export function homeShelves(db: Db): HomeShelf[] {
+  ensureDerivedUpToDate(db)
+  const shelves: HomeShelf[] = [
+    { id: "recent", titleKey: "recent", seeAll: catalog({ sort: "added", dir: "desc" }), items: rows(db, "", "c.added_at DESC, c.sort_date DESC") },
+    { id: "atmos", titleKey: "atmos", seeAll: null, items: rows(db, `json_extract(c.quality, '$.atmos') = 1`, "c.sort_date DESC") },
+    {
+      id: "uhd",
+      titleKey: "uhd",
+      seeAll: null,
+      items: rows(db, `json_extract(c.quality, '$.resolution') = '4K' OR json_extract(c.quality, '$.hdr') IS NOT NULL`, "c.sort_date DESC"),
+    },
+  ]
+  const genres = db
+    .prepare(
+      `SELECT l.genre AS genre FROM concert c JOIN artist_lookup l ON l.artist_key = c.artist_key
+       WHERE l.genre IS NOT NULL AND l.genre <> '' GROUP BY lower(l.genre) ORDER BY COUNT(*) DESC LIMIT 3`,
+    )
+    .all() as { genre: string }[]
+  for (const { genre } of genres) {
+    shelves.push({
+      id: `genre-${genre}`,
+      titleKey: "genre",
+      titleValues: { genre },
+      seeAll: catalog({ genre }),
+      items: rows(db, "EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND lower(l.genre) = lower(?))", "c.sort_date DESC", genre),
+    })
+  }
+  const decades = db
+    .prepare(`SELECT DISTINCT (CAST(substr(sort_date, 1, 4) AS INTEGER) / 10) * 10 AS decade FROM concert WHERE sort_date IS NOT NULL ORDER BY decade DESC LIMIT 4`)
+    .all() as { decade: number }[]
+  for (const { decade } of decades) {
+    shelves.push({
+      id: `decade-${decade}`,
+      titleKey: "decade",
+      titleValues: { decade },
+      seeAll: null,
+      items: rows(db, "substr(c.sort_date, 1, 4) BETWEEN ? AND ?", "c.sort_date DESC", String(decade), String(decade + 9)),
+    })
+  }
+  shelves.push({ id: "incomplete", titleKey: "incomplete", seeAll: null, items: rows(db, "c.artist_key IS NULL OR c.sort_date IS NULL", "c.added_at DESC") })
+  return shelves.filter((s) => s.items.length > 0)
+}

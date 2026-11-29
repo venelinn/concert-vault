@@ -1,0 +1,279 @@
+{
+  "App": {
+    "name": "Concert Vault",
+    "description": "Your downloaded concerts, beautifully cataloged."
+  },
+  "Common": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save",
+    "unknownArtist": "Unknown artist",
+    "unknownDate": "Unknown date",
+    "unknown": "Unknown"
+  },
+  "Nav": {
+    "label": "Main",
+    "logo": "Concert Vault",
+    "home": "Home",
+    "catalog": "Concerts",
+    "sources": "Sources",
+    "duplicates": "Duplicates",
+    "settings": "Settings",
+    "bands": "Bands",
+    "search": "Search",
+    "searchPlaceholder": "Search concerts"
+  },
+  "Poster": {
+    "missing": "Missing",
+    "offline": "Offline",
+    "copies": "{count, plural, one {# copy} other {# copies}}"
+  },
+  "OfflineBanner": {
+    "message": "{count, plural, one {Source offline: {names}. Its concerts are still browsable; syncing it is paused.} other {Sources offline: {names}. Their concerts are still browsable; syncing them is paused.}}"
+  },
+  "Catalog": {
+    "title": "Concerts",
+    "count": "{count, plural, =0 {No concerts yet} one {# concert} other {# concerts}}",
+    "searchLabel": "Search concerts",
+    "searchPlaceholder": "Search bands, shows, venues, notes…",
+    "sortLabel": "Sort by",
+    "sort": {
+      "date-desc": "Newest concerts",
+      "date-asc": "Oldest concerts",
+      "added-desc": "Recently added",
+      "artist-asc": "Artist A–Z",
+      "artist-desc": "Artist Z–A",
+      "title-asc": "Title A–Z"
+    },
+    "genreLabel": "Genre",
+    "allGenres": "All genres",
+    "genreOption": "{genre} ({count})",
+    "mediaLabel": "Media type",
+    "media": {
+      "all": "All",
+      "video": "Video",
+      "audio": "Audio"
+    },
+    "clear": "Clear filters",
+    "noMatches": "No concerts match",
+    "noMatchesDescription": "Try a different search or clear the filters.",
+    "groupByBand": "Group by band"
+  },
+  "Pagination": {
+    "label": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "status": "Page {page} of {pageCount}"
+  },
+  "Sources": {
+    "title": "Sources",
+    "add": "Add source",
+    "addFirst": "Add your first source",
+    "addTitle": "Add a source folder",
+    "addConfirm": "Add and sync",
+    "emptyTitle": "Where are your concerts?",
+    "emptyDescription": "Add the folders that hold your downloaded concerts — on this Mac or an external drive. Concert Vault only reads them; it never changes your files.",
+    "online": "Online",
+    "offline": "Offline",
+    "concerts": "{count, plural, =0 {No concerts} one {# concert} other {# concerts}}",
+    "lastSynced": "synced {when}",
+    "neverSynced": "never synced",
+    "sync": "Sync",
+    "rename": "Rename source",
+    "renameTitle": "Rename source",
+    "nameLabel": "Name",
+    "relocate": "Change location",
+    "relocateTitle": "Change the location of {name}",
+    "relocateConfirm": "Use this folder",
+    "remove": "Remove source",
+    "removeTitle": "Remove {name}?",
+    "removeWarning": "{concerts, plural, =0 {This source has no concerts.} one {# concert will be removed from the catalog} other {# concerts will be removed from the catalog}}{notes, plural, =0 {.} one {, including # with notes.} other {, including # with notes.}} Your files on disk are not touched. Export a backup first if you want to keep your notes.",
+    "removeConfirm": "Remove source",
+    "cancel": "Cancel",
+    "save": "Save",
+    "sidecars": "Save metadata & artwork to the folder",
+    "sidecarsDescription": "Writes Kodi/Jellyfin files (.nfo, poster.jpg, fanart.jpg) next to each concert when syncing. Your media files are never changed, and files you made yourself are never overwritten."
+  },
+  "FolderPicker": {
+    "shortcuts": "Places",
+    "home": "Home",
+    "path": "Folder",
+    "pathHint": "Browse below, or paste a full path and press Enter.",
+    "up": "Up one level",
+    "folders": "Sub-folders",
+    "noSubfolders": "No sub-folders here.",
+    "name": "Name (optional)",
+    "nameHint": "Defaults to the folder's name.",
+    "cancel": "Cancel"
+  },
+  "Sync": {
+    "running": "Syncing…",
+    "lastSync": "Last sync",
+    "never": "Not synced yet",
+    "syncAll": "Sync all",
+    "found": "{count, plural, one {# concert found} other {# concerts found}}",
+    "summary": "{added} added · {updated} updated · {missing} missing",
+    "skipped": "{count, plural, one {# file skipped} other {# files skipped}}",
+    "state": {
+      "pending": "Waiting",
+      "running": "Syncing",
+      "done": "Done",
+      "offline": "Offline",
+      "failed": "Failed",
+      "interrupted": "Interrupted"
+    },
+    "reason": {
+      "permission": "no permission to read",
+      "vanished": "disappeared during the sync",
+      "unreadable": "could not be read"
+    },
+    "cancel": "Cancel sync",
+    "scanning": "Scanning folders…",
+    "scanningFolder": "Scanning",
+    "reading": "Reading",
+    "progress": "{found} of {total} concerts · {added} new",
+    "progressLabel": "Sync progress for {name}",
+    "justAdded": "Just added",
+    "addedLastSync": "Added in the last sync"
+  },
+  "Errors": {
+    "notAbsolute": "Enter a full path, starting with /.",
+    "notFound": "That folder doesn't exist.",
+    "notDirectory": "That's a file, not a folder.",
+    "notReadable": "Concert Vault isn't allowed to read that folder.",
+    "overlap": "This folder overlaps the source “{name}”. Choose a folder that isn't inside, or around, an existing source.",
+    "folderUnreadable": "Can't open {path}.",
+    "sourceNotFound": "That source no longer exists.",
+    "nameLength": "Use 1 to 80 characters.",
+    "nameTaken": "Another source already has that name.",
+    "syncRunning": "A sync is already running.",
+    "noSources": "Add a source first.",
+    "noSyncRunning": "No sync is running.",
+    "onlineOff": "Turn on online lookups first.",
+    "onlineRunning": "A lookup is already running.",
+    "tmdbKeyInvalid": "TMDb didn't accept that key.",
+    "sourceOffline": "The source is offline or not writable.",
+    "concertNotFound": "That concert no longer exists.",
+    "saveFailed": "Couldn't save that setting. Please try again."
+  },
+  "Concert": {
+    "back": "Back to catalog",
+    "details": "Details",
+    "missing": "Missing from disk",
+    "durationHours": "{hours}h {minutes}m",
+    "durationMinutes": "{minutes}m",
+    "sourceOffline": "{name} (offline)",
+    "files": "{count, plural, one {# file} other {# files}}",
+    "moreFrom": "More from {artist}",
+    "findOnline": "Find cover & info",
+    "finding": "Searching…",
+    "found": "Updated.",
+    "notFound": "No match found.",
+    "onlineOffHint": "Turn on online lookups in Settings.",
+    "saveToFolder": "Save to folder",
+    "saved": "{written, plural, =0 {Nothing new to write} one {# file written} other {# files written}}{skipped, plural, =0 {} other { · # existing files left untouched}}."
+  },
+  "Quality": {
+    "label": "Quality",
+    "resolution": {
+      "4K": "4K",
+      "Full HD": "HD",
+      "HD": "HD",
+      "SD": "SD"
+    },
+    "dolbyVision": "Dolby Vision",
+    "atmos": "Dolby Atmos",
+    "dtsx": "DTS:X",
+    "lossless": "Lossless",
+    "losslessDetail": "Lossless {bitDepth}-bit/{sampleRate} kHz",
+    "hiRes": "Hi-Res {bitDepth}-bit/{sampleRate} kHz",
+    "technical": "Technical details",
+    "video": "Video",
+    "audio": "Audio",
+    "bitrate": "{mbps} Mb/s",
+    "codecs": {
+      "h264": "H.264",
+      "hevc": "HEVC",
+      "av1": "AV1",
+      "vp9": "VP9",
+      "mpeg2video": "MPEG-2",
+      "mpeg4": "MPEG-4",
+      "vc1": "VC-1",
+      "truehd": "Dolby TrueHD",
+      "eac3": "Dolby Digital Plus",
+      "ac3": "Dolby Digital",
+      "dts": "DTS",
+      "aac": "AAC",
+      "flac": "FLAC",
+      "mp3": "MP3",
+      "mpeg 1 layer 3": "MP3",
+      "opus": "Opus",
+      "vorbis": "Vorbis",
+      "alac": "ALAC",
+      "pcm_s16le": "PCM",
+      "pcm_s24le": "PCM"
+    }
+  },
+  "Settings": {
+    "title": "Settings",
+    "onlineTitle": "Covers & band information",
+    "onlineLabel": "Look up official covers and band info online",
+    "onlineDescription": "Off by default. When on, and only when you press “Fetch”, Concert Vault sends artist names, concert titles and years to TMDb, MusicBrainz/Cover Art Archive, TheAudioDB and Wikipedia. Nothing else leaves this Mac; images are saved locally.",
+    "tmdbLabel": "TMDb API key (optional, recommended)",
+    "tmdbHint": "Best covers for concert films. Get a free key at themoviedb.org → Settings → API.",
+    "tmdbSet": "A key is saved. Enter a new one to replace it, or save empty to remove it.",
+    "saveKey": "Save key",
+    "keySaved": "Key verified and saved.",
+    "keyRemoved": "Key removed.",
+    "fetch": "Fetch covers & band info",
+    "fetchWithTmdb": "Uses TMDb first, then MusicBrainz/Cover Art Archive.",
+    "fetchWithoutTmdb": "Without a TMDb key, covers come from MusicBrainz/Cover Art Archive only.",
+    "progress": "{done} of {total} · {current}",
+    "summary": "Done: {covers} covers, {bands} bands found · {notFound} without a match"
+  },
+  "Band": {
+    "title": "About {name}",
+    "formed": "formed {year}",
+    "readMore": "Read more",
+    "source": {
+      "theaudiodb": "Biography: TheAudioDB",
+      "wikipedia": "Biography: Wikipedia"
+    }
+  },
+  "Shelf": {
+    "roledescription": "carousel",
+    "slide": "item",
+    "position": "{n} of {total}",
+    "previous": "Previous",
+    "next": "Next",
+    "seeAll": "See all"
+  },
+  "Bands": {
+    "title": "Bands",
+    "count": "{count, plural, one {# band} other {# bands}}",
+    "concerts": "{count, plural, one {# concert} other {# concerts}}",
+    "sortLabel": "Sort bands",
+    "sort": {
+      "name": "A–Z",
+      "concerts": "Most concerts",
+      "added": "Recently added"
+    },
+    "back": "All bands",
+    "formed": "formed {year}",
+    "concertsTitle": "{count, plural, one {# concert} other {# concerts}} in your collection"
+  },
+  "Home": {
+    "featured": "Featured tonight",
+    "details": "View details",
+    "band": "More from the band",
+    "shelves": {
+      "recent": "Recently added",
+      "bands": "Bands",
+      "atmos": "Dolby Atmos",
+      "uhd": "4K & HDR",
+      "genre": "{genre}",
+      "decade": "The {decade}s",
+      "incomplete": "Needs details"
+    }
+  }
+}

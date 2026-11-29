@@ -1,0 +1,123 @@
+<!--
+Sync Impact Report
+- Version change: 1.0.0 → 2.0.0 (MAJOR: Principle IV redefined)
+- Modified principles: IV. The Media Library Is Read-Only → IV. Media Files Are Never Modified
+  (opt-in sidecar files — .nfo and artwork — may now be added next to media, Kodi/Jellyfin style)
+- Added sections: none
+- Removed sections: none
+- Follow-up: spec 001 FR-012/FR-034 amended; tasks updated for sidecar read/write.
+-->
+
+# Concert Vault Constitution
+
+## Core Principles
+
+### I. Private by Default
+
+Concert Vault is a single-user catalog of the owner's downloaded concerts.
+
+- All catalog data (metadata, notes, tags, settings) MUST be stored locally on the owner's machine.
+- The app MUST NOT send catalog data, file paths, usage data or telemetry to any third party.
+  No analytics, tracking scripts or third-party error reporting.
+- There are no user accounts, sign-up or multi-user features. If authentication is ever added,
+  its only purpose is to protect the owner's own instance.
+- Any feature that would contact an external service, such as a metadata lookup, MUST be
+  opt-in, triggered explicitly by the owner, and send only the minimum query it needs.
+
+Rationale: the catalog reflects a personal collection. Keeping it private is the product's
+baseline promise, not an add-on feature.
+
+### II. Offline-First
+
+- Every core feature (browse, search, sort, filter, view and edit notes) MUST work with no
+  network connection.
+- The app MUST NOT load fonts, scripts, styles or images from a CDN at runtime. All assets
+  are bundled or self-hosted.
+- Online-only features MAY exist only if they are optional (Principle I). Their failure MUST
+  degrade gracefully and never block a core feature.
+
+Rationale: the media lives on local disk, so the catalog should be at least as available as
+the files it describes.
+
+### III. Simplicity / YAGNI
+
+- Build the smallest thing that solves the current, stated need. Do not build for
+  hypothetical future users, scale or features.
+- Every new dependency, service, abstraction layer or background process MUST be justified
+  in the plan's Complexity Tracking section. "We might need it later" does not count as a
+  justification.
+- Prefer platform and framework built-ins over libraries, and one process over several.
+  There is no separate backend service unless a plan proves that Next.js alone cannot do it.
+
+Rationale: this is a personal tool maintained by one person. Every moving part is a long-term
+maintenance cost with no team to share it.
+
+### IV. Media Files Are Never Modified
+
+- The app MUST NOT modify, rename, move or delete the owner's media files (audio, video), nor any
+  file it did not create itself.
+- The app MAY add **sidecar files** next to media — metadata (`.nfo`) and artwork (`poster.jpg`,
+  `fanart.jpg`, `clearlogo.png` and their `<name>-poster.jpg` forms), following the Kodi/Jellyfin
+  conventions — ONLY when the owner turns this on for a source or explicitly asks ("Save to folder").
+  It MUST NOT overwrite a sidecar it did not create, and MUST record which sidecars it wrote.
+- Without that opt-in, media folders are read-only. Existing sidecars (from Kodi, Jellyfin, other
+  tools or the owner) are always read and respected.
+- Notes, tags and other owner edits MUST live in the app's own data store; sidecars are a portable
+  copy, never the only copy.
+- The catalog MUST stay recoverable: the owner MUST be able to export all catalog data in an
+  open, human-readable format (for example JSON) and rebuild the catalog from that export.
+
+Rationale: the downloaded concerts are the irreplaceable asset and are never touched. Sidecars in
+the widely used Kodi/Jellyfin format make the collection self-describing and portable to other
+players, but only with the owner's explicit consent.
+
+### V. Finding Is the Core Feature
+
+- Search, sort and filter are the product. Their correctness and speed take priority over
+  new features.
+- Search, sort and filter results MUST appear without a perceptible delay (target under
+  200 ms) for a catalog of at least 10,000 concerts on the owner's machine.
+- The current search, sort and filter state MUST be reflected in the URL so a view can be
+  bookmarked and restored.
+
+Rationale: a catalog is only as useful as how quickly the owner can find a show in it.
+
+## Technology Constraints
+
+- **Framework**: Next.js (App Router) with TypeScript in strict mode.
+- **Styling**: SCSS modules, following the owner's frontend rules (`frontend-rules` skill).
+- **Runtime**: the app runs on the owner's machine (for example `next start` on localhost).
+  Public hosting is out of scope.
+- **Storage**: a local, embedded, file-based store (for example SQLite). Using a hosted
+  database or cloud storage violates Principles I and II.
+- **Dependencies**: no dependency may phone home or require a network connection at runtime.
+- **External metadata services** (TMDb, MusicBrainz/Cover Art Archive, TheAudioDB, Wikipedia) may
+  be used only under Principle I: opt-in, owner-triggered, minimal queries (artist, title, year).
+
+## Development Workflow
+
+- **Specs first**: features go through Spec Kit (`/speckit-specify` → `/speckit-plan` →
+  `/speckit-tasks` → `/speckit-implement`). Every plan's Constitution Check MUST list each
+  principle and pass it, or record a justified exception in Complexity Tracking.
+- **Testing is pragmatic**: automated tests are optional and not a merge gate. Each feature
+  MUST be checked manually in the running app before it counts as done. Code that could
+  damage data (indexing, import/export, the store's schema migrations) SHOULD have automated
+  tests, because losing data breaks Principle IV.
+- **Quality gates**: `tsc` with no errors and a clean lint run are required before a change
+  is done.
+
+## Governance
+
+- This constitution overrides any other practice or guidance in the project. When a spec,
+  plan or task conflicts with it, the constitution wins until it is amended.
+- **Amendments**: edit this file with `/speckit-constitution`, update the Sync Impact Report,
+  and bump the version. Amendments take effect once committed.
+- **Versioning** (semantic):
+  - MAJOR: a principle is removed or redefined in a way that conflicts with the old version.
+  - MINOR: a principle or section is added, or guidance is materially expanded.
+  - PATCH: clarifications and wording fixes with no change in meaning.
+- **Compliance**: `/speckit-plan` runs the Constitution Check before research and again after
+  design, and `/speckit-analyze` flags violations. Exceptions MUST be written down with a
+  justification and never introduced silently.
+
+**Version**: 2.0.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-11-29
