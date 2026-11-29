@@ -10,7 +10,7 @@ import { nowIso, type Db } from "../db/connection.ts"
 import { getSettings } from "../db/settings.ts"
 import { stmt } from "../db/statements.ts"
 import { yearOf } from "../parse/date.ts"
-import { bandFind, coverArtFind, getImage, tmdbFind, type CoverResult } from "./providers.ts"
+import { bandFind, bandFindByMbid, coverArtFind, getImage, tmdbFind, type BandInfo, type CoverCandidate, type CoverResult } from "./providers.ts"
 
 export type OnlineJob = {
   state: "idle" | "running" | "done" | "failed"
@@ -89,9 +89,39 @@ export async function fetchConcertCover(db: Db, concert: ConcertRow, tmdbKey: st
   return found
 }
 
+/** Applies a chosen "Identify concert" candidate: downloads its images and pins the match. */
+export async function applyConcertMatch(db: Db, concertId: string, c: CoverCandidate): Promise<boolean> {
+  let saved = false
+  if (c.posterUrl) saved = (await saveConcertImage(db, concertId, "poster", c.posterUrl)) || saved
+  if (c.backdropUrl) saved = (await saveConcertImage(db, concertId, "backdrop", c.backdropUrl)) || saved
+  stmt(db, "UPDATE concert SET match_provider = ?, match_id = ?, match_pinned = 1, title = ?, plot = COALESCE(?, plot) WHERE id = ?").run(
+    c.provider, c.id, c.title, c.overview, concertId,
+  )
+  recomputeDerived(db, concertId)
+  return saved
+}
+
+/** "None of these": removes the concert's online cover and pins "no match". */
+export async function clearConcertMatch(db: Db, concertId: string): Promise<void> {
+  const old = stmt(db, "SELECT id, cache_key FROM artwork WHERE concert_id = ? AND origin = 'online'").all(concertId) as { id: string; cache_key: string }[]
+  for (const o of old) {
+    stmt(db, "DELETE FROM artwork WHERE id = ?").run(o.id)
+    await removeCached(o.cache_key)
+  }
+  stmt(db, "UPDATE concert SET match_provider = NULL, match_id = NULL, match_pinned = 1 WHERE id = ?").run(concertId)
+}
+
 /** Finds and stores one artist's information and images (TheAudioDB, Wikipedia fallback). */
-export async function fetchBand(db: Db, artistKey: string, displayName: string): Promise<boolean> {
-  const info = await bandFind(displayName)
+export async function fetchBand(db: Db, artistKey: string, displayName: string, identified?: { mbid: string }): Promise<boolean> {
+  const info: BandInfo | null = identified ? await bandFindByMbid(identified.mbid, displayName) : await bandFind(displayName)
+  if (identified) {
+    // Replace any previous (possibly wrong) online band images.
+    const old = stmt(db, "SELECT id, cache_key FROM artwork WHERE artist_key = ? AND origin = 'online'").all(artistKey) as { id: string; cache_key: string }[]
+    for (const o of old) {
+      stmt(db, "DELETE FROM artwork WHERE id = ?").run(o.id)
+      await removeCached(o.cache_key)
+    }
+  }
   const now = nowIso()
   stmt(
     db,
@@ -107,6 +137,7 @@ export async function fetchBand(db: Db, artistKey: string, displayName: string):
     displayName, now, info?.biography ?? null, info?.genre ?? null, info?.origin ?? null, info?.formedYear ?? null,
     info?.website ?? null, info?.bioSource ?? null,
   )
+  if (identified) stmt(db, "UPDATE artist_lookup SET pinned = 1, musicbrainz_id = ? WHERE artist_key = ?").run(identified.mbid, artistKey)
   if (!info) return false
   await saveArtistImage(db, artistKey, "poster", info.thumbUrl)
   await saveArtistImage(db, artistKey, "backdrop", info.fanartUrl)

@@ -1,0 +1,72 @@
+@use "styles/base-variables" as base;
+@use "styles/typo-mixins" as typo;
+
+.fields {
+  display: grid;
+  max-inline-size: 48rem;
+  margin: 0;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+
+  &__row {
+    display: grid;
+    gap: var(--spacing-1);
+    padding: var(--spacing-3) var(--spacing-4);
+
+    & + & {
+      border-block-start: 1px solid var(--outline-variant);
+    }
+
+    @media (min-width: base.$breakpoint-md) {
+      grid-template-columns: 8rem minmax(0, 1fr);
+      align-items: center;
+    }
+  }
+
+  &__label {
+    color: var(--on-surface-variant);
+    @include typo.ui-caption($bold: true);
+  }
+
+  &__value {
+    min-inline-size: 0;
+    margin: 0;
+  }
+
+  &__display {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2);
+  }
+
+  &__text {
+    --_text-color: var(--on-surface);
+
+    min-inline-size: 0;
+    color: var(--_text-color);
+    @include typo.ui-body;
+
+    &[data-empty="true"] {
+      --_text-color: var(--on-surface-variant);
+    }
+  }
+
+  &__badge {
+    padding: 1px var(--spacing-2);
+    border-radius: var(--radius-pill);
+    background: var(--primary-container);
+    color: var(--on-primary-container);
+    @include typo.ui-small($bold: true);
+  }
+
+  &__form {
+    display: grid;
+    gap: var(--spacing-2);
+  }
+
+  &__actions {
+    display: flex;
+    gap: var(--spacing-2);
+  }
+}

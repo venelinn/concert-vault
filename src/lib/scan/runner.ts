@@ -260,6 +260,21 @@ export async function syncOneSource(
   return state
 }
 
+/** Re-syncs a single recognized concert (used by "Refresh from files", FR-047). */
+export async function syncCandidate(db: Db, sourceId: string, candidate: Candidate): Promise<void> {
+  const source = getSource(db, sourceId)
+  if (!source) return
+  const abs = candidate.mediaFiles.map((f) => path.join(source.path, f.relPath))
+  const limit = createLimiter(READ_CONCURRENCY)
+  const { tags, durations, qualities } = await readConcertMedia(abs, limit)
+  const nfo = candidate.nfoFiles.length > 0 ? await readNfo(source.path, candidate) : null
+  const { fields, files } = resolveDetails(candidate, nameFor(candidate), tags, durations, qualities, nfo)
+  const result = transaction(db, () => upsertConcert(db, source.id, candidate.relPath, fields, files))
+  if (nfo) applyNfo(db, result.id, nfo)
+  const hook = globalRunner.__cvAfterMerge
+  if (hook) await hook({ db, concertId: result.id, source, candidate, tags }).catch(() => undefined)
+}
+
 function pruneRuns(db: Db): void {
   stmt(
     db,

@@ -1,0 +1,35 @@
+import type { Metadata } from "next"
+import type { ReactNode } from "react"
+import { NextIntlClientProvider } from "next-intl"
+import { getTranslations } from "next-intl/server"
+import { Suspense } from "react"
+import { TopBar } from "@/components/TopBar"
+import { TopBarSearch } from "@/components/TopBarSearch"
+import "@/styles/globals.scss"
+import styles from "./layout.module.scss"
+
+// Root layout of the published read-only copy (FR-061): no Sources / Settings, never indexed.
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("App")
+  return { title: { default: t("name"), template: `%s · ${t("name")}` }, description: t("description"), robots: { index: false, follow: false } }
+}
+
+export default function PublishedLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <NextIntlClientProvider>
+          <TopBar
+            items={["home", "catalog"]}
+            actions={
+              <Suspense>
+                <TopBarSearch />
+              </Suspense>
+            }
+          />
+          <main className={styles.main}>{children}</main>
+        </NextIntlClientProvider>
+      </body>
+    </html>
+  )
+}

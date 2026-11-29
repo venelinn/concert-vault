@@ -1,11 +1,10 @@
 <!--
 Sync Impact Report
-- Version change: 1.0.0 → 2.0.0 (MAJOR: Principle IV redefined)
-- Modified principles: IV. The Media Library Is Read-Only → IV. Media Files Are Never Modified
-  (opt-in sidecar files — .nfo and artwork — may now be added next to media, Kodi/Jellyfin style)
-- Added sections: none
-- Removed sections: none
-- Follow-up: spec 001 FR-012/FR-034 amended; tasks updated for sidecar read/write.
+- Version change: 2.0.0 → 3.0.0 (MAJOR: Principle I redefined; technology constraint changed)
+- Modified principles: I. Private by Default (adds an owner-triggered, opt-in exception for publishing a
+  password-protected, read-only snapshot to a static host)
+- Modified sections: Technology Constraints (Runtime: public hosting allowed only for that snapshot)
+- Follow-up: spec 001 FR-058–FR-062 (User Story 8), research R19, tasks T110–T117.
 -->
 
 # Concert Vault Constitution
@@ -23,6 +22,11 @@ Concert Vault is a single-user catalog of the owner's downloaded concerts.
   its only purpose is to protect the owner's own instance.
 - Any feature that would contact an external service, such as a metadata lookup, MUST be
   opt-in, triggered explicitly by the owner, and send only the minimum query it needs.
+- **Publishing exception**: the owner MAY publish a read-only snapshot of the catalog to a static
+  host (for example Netlify). Publishing MUST be triggered explicitly by the owner each time, MUST be
+  password-protected, and MUST NOT include local folder paths, source/drive names or anything the
+  owner has not opted into. The local catalog remains the only source of truth; nothing is read
+  back from the published copy.
 
 Rationale: the catalog reflects a personal collection. Keeping it private is the product's
 baseline promise, not an add-on feature.
@@ -86,8 +90,9 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
 
 - **Framework**: Next.js (App Router) with TypeScript in strict mode.
 - **Styling**: SCSS modules, following the owner's frontend rules (`frontend-rules` skill).
-- **Runtime**: the app runs on the owner's machine (for example `next start` on localhost).
-  Public hosting is out of scope.
+- **Runtime**: the app runs on the owner's machine (for example `next start` on localhost). The
+  only hosted form is the owner-published, password-protected, read-only static snapshot
+  (Principle I); the hosted copy never syncs, edits or contacts external services.
 - **Storage**: a local, embedded, file-based store (for example SQLite). Using a hosted
   database or cloud storage violates Principles I and II.
 - **Dependencies**: no dependency may phone home or require a network connection at runtime.
@@ -120,4 +125,4 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
   design, and `/speckit-analyze` flags violations. Exceptions MUST be written down with a
   justification and never introduced silently.
 
-**Version**: 2.0.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-11-29
+**Version**: 3.0.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-11-29

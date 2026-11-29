@@ -1,0 +1,1 @@
+export { FixModal } from "./FixModal"

@@ -196,3 +196,14 @@ export function concertsByArtist(db: Db, artistKey: string): CatalogItem[] {
 export function sourceCount(db: Db): number {
   return (stmt(db, "SELECT COUNT(*) AS n FROM source").get() as { n: number }).n
 }
+
+/** Every concert with the columns the published copy sorts/filters on in the browser (FR-061). */
+export function publishedItems(db: Db): (CatalogItem & { searchText: string; sortDate: string | null; sortArtist: string | null; addedAt: string; genre: string | null })[] {
+  ensureDerivedUpToDate(db)
+  const rows = db
+    .prepare(
+      `${SELECT.replace("FROM concert c", ", c.search_text, c.sort_date, c.sort_artist, c.added_at, (SELECT lower(l.genre) FROM artist_lookup l WHERE l.artist_key = c.artist_key AND l.genre IS NOT NULL AND l.genre <> '') AS genre FROM concert c")}`,
+    )
+    .all() as (Row & { search_text: string; sort_date: string | null; sort_artist: string | null; added_at: string; genre: string | null })[]
+  return rows.map((r) => ({ ...toItem(r), searchText: r.search_text, sortDate: r.sort_date, sortArtist: r.sort_artist, addedAt: r.added_at, genre: r.genre }))
+}

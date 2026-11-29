@@ -1,0 +1,8 @@
+# Read-only web copy of Concert Vault (FR-058–FR-062). Built locally by `pnpm publish:site`;
+# Netlify only serves the static files in publish/out behind the password edge function.
+[build]
+  publish = "publish/out"
+  command = "echo 'Build locally with pnpm publish:site' && exit 1"
+
+[build.processing]
+  skip_processing = true

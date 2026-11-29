@@ -13,13 +13,17 @@ const NAV_ITEMS = [
   { key: "settings", href: "/settings" },
 ] as const
 
+type NavKey = (typeof NAV_ITEMS)[number]["key"]
+
 type TopBarProps = {
   /** Right-hand slot: search, sync indicator, settings (filled by later stories). */
   actions?: ReactNode
+  /** Which menu items to show (the published read-only copy has no Sources/Settings). */
+  items?: readonly NavKey[]
 }
 
 // Fixed bar, transparent over the hero, blurred surface once the page scrolls (contracts/ui-screens.md).
-export function TopBar({ actions }: TopBarProps) {
+export function TopBar({ actions, items }: TopBarProps) {
   const t = useTranslations("Nav")
   const pathname = usePathname()
   const [scrolled, setScrolled] = useState(false)
@@ -39,7 +43,7 @@ export function TopBar({ actions }: TopBarProps) {
         {t("logo")}
       </Link>
       <nav aria-label={t("label")} className={styles.topbar__nav}>
-        {NAV_ITEMS.map((item) => (
+        {NAV_ITEMS.filter((item) => !items || items.includes(item.key)).map((item) => (
           <Link
             key={item.key}
             href={item.href}

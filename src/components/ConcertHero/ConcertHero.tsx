@@ -20,7 +20,9 @@ type ConcertHeroProps = {
   format: string
   mediaType: "audio" | "video"
   durationSeconds: number | null
+  /** 0 hides the size (published copy). */
   totalBytes: number
+  /** Empty hides the source chip (published copy). */
   sourceName: string
   sourceOnline: boolean
   missing: boolean
@@ -96,16 +98,20 @@ export function ConcertHero(props: ConcertHeroProps) {
               <Chip icon={Clock}>{hours > 0 ? t("durationHours", { hours, minutes }) : t("durationMinutes", { minutes })}</Chip>
             </li>
           )}
-          <li>
-            <Chip icon={Disc3}>
-              {format.number(props.totalBytes / 1e9, { style: "unit", unit: "gigabyte", maximumFractionDigits: 1 })}
-            </Chip>
-          </li>
-          <li>
-            <Chip icon={HardDrive} tone={props.sourceOnline ? "default" : "warning"}>
-              {props.sourceOnline ? props.sourceName : t("sourceOffline", { name: props.sourceName })}
-            </Chip>
-          </li>
+          {props.totalBytes > 0 && (
+            <li>
+              <Chip icon={Disc3}>
+                {format.number(props.totalBytes / 1e9, { style: "unit", unit: "gigabyte", maximumFractionDigits: 1 })}
+              </Chip>
+            </li>
+          )}
+          {props.sourceName && (
+            <li>
+              <Chip icon={HardDrive} tone={props.sourceOnline ? "default" : "warning"}>
+                {props.sourceOnline ? props.sourceName : t("sourceOffline", { name: props.sourceName })}
+              </Chip>
+            </li>
+          )}
         </ul>
         {props.actions}
       </div>

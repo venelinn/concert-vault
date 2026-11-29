@@ -505,3 +505,44 @@ Implementers load both before writing any component (`Skill: frontend-rules`, an
 - **Rationale**: the owner noticed soft hero backdrops (TMDb's 1280 px image stretched to
   1920 px). Order-free word matching accepted the wrong film ("Us + Them" → the ballet
   "Them/Us").
+
+## R19. Publishing a read-only snapshot to Netlify (FR-058–FR-062, constitution v3.0.0)
+
+- **Decision**: a second build mode of the same Next.js app, producing a fully static site.
+  - **Snapshot**: `scripts/snapshot.ts` reads the local SQLite catalog and writes
+    `publish/snapshot.json`. It contains concerts with effective fields, show title, plot, notes,
+    the quality summary and band information, and nothing else: no paths, no source names, no file
+    lists. It also copies the cached artwork for referenced images to
+    `publish/public/art/<id>/{sm,lg}` (WebP).
+  - **Build mode**: `CONCERT_VAULT_PUBLISH=1 next build`. In `next.config.ts`, publish mode sets
+    `output: "export"`, `distDir: "publish/.next"`, and `pageExtensions: ["publish.tsx",
+    "publish.ts"]`, so only `page.publish.tsx` / `layout.publish.tsx` files form the site. These
+    files reuse the existing UI components, and read the snapshot instead of the database. In
+    normal mode they are ignored, because `page.publish.tsx` is not named `page.tsx`.
+  - **Routes**: concert and band pages use `generateStaticParams` over the snapshot (same slugs as
+    locally).
+  - **Catalog**: search, sort, filters and grouping run in the browser over the snapshot, reusing
+    the same rules as the server query. A pure TypeScript port is shared by both and unit-tested
+    against `catalogQuery` results.
+  - **Password**: a Netlify Edge Function (`netlify/edge-functions/auth.ts`) checks HTTP Basic
+    auth on `/*` against the `PUBLISH_PASSWORD_HASH` environment variable (SHA-256, set with
+    `netlify env:set`). This works on the free tier, and the password is never in the built files.
+  - **Images**: images are served with `Content-Type: image/webp` through `_headers`, and are
+    cached immutably (names change per snapshot version).
+  - **Deploy**: `pnpm publish:site` runs the snapshot, the build and
+    `netlify deploy --dir=publish/out --prod`, using netlify-cli run on demand with `pnpm dlx`. The
+    first run links the site (`netlify link`/`init`), which the owner does once with their own
+    Netlify login.
+  - **Privacy check**: before deploying, the script scans the output for any configured source
+    path or source name, and aborts if one is found (SC-019).
+- **Rationale**: the owner's Mac remains the only place that reads drives and stores the master
+  data (Principles I and IV). A static site needs no server, database or secrets on Netlify, costs
+  nothing on the free tier, and is fast on phones. Reusing the components keeps the published
+  copy visually identical.
+- **Alternatives considered**:
+  - SSR on Netlify Functions with SQLite: there is no persistent disk, so the database would have
+    to ship with every deploy and be read in each function. That is slower, and it would expose a
+    server.
+  - Supabase as the backend (rejected by the owner for now; it remains possible later because the
+    data is Postgres-ready, R14).
+  - A tunnel to the local app (needs the Mac to be on).

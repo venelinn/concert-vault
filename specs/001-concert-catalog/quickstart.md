@@ -125,6 +125,16 @@ Expected totals: 11 concerts and 3 duplicate groups (Radiohead, Sigur Rós, Phis
     The only differences are the files you added or renamed yourself (steps 3, 4, 5 and 16).
     Uploaded and online artwork exist only under `./data/artwork/`.
 21. **Offline (SC-007)**: turn off the network and repeat steps 6, 17 and 18. → Everything works.
+22. **Published copy, built only (US8, SC-019)**: run `pnpm publish:site --no-deploy`. → It ends
+    with "privacy check: clean" and `publish/out/` contains `index.html`, `catalog.html`, one page per
+    concert and band, and `art/`. `grep -r "/Volumes" publish/out` finds nothing; no `.db` file is
+    in `publish/out`.
+23. **Published copy on Netlify (US8)**: run `pnpm publish:site --set-password` (first time: log
+    in and link a site when asked). Open the printed URL on a phone. → A password prompt appears
+    before anything loads; with the right password Home, Concerts (search "floyd", sort A–Z, Group
+    by band), a band page and a concert page with notes work; there are no Sources/Settings, no
+    file list, no "Save to folder". Change a note locally and use Settings → "Publish now". →
+    The site shows the new note.
 
 ## Automated checks
 

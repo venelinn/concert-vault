@@ -9,4 +9,8 @@
     max-inline-size: 96rem;
     padding: 0 var(--page-gutter) var(--spacing-16);
   }
+
+  &__missing {
+    display: flex;
+  }
 }

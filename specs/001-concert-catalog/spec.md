@@ -45,6 +45,9 @@ move outside, like Supabase"
   (logo used as the title), and the band's other concerts in the collection.
 - Q: How is quality shown? → A: Netflix-style badges (4K, HD, HDR, Dolby Vision, Dolby Atmos, 5.1,
   Lossless 24-bit/96 kHz); full technical details on the concert page.
+- Q: How can the catalog be viewed on the web (Netlify)? → A: A read-only snapshot published by the
+  owner (static site built from the local catalog), password-protected, including notes but not
+  file details or local paths. The Mac stays the source of truth; constitution amended to v3.0.0.
 - Q: Should metadata and covers be stored next to the media? → A: Yes, opt-in, using the
   Kodi/Jellyfin movie conventions (`movie.nfo`/`<name>.nfo`, `poster.jpg`, `fanart.jpg`,
   `clearlogo.png`). Constitution Principle IV amended (v2.0.0): media files are never modified;
@@ -305,6 +308,35 @@ still used.
 
 ---
 
+### User Story 8 - Publish a read-only copy to the web (Priority: P3)
+
+The owner wants to browse their collection away from home (or share it with friends) without
+exposing their Mac. They run one command (or press "Publish" in Settings) which builds a static,
+read-only copy of the catalog — Home, Concerts with search, sort and filters, band pages and
+concert pages, with artwork and notes — and deploys it to Netlify behind a password.
+
+**Why this priority**: valuable but optional; the local app is complete without it.
+
+**Independent Test**: publish to a Netlify site, open it on a phone, enter the password, search for
+a band, open a concert and see its cover, quality badges and notes; confirm no local path, drive
+name or file name appears anywhere in the published files.
+
+**Acceptance Scenarios**:
+
+1. **Given** a synced catalog, **When** the owner publishes, **Then** a static site is built from the
+   local catalog and deployed; the owner sees the site URL and the time of publication.
+2. **Given** the published site, **When** anyone opens it, **Then** a password is required before any
+   page, image or data file is served.
+3. **Given** the published site, **When** the owner browses it, **Then** Home, Concerts (search, sort,
+   genre and media filters, band grouping), band pages and concert pages work like the local app,
+   without sync, settings, editing or "Save to folder".
+4. **Given** the published files, **When** they are inspected, **Then** they contain no local folder
+   paths, source/drive names or media file names; notes are included.
+5. **Given** the owner changes the catalog locally, **When** they publish again, **Then** the site
+   reflects the change; nothing is ever read back from the site.
+
+---
+
 ### Edge Cases
 
 - **Source unreachable**: a source folder is renamed, deleted or on a disconnected drive. The
@@ -543,6 +575,22 @@ still used.
   title A–Z, and recently added, and filtering by genre (from band information) and media type, in
   addition to FR-016. Search (FR-014) also matches show titles.
 
+**Publishing (read-only web copy)**
+
+- **FR-058**: The owner MUST be able to publish a static, read-only snapshot of the catalog
+  (`pnpm publish:site`, and a "Publish" action in Settings) to Netlify. Publishing only happens when
+  the owner asks.
+- **FR-059**: The snapshot MUST include concerts (effective details, show titles, dates, quality
+  summary, plot), notes, band information, and artwork (resized copies), and MUST exclude local
+  folder paths, source/drive names, media file names and per-file details.
+- **FR-060**: The published site MUST require a password for every request (pages, data and
+  images). The password is set by the owner and never stored in the published files.
+- **FR-061**: The published site MUST offer Home, Concerts (search, sort, genre/media filters, band
+  grouping), band pages and concert pages; it MUST NOT offer sync, settings, editing, online lookups
+  or sidecar writing, and MUST make no requests other than to itself.
+- **FR-062**: Republishing MUST replace the previous snapshot completely; the local catalog remains
+  the only source of truth.
+
 **Look and feel**
 
 - **FR-037**: The app MUST use a dark, artwork-led visual design similar to streaming services
@@ -629,6 +677,9 @@ still used.
   of a sample of 20 concerts, including at least one 4K/HDR and one Atmos file if present.
 - **SC-017**: With online lookup on and a TMDb key, at least 80% of video concerts named
   "Artist - Title [Year]" get an official poster without manual identification.
+- **SC-019**: A published snapshot of 150 concerts builds and deploys in under 3 minutes and its
+  pages load in under 2 seconds on a phone; 0 occurrences of local paths or source names are found
+  in the published files.
 - **SC-018**: After "Save to folder", Kodi or Jellyfin shows the same title, year and poster for
   the concert; no media file's checksum changes.
 
@@ -650,7 +701,8 @@ still used.
   (FR-050) and band information (FR-053). Setlists and per-track metadata are out of scope.
   Concert details are fixed manually (FR-021, FR-049), by refreshing from files (FR-047), or by
   editing the sidecar `.nfo` (FR-055).
-- Moving the catalog to Supabase or any hosted database is out of scope. This feature only makes
+- Moving the catalog to Supabase or any hosted database is out of scope; the only hosted form is
+  the published read-only snapshot (User Story 8). This feature only makes
   the data ready for that move (FR-031, FR-032). Doing the move would require amending
   Constitution Principles I and II.
 - Extracting video frames depends on a frame-extraction tool being available on the machine. When

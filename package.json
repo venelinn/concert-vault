@@ -15,7 +15,8 @@
     "lint": "eslint .",
     "test": "node --test --no-warnings=ExperimentalWarning \"tests/unit/**/*.test.ts\"",
     "fixture": "node --no-warnings=ExperimentalWarning scripts/fixture.ts",
-    "fixture:hash": "node --no-warnings=ExperimentalWarning scripts/fixture.ts --hash"
+    "fixture:hash": "node --no-warnings=ExperimentalWarning scripts/fixture.ts --hash",
+    "publish:site": "node --no-warnings=ExperimentalWarning scripts/publish.ts"
   },
   "dependencies": {
     "lucide-react": "1.84.0",

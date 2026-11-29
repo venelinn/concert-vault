@@ -154,7 +154,20 @@
     "tmdbKeyInvalid": "TMDb didn't accept that key.",
     "sourceOffline": "The source is offline or not writable.",
     "concertNotFound": "That concert no longer exists.",
-    "saveFailed": "Couldn't save that setting. Please try again."
+    "saveFailed": "Couldn't save that setting. Please try again.",
+    "notesTooLong": "Notes are too long (100,000 characters max).",
+    "invalidField": "That field can't be corrected.",
+    "valueTooLong": "Use at most 200 characters.",
+    "invalidDate": "Use YYYY, YYYY-MM or YYYY-MM-DD (a real date).",
+    "notMissing": "Only concerts missing from disk can be removed.",
+    "invalidImageUrl": "That web address can't be used.",
+    "invalidImage": "That file isn't a usable image (max 20 MB).",
+    "noFile": "Choose an image first.",
+    "invalidArtwork": "That image can't be used here.",
+    "invalidId": "Invalid identifier.",
+    "concertMoved": "This concert's files moved or changed shape — run a sync of its source instead.",
+    "publishRunning": "A publish is already running.",
+    "publishNotLinked": "Link a Netlify site first: run pnpm publish:site once in Terminal."
   },
   "Concert": {
     "back": "Back to catalog",
@@ -171,7 +184,8 @@
     "notFound": "No match found.",
     "onlineOffHint": "Turn on online lookups in Settings.",
     "saveToFolder": "Save to folder",
-    "saved": "{written, plural, =0 {Nothing new to write} one {# file written} other {# files written}}{skipped, plural, =0 {} other { · # existing files left untouched}}."
+    "saved": "{written, plural, =0 {Nothing new to write} one {# file written} other {# files written}}{skipped, plural, =0 {} other { · # existing files left untouched}}.",
+    "fix": "Fix details & artwork"
   },
   "Quality": {
     "label": "Quality",
@@ -275,5 +289,105 @@
       "decade": "The {decade}s",
       "incomplete": "Needs details"
     }
+  },
+  "Notes": {
+    "title": "Your notes",
+    "label": "Notes for this concert",
+    "placeholder": "Best version of the song, audience recording, who you went with…",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "error": "Couldn't save. Your text is kept here; try again."
+  },
+  "Corrections": {
+    "title": "Details",
+    "fields": {
+      "artist": "Artist",
+      "date": "Date",
+      "venue": "Venue / show",
+      "city": "City"
+    },
+    "corrected": "Corrected",
+    "edit": "Edit {field}",
+    "revert": "Revert to scanned value ({value})",
+    "resetAll": "Reset to scanned details",
+    "resetConfirm": "Remove all corrections for this concert?",
+    "dateHint": "YYYY, YYYY-MM or YYYY-MM-DD",
+    "remove": "Remove from catalog",
+    "removeTitle": "Remove this concert from the catalog?",
+    "removeBody": "It's missing from disk. Its notes and corrections are removed too. Your files are not touched.",
+    "resetBody": "Artist, date, venue and city go back to what was read from your files and their names."
+  },
+  "Fix": {
+    "title": "Fix details & artwork",
+    "sections": "Sections",
+    "tabs": {
+      "cover": "Concert cover",
+      "band": "Band",
+      "artwork": "Artwork",
+      "files": "Files & name"
+    },
+    "coverSearch": "Search for the concert",
+    "bandSearch": "Search for the band",
+    "search": "Search",
+    "noResults": "No results. Try different words.",
+    "use": "Use this",
+    "provider": {
+      "tmdb": "TMDb",
+      "musicbrainz": "MusicBrainz"
+    },
+    "noneCover": "None of these (remove online cover)",
+    "noneBand": "None of these (remove band info)",
+    "coverSet": "Cover updated and pinned.",
+    "coverCleared": "Online cover removed.",
+    "bandSet": "Band identified and pinned.",
+    "bandCleared": "Band info removed.",
+    "onlineOff": "Turn on online lookups in Settings to search.",
+    "origin": {
+      "manual": "Yours",
+      "folder": "Folder",
+      "online": "Online",
+      "embedded": "Embedded",
+      "video_frame": "Video frame"
+    },
+    "role": {
+      "poster": "Poster",
+      "backdrop": "Backdrop",
+      "logo": "Logo"
+    },
+    "band": "band",
+    "chosen": "Chosen ✓",
+    "useAsPoster": "Use as poster",
+    "useAsBackdrop": "Use as backdrop",
+    "remove": "Remove",
+    "addAs": "Add as",
+    "upload": "Upload image",
+    "fromUrl": "From web address",
+    "added": "Image added.",
+    "refresh": "Refresh from files",
+    "noChanges": "Nothing changed in the files.",
+    "field": {
+      "scanned_artist": "Artist",
+      "scanned_date": "Date",
+      "scanned_venue": "Venue",
+      "scanned_city": "City",
+      "format": "Format",
+      "media_type": "Media",
+      "duration_seconds": "Duration"
+    },
+    "renameLabel": "Rename this artist on all {count, plural, one {# concert} other {# concerts}}",
+    "rename": "Rename everywhere",
+    "renamed": "Artist renamed."
+  },
+  "Publish": {
+    "title": "Publish to the web",
+    "description": "Builds a password-protected, read-only copy of your catalog (covers, band info and notes — no folder paths, drive names or file details) and puts it on your Netlify site. Your Mac stays the only source.",
+    "published": "published {when}, {count, plural, one {# concert} other {# concerts}}",
+    "running": "Publishing… ({step})",
+    "failed": "Last publish failed: {error}",
+    "publishNow": "Publish now",
+    "publishing": "Publishing…",
+    "setup1": "Create a free Netlify account, then run pnpm publish:site once in Terminal in this project folder and follow the prompts to log in and create or link a site.",
+    "setup2": "choose the password visitors must enter (the site refuses everyone until it has one).",
+    "setup3": "After that, “Publish now” here updates the site whenever you like."
   }
 }

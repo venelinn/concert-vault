@@ -32,7 +32,7 @@ export function PosterGrid({ items, posters, offlineSourceIds, backQuery, captio
         const shortDate = formatConcertDate(format, item.date, "short")
         const date = shortDate ?? t("unknownDate")
         const show = stripArtistPrefix(item.title, item.artist) ?? item.venue
-                const { article, rest } = caption === "show" && show ? { article: null, rest: show } : splitArticle(artist)
+        const { article, rest } = caption === "show" && show ? { article: null, rest: show } : splitArticle(artist)
         const group = item.groupCount && item.groupCount > 1 && item.artist ? item.groupCount : 0
         // A band group opens the band page with all of its concerts; a single concert opens itself.
         const href = group
@@ -60,7 +60,7 @@ export function PosterGrid({ items, posters, offlineSourceIds, backQuery, captio
                     {article && <span className={styles.grid__article}>{article} </span>}
                     {rest}
                   </span>
-                  <span className={styles.grid__meta}>{concertsLabel ?? `${date} · ${item.sourceName}`}</span>
+                  <span className={styles.grid__meta}>{concertsLabel ?? [date, item.sourceName].filter(Boolean).join(" · ")}</span>
                 </>
               }
             />

@@ -22,3 +22,7 @@ Thumbs.db
 *.swp
 .vscode/
 .idea/
+
+# published read-only copy (pnpm publish:site)
+publish/
+.netlify/

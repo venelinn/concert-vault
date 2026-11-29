@@ -1,0 +1,127 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins" as shared;
+
+.fix {
+  display: grid;
+  gap: var(--spacing-4);
+
+  &__tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-1);
+  }
+
+  &__tab {
+    --_btn-radius: var(--radius-pill);
+
+    &[aria-pressed="true"] {
+      --_btn-bg: var(--chip-surface-strong);
+    }
+  }
+
+  &__message {
+    color: var(--on-surface);
+    @include typo.ui-caption($bold: true);
+  }
+
+  &__panel {
+    display: grid;
+    gap: var(--spacing-3);
+    justify-items: start;
+  }
+
+  &__search {
+    display: flex;
+    gap: var(--spacing-2);
+    align-items: end;
+    inline-size: 100%;
+  }
+
+  &__results {
+    display: grid;
+    gap: var(--spacing-2);
+    inline-size: 100%;
+  }
+
+  &__result {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--spacing-3);
+    padding: var(--spacing-2);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-card);
+  }
+
+  &__thumb {
+    display: block;
+    inline-size: 3.5rem;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border-radius: var(--radius-sm);
+    background: var(--surface-container-high);
+  }
+
+  &__info {
+    display: grid;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+
+  &__overview {
+    color: var(--on-surface-variant);
+    @include typo.ui-small;
+    @include shared.line-clamp(2);
+  }
+
+  &__note {
+    color: var(--on-surface-variant);
+    @include typo.ui-small;
+  }
+
+  &__art {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: var(--spacing-3);
+    inline-size: 100%;
+  }
+
+  &__artItem {
+    --_ring: transparent;
+
+    display: grid;
+    gap: var(--spacing-1);
+    padding: var(--spacing-2);
+    border-radius: var(--radius-card);
+    box-shadow: 0 0 0 2px var(--_ring);
+
+    &[data-chosen="true"] {
+      --_ring: var(--primary);
+    }
+  }
+
+  &__artImg {
+    --_ratio: 2 / 3;
+
+    inline-size: 100%;
+    aspect-ratio: var(--_ratio);
+    object-fit: cover;
+    border-radius: var(--radius-sm);
+    background: var(--surface-container-high);
+
+    &[data-role="backdrop"] {
+      --_ratio: 16 / 9;
+    }
+
+    &[data-role="logo"] {
+      --_ratio: 2 / 1;
+      object-fit: contain;
+    }
+  }
+
+  &__add {
+    display: grid;
+    gap: var(--spacing-2);
+    inline-size: 100%;
+  }
+}

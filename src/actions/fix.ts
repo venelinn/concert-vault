@@ -1,0 +1,173 @@
+"use server"
+
+// "Fix details & artwork" (FR-044–FR-049, research R15): Kodi-style refresh / identify / choose.
+
+import { revalidatePath } from "next/cache"
+import { artistLogo, listArtworkFor, onlyCached, toView, type ArtworkView } from "@/lib/artwork/repo"
+import { effective, getConcert } from "@/lib/db/concerts"
+import { getDb } from "@/lib/db/connection"
+import { getSettings } from "@/lib/db/settings"
+import { stmt } from "@/lib/db/statements"
+import { addManualConcertArtwork, chooseConcertArtwork, concertsOfArtist, refreshConcert, removeManualArtwork, renameArtist, type FieldChange } from "@/lib/fix/local"
+import { applyConcertMatch, clearConcertMatch, fetchBand } from "@/lib/online/fetch"
+import { getImage } from "@/lib/online/http"
+import { coverArtSearch, isArtworkHost, musicbrainzArtists, tmdbSearch, type ArtistCandidate, type CoverCandidate } from "@/lib/online/providers"
+import { err, ok, type Result } from "@/lib/result"
+import { syncCandidate } from "@/lib/scan/runner"
+
+const MAX_UPLOAD = 20 * 1024 * 1024
+
+function refresh() {
+  revalidatePath("/", "layout")
+}
+
+function onlineOn(): boolean {
+  return getSettings(getDb()).online_artwork
+}
+
+export async function refreshFromFiles(concertId: string): Promise<Result<{ changes: FieldChange[] }>> {
+  const result = await refreshConcert(getDb(), concertId, syncCandidate)
+  if (!result.ok) return err(result.error)
+  refresh()
+  return ok({ changes: result.changes })
+}
+
+export async function searchConcertCovers(input: { concertId: string; query: string }): Promise<Result<{ candidates: CoverCandidate[] }>> {
+  if (!onlineOn()) return err("onlineOff")
+  const query = input.query.trim().slice(0, 200)
+  if (!query) return ok({ candidates: [] })
+  const key = getSettings(getDb()).tmdb_api_key
+  const [tmdb, mb] = await Promise.all([key ? tmdbSearch(key, query) : Promise.resolve([]), coverArtSearch(query)])
+  return ok({ candidates: [...tmdb, ...mb] })
+}
+
+/** Applies a chosen cover (pinned), or "None of these" when `candidate` is null. */
+export async function pickConcertCover(input: { concertId: string; candidate: CoverCandidate | null }): Promise<Result> {
+  const db = getDb()
+  if (!getConcert(db, input.concertId)) return err("concertNotFound")
+  if (!input.candidate) {
+    await clearConcertMatch(db, input.concertId)
+    refresh()
+    return ok()
+  }
+  if (!onlineOn()) return err("onlineOff")
+  const c = input.candidate
+  for (const url of [c.posterUrl, c.backdropUrl]) if (url && !isArtworkHost(url)) return err("invalidImageUrl")
+  await applyConcertMatch(db, input.concertId, c)
+  refresh()
+  return ok()
+}
+
+export async function searchBands(query: string): Promise<Result<{ candidates: ArtistCandidate[] }>> {
+  if (!onlineOn()) return err("onlineOff")
+  const q = query.trim().slice(0, 200)
+  return ok({ candidates: q ? await musicbrainzArtists(q) : [] })
+}
+
+/** Identifies the concert's band (pinned). `musicbrainzId: null` = "None of these". */
+export async function pickBand(input: { concertId: string; musicbrainzId: string | null }): Promise<Result> {
+  const db = getDb()
+  const concert = getConcert(db, input.concertId)
+  if (!concert?.artist_key) return err("concertNotFound")
+  const name = effective(concert).artist ?? ""
+  if (input.musicbrainzId === null) {
+    stmt(db, "UPDATE artist_lookup SET state = 'no_match', pinned = 1 WHERE artist_key = ?").run(concert.artist_key)
+    const old = stmt(db, "SELECT id FROM artwork WHERE artist_key = ? AND origin = 'online'").all(concert.artist_key) as { id: string }[]
+    for (const o of old) stmt(db, "DELETE FROM artwork WHERE id = ?").run(o.id)
+    refresh()
+    return ok()
+  }
+  if (!onlineOn()) return err("onlineOff")
+  if (!/^[0-9a-f-]{36}$/.test(input.musicbrainzId)) return err("invalidId")
+  await fetchBand(db, concert.artist_key, name, { mbid: input.musicbrainzId })
+  refresh()
+  return ok()
+}
+
+export type ArtworkOption = ArtworkView & { owner: "concert" | "band"; chosen: boolean; removable: boolean }
+
+export async function listArtwork(concertId: string): Promise<Result<{ options: ArtworkOption[] }>> {
+  const db = getDb()
+  const concert = getConcert(db, concertId)
+  if (!concert) return err("concertNotFound")
+  const logo = artistLogo(db, concert.artist_key)
+  const options = listArtworkFor(db, concert.id, concert.artist_key)
+    .filter((r) => r.role !== "logo" || r.id === logo?.id)
+    .map((r) => ({ row: r, view: onlyCached(toView(r)) }))
+    .filter((x): x is { row: (typeof x)["row"]; view: ArtworkView } => x.view !== null)
+    .map(({ row, view }) => ({
+      ...view,
+      owner: row.concert_id ? ("concert" as const) : ("band" as const),
+      chosen: row.id === concert.poster_artwork_id || row.id === concert.backdrop_artwork_id,
+      removable: row.origin === "manual",
+    }))
+  return ok({ options })
+}
+
+export async function chooseArtwork(input: { concertId: string; role: "poster" | "backdrop"; artworkId: string | null }): Promise<Result> {
+  if (!chooseConcertArtwork(getDb(), input.concertId, input.role, input.artworkId)) return err("invalidArtwork")
+  refresh()
+  return ok()
+}
+
+/** Upload your own poster/backdrop (FR-046). */
+export async function uploadArtwork(formData: FormData): Promise<Result> {
+  const concertId = String(formData.get("concertId") ?? "")
+  const role = formData.get("role") === "backdrop" ? "backdrop" : "poster"
+  const file = formData.get("file")
+  if (!(file instanceof File) || file.size === 0) return err("noFile")
+  if (file.size > MAX_UPLOAD || !file.type.startsWith("image/")) return err("invalidImage")
+  const db = getDb()
+  if (!getConcert(db, concertId)) return err("concertNotFound")
+  try {
+    await addManualConcertArtwork(db, concertId, role, new Uint8Array(await file.arrayBuffer()), `upload:${file.name.slice(0, 200)}`)
+  } catch {
+    return err("invalidImage")
+  }
+  refresh()
+  return ok()
+}
+
+/** Your own artwork from a web address (downloaded once; needs online lookups on). */
+export async function artworkFromUrl(input: { concertId: string; role: "poster" | "backdrop"; url: string }): Promise<Result> {
+  if (!onlineOn()) return err("onlineOff")
+  let parsed: URL
+  try {
+    parsed = new URL(input.url)
+  } catch {
+    return err("invalidImageUrl")
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return err("invalidImageUrl")
+  if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.|\[?::1)/.test(parsed.hostname)) return err("invalidImageUrl")
+  const bytes = await getImage(parsed.toString())
+  if (!bytes) return err("invalidImage")
+  try {
+    await addManualConcertArtwork(getDb(), input.concertId, input.role, bytes, parsed.toString())
+  } catch {
+    return err("invalidImage")
+  }
+  refresh()
+  return ok()
+}
+
+export async function removeArtwork(artworkId: string): Promise<Result> {
+  if (!(await removeManualArtwork(getDb(), artworkId))) return err("invalidArtwork")
+  refresh()
+  return ok()
+}
+
+export async function renamePreview(concertId: string): Promise<Result<{ from: string; count: number }>> {
+  const db = getDb()
+  const concert = getConcert(db, concertId)
+  if (!concert?.artist_key) return err("concertNotFound")
+  return ok({ from: effective(concert).artist ?? "", count: concertsOfArtist(db, concert.artist_key).length })
+}
+
+export async function renameArtistEverywhere(input: { concertId: string; to: string }): Promise<Result<{ count: number }>> {
+  const db = getDb()
+  const concert = getConcert(db, input.concertId)
+  if (!concert?.artist_key) return err("concertNotFound")
+  const count = renameArtist(db, concert.artist_key, input.to)
+  refresh()
+  return ok({ count })
+}
