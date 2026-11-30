@@ -1,5 +1,6 @@
 import { Info, Users } from "lucide-react"
 import { useFormatter, useTranslations } from "next-intl"
+import type { ReactNode } from "react"
 import { Button } from "@/components/ui/Button"
 import { Heading } from "@/components/ui/Heading"
 import type { PosterArtwork } from "@/components/ui/Poster"
@@ -20,6 +21,8 @@ type HomeHeroProps = {
   logo: PosterArtwork | null
   href: string
   bandHref: string | null
+  /** The main action ("Play in VLC"), first in the row; absent where playing isn't possible. */
+  play?: ReactNode
 }
 
 // Featured concert of the day (FR-038): full-bleed backdrop, logo or name, plot, two actions.
@@ -39,12 +42,16 @@ export function HomeHero(props: HomeHeroProps) {
         <Heading as="h1" size="hero" className={styles.hero__title}>
           {props.logo ? <img className={styles.hero__logo} src={`/art/${props.logo.id}/lg?v=${props.logo.version}`} alt={props.artist} /> : props.artist}
         </Heading>
-        <p className={styles.hero__show}>{[props.show, formatConcertDate(format, props.date)].filter(Boolean).join(" · ")}</p>
+        <div className={styles.hero__meta}>
+          <p className={styles.hero__show}>{[props.show, formatConcertDate(format, props.date)].filter(Boolean).join(" · ")}</p>
+          <QualityBadges badges={props.badges} size="sm" />
+        </div>
         {props.plot && <p className={styles.hero__plot}>{props.plot}</p>}
-        <QualityBadges badges={props.badges} />
+        {/* Same order and weight as the concert page: one red main action, quiet secondary ones. */}
         <div className={styles.hero__actions}>
-          <Button icon={Info} label={t("details")} variant="secondary" size="lg" href={props.href} />
-          {props.bandHref && <Button icon={Users} label={t("band")} variant="overlay" size="lg" href={props.bandHref} />}
+          {props.play}
+          <Button icon={Info} label={t("details")} variant="overlay" isRounded href={props.href} />
+          {props.bandHref && <Button icon={Users} label={t("band")} variant="overlay" isRounded href={props.bandHref} />}
         </div>
       </div>
     </header>

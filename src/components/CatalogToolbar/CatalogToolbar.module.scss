@@ -135,12 +135,12 @@
       --_btn-color: var(--on-surface-variant);
       --_btn-border: var(--outline-variant);
 
-      // On: filled, like a selected genre chip.
+      // On: quiet, like a selected genre chip: bright text inside the accent outline.
       &[aria-pressed="true"] {
-        --_btn-bg: var(--inverse-surface);
-        --_btn-bg-hover: var(--inverse-surface);
-        --_btn-color: var(--inverse-on-surface);
-        --_btn-border: transparent;
+        --_btn-bg: var(--chip-surface);
+        --_btn-bg-hover: var(--chip-surface-strong);
+        --_btn-color: var(--on-surface);
+        --_btn-border: var(--primary);
       }
     }
 
@@ -152,9 +152,10 @@
       --_btn-color: var(--on-surface-variant);
 
       &[aria-pressed="true"] {
-        --_btn-bg: var(--inverse-surface);
-        --_btn-bg-hover: var(--inverse-surface);
-        --_btn-color: var(--inverse-on-surface);
+        --_btn-bg: var(--chip-surface);
+        --_btn-bg-hover: var(--chip-surface-strong);
+        --_btn-color: var(--on-surface);
+        --_btn-border: var(--primary);
       }
     }
   }
@@ -195,6 +196,7 @@
     --_bg: var(--chip-surface);
     --_color: var(--on-surface-variant);
     --_count: var(--on-surface-variant);
+    --_ring: transparent;
 
     display: inline-flex;
     flex-shrink: 0;
@@ -203,6 +205,8 @@
     padding: var(--spacing-1) var(--spacing-3);
     border: 0;
     border-radius: var(--radius-pill);
+    // The selected outline is an inset ring, so selecting a chip never changes its size.
+    box-shadow: inset 0 0 0 1px var(--_ring);
     background: var(--_bg);
     color: var(--_color);
     white-space: nowrap;
@@ -216,15 +220,17 @@
       }
     }
 
+    // Selected: the normal chip with bright text and an accent outline (a filled white chip shouted).
     &[aria-pressed="true"] {
-      --_bg: var(--inverse-surface);
-      --_color: var(--inverse-on-surface);
-      --_count: var(--inverse-on-surface);
+      --_color: var(--on-surface);
+      --_count: var(--on-surface);
+      --_ring: var(--primary);
     }
 
     @media (prefers-reduced-motion: no-preference) {
       transition:
         background-color var(--motion-fast) var(--ease-out),
+        box-shadow var(--motion-fast) var(--ease-out),
         color var(--motion-fast) var(--ease-out);
     }
   }

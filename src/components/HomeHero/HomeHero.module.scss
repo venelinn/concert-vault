@@ -71,6 +71,18 @@
     object-position: left bottom;
   }
 
+  // "An Audience with Adele · 2021  [HD]" on one line.
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2) var(--spacing-3);
+
+    > p {
+      margin: 0;
+    }
+  }
+
   &__show {
     color: var(--on-surface);
     @include typo.h4;

@@ -3,11 +3,13 @@ import { getTranslations } from "next-intl/server"
 import { BandTile, type BandCard } from "@/components/BandGrid"
 import { ConcertShelf } from "@/components/ConcertShelf"
 import { HomeHero } from "@/components/HomeHero"
+import { PlayButton } from "@/components/PlayButton"
 import { Shelf } from "@/components/ui/Shelf"
 import { artistArtFor, onlyCached, postersFor, resolveConcertArt } from "@/lib/artwork/repo"
 import { listBands } from "@/lib/db/bands"
 import { effective, getConcert } from "@/lib/db/concerts"
 import { getDb } from "@/lib/db/connection"
+import { getSource, isOnline } from "@/lib/db/sources"
 import { parseQuality, sourceCount } from "@/lib/db/queries"
 import { qualityBadges } from "@/lib/scan/quality"
 import { featuredConcertId, homeShelves } from "@/lib/shelves/home"
@@ -36,6 +38,8 @@ export default async function HomePage() {
   if (featured) {
     const e = effective(featured)
     const art = resolveConcertArt(db, featured)
+    const source = getSource(db, featured.source_id)
+    const featuredOnline = source ? await isOnline(source.path) : false
     const artistArt = featured.artist_key ? artistArtFor(db, [featured.artist_key]).get(featured.artist_key) : undefined
     hero = (
       <HomeHero
@@ -49,6 +53,7 @@ export default async function HomePage() {
         logo={artistArt?.logo ?? null}
         href={concertHref({ id: featured.id, artist: e.artist, title: featured.title, venue: e.venue, date: e.date })}
         bandHref={e.artist ? `/artists/${slugify(e.artist)}` : null}
+        play={<PlayButton concertId={featured.id} available={featuredOnline && featured.status !== "missing"} />}
       />
     )
   }
