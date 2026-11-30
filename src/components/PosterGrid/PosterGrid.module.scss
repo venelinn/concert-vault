@@ -1,12 +1,24 @@
 @use "styles/typo-mixins" as typo;
+@use "styles/motion";
+
+@include motion.motion-keyframes;
 
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--poster-min-width), 1fr));
   gap: var(--spacing-6) var(--spacing-4);
 
+  // Staggered entrance (siblings playground): each poster rises after the previous one, capped so
+  // the last rows of a long page don't wait.
   &__item {
+    @include motion.sibling-position(24);
+
     min-inline-size: 0;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: rise 550ms var(--ease-out) both;
+      animation-delay: calc(min(var(--sibling-i), 18) * 35ms);
+    }
   }
 
   &__artist {

@@ -1,5 +1,6 @@
 "use client"
 
+import { Layers } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -83,6 +84,8 @@ export function Poster({
           if (navigateWithMorph(router, href, frameRef.current)) event.preventDefault()
         }}
       >
+        {/* Ambient glow in the poster's own colours (its blurred placeholder), shown on hover/focus. */}
+        {showImage && artwork && <img className={styles.poster__glow} src={artwork.placeholder} alt="" aria-hidden="true" />}
         <span ref={frameRef} className={styles.poster__frame} data-loaded={showImage ? String(loaded) : "true"}>
           {showImage && artwork ? (
             <>
@@ -104,10 +107,17 @@ export function Poster({
           ) : (
             <GeneratedPoster {...generated} />
           )}
-          {qualityLabel && !stackLabel && <span className={styles.poster__quality} data-resolution={resolutionTone(resolution)}>{qualityLabel}</span>}
-          {stackLabel && <span className={styles.poster__stackLabel}>{stackLabel}</span>}
-          {(badges?.missing || badges?.offline || Boolean(badges?.duplicates)) && (
+          <span className={styles.poster__sheen} aria-hidden="true" />
+          {qualityLabel && <span className={styles.poster__quality} data-resolution={resolutionTone(resolution)}>{qualityLabel}</span>}
+          {(badges?.missing || badges?.offline || Boolean(badges?.duplicates) || Boolean(stackCount && stackCount > 1)) && (
             <span className={styles.poster__badges}>
+              {/* A band group: just the number (the caption and the link's name already say "6 concerts"). */}
+              {Boolean(stackCount && stackCount > 1) && (
+                <span className={styles.poster__count} title={stackLabel} aria-hidden="true">
+                  <Layers className={styles["poster__count-icon"]} />
+                  {stackCount}
+                </span>
+              )}
               {badges?.missing && <span className={cx(styles.poster__badge, styles["poster__badge--warning"])}>{t("missing")}</span>}
               {badges?.offline && <span className={styles.poster__badge}>{t("offline")}</span>}
               {Boolean(badges?.duplicates) && (

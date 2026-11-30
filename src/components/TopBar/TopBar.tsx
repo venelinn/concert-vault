@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useEffect, useState, type ReactNode } from "react"
+import { Logo } from "@/components/ui/Logo"
 import styles from "./TopBar.module.scss"
 
 const NAV_ITEMS = [
@@ -41,8 +42,8 @@ export function TopBar({ actions, items, duplicates = 0 }: TopBarProps) {
 
   return (
     <header className={styles.topbar} data-scrolled={String(scrolled)}>
-      <Link href="/" className={styles.topbar__logo}>
-        {t("logo")}
+      <Link href="/" className={styles.topbar__logo} aria-label={t("logo")}>
+        <Logo name={t("logoName")} accent={t("logoAccent")} />
       </Link>
       <nav aria-label={t("label")} className={styles.topbar__nav}>
         {NAV_ITEMS.filter((item) => (!items || items.includes(item.key)) && (item.key !== "duplicates" || duplicates > 0)).map((item) => (

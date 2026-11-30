@@ -72,6 +72,9 @@ export const TABLES: Table[] = [
       { name: "bio_source", type: "text", nullable: true },
       /** When fanart.tv was last asked for this artist's images (so it's asked once, not every fetch). */
       { name: "fanart_checked_at", type: "timestamp", nullable: true },
+      /** The owner's pick for the band card photo / band page backdrop (any of the band's or its concerts' images). */
+      { name: "photo_artwork_id", type: "uuid", nullable: true },
+      { name: "backdrop_artwork_id", type: "uuid", nullable: true },
     ],
   },
   {
@@ -302,6 +305,8 @@ export const ADDED_COLUMNS: { table: string; column: string }[] = [
   ...["biography", "genre", "origin_place", "formed_year", "website", "bio_source"].map((column) => ({ table: "artist_lookup", column })),
   { table: "source", column: "write_sidecars" },
   { table: "artist_lookup", column: "fanart_checked_at" },
+  { table: "artist_lookup", column: "photo_artwork_id" },
+  { table: "artist_lookup", column: "backdrop_artwork_id" },
   { table: "artwork", column: "fit" },
 ]
 

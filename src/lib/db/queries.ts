@@ -221,3 +221,21 @@ export function publishedItems(db: Db): (CatalogItem & { searchText: string; sor
     .all() as (Row & { search_text: string; sort_date: string | null; sort_artist: string | null; added_at: string; genre: string | null })[]
   return rows.map((r) => ({ ...toItem(r), searchText: r.search_text, sortDate: r.sort_date, sortArtist: r.sort_artist, addedAt: r.added_at, genre: r.genre }))
 }
+
+const TIER_ORDER: Record<string, number> = { "4K": 3, "Full HD": 2, HD: 1, SD: 0 }
+
+/** Best resolution among each band's concerts (for a band group card's corner label). */
+export function bestResolutionByArtist(db: Db, artistKeys: string[]): Map<string, ConcertQuality["resolution"]> {
+  const out = new Map<string, ConcertQuality["resolution"]>()
+  if (artistKeys.length === 0) return out
+  const rows = db
+    .prepare(`SELECT artist_key, quality FROM concert WHERE quality IS NOT NULL AND artist_key IN (${artistKeys.map(() => "?").join(",")})`)
+    .all(...artistKeys) as { artist_key: string; quality: string }[]
+  for (const r of rows) {
+    const res = parseQuality(r.quality)?.resolution
+    if (!res) continue
+    const best = out.get(r.artist_key)
+    if (!best || TIER_ORDER[res] > TIER_ORDER[best]) out.set(r.artist_key, res)
+  }
+  return out
+}

@@ -6,14 +6,17 @@ import { SkipLink } from "@/components/SkipLink"
 import { Suspense } from "react"
 import { TopBar } from "@/components/TopBar"
 import { TopBarSearch } from "@/components/TopBarSearch"
+import { BRAND_METADATA, BRAND_VIEWPORT } from "@/lib/brand"
 import "@/styles/globals.scss"
 import styles from "./layout.module.scss"
 
 // Root layout of the published read-only copy (FR-061): no Sources / Settings, never indexed.
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("App")
-  return { title: { default: t("name"), template: `%s · ${t("name")}` }, description: t("description"), robots: { index: false, follow: false } }
+  return { title: { default: t("name"), template: `%s · ${t("name")}` }, description: t("description"), robots: { index: false, follow: false }, ...BRAND_METADATA }
 }
+
+export const viewport = BRAND_VIEWPORT
 
 export default function PublishedLayout({ children }: { children: ReactNode }) {
   return (

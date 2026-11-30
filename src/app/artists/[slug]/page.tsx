@@ -1,10 +1,12 @@
 import type { Metadata } from "next"
 import { type BandCard } from "@/components/BandGrid"
+import { BandArtworkModal } from "@/components/BandArtworkModal"
 import { MergeBandModal } from "@/components/MergeBandModal"
 import { artistArtFor, postersFor } from "@/lib/artwork/repo"
 import { findBandBySlug, listBands, type BandSummary } from "@/lib/db/bands"
 import { getDb } from "@/lib/db/connection"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
+import styles from "./page.module.scss"
 import { BandView } from "./view"
 
 export const dynamic = "force-dynamic"
@@ -16,7 +18,7 @@ export async function generateMetadata({ params }: BandPageProps): Promise<Metad
   return band ? { title: band.name } : {}
 }
 
-/** "Same artist as…" picker data: every band as a card (photo, else a concert poster). */
+/** Owner actions: "Band images" and "Same artist as…" (picker data: every band as a card, photo else a concert poster). */
 function mergeAction(band: BandSummary) {
   const db = getDb()
   const all = listBands(db, "concerts")
@@ -24,7 +26,12 @@ function mergeAction(band: BandSummary) {
   const fallbacks = postersFor(db, all.map((b) => b.latestConcertId))
   const cards: BandCard[] = all.map((b) => ({ slug: b.slug, name: b.name, artistKey: b.artistKey, concerts: b.concerts, genre: b.genre, image: art.get(b.artistKey)?.photo ?? fallbacks.get(b.latestConcertId) ?? null }))
   const self = cards.find((c) => c.artistKey === band.artistKey)
-  return self ? <MergeBandModal from={self} bands={cards} /> : null
+  return (
+    <div className={styles.band__actions}>
+      <BandArtworkModal artistKey={band.artistKey} name={band.name} />
+      {self && <MergeBandModal from={self} bands={cards} />}
+    </div>
+  )
 }
 
 export default async function BandPage({ params }: BandPageProps) {

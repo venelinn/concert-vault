@@ -1,6 +1,9 @@
 @use "styles/base-variables" as base;
 @use "styles/typo-mixins" as typo;
+@use "styles/mixins";
 
+// Sticky, blurred bar in two rows: (1) search · sort · duplicates · group/view, (2) genre chips ·
+// active filters.
 .toolbar {
   position: sticky;
   inset-block-start: var(--topbar-height);
@@ -9,21 +12,28 @@
   gap: var(--spacing-3);
   margin-inline: calc(-1 * var(--page-gutter));
   padding: var(--spacing-3) var(--page-gutter);
-  background: color-mix(in srgb, var(--background) 92%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--background) 88%, transparent);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  border-block-end: 1px solid color-mix(in srgb, var(--outline-variant) 60%, transparent);
 
-  @media (min-width: base.$breakpoint-lg) {
-    grid-template-columns: minmax(16rem, 28rem) 1fr auto;
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    gap: var(--spacing-2) var(--spacing-3);
+    min-inline-size: 0;
   }
 
   &__search {
     position: relative;
+    flex: 1 1 18rem;
     min-inline-size: 0;
+    max-inline-size: 32rem;
 
     input {
       padding-inline-start: 2.5rem;
+      border-radius: var(--radius-pill);
     }
   }
 
@@ -33,50 +43,209 @@
     inset-inline-start: var(--spacing-3);
     inline-size: 1.125rem;
     block-size: 1.125rem;
-    flex-shrink: 0;
     translate: 0 -50%;
     color: var(--on-surface-variant);
     pointer-events: none;
   }
 
-  &__controls {
-    display: flex;
-    flex-wrap: wrap;
+  // A native select dressed as a pill: icon, a visible muted label, the value, a chevron.
+  &__select {
+    @include typo.ui-caption;
+
+    --_border: var(--outline-variant);
+
+    position: relative;
+    display: inline-flex;
     align-items: center;
     gap: var(--spacing-2);
+    block-size: 2.5rem;
+    padding-inline: var(--spacing-3) var(--spacing-2);
+    border: 1px solid var(--_border);
+    border-radius: var(--radius-pill);
+    background: var(--surface-container-low);
+    color: var(--on-surface-variant);
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:hover {
+        --_border: var(--outline);
+      }
+    }
+
+    &:focus-within {
+      outline: var(--focus-ring-width) solid var(--primary);
+      outline-offset: var(--focus-ring-offset);
+    }
+
+    select {
+      @include typo.ui-body(true);
+
+      appearance: none;
+      margin: 0;
+      padding: 0 var(--spacing-6) 0 0;
+      border: 0;
+      background: transparent;
+      color: var(--on-surface);
+      cursor: pointer;
+      outline: none;
+    }
+
+    // The options list is drawn by the OS; keep it readable on dark.
+    option {
+      background: var(--surface-container);
+      color: var(--on-surface);
+    }
   }
 
+  &__select-icon {
+    inline-size: var(--spacing-4);
+    block-size: var(--spacing-4);
+    flex-shrink: 0;
+  }
+
+  &__select-label {
+    white-space: nowrap;
+
+    @media (width < base.$breakpoint-md) {
+      @include mixins.visually-hidden;
+    }
+  }
+
+  &__select-chevron {
+    position: absolute;
+    inset-inline-end: var(--spacing-3);
+    inline-size: var(--spacing-4);
+    block-size: var(--spacing-4);
+    pointer-events: none;
+  }
+
+  &__view {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    margin-inline-start: auto;
+
+    // Scoped under the toolbar so these win over the shared Button styles (same specificity otherwise,
+    // and Button's stylesheet can load later: the overrides were lost).
+    .toolbar__toggle {
+      --_btn-height: 2.5rem;
+      --_btn-radius: var(--radius-pill);
+      --_btn-bg: transparent;
+      --_btn-bg-hover: var(--chip-surface);
+      --_btn-color: var(--on-surface-variant);
+      --_btn-border: var(--outline-variant);
+
+      // On: filled, like a selected genre chip.
+      &[aria-pressed="true"] {
+        --_btn-bg: var(--inverse-surface);
+        --_btn-bg-hover: var(--inverse-surface);
+        --_btn-color: var(--inverse-on-surface);
+        --_btn-border: transparent;
+      }
+    }
+
+    .toolbar__segmentButton {
+      --_btn-height: 2rem;
+      --_btn-radius: var(--radius-pill);
+      --_btn-bg: transparent;
+      --_btn-bg-hover: var(--chip-surface);
+      --_btn-color: var(--on-surface-variant);
+
+      &[aria-pressed="true"] {
+        --_btn-bg: var(--inverse-surface);
+        --_btn-bg-hover: var(--inverse-surface);
+        --_btn-color: var(--inverse-on-surface);
+      }
+    }
+  }
+
+  // Two-button track, the same 2.5rem tall as the pills around it; the active button sits inside it.
   &__segment {
     display: inline-flex;
-    padding: 2px;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
     border: 1px solid var(--outline-variant);
     border-radius: var(--radius-pill);
   }
 
-  &__segmentButton {
-    --_btn-radius: var(--radius-pill);
+  // Genre chips: one row that scrolls sideways and snaps, fading out at the edges.
+  &__chips {
+    display: flex;
+    flex: 1 1 0;
+    gap: var(--spacing-2);
+    min-inline-size: 0;
+    padding-block: 2px;
+    padding-inline: 2px var(--spacing-6);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, var(--color-black) calc(100% - var(--spacing-8)), transparent);
 
-    &[aria-pressed="true"] {
-      --_btn-bg: var(--chip-surface-strong);
+    &::-webkit-scrollbar {
+      display: none;
     }
   }
 
-  &__toggle {
-    --_btn-border: var(--outline-variant);
-    --_btn-radius: var(--radius-pill);
+  &__chip {
+    @include typo.ui-caption(true);
+    @include mixins.focus-ring;
+
+    --_bg: var(--chip-surface);
+    --_color: var(--on-surface-variant);
+    --_count: var(--on-surface-variant);
+
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--spacing-2);
+    padding: var(--spacing-1) var(--spacing-3);
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--_bg);
+    color: var(--_color);
+    white-space: nowrap;
+    cursor: pointer;
+    scroll-snap-align: start;
+
+    @media (hover: hover) {
+      &:hover {
+        --_bg: var(--chip-surface-strong);
+        --_color: var(--on-surface);
+      }
+    }
 
     &[aria-pressed="true"] {
-      --_btn-bg: var(--chip-surface-strong);
-      --_btn-border: transparent;
+      --_bg: var(--inverse-surface);
+      --_color: var(--inverse-on-surface);
+      --_count: var(--inverse-on-surface);
     }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        background-color var(--motion-fast) var(--ease-out),
+        color var(--motion-fast) var(--ease-out);
+    }
+  }
+
+  &__chip-count {
+    @include typo.ui-small;
+
+    color: var(--_count);
+    opacity: 0.7;
+    font-variant-numeric: tabular-nums;
   }
 
   &__status {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
-    justify-content: flex-end;
     gap: var(--spacing-2);
-    color: var(--on-surface-variant);
-    @include typo.ui-caption;
+    margin-inline-start: auto;
+
+    &:empty {
+      display: none;
+    }
   }
 }

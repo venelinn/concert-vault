@@ -9,4 +9,10 @@
     max-inline-size: 96rem;
     padding: 0 var(--page-gutter) var(--spacing-16);
   }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+  }
 }

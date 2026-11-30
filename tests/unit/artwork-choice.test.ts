@@ -117,3 +117,33 @@ test("far-off shapes are placed whole on a blurred fill; close ones are cropped"
   const out = await sharp(cachePath(id, "sm")).metadata()
   assert.deepEqual([out.width, out.height], [400, 600]) // full 2:3 slot, square shown whole inside
 })
+
+test("the owner's band image picks win, including a concert's poster as the band card photo", async () => {
+  const { mkdtempSync } = await import("node:fs")
+  const { tmpdir } = await import("node:os")
+  const path = (await import("node:path")).default
+  const { openDatabase } = await import("../../src/lib/db/connection.ts")
+  const { insertSource } = await import("../../src/lib/db/sources.ts")
+  const { insertConcert } = await import("../../src/lib/db/concerts.ts")
+  const { artistArtFor, upsertArtistArtwork, upsertConcertArtwork } = await import("../../src/lib/artwork/repo.ts")
+  const root = mkdtempSync(path.join(tmpdir(), "cv-bandart-"))
+  process.env.CONCERT_VAULT_DATA_DIR = root
+  const db = openDatabase(path.join(root, "t.db"))
+  const s = insertSource(db, { path: "/x", name: "X" })
+  const c = insertConcert(db, { source_id: s, rel_path: "a", kind: "folder", scanned_artist: "Accept", scanned_date: "2017", scanned_venue: null, scanned_city: null, format: "MKV", media_type: "video", total_bytes: 1, duration_seconds: null, quality: null })
+  db.prepare("INSERT INTO artist_lookup (artist_key, id, display_name, state, query, pinned) VALUES ('accept', 'l1', 'Accept', 'none', 'Accept', 0)").run()
+  const p = { width: 1, height: 1, dominantColor: "#000000", placeholder: "data:,", fit: "crop" as const }
+  const bandPhoto = upsertArtistArtwork(db, { artistKey: "accept", origin: "online", role: "poster", sourceRef: "u", id: "33333333-3333-4333-8333-333333333333" }, p)
+  const concertPoster = upsertConcertArtwork(db, { concertId: c, origin: "folder", role: "poster", sourceRef: "poster.jpg", sourceSize: 1, sourceMtime: null, rank: 0, id: "44444444-4444-4444-8444-444444444444" }, p)
+  // onlyCached() hides images whose file is missing, so give both a cached file.
+  const { mkdirSync, writeFileSync } = await import("node:fs")
+  const { cachePath } = await import("../../src/lib/artwork/process.ts")
+  mkdirSync(path.join(root, "artwork"), { recursive: true })
+  for (const id of [bandPhoto, concertPoster]) writeFileSync(cachePath(id, "sm"), "x")
+
+  assert.equal(artistArtFor(db, ["accept"]).get("accept")?.photo?.id, bandPhoto)
+  db.prepare("UPDATE artist_lookup SET photo_artwork_id = ? WHERE artist_key = 'accept'").run(concertPoster)
+  assert.equal(artistArtFor(db, ["accept"]).get("accept")?.photo?.id, concertPoster)
+  db.prepare("UPDATE artist_lookup SET photo_artwork_id = NULL WHERE artist_key = 'accept'").run()
+  assert.equal(artistArtFor(db, ["accept"]).get("accept")?.photo?.id, bandPhoto)
+})

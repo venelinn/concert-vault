@@ -35,7 +35,9 @@ CREATE TABLE IF NOT EXISTS artist_lookup (
   formed_year bigint,
   website text,
   bio_source text,
-  fanart_checked_at timestamptz
+  fanart_checked_at timestamptz,
+  photo_artwork_id uuid,
+  backdrop_artwork_id uuid
 );
 
 CREATE TABLE IF NOT EXISTS concert (

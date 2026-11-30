@@ -13,7 +13,7 @@ import { SyncPanel } from "@/components/SyncPanel"
 import { EmptyState } from "@/components/ui/EmptyState"
 import { artistArtFor, postersFor } from "@/lib/artwork/repo"
 import { getDb } from "@/lib/db/connection"
-import { catalogQuery } from "@/lib/db/queries"
+import { bestResolutionByArtist, catalogQuery } from "@/lib/db/queries"
 import { openDuplicateCounts, openGroupCount } from "@/lib/duplicates/queries"
 import { getLatestSyncStatus } from "@/lib/scan/runner"
 import { parseCatalogState, serializeCatalogState } from "@/lib/search/url-state"
@@ -39,9 +39,13 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   // A band group card shows the band's photo; each concert inside keeps its own cover.
   const groups = page.items.filter((i) => (i.groupCount ?? 0) > 1 && i.artistKey)
   const bandArt = artistArtFor(db, groups.map((i) => i.artistKey as string))
+  // …and its corner label shows the band's best picture quality.
+  const best = bestResolutionByArtist(db, groups.map((i) => i.artistKey as string))
   for (const g of groups) {
     const photo = bandArt.get(g.artistKey as string)?.photo
     if (photo) posters[g.id] = photo
+    const resolution = best.get(g.artistKey as string)
+    if (resolution) g.quality = { ...(g.quality ?? ({} as NonNullable<typeof g.quality>)), resolution }
   }
   const offline = sources.filter((s) => !s.online)
   const status = getLatestSyncStatus(db)

@@ -23,7 +23,9 @@
     "bands": "Bands",
     "search": "Search",
     "searchPlaceholder": "Search concerts",
-    "skip": "Skip to main content"
+    "skip": "Skip to main content",
+    "logoName": "Concert",
+    "logoAccent": "Vault"
   },
   "Poster": {
     "missing": "Missing",
@@ -196,7 +198,7 @@
     "invalidBackup": "This backup can't be imported. Nothing was changed.",
     "backupTooLarge": "That file is too large for a backup.",
     "groupNotFound": "That duplicate group no longer exists.",
-    "bandNotFound": "That band no longer exists.",
+    "bandNotFound": "That band isn't in the catalog any more.",
     "playOffline": "This concert's drive isn't connected.",
     "vlcMissing": "VLC isn't installed. Get it from videolan.org, then try again.",
     "vlcFailed": "VLC couldn't be opened.",
@@ -732,5 +734,35 @@
       "backup": "Keep a copy of your catalog (sources, details, notes and duplicate choices) or move it to another database.",
       "publish": "Builds a password-protected, read-only copy of your catalog (covers, band info and notes, with no folder paths, drive names or file details) and puts it on your Netlify site. Your Mac stays the only source."
     }
+  },
+  "BandArt": {
+    "open": "Band images",
+    "title": "Images for {name}",
+    "use": {
+      "photo": "Card photo",
+      "backdrop": "Page backdrop"
+    },
+    "hint": {
+      "photo": "On the band card in Concerts, in Bands and next to the bio.",
+      "backdrop": "The wide image at the top of this page."
+    },
+    "auto": "Pick automatically",
+    "autoDone": "Back to the automatic choice.",
+    "loading": "Loading…",
+    "none": "No images yet. Add your own above.",
+    "fromBand": "Band",
+    "useAs": "Use as the {use}: {from}",
+    "inUse": "In use",
+    "nowInUse": "Now in use.",
+    "saving": "Saving…",
+    "remove": "Remove",
+    "removed": "Image removed.",
+    "addTitle": "Add your own image",
+    "dropTitle": "Drop an image, or click to choose",
+    "dropHint": "JPEG, PNG or WebP, up to 4 MB. Use it for the card, the page or both.",
+    "useFor": "Use it as",
+    "otherFile": "Choose another",
+    "useImage": "Use image",
+    "added": "Now in use."
   }
 }

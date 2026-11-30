@@ -29,12 +29,10 @@
   }
 
   &__logo {
+    display: inline-flex;
     flex-shrink: 0;
-    @include typo.h4;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    color: var(--primary);
     border-radius: var(--radius-sm);
+    text-decoration: none;
     @include shared.focus-ring;
   }
 

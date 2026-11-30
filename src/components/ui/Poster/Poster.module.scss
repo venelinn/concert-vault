@@ -3,21 +3,33 @@
 
 .poster {
   --_poster-scale: 1;
+  --_poster-lift: 0;
   --_poster-ring: transparent;
   --_image-opacity: 0;
+  --_glow-opacity: 0;
+  --_sheen: -120%;
+  --_stack-spread: 0;
 
   display: grid;
   gap: var(--spacing-2);
   min-inline-size: 0;
 
   &__link {
+    position: relative;
+    isolation: isolate;
     display: block;
     border-radius: var(--radius-card);
     outline: none;
 
+    // Hover / focus: the poster lifts, glows in its own colours, a sheen passes over it, and a band
+    // stack fans out a little.
     &:hover,
     &:focus-visible {
-      --_poster-scale: 1.03;
+      --_poster-scale: 1.04;
+      --_poster-lift: -6px;
+      --_glow-opacity: 0.75;
+      --_sheen: 120%;
+      --_stack-spread: 1;
     }
 
     &:focus-visible {
@@ -44,11 +56,57 @@
 
     @media (prefers-reduced-motion: no-preference) {
       scale: var(--_poster-scale);
-      transition: scale var(--motion-fast) var(--ease-out);
+      translate: 0 var(--_poster-lift);
+      transition:
+        scale var(--motion-page) var(--ease-out),
+        translate var(--motion-page) var(--ease-out),
+        box-shadow var(--motion-page) var(--ease-out);
+    }
+
+    .poster__link:hover &,
+    .poster__link:focus-visible & {
+      box-shadow:
+        0 0 0 var(--focus-ring-width) var(--_poster-ring),
+        0 var(--spacing-4) var(--spacing-8) color-mix(in srgb, var(--color-black) 55%, transparent);
     }
 
     &[data-loaded="true"] {
       --_image-opacity: 1;
+    }
+  }
+
+  // The blurred placeholder again, outside the frame and larger: a soft glow behind the poster.
+  &__glow {
+    position: absolute;
+    inset: 6% 4% -2%;
+    z-index: -1;
+    inline-size: 92%;
+    block-size: 96%;
+    object-fit: cover;
+    border-radius: var(--radius-lg);
+    filter: blur(28px) saturate(1.6);
+    opacity: var(--_glow-opacity);
+    pointer-events: none;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: opacity var(--motion-page) var(--ease-out);
+    }
+  }
+
+  // A diagonal light sweep across the poster on hover.
+  &__sheen {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--color-white) 18%, transparent) 50%, transparent 65%);
+    translate: var(--_sheen) 0;
+    pointer-events: none;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: translate 700ms var(--ease-out);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      display: none;
     }
   }
 
@@ -128,6 +186,13 @@
       border-radius: var(--radius-card);
       background: var(--surface-container-highest);
       z-index: -1;
+      transform-origin: 50% 100%;
+
+      @media (prefers-reduced-motion: no-preference) {
+        transition:
+          rotate var(--motion-page) var(--ease-out),
+          translate var(--motion-page) var(--ease-out);
+      }
     }
 
     &::after {
@@ -136,24 +201,47 @@
       background: var(--surface-container-high);
       z-index: -2;
     }
+
+    // Hover: the cards behind fan out like a hand of cards.
+    &::before {
+      rotate: calc(var(--_stack-spread) * -4deg);
+      translate: calc(var(--_stack-spread) * -6px) calc(var(--_stack-spread) * -4px);
+    }
+
+    &::after {
+      rotate: calc(var(--_stack-spread) * 5deg);
+      translate: calc(var(--_stack-spread) * 8px) calc(var(--_stack-spread) * -6px);
+    }
   }
 
   &--stack {
     isolation: isolate;
   }
 
-  &__stackLabel {
-    position: absolute;
-    inset-block-end: var(--spacing-2);
-    inset-inline-start: var(--spacing-2);
+  // Band group count, first in the top-right badge row (the bottom-left corner stays for the resolution).
+  &__count {
+    @include typo.ui-small($bold: true);
+
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-1);
     padding: 2px var(--spacing-2);
     border-radius: var(--radius-pill);
     background: color-mix(in srgb, var(--color-black) 72%, transparent);
     color: var(--color-white);
-    @include typo.ui-small($bold: true);
+    font-variant-numeric: tabular-nums;
+    backdrop-filter: blur(6px);
   }
 
+  &__count-icon {
+    inline-size: var(--spacing-3);
+    block-size: var(--spacing-3);
+  }
+
+  // Above the poster's glow, which spreads past the frame.
   &__caption {
+    position: relative;
+    z-index: 1;
     display: grid;
     gap: 2px;
     min-inline-size: 0;

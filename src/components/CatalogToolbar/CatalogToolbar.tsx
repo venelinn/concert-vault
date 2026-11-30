@@ -1,11 +1,11 @@
 "use client"
 
-import { LayoutGrid, Layers, List, Search, X } from "lucide-react"
+import { ArrowDownUp, ChevronDown, Copy, LayoutGrid, Layers, List, Search, X } from "lucide-react"
 import { usePathname, useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useEffect, useState, useTransition } from "react"
 import { Button } from "@/components/ui/Button"
-import { Input, Select } from "@/components/ui/Field"
+import { Input } from "@/components/ui/Field"
 import { serializeCatalogState, type CatalogSort, type CatalogState } from "@/lib/search/url-state"
 import styles from "./CatalogToolbar.module.scss"
 
@@ -25,7 +25,9 @@ const SORTS: { value: string; sort: CatalogSort; dir: "asc" | "desc" }[] = [
   { value: "title-asc", sort: "title", dir: "asc" },
 ]
 
-// Catalog search, sort and filters (FR-014–FR-018, FR-057). All state lives in the URL.
+// Catalog search, sort and filters (FR-014–FR-018, FR-057). All state lives in the URL. Row 1: search,
+// sort, duplicates, group/view. Row 2: genre chips and active filters. (The media filter still works
+// from a URL, but has no control: the owner doesn't need it.)
 export function CatalogToolbar({ state, genres, duplicates = 0 }: CatalogToolbarProps) {
   const t = useTranslations("Catalog")
   const router = useRouter()
@@ -50,113 +52,126 @@ export function CatalogToolbar({ state, genres, duplicates = 0 }: CatalogToolbar
 
   return (
     <div className={styles.toolbar} role="search">
-      <div className={styles.toolbar__search}>
-        <Search className={styles.toolbar__icon} aria-hidden="true" />
-        <Input
-          id="catalog-search"
-          type="search"
-          aria-label={t("searchLabel")}
-          placeholder={t("searchPlaceholder")}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          autoComplete="off"
-          enterKeyHint="search"
-          full
-        />
-      </div>
-      <div className={styles.toolbar__controls}>
-        <Select
-          id="catalog-sort"
-          aria-label={t("sortLabel")}
-          value={`${state.sort}-${state.dir}`}
-          onChange={(e) => {
-            const pick = SORTS.find((s) => s.value === e.target.value)
-            if (pick) go({ sort: pick.sort, dir: pick.dir })
-          }}
-        >
-          {SORTS.map((s) => (
-            <option key={s.value} value={s.value}>
-              {t(`sort.${s.value}`)}
-            </option>
-          ))}
-        </Select>
-        {genres.length > 0 && (
-          <Select id="catalog-genre" aria-label={t("genreLabel")} value={state.genre ?? ""} onChange={(e) => go({ genre: e.target.value || null })}>
-            <option value="">{t("allGenres")}</option>
-            {genres.map((g) => (
-              <option key={g.genre} value={g.genre}>
-                {t("genreOption", { genre: g.genre, count: g.count })}
+      <div className={styles.toolbar__row}>
+        <div className={styles.toolbar__search}>
+          <Search className={styles.toolbar__icon} aria-hidden="true" />
+          <Input
+            id="catalog-search"
+            type="search"
+            aria-label={t("searchLabel")}
+            placeholder={t("searchPlaceholder")}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            autoComplete="off"
+            enterKeyHint="search"
+            full
+          />
+        </div>
+        <label className={styles.toolbar__select}>
+          <ArrowDownUp className={styles["toolbar__select-icon"]} aria-hidden="true" />
+          <span className={styles["toolbar__select-label"]}>{t("sortLabel")}</span>
+          <select
+            id="catalog-sort"
+            value={`${state.sort}-${state.dir}`}
+            onChange={(e) => {
+              const pick = SORTS.find((s) => s.value === e.target.value)
+              if (pick) go({ sort: pick.sort, dir: pick.dir })
+            }}
+          >
+            {SORTS.map((s) => (
+              <option key={s.value} value={s.value}>
+                {t(`sort.${s.value}`)}
               </option>
             ))}
-          </Select>
-        )}
+          </select>
+          <ChevronDown className={styles["toolbar__select-chevron"]} aria-hidden="true" />
+        </label>
         {(duplicates > 0 || state.dups) && (
-          <Select id="catalog-dups" aria-label={t("dupsLabel")} value={state.dups ?? ""} onChange={(e) => go({ dups: (e.target.value || null) as CatalogState["dups"] })}>
-            <option value="">{t("dups.all")}</option>
-            <option value="only">{t("dups.only")}</option>
-            <option value="preferred">{t("dups.preferred")}</option>
-          </Select>
+          <label className={styles.toolbar__select}>
+            <Copy className={styles["toolbar__select-icon"]} aria-hidden="true" />
+            <span className={styles["toolbar__select-label"]}>{t("dupsLabel")}</span>
+            <select id="catalog-dups" value={state.dups ?? ""} onChange={(e) => go({ dups: (e.target.value || null) as CatalogState["dups"] })}>
+              <option value="">{t("dups.all")}</option>
+              <option value="only">{t("dups.only")}</option>
+              <option value="preferred">{t("dups.preferred")}</option>
+            </select>
+            <ChevronDown className={styles["toolbar__select-chevron"]} aria-hidden="true" />
+          </label>
         )}
-        <Button
-          icon={Layers}
-          label={t("groupByBand")}
-          size="sm"
-          variant="ghost"
-          aria-pressed={state.group}
-          className={styles.toolbar__toggle}
-          onClick={() => go({ group: !state.group })}
-        />
-        <div className={styles.toolbar__segment} role="group" aria-label={t("viewLabel")}>
-          {(["grid", "list"] as const).map((v) => (
-            <Button
-              key={v}
-              icon={v === "grid" ? LayoutGrid : List}
-              ariaLabel={t(`view.${v}`)}
-              size="sm"
-              variant="ghost"
-              aria-pressed={state.view === v}
-              className={styles.toolbar__segmentButton}
-              onClick={() => go({ view: v })}
-            />
-          ))}
-        </div>
-        <div className={styles.toolbar__segment} role="group" aria-label={t("mediaLabel")}>
-          {([null, "video", "audio"] as const).map((m) => (
-            <Button
-              key={m ?? "all"}
-              label={t(`media.${m ?? "all"}`)}
-              size="sm"
-              variant="ghost"
-              aria-pressed={state.media === m}
-              className={styles.toolbar__segmentButton}
-              onClick={() => go({ media: m })}
-            />
-          ))}
-        </div>
-      </div>
-      <div className={styles.toolbar__status} aria-live="polite">
-        {state.missing && (
+        <div className={styles.toolbar__view}>
           <Button
-            icon={X}
-            label={t(`missing.${state.missing}`)}
-            ariaLabel={t("missingClear", { label: t(`missing.${state.missing}`) })}
-            size="sm"
-            variant="secondary"
-            onClick={() => go({ missing: null })}
-          />
-        )}
-        {filtered && (
-          <Button
-            icon={X}
-            label={t("clear")}
+            icon={Layers}
+            label={t("groupByBand")}
             size="sm"
             variant="ghost"
-            onClick={() => {
-              setQ("")
-              go({ q: "", genre: null, media: null, dups: null, missing: null })
-            }}
+            aria-pressed={state.group}
+            className={styles.toolbar__toggle}
+            onClick={() => go({ group: !state.group })}
           />
+          <div className={styles.toolbar__segment} role="group" aria-label={t("viewLabel")}>
+            {(["grid", "list"] as const).map((v) => (
+              <Button
+                key={v}
+                icon={v === "grid" ? LayoutGrid : List}
+                ariaLabel={t(`view.${v}`)}
+                size="sm"
+                variant="ghost"
+                aria-pressed={state.view === v}
+                className={styles.toolbar__segmentButton}
+                onClick={() => go({ view: v })}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className={styles.toolbar__row}>
+        {genres.length > 0 && (
+          // Genres as chips in one row that scrolls sideways and snaps (scroll-carousel playground).
+          <div className={styles.toolbar__chips} role="group" aria-label={t("genreLabel")}>
+            <button type="button" className={styles.toolbar__chip} aria-pressed={!state.genre} onClick={() => go({ genre: null })}>
+              {t("allGenres")}
+            </button>
+            {genres.map((g) => (
+              <button
+                key={g.genre}
+                type="button"
+                className={styles.toolbar__chip}
+                aria-pressed={state.genre?.toLowerCase() === g.genre.toLowerCase()}
+                onClick={() => go({ genre: state.genre?.toLowerCase() === g.genre.toLowerCase() ? null : g.genre })}
+              >
+                {g.genre}
+                <span className={styles["toolbar__chip-count"]}>{g.count}</span>
+              </button>
+            ))}
+          </div>
         )}
+        <div className={styles.toolbar__status} aria-live="polite">
+          {state.missing && (
+            <Button
+              icon={X}
+              label={t(`missing.${state.missing}`)}
+              ariaLabel={t("missingClear", { label: t(`missing.${state.missing}`) })}
+              size="sm"
+              variant="secondary"
+              isRounded
+              onClick={() => go({ missing: null })}
+            />
+          )}
+          {filtered && (
+            <Button
+              icon={X}
+              label={t("clear")}
+              size="sm"
+              variant="ghost"
+              isRounded
+              onClick={() => {
+                setQ("")
+                go({ q: "", genre: null, media: null, dups: null, missing: null })
+              }}
+            />
+          )}
+        </div>
       </div>
     </div>
   )

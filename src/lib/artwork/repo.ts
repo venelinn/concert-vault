@@ -283,5 +283,26 @@ export function artistArtFor(db: Db, artistKeys: string[]): Map<string, ArtistAr
     if (r.role === "logo") art.logo ??= view
     out.set(key, art)
   }
+  // The owner's picks win: any image of the band or of one of its concerts.
+  const picks = db
+    .prepare(
+      `SELECT l.artist_key, p.id AS p_id, p.placeholder AS p_placeholder, p.dominant_color AS p_color, p.origin AS p_origin, p.role AS p_role,
+              b.id AS b_id, b.placeholder AS b_placeholder, b.dominant_color AS b_color, b.origin AS b_origin, b.role AS b_role
+       FROM artist_lookup l
+       LEFT JOIN artwork p ON p.id = l.photo_artwork_id
+       LEFT JOIN artwork b ON b.id = l.backdrop_artwork_id
+       WHERE l.artist_key IN (${artistKeys.map(() => "?").join(",")}) AND (p.id IS NOT NULL OR b.id IS NOT NULL)`,
+    )
+    .all(...artistKeys) as { artist_key: string; [k: string]: string | null }[]
+  for (const pick of picks) {
+    const art = out.get(pick.artist_key) ?? { photo: null, backdrop: null, logo: null }
+    const view = (prefix: "p" | "b") =>
+      pick[`${prefix}_id`]
+        ? onlyCached(toView({ id: pick[`${prefix}_id`] as string, placeholder: pick[`${prefix}_placeholder`] as string, dominant_color: pick[`${prefix}_color`] as string, origin: pick[`${prefix}_origin`] as ArtworkOrigin, role: pick[`${prefix}_role`] as Role }))
+        : null
+    art.photo = view("p") ?? art.photo
+    art.backdrop = view("b") ?? art.backdrop
+    out.set(pick.artist_key, art)
+  }
   return out
 }

@@ -1,0 +1,73 @@
+@use "styles/typo-mixins" as typo;
+
+.logo {
+  --_mark-size: 1.875rem;
+  --_spin: 0deg;
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  color: var(--on-surface);
+
+  &__mark {
+    inline-size: var(--_mark-size);
+    block-size: var(--_mark-size);
+    flex-shrink: 0;
+    rotate: var(--_spin);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: rotate 900ms var(--ease-out);
+    }
+  }
+
+  // Hovering the link it sits in gives the record a half turn.
+  :is(a:hover, a:focus-visible) > & {
+    --_spin: 180deg;
+  }
+
+  &__rim {
+    fill: var(--on-surface);
+  }
+
+  &__disc {
+    fill: var(--background);
+  }
+
+  &__groove {
+    fill: none;
+    stroke: var(--outline);
+    stroke-width: 2;
+  }
+
+  &__label {
+    fill: var(--primary);
+  }
+
+  &__play {
+    fill: var(--background);
+  }
+
+  &__text {
+    @include typo.h4;
+
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+  }
+
+  &__accent {
+    color: var(--primary);
+  }
+
+  @media (forced-colors: active) {
+    &__rim,
+    &__label {
+      fill: CanvasText;
+    }
+
+    &__disc,
+    &__play {
+      fill: Canvas;
+    }
+  }
+}

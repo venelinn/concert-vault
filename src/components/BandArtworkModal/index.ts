@@ -1,0 +1,1 @@
+export { BandArtworkModal } from "./BandArtworkModal"
