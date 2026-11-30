@@ -313,6 +313,12 @@ SC-019.
 - [X] T123 `src/lib/setlist.ts` (named chapters or numbered files, OGM text, NFO setlist text) and the `Setlist` section on local and published concert pages; the publish sanitizer keeps only cleaned song titles, durations and chapters
 - [X] T124 Sidecars: `<video>.chapters.txt` (kind `chapters`, `sidecar_file` rebuilt for the new CHECK) and the setlist appended to the NFO plot, stripped again by `parseNfo`; tests in `tests/unit/setlist.test.ts` and `tests/unit/sidecar.test.ts`
 
+## Phase 9g: Stats page (FR-067, FR-068)
+
+- [X] T125 `src/lib/stats/library.ts` (`libraryStats`, `concertIdsMissing`; completeness = artist, date, venue, cover, band info) and the `missing=` catalog filter in `src/lib/search/url-state.ts` and `src/lib/db/queries.ts`; tests in `tests/unit/stats.test.ts`
+- [X] T126 `/stats` page (`src/app/stats/page.tsx`) with `StatTile` and `BarList` (restyled native `<progress>`), a Stats menu item, and the removable "missing" filter in `CatalogToolbar`
+- [X] T127 "Play in VLC" (FR-069): `src/lib/play/vlc.ts` (`findVlc`, `playTargets`, `absoluteTargets`, `open -a` via execFile), `src/actions/play.ts`, `PlayButton` in the concert hero; tests in `tests/unit/play.test.ts`
+
 ## Phase 10: Polish & Cross-Cutting Concerns
 
 - [X] T089 [P] Write `README.md` covering requirements (Node ≥ 22.18, optional ffmpeg), setup, `pnpm build && npm start`, the data and artwork locations, `CONCERT_VAULT_DATA_DIR` and `THEAUDIODB_API_KEY`, what online artwork sends, external drives, backup, and how to load the Postgres export into Supabase (and that moving there needs a constitution amendment) *(README.md)*

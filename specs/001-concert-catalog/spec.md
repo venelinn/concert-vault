@@ -603,6 +603,17 @@ name or file name appears anywhere in the published files.
   OGM chapter file `<video name>.chapters.txt`, and append the setlist to the NFO plot (Kodi and
   Jellyfin show it); Concert Vault ignores that appended setlist when reading NFOs back. The usual
   ownership rule applies: never overwrite a file the app didn't write.
+- **FR-067**: A Stats page MUST show the catalog's totals (concerts, artists, files, playing time, size on
+  disk, concerts with notes), how many concerts are complete, and breakdowns by picture quality, sound
+  extras, decade, genre, most-collected artists and source. A concert is complete when it has an
+  artist, a date, a venue, a cover (not a video frame) and matched band info; a setlist is counted
+  separately. Concerts whose files are missing and open duplicate groups are called out.
+- **FR-068**: Every "missing" count on the Stats page MUST link to the catalog list of exactly those
+  concerts (`missing=` in the catalog URL), and the catalog MUST show that filter with a way to clear it.
+- **FR-069**: A concert page MUST offer "Play in VLC" on this Mac (works in production too; not in the
+  published copy). It opens the concert's files in natural order as a VLC playlist, or a Blu-ray folder
+  (`BDMV`) as a disc, is disabled while the drive isn't connected, and explains when VLC isn't installed.
+  Files are only read; nothing leaves the Mac.
 
 **Publishing (read-only web copy)**
 

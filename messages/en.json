@@ -18,6 +18,7 @@
     "catalog": "Concerts",
     "sources": "Sources",
     "duplicates": "Duplicates",
+    "stats": "Stats",
     "settings": "Settings",
     "bands": "Bands",
     "search": "Search",
@@ -69,6 +70,17 @@
     "view": {
       "grid": "Poster grid",
       "list": "List"
+    },
+    "missingClear": "Remove filter: {label}",
+    "missing": {
+      "artist": "Concerts without an artist",
+      "date": "Concerts without a date",
+      "venue": "Concerts without a venue",
+      "cover": "Concerts without a cover",
+      "band": "Concerts without band info",
+      "setlist": "Concerts without a setlist",
+      "files": "Concerts whose files are missing",
+      "incomplete": "Concerts with missing details"
     }
   },
   "Pagination": {
@@ -184,7 +196,11 @@
     "invalidBackup": "This backup can't be imported. Nothing was changed.",
     "backupTooLarge": "That file is too large for a backup.",
     "groupNotFound": "That duplicate group no longer exists.",
-    "bandNotFound": "That band no longer exists."
+    "bandNotFound": "That band no longer exists.",
+    "playOffline": "This concert's drive isn't connected.",
+    "vlcMissing": "VLC isn't installed. Get it from videolan.org, then try again.",
+    "vlcFailed": "VLC couldn't be opened.",
+    "nothingToPlay": "This concert has no files to play."
   },
   "Concert": {
     "back": "Back to catalog",
@@ -202,7 +218,10 @@
     "onlineOffHint": "Turn on online lookups in Settings.",
     "saveToFolder": "Save to folder",
     "saved": "{written, plural, =0 {Nothing new to write} one {# file written} other {# files written}}{skipped, plural, =0 {} other { · # existing files left untouched}}.",
-    "fix": "Fix details & artwork"
+    "fix": "Fix details & artwork",
+    "playInVlc": "Play in VLC",
+    "playing": "Opened in VLC.",
+    "playUnavailable": "Connect this concert's drive to play it."
   },
   "Quality": {
     "label": "Quality",
@@ -502,5 +521,58 @@
     "fromChapters": "From the video's chapters",
     "fromFiles": "From the file names",
     "count": "{count, plural, one {# song} other {# songs}}"
+  },
+  "Stats": {
+    "title": "Stats",
+    "tile": {
+      "concerts": "Concerts",
+      "artists": "Artists",
+      "complete": "Complete",
+      "completeDetail": "{count, plural, one {# of {total} concert} other {# of {total} concerts}}",
+      "hours": "Playing time",
+      "size": "On disk",
+      "files": "{count, plural, one {# file} other {# files}}",
+      "notes": "With your notes"
+    },
+    "completeTitle": "How complete",
+    "completeDescription": "A concert is complete when it has an artist, a date, a venue, a cover and band info. A setlist is counted separately, because not every concert has chapters or one file per song.",
+    "haveOf": "{have} of {total} · {percent}",
+    "detail": {
+      "complete": "Complete",
+      "artist": "Artist",
+      "date": "Date",
+      "venue": "Venue",
+      "cover": "Cover",
+      "band": "Band info",
+      "setlist": "Setlist"
+    },
+    "without": {
+      "complete": "{count, plural, one {Show # concert with missing details} other {Show # concerts with missing details}}",
+      "artist": "{count, plural, one {Show # without an artist} other {Show # without an artist}}",
+      "date": "{count, plural, one {Show # without a date} other {Show # without a date}}",
+      "venue": "{count, plural, one {Show # without a venue} other {Show # without a venue}}",
+      "cover": "{count, plural, one {Show # without a cover} other {Show # without a cover}}",
+      "band": "{count, plural, one {Show # without band info} other {Show # without band info}}",
+      "setlist": "{count, plural, one {Show # without a setlist} other {Show # without a setlist}}"
+    },
+    "missingFiles": "{count, plural, one {# concert's files are missing} other {# concerts' files are missing}}",
+    "duplicates": "{count, plural, one {# duplicate group to review} other {# duplicate groups to review}}",
+    "resolutionTitle": "Picture",
+    "highlightsTitle": "Picture & sound extras",
+    "highlight": {
+      "dolbyVision": "Dolby Vision",
+      "hdr": "HDR",
+      "atmos": "Dolby Atmos",
+      "dtsx": "DTS:X",
+      "surround": "5.1 or 7.1 surround",
+      "lossless": "Lossless audio"
+    },
+    "decadesTitle": "By decade",
+    "artistsTitle": "Most concerts",
+    "genresTitle": "Genres",
+    "sourcesTitle": "Sources",
+    "concerts": "{count, plural, one {# concert} other {# concerts}}",
+    "openArtist": "Open {name}",
+    "openGenre": "Show {genre} concerts"
   }
 }

@@ -1,0 +1,177 @@
+// Library stats (FR-067, FR-068): totals, how complete each concert's details are, and breakdowns.
+// One pass over the catalog; the same checks back the catalog's `missing=` filter, so a count on the
+// Stats page and the list it links to always agree.
+
+import type { Db } from "../db/connection.ts"
+import { effective, ensureDerivedUpToDate, type ConcertRow } from "../db/concerts.ts"
+import { openGroupCount } from "../duplicates/queries.ts"
+import type { ConcertQuality } from "../scan/quality.ts"
+import { buildSetlist } from "../setlist.ts"
+
+/** A detail a concert can be missing. "complete" = has every detail in COMPLETE_KEYS. */
+export type MissingKey = "artist" | "date" | "venue" | "cover" | "band" | "setlist" | "files"
+export const MISSING_KEYS: readonly MissingKey[] = ["artist", "date", "venue", "cover", "band", "setlist", "files"]
+/** What "complete" means: the details a concert page needs. A setlist isn't required (many shows have no chapters). */
+export const COMPLETE_KEYS: readonly MissingKey[] = ["artist", "date", "venue", "cover", "band"]
+export type MissingFilter = MissingKey | "incomplete"
+
+export type Bucket = { label: string; count: number }
+
+export type LibraryStats = {
+  concerts: number
+  artists: number
+  files: number
+  bytes: number
+  seconds: number
+  sources: number
+  withNotes: number
+  duplicateGroups: number
+  complete: number
+  missing: Record<MissingKey, number>
+  resolution: Bucket[]
+  highlights: { key: "dolbyVision" | "hdr" | "atmos" | "dtsx" | "surround" | "lossless"; count: number }[]
+  decades: Bucket[]
+  genres: Bucket[]
+  sourceCounts: Bucket[]
+}
+
+type Row = Pick<ConcertRow, "id" | "artist_key" | "artist_override" | "scanned_artist" | "date_override" | "scanned_date" | "venue_override" | "scanned_venue" | "city_override" | "scanned_city" | "status" | "total_bytes" | "duration_seconds" | "quality" | "notes" | "title"> & {
+  has_cover: number
+  band_matched: number
+  source_name: string
+}
+
+type FileRow = { concert_id: string; rel_path: string; chapters: string | null; duration_seconds: number | null }
+
+function rows(db: Db): Row[] {
+  ensureDerivedUpToDate(db)
+  return db
+    .prepare(
+      `SELECT c.id, c.artist_key, c.artist_override, c.scanned_artist, c.date_override, c.scanned_date, c.venue_override, c.scanned_venue,
+              c.city_override, c.scanned_city, c.status, c.total_bytes, c.duration_seconds, c.quality, c.notes, c.title, s.name AS source_name,
+              EXISTS (SELECT 1 FROM artwork a WHERE a.concert_id = c.id AND a.role = 'poster' AND a.origin IN ('online', 'manual', 'folder')) AS has_cover,
+              EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND l.state = 'matched') AS band_matched
+       FROM concert c JOIN source s ON s.id = c.source_id`,
+    )
+    .all() as Row[]
+}
+
+function setlistIds(db: Db): Set<string> {
+  const byConcert = new Map<string, FileRow[]>()
+  for (const f of db.prepare("SELECT concert_id, rel_path, chapters, duration_seconds FROM media_file").all() as FileRow[]) {
+    const list = byConcert.get(f.concert_id)
+    if (list) list.push(f)
+    else byConcert.set(f.concert_id, [f])
+  }
+  const ids = new Set<string>()
+  for (const [id, files] of byConcert) if (buildSetlist(files)) ids.add(id)
+  return ids
+}
+
+function missingOf(r: Row, setlists: Set<string>): Record<MissingKey, boolean> {
+  const e = effective(r)
+  return {
+    artist: !e.artist,
+    date: !e.date,
+    venue: !e.venue,
+    cover: r.has_cover !== 1,
+    band: r.band_matched !== 1,
+    setlist: !setlists.has(r.id),
+    files: r.status === "missing",
+  }
+}
+
+const isIncomplete = (m: Record<MissingKey, boolean>) => COMPLETE_KEYS.some((k) => m[k])
+
+/** Ids of the concerts a `missing=` catalog filter shows. */
+export function concertIdsMissing(db: Db, filter: MissingFilter): string[] {
+  const setlists = setlistIds(db)
+  return rows(db)
+    .filter((r) => {
+      const m = missingOf(r, setlists)
+      return filter === "incomplete" ? isIncomplete(m) : m[filter]
+    })
+    .map((r) => r.id)
+}
+
+function parseQuality(json: string | null): ConcertQuality | null {
+  if (!json) return null
+  try {
+    return JSON.parse(json) as ConcertQuality
+  } catch {
+    return null
+  }
+}
+
+function tally(map: Map<string, number>, key: string): void {
+  map.set(key, (map.get(key) ?? 0) + 1)
+}
+
+const sortedBuckets = (map: Map<string, number>): Bucket[] =>
+  [...map].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+
+const RESOLUTIONS = ["4K", "Full HD", "HD", "SD"] as const
+
+export function libraryStats(db: Db): LibraryStats {
+  const all = rows(db)
+  const setlists = setlistIds(db)
+  const missing = Object.fromEntries(MISSING_KEYS.map((k) => [k, 0])) as Record<MissingKey, number>
+  const resolution = new Map<string, number>()
+  const decades = new Map<string, number>()
+  const sourceCounts = new Map<string, number>()
+  const artists = new Set<string>()
+  const highlights = { dolbyVision: 0, hdr: 0, atmos: 0, dtsx: 0, surround: 0, lossless: 0 }
+  let complete = 0
+  let bytes = 0
+  let seconds = 0
+  let withNotes = 0
+
+  for (const r of all) {
+    const m = missingOf(r, setlists)
+    for (const k of MISSING_KEYS) if (m[k]) missing[k]++
+    if (!isIncomplete(m)) complete++
+    bytes += r.total_bytes ?? 0
+    seconds += r.duration_seconds ?? 0
+    if (r.notes?.trim()) withNotes++
+    tally(sourceCounts, r.source_name)
+
+    const year = effective(r).date?.slice(0, 4)
+    if (year && /^\d{4}$/.test(year)) tally(decades, `${year.slice(0, 3)}0s`)
+
+    const q = parseQuality(r.quality)
+    if (q?.resolution) tally(resolution, q.resolution)
+    if (q?.hdr === "DV" || q?.hdr === "DV+HDR10") highlights.dolbyVision++
+    else if (q?.hdr) highlights.hdr++
+    if (q?.atmos) highlights.atmos++
+    if (q?.dtsx) highlights.dtsx++
+    if (q?.channels === "5.1" || q?.channels === "7.1") highlights.surround++
+    if (q?.lossless) highlights.lossless++
+
+    if (r.artist_key) artists.add(r.artist_key)
+  }
+
+  const genres = db
+    .prepare(
+      `SELECT l.genre AS label, COUNT(*) AS count FROM concert c JOIN artist_lookup l ON l.artist_key = c.artist_key
+       WHERE l.genre IS NOT NULL AND l.genre <> '' GROUP BY lower(l.genre) ORDER BY count DESC, l.genre LIMIT 10`,
+    )
+    .all() as Bucket[]
+
+  return {
+    concerts: all.length,
+    artists: artists.size,
+    files: (db.prepare("SELECT COUNT(*) AS n FROM media_file").get() as { n: number }).n,
+    bytes,
+    seconds,
+    sources: sourceCounts.size,
+    withNotes,
+    duplicateGroups: openGroupCount(db),
+    complete,
+    missing,
+    resolution: RESOLUTIONS.filter((k) => resolution.has(k)).map((label) => ({ label, count: resolution.get(label) ?? 0 })),
+    highlights: (Object.keys(highlights) as (keyof typeof highlights)[]).filter((k) => highlights[k] > 0).map((key) => ({ key, count: highlights[key] })),
+    decades: [...decades].map(([label, count]) => ({ label, count })).sort((a, b) => a.label.localeCompare(b.label)),
+    genres: genres.map((g) => ({ ...g })),
+    sourceCounts: sortedBuckets(sourceCounts),
+  }
+}

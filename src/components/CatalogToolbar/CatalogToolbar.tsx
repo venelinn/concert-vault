@@ -46,7 +46,7 @@ export function CatalogToolbar({ state, genres, duplicates = 0 }: CatalogToolbar
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q])
 
-  const filtered = Boolean(state.q || state.genre || state.media || state.dups)
+  const filtered = Boolean(state.q || state.genre || state.media || state.dups || state.missing)
 
   return (
     <div className={styles.toolbar} role="search">
@@ -135,6 +135,16 @@ export function CatalogToolbar({ state, genres, duplicates = 0 }: CatalogToolbar
         </div>
       </div>
       <div className={styles.toolbar__status} aria-live="polite">
+        {state.missing && (
+          <Button
+            icon={X}
+            label={t(`missing.${state.missing}`)}
+            ariaLabel={t("missingClear", { label: t(`missing.${state.missing}`) })}
+            size="sm"
+            variant="secondary"
+            onClick={() => go({ missing: null })}
+          />
+        )}
         {filtered && (
           <Button
             icon={X}
@@ -143,7 +153,7 @@ export function CatalogToolbar({ state, genres, duplicates = 0 }: CatalogToolbar
             variant="ghost"
             onClick={() => {
               setQ("")
-              go({ q: "", genre: null, media: null, dups: null })
+              go({ q: "", genre: null, media: null, dups: null, missing: null })
             }}
           />
         )}

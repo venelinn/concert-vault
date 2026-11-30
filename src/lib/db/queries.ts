@@ -8,6 +8,7 @@ import { ensureDerivedUpToDate } from "./concerts.ts"
 import type { Db } from "./connection.ts"
 import { stmt } from "./statements.ts"
 import { openDupKeys } from "../duplicates/queries.ts"
+import { concertIdsMissing } from "../stats/library.ts"
 
 export type CatalogItem = {
   id: string
@@ -141,6 +142,10 @@ export function catalogQuery(
   }
   if (state.dups === "preferred") {
     where.push("NOT EXISTS (SELECT 1 FROM concert p WHERE c.dup_key IS NOT NULL AND p.dup_key = c.dup_key AND p.is_preferred = 1 AND p.id <> c.id)")
+  }
+  if (state.missing) {
+    where.push("c.id IN (SELECT value FROM json_each(?))")
+    args.push(JSON.stringify(concertIdsMissing(db, state.missing)))
   }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : ""
   const dir = state.dir === "asc" ? "ASC" : "DESC"

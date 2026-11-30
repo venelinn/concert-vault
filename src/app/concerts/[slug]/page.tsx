@@ -7,6 +7,7 @@ import { ConcertHero } from "@/components/ConcertHero"
 import { ViewTransitionTarget } from "@/components/ViewTransitionTarget"
 import { AboutBand } from "@/components/AboutBand"
 import { ConcertActions } from "@/components/ConcertActions"
+import { PlayButton } from "@/components/PlayButton"
 import { CorrectionsPanel } from "@/components/CorrectionsPanel"
 import { ConcertNotes } from "@/components/ConcertNotes"
 import { NotesEditor } from "@/components/NotesEditor"
@@ -71,6 +72,8 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
   const otherPosters = postersFor(db, others.map((o) => o.id))
   const copies = duplicatesOf(db, concert.id).map((m) => ({ id: m.id, artist: m.artist, date: m.date, venue: m.venue, title: `${m.sourceName} · ${m.format}`, artist_key: m.artistKey }))
   const tDup = await getTranslations("Duplicates")
+  const sourceOnline = source ? await isOnline(source.path) : false
+
   return (
     <div className={styles.concert}>
       <ViewTransitionTarget />
@@ -84,7 +87,7 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
         durationSeconds={concert.duration_seconds}
         totalBytes={concert.total_bytes}
         sourceName={source?.name ?? ""}
-        sourceOnline={source ? await isOnline(source.path) : false}
+        sourceOnline={sourceOnline}
         missing={concert.status === "missing"}
         artistKey={concert.artist_key}
         backdrop={cached(backdrop)}
@@ -94,12 +97,17 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
         plot={concert.plot}
         logo={cached(artistLogo(db, concert.artist_key))}
         actions={
-          EDITING_ENABLED && <ConcertActions
-            concertId={concert.id}
-            onlineEnabled={online}
-            coverQuery={[e.artist, stripArtistPrefix(concert.title, e.artist) ?? e.venue].filter(Boolean).join(" ")}
-            artist={e.artist ?? ""}
-          />
+          <>
+            <PlayButton concertId={concert.id} available={sourceOnline && concert.status !== "missing"} />
+            {EDITING_ENABLED && (
+              <ConcertActions
+                concertId={concert.id}
+                onlineEnabled={online}
+                coverQuery={[e.artist, stripArtistPrefix(concert.title, e.artist) ?? e.venue].filter(Boolean).join(" ")}
+                artist={e.artist ?? ""}
+              />
+            )}
+          </>
         }
       />
       <div className={styles.concert__body}>

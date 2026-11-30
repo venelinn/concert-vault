@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { key: "home", href: "/" },
   { key: "catalog", href: "/catalog" },
   { key: "duplicates", href: "/duplicates" },
+  { key: "stats", href: "/stats" },
   { key: "sources", href: "/sources" },
   { key: "settings", href: "/settings" },
 ] as const

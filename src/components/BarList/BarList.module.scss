@@ -1,0 +1,93 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins";
+
+// Native <progress> fully restyled (modern-web-guidance "progress"): appearance none, track on the
+// element, fill via the engine pseudo-elements — never grouped in one rule.
+.list {
+  display: grid;
+  gap: var(--spacing-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__item {
+    display: grid;
+    gap: var(--spacing-1);
+  }
+
+  &__header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--spacing-3);
+  }
+
+  &__label {
+    @include typo.ui-body;
+
+    color: var(--on-surface);
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__value {
+    @include typo.ui-caption;
+
+    flex-shrink: 0;
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__bar {
+    --_radius: var(--radius-pill);
+    --_fill: var(--primary);
+
+    appearance: none;
+    display: block;
+    inline-size: 100%;
+    block-size: var(--spacing-2);
+    border: 0 solid;
+    border-radius: var(--_radius);
+    overflow: clip;
+    background: var(--surface-container-highest);
+  }
+
+  &__bar::-webkit-progress-bar {
+    background: transparent;
+  }
+
+  &__bar::-webkit-progress-value {
+    border-radius: var(--_radius);
+    background: var(--_fill);
+  }
+
+  &__bar::-moz-progress-bar {
+    border-radius: var(--_radius);
+    background: var(--_fill);
+  }
+
+  &__link {
+    @include typo.ui-caption;
+    @include mixins.focus-ring;
+
+    justify-self: start;
+    color: var(--on-surface-variant);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    border-radius: var(--radius-sm);
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--on-surface);
+      }
+    }
+  }
+
+  @media (forced-colors: active) {
+    &__bar {
+      border: 1px solid CanvasText;
+    }
+  }
+}

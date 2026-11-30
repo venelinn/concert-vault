@@ -1,5 +1,7 @@
 // Catalog URL state (contracts/url-state.md, FR-014–FR-018, FR-057). Invalid values are ignored.
 
+import type { MissingFilter } from "../stats/library.ts"
+
 export type CatalogSort = "date" | "artist" | "title" | "added"
 export type CatalogState = {
   q: string
@@ -14,9 +16,13 @@ export type CatalogState = {
   dups: "only" | "preferred" | null
   /** Poster grid or list (table) view (FR-040). */
   view: "grid" | "list"
+  /** Concerts missing a detail, linked from the Stats page (FR-068). */
+  missing: MissingFilter | null
 }
 
-export const DEFAULT_STATE: CatalogState = { q: "", sort: "date", dir: "desc", genre: null, media: null, page: 1, group: true, dups: null, view: "grid" }
+const MISSING_FILTERS: readonly MissingFilter[] = ["artist", "date", "venue", "cover", "band", "setlist", "files", "incomplete"]
+
+export const DEFAULT_STATE: CatalogState = { q: "", sort: "date", dir: "desc", genre: null, media: null, page: 1, group: true, dups: null, view: "grid", missing: null }
 
 /** Natural default direction per sort (newest first, A→Z, most recently added first). */
 export const DEFAULT_DIR: Record<CatalogSort, "asc" | "desc"> = { date: "desc", artist: "asc", title: "asc", added: "desc" }
@@ -33,6 +39,7 @@ export function parseCatalogState(params: Params): CatalogState {
   const page = Number(one(params.page))
   const genre = one(params.genre)?.trim()
   const dups = one(params.dups)
+  const missing = one(params.missing) as MissingFilter | undefined
   return {
     q: (one(params.q) ?? "").trim().slice(0, 200),
     sort,
@@ -43,6 +50,7 @@ export function parseCatalogState(params: Params): CatalogState {
     group: one(params.group) !== "0",
     dups: dups === "only" || dups === "preferred" ? dups : null,
     view: one(params.view) === "list" ? "list" : "grid",
+    missing: missing && MISSING_FILTERS.includes(missing) ? missing : null,
   }
 }
 
@@ -58,6 +66,7 @@ export function serializeCatalogState(state: Partial<CatalogState>): string {
   if (!s.group) p.set("group", "0")
   if (s.dups) p.set("dups", s.dups)
   if (s.view === "list") p.set("view", "list")
+  if (s.missing) p.set("missing", s.missing)
   if (s.page > 1) p.set("page", String(s.page))
   return p.toString()
 }
