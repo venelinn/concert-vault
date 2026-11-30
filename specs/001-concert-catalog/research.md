@@ -405,8 +405,9 @@ Implementers load both before writing any component (`Skill: frontend-rules`, an
   - The automatic "Fetch all" stays name-based (R12), but when TheAudioDB returns a MusicBrainz id
     it is stored, so a later "Identify" can show which candidate is current.
   - **Owner-supplied artwork**: an upload uses a form `<input type="file" accept="image/*">`, sent
-    to a server action and limited to 20 MB. A web address is downloaded once by the server with a
-    20 MB limit, a 15-second timeout, and only `http(s)`, with the content type checked. Both go
+    to a server action and limited to 4 MB (amended 2026-11-30: the server-action body limit is 4 MB,
+    `src/lib/upload-limits.ts`, and the browser checks the size first). A web address is downloaded
+    once by the server with a 15-second timeout, and only `http(s)`, with the content type checked. Both go
     through the R11 pipeline with `origin = manual`, so they are resized, cached, and get a
     placeholder and dominant color. Manual artwork is ranked above every automatic origin.
   - **Refresh from files** runs the R4 sync steps (walk → recognize → details → artwork → merge)
@@ -546,3 +547,26 @@ Implementers load both before writing any component (`Skill: frontend-rules`, an
   - Supabase as the backend (rejected by the owner for now; it remains possible later because the
     data is Postgres-ready, R14).
   - A tunnel to the local app (needs the Mac to be on).
+
+
+## R20. Image shapes and fitting; fanart.tv (amendment 2026-11-30, FR-071–FR-074)
+
+- **Decision**: fit each image to its slot by shape. Standard source shapes: TMDb posters 2:3 and
+  backdrops 16:9; Cover Art Archive covers 1:1; TheAudioDB band photos 1:1, fanart 16:9, logos about
+  800×310; fanart.tv `artistbackground` 1920×1080 (16:9), `artistthumb` and `albumcover` 1000×1000
+  (1:1), `hdmusiclogo` 800×310; video frames 16:9. A source within ×/÷1.35 of the slot's shape is
+  cropped (attention-based for posters); a farther one (a square in a 2:3 poster is 1.5 off) is placed
+  whole on a blurred, darkened copy of itself. Video frames are always cropped.
+- **fanart.tv**: `GET https://webservice.fanart.tv/v3/music/{mbid}?api_key=…` with the owner's
+  personal key; only the MusicBrainz id is sent. Images sorted by likes; up to 4 backgrounds and 3
+  photos kept per band, plus the HD logo. The key is checked with a fixed public artist id (401/403 =
+  refused). Asked once per band (`fanart_checked_at`).
+- **Backdrop ranking**: a band backdrop (yours or online) ranks above a concert's video frame, but
+  below its own sidecar, embedded or online backdrop. Posters are unchanged.
+- **Quality tiers**: shown as 4K · HD · SD (Full HD shown as HD), coloured with the Stats chart slots
+  (`src/lib/resolution-tone.ts`); the stored measurement keeps Full HD.
+- **Band search**: MusicBrainz first, TheAudioDB name search as the fallback (only artists carrying a
+  MusicBrainz id are offered); failures are reported, not shown as "no results".
+- **Alternatives considered**: always cropping (cuts titles and faces off square covers); letterboxing
+  on a flat colour (looks unfinished next to full-bleed posters); scraping streaming services such as
+  Qello (login-only, terms forbid it, and it would break the privacy rule on network access).

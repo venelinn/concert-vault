@@ -285,5 +285,24 @@ video_frame (FR-033).
 | sha256 | text | The hash at write time. A file is replaced only while its current hash still matches. |
 | written_at | timestamp | |
 
-**setting**: new keys `tmdb_api_key` (text; stored locally and never exported) and
+**setting**: new keys `fanart_api_key` (text; amendment 2026-11-30, stored locally, never exported or published), `tmdb_api_key` (text; stored locally and never exported) and
 `fetch_concert_covers` (bool, default true when online artwork is on).
+
+
+## Amendment 2026-11-30: image fitting, fanart.tv, band image picks
+
+All columns are nullable, so older backups import unchanged.
+
+- **artwork.fit** (text, `crop` | `fill`, nullable): how the source was fitted to its slot (FR-071).
+  `fill` = the whole image on a blurred, darkened copy of itself (far-off shapes such as a square
+  cover in a 2:3 poster); `crop` = smart crop. NULL = stored before this existed; such images are
+  re-fitted once (online ones downloaded again, the owner's from their kept original).
+- **artist_lookup.fanart_checked_at** (timestamp, nullable): when fanart.tv was last asked about the
+  band, so it is asked once rather than on every fetch.
+- **artist_lookup.photo_artwork_id**, **artist_lookup.backdrop_artwork_id** (uuid, nullable, no
+  foreign key): the owner's pick for the band card photo and band page backdrop (FR-073). Any image of
+  the band or of one of its concerts; a pick whose image is gone is ignored.
+- **artwork (owner images)**: several `manual` images per use are allowed (FR-072); the original
+  upload is kept in the data folder as `<cache_key>-original` so it can be cropped for another use.
+  Each upload gets a unique `source_ref` (`upload:<token>:<name>`).
+- **setting.fanart_api_key**: see above.

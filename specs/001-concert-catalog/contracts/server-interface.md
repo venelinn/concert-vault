@@ -47,8 +47,13 @@ there is no public function for it. Its inputs are defined in [url-state.md](./u
 | `GET /api/artist-candidate-image?mbid=` (route) | a MusicBrainz id | `{ thumbUrl? }` (proxied, then cached as a temporary preview) | Loaded one at a time for the visible candidates. Sends only the id. |
 | `pickArtistCandidate` | `artistKey`, `musicbrainzId \| null` | `{ ok }` | FR-045. With an id, it fetches the images for that id, replaces the artist's online artwork and pins it. With `null` ("None of these"), it removes the online artwork, sets `no_match` and pins it. |
 | `unpinArtist` | `artistKey` | `{ ok }` | Allows automatic lookup again. |
-| `uploadArtwork` | `target: { concertId } \| { artistKey }`, `role`, the file | `{ ok, artworkId }` | FR-046. An image of at most 20 MB, stored as `origin = manual`. |
-| `artworkFromUrl` | `target`, `role`, `url: string` | `{ ok, artworkId }` | FR-046. `http(s)` only, 20 MB, 15-second timeout, image content types only. Downloaded once. |
+| `uploadArtwork` | form: `concertId`, `file`, one `role` per use (`poster`, `backdrop`) | `{ ok }` | FR-046, FR-072. An image of at most 4 MB (`src/lib/upload-limits.ts`, also checked in the browser), stored as `origin = manual` for each use, its original kept, and put in use. |
+| `artworkFromUrl` | `concertId`, `roles`, `url: string` | `{ ok }` | FR-046, FR-072. `http(s)` only, image content types only, 15-second timeout. Downloaded once. |
+| `reuseArtwork` | `concertId`, `artworkId`, `role` | `{ ok }` | FR-072. Crops one of your images again for the other use (from its kept original, else its largest cached size) and puts it in use. |
+| `onlineArtworkOptions` | `concertId` | `{ ok, posters, backdrops, notes }` | FR-072. On request only. TMDb images of the matched film, fanart.tv images of the identified band (and its album cover for a MusicBrainz release match). Sends only ids. `notes` say why a source had nothing (no key, not identified, failed). |
+| `pickOnlineArtwork` | `concertId`, `url`, `role` | `{ ok }` | FR-072. Known artwork hosts only. Downloads, fits and puts the image in use, keeping other online images. |
+| `listBandArtwork` / `chooseBandArtwork` / `uploadBandArtwork` / `removeBandArtwork` | `artistKey`, `use` (`photo`, `backdrop`), … | `{ ok }` | FR-073 (`src/actions/band-art.ts`). Picks are stored in `artist_lookup.photo_artwork_id` / `backdrop_artwork_id`. |
+| `saveFanartKey` | `key` | `{ ok }` | FR-071. Checked against fanart.tv with a fixed public artist id first. |
 | `removeArtwork` | `artworkId` | `{ ok }` | Only for `manual` artwork. Removes the record and its cached files. |
 
 ## Duplicates

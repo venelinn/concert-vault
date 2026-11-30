@@ -60,6 +60,20 @@ move outside, like Supabase"
   artist the owner can refresh it (read the data again), search again and pick the right match
   from a list of candidates, or enter the details and artwork manually. Manual choices are kept.
 
+### Session 2026-11-30
+
+- Q: Where do Stats and Sources live? → A: Under Settings, as pages of one Settings area (FR-070);
+  the top bar is Home · Concerts · Settings.
+- Q: How big may an upload be? → A: 4 MB per image (server actions are capped at 4 MB).
+- Q: Must the same picture be uploaded twice to be both poster and backdrop? → A: No. One image is
+  used for any of the uses ticked, and your images can be reused for the other use later (FR-072).
+- Q: How is picture quality labelled? → A: Three tiers, 4K · HD · SD (Full HD counts as HD), each with
+  its own colour (FR-074).
+- Q: Does the catalog need a Video/Audio filter? → A: No; the control is removed (FR-075).
+- Q: Where does "back" go from a concert opened on a band page? → A: Breadcrumbs: Concerts › band ›
+  concert (FR-076).
+- Q: Which logo? → A: The vinyl mark with the "Concert Vault" wordmark (FR-077).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Add my source folders, sync, and see the catalog (Priority: P1)
@@ -378,7 +392,7 @@ name or file name appears anywhere in the published files.
   owner identifies the right artist (FR-044), or rejects the match (FR-036). Either way the artist
   isn't fetched again automatically (FR-045).
 - **Uploaded image unusable**: a file or web address that isn't a readable image (or is over
-  20 MB) is refused with a message, and the current artwork stays.
+  4 MB) is refused with a message, before anything is sent for a file, and the current artwork stays.
 - **Refresh of an offline concert**: "Refresh from files" is disabled while the concert's source is
   offline or the concert is missing from disk.
 - **No online match or lookup failure**: the fetch reports "No image found" or the error for that
@@ -623,6 +637,37 @@ name or file name appears anywhere in the published files.
   (not above its own sidecar, embedded or online backdrop). Images whose shape is far from their slot
   (e.g. square covers as 2:3 posters) MUST be shown whole on a blurred copy of themselves instead of
   cropped; video frames are always cropped; older stored images are re-fitted once.
+- **FR-072**: In "Fix details & artwork", the owner MUST be able to add one image (file up to 4 MB, or
+  a web address) and use it as the poster, the backdrop or both, each cropped or fitted to its shape and
+  put in use. The original is kept in the data folder so one of the owner's images can later be used
+  for the other use without uploading it again; the owner MAY keep several images per use. The Artwork
+  tab MUST show Poster and Backdrop side by side, the image in use marked, "Pick automatically" to undo
+  a pick, and "Find online images": on request only, every poster and backdrop of the concert's matched
+  TMDb film and the band's fanart.tv images (plus its album cover for a MusicBrainz release match).
+  Picking a cover in the Concert cover tab MUST put it in use. Every search and save MUST show that it
+  is working (spinner, placeholders).
+- **FR-073**: A band page MUST let the owner choose the band card photo (catalog band card, Bands list,
+  About) and the band page backdrop from the band's own images and its concerts' images, or add one
+  image for both; "Pick automatically" undoes the choice. A pick that disappears falls back silently.
+- **FR-074**: Picture quality MUST be shown in three tiers, 4K · HD · SD (Full HD counts as HD; the
+  stored measurement keeps them apart), each in its own colour (4K blue, HD green, SD amber, the Stats
+  chart's colours) on badges, poster corners and the list view; the tier is always written, never
+  colour alone. A band card shows the band's best tier.
+- **FR-075**: The catalog toolbar MUST be two rows: search, sort, duplicates, group by band and the
+  grid/list switch; then the genres as chips with counts in a row that scrolls sideways, and the active
+  filters with "Clear". There is no media (video/audio) control (old links still work). A band card
+  shows only a count badge (the caption says "N concerts"). Posters rise in one after another on load
+  and lift, glow in their own colours and show a sheen on hover or focus; band stacks fan out. All
+  motion respects "reduce motion".
+- **FR-076**: A concert page MUST show breadcrumbs (Concerts › band › concert; Concerts keeps the
+  catalog's filters), then the band logo or name with the show title, one line of facts (date, place
+  when there is no show title, duration, quality badges), the description, one row of actions (Play
+  first) and a quiet line of file details (format, size, drive, offline in amber).
+- **FR-077**: The app MUST carry its logo (the vinyl mark and the "Concert Vault" wordmark) in the top
+  bar, and a favicon, an Apple touch icon and a web app manifest (192, 512 and maskable icons) in both
+  the local app and the published copy.
+- **FR-078**: "Identify band" MUST fall back to TheAudioDB when MusicBrainz fails or finds nothing,
+  and MUST say when neither could be reached instead of showing "no results".
 
 **Publishing (read-only web copy)**
 
@@ -634,7 +679,7 @@ name or file name appears anywhere in the published files.
   folder paths, source/drive names, media file names and per-file details.
 - **FR-060**: The published site MUST require a password for every request (pages, data and
   images). The password is set by the owner and never stored in the published files.
-- **FR-061**: The published site MUST offer Home, Concerts (search, sort, genre/media filters, band
+- **FR-061**: The published site MUST offer Home, Concerts (search, sort, genre filter, band
   grouping), band pages and concert pages; it MUST NOT offer sync, settings, editing, online lookups
   or sidecar writing, and MUST make no requests other than to itself.
 - **FR-062**: Republishing MUST replace the previous snapshot completely; the local catalog remains

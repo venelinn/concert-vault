@@ -11,11 +11,16 @@ same data.
 | `/catalog` | Catalog: grid or list with search, sort and filters (parameters below) | US2 |
 | `/concerts/[slug]` | Concert detail: backdrop, details, notes, corrections, files, artwork, duplicates. The slug reads `artist-title-year-<first 8 hex of the UUID>`, for example `roger-waters-this-is-not-a-drill-2023-374cb2ea`. Old full-UUID links and outdated slugs (after a rename) are redirected permanently to the current slug. | US3, US6, FR-019, FR-041 |
 | `/duplicates` | Duplicate groups | US5 |
-| `/sources` | Sources and sync | US1 |
-| `/settings` | Online artwork, default view, backup (JSON and Postgres export, import) | US4, FR-035 |
+| `/settings` | Redirects to `/settings/sources` (Settings area, FR-070) | FR-070 |
+| `/settings/sources` | Sources and sync | US1 |
+| `/settings/stats` | Stats (FR-067); its "missing" links open `/catalog?missing=…` | FR-067, FR-068 |
+| `/settings/online` | Covers & band info: online lookups, TMDb and fanart.tv keys, Fetch | FR-035, FR-071 |
+| `/settings/backup` | Backup & export: JSON and Postgres export, restore | US4 |
+| `/settings/publish` | Publish to the web | US8 |
+| `/sources`, `/stats` | Old addresses: temporary redirects to `/settings/sources` and `/settings/stats` (not in the published copy) | FR-070 |
 | `/art/[id]/[size]` | Cached artwork image (route, not a page) | R11 |
 
-When no sources exist, `/`, `/catalog` and `/duplicates` redirect to `/sources` (acceptance
+When no sources exist, `/`, `/catalog` and `/duplicates` redirect to `/settings/sources` (acceptance
 scenario 1.1). An unknown or ambiguous slug shows the not-found page.
 
 ## `/catalog` parameters
