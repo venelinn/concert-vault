@@ -2,6 +2,7 @@
 // only XML documents with a <movie> or <musicvideo> root are used; scene-release NFOs (ASCII art,
 // release notes) are ignored.
 
+import { stripSetlist } from "../setlist.ts"
 import { makeDate } from "../parse/date.ts"
 
 export type NfoInfo = {
@@ -47,7 +48,7 @@ export function parseNfo(text: string): NfoInfo | null {
     title: field(xml, "title"),
     artist: field(xml, "artist"),
     date: dateFrom(field(xml, "premiered") ?? field(xml, "aired"), field(xml, "year")),
-    plot: field(xml, "plot") ?? field(xml, "outline"),
+    plot: stripSetlist(field(xml, "plot") ?? field(xml, "outline")),
     genre: field(xml, "genre"),
     tmdbId: tmdb,
   }

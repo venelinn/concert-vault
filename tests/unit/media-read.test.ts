@@ -101,3 +101,20 @@ test("files in an 'Artist - Collection' folder belong to that artist", () => {
   const m: Candidate = { ...c, relPath: "Metallica - Live/Metallica - Global Citizen [2022].mkv", name: "Metallica - Global Citizen [2022].mkv" }
   assert.equal(nameFor(m).artist, "Metallica")
 })
+
+test("a show folder named after its artist folder: parent is the artist, disc markers dropped", () => {
+  for (const disc of ["BD1", "BD2"]) {
+    const c: Candidate = {
+      relPath: `David Gilmour/David Gilmour Live at the Circus Maximus ${disc}`,
+      kind: "folder",
+      name: `David Gilmour Live at the Circus Maximus ${disc}`,
+      mediaFiles: disc === "BD1" ? [file("x/00001.m2ts")] : [file("x/a.m2ts"), file("x/b.m2ts")],
+      imageFiles: [],
+      nfoFiles: [],
+    }
+    assert.deepEqual(nameFor(c), { artist: "David Gilmour", date: null, venue: "Live at the Circus Maximus", city: null }, disc)
+  }
+  const pf: Candidate = { relPath: "Pink Floyd/Pink Floyd Shine On Live", kind: "folder", name: "Pink Floyd Shine On Live", mediaFiles: [file("x/a.mkv"), file("x/b.mkv")], imageFiles: [], nfoFiles: [] }
+  assert.equal(nameFor(pf).artist, "Pink Floyd")
+  assert.equal(nameFor(pf).venue, "Shine On Live")
+})

@@ -1,0 +1,73 @@
+@use "styles/typo-mixins" as typo;
+
+.merge {
+  display: grid;
+  gap: var(--spacing-3);
+
+  &__search {
+    position: relative;
+
+    input {
+      padding-inline-start: 2.5rem;
+    }
+  }
+
+  &__icon {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: var(--spacing-3);
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    translate: 0 -50%;
+    color: var(--on-surface-variant);
+    pointer-events: none;
+  }
+
+  &__list {
+    display: grid;
+    gap: var(--spacing-1);
+    max-block-size: min(28rem, 55dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  &__option {
+    --_btn-height: auto;
+
+    justify-content: flex-start;
+    padding-block: var(--spacing-2);
+    text-align: start;
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-3);
+  }
+
+  &__name {
+    display: grid;
+    gap: 2px;
+  }
+
+  &__pair {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-3);
+  }
+
+  &__arrow {
+    color: var(--on-surface-variant);
+    @include typo.h3;
+  }
+
+  &__note {
+    color: var(--on-surface-variant);
+    @include typo.ui-small;
+  }
+
+  &__error {
+    color: var(--error);
+    @include typo.ui-caption($bold: true);
+  }
+}

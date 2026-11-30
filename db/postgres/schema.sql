@@ -104,6 +104,7 @@ CREATE TABLE IF NOT EXISTS media_file (
   bit_depth bigint,
   bitrate bigint,
   lossless boolean NOT NULL DEFAULT false,
+  chapters jsonb,
   UNIQUE (concert_id, rel_path)
 );
 
@@ -147,7 +148,7 @@ CREATE TABLE IF NOT EXISTS sidecar_file (
   id uuid PRIMARY KEY,
   source_id uuid NOT NULL REFERENCES source(id) ON DELETE CASCADE,
   rel_path text NOT NULL,
-  kind text NOT NULL CHECK (kind IN ('nfo', 'poster', 'fanart', 'clearlogo')),
+  kind text NOT NULL CHECK (kind IN ('nfo', 'poster', 'fanart', 'clearlogo', 'chapters')),
   bytes bigint NOT NULL,
   sha256 text NOT NULL,
   written_at timestamptz NOT NULL,
@@ -160,6 +161,14 @@ CREATE TABLE IF NOT EXISTS duplicate_dismissal (
   members_signature text NOT NULL,
   dismissed_at timestamptz NOT NULL,
   UNIQUE (dup_key, members_signature)
+);
+
+CREATE TABLE IF NOT EXISTS artist_merge_dismissal (
+  id uuid PRIMARY KEY,
+  from_key text NOT NULL,
+  to_key text NOT NULL,
+  dismissed_at timestamptz NOT NULL,
+  UNIQUE (from_key, to_key)
 );
 
 CREATE TABLE IF NOT EXISTS sync_run (

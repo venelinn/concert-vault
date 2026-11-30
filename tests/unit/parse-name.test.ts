@@ -69,3 +69,14 @@ test("parseName: US month-first date with single-digit month", () => {
   assert.equal(parseName("Live On Whitesnake TV, 8-14-2012").date, "2012-08-14")
   assert.equal(parseName("Show 5.6.2019").date, "2019-06-05") // ambiguous → day-first
 })
+
+test("disc markers", async () => {
+  const { stripDiscMarker, discNumber } = await import("../../src/lib/parse/name.ts")
+  assert.equal(stripDiscMarker("Live at Pompeii BD2"), "Live at Pompeii")
+  assert.equal(stripDiscMarker("Pulse (Disc 1)"), "Pulse")
+  assert.equal(stripDiscMarker("Live CD 2"), "Live")
+  assert.equal(stripDiscMarker("Blu-ray 1"), "")
+  assert.equal(stripDiscMarker("U2 Live"), "U2 Live")
+  assert.equal(discNumber("Show DVD1"), 1)
+  assert.equal(discNumber("Show"), null)
+})

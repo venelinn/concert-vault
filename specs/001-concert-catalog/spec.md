@@ -578,6 +578,32 @@ name or file name appears anywhere in the published files.
   title A–Z, and recently added, and filtering by genre (from band information) and media type, in
   addition to FR-016. Search (FR-014) also matches show titles.
 
+**Artists: smart recognition and combining**
+
+- **FR-063**: Sync MUST recognize an artist from context: a show folder whose name starts with its
+  parent folder's name belongs to that artist ("David Gilmour/David Gilmour Live at the Circus
+  Maximus BD2" → David Gilmour, show "Live at the Circus Maximus"; disc markers such as BD1, CD2 or
+  Disc 1 are ignored), and a name or title that starts with an artist already in the catalog (with
+  2+ concerts or identified online) is that artist ("Pink Floyd Shine On Live" → Pink Floyd).
+  Collaborations ("Eric Clapton & Steve Winwood", "Slash ft. Myles Kennedy") are left alone, and
+  corrections always win.
+- **FR-064**: The owner MUST be able to combine two artists, like merging faces in Google Photos:
+  "Same artist as…" on a band page (search the other bands by name and photo, confirm), and "Same
+  artist?" suggestions on the Bands page with "Combine" and "Not the same" (remembered). Combining
+  moves every concert as an artist correction; the emptied artist's online info is removed. While
+  correcting an artist, existing band names are suggested. Dev mode only, like all edits.
+
+**Setlist (chapters)**
+
+- **FR-065**: A concert page MUST show its setlist when one can be read without modifying media:
+  named chapters inside its video files (song titles with start times; unnamed or "Chapter 01"
+  style chapters are ignored), or, for folders holding one file per song ("01. Title.mkv"), the
+  files in order with their durations. The published copy shows it too (titles and times only).
+- **FR-066**: "Save to folder" (and opted-in sync) MUST also write each video's named chapters as an
+  OGM chapter file `<video name>.chapters.txt`, and append the setlist to the NFO plot (Kodi and
+  Jellyfin show it); Concert Vault ignores that appended setlist when reading NFOs back. The usual
+  ownership rule applies: never overwrite a file the app didn't write.
+
 **Publishing (read-only web copy)**
 
 - **FR-058**: The owner MUST be able to publish a static, read-only snapshot of the catalog

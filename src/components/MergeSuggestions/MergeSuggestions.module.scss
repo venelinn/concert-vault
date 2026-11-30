@@ -1,0 +1,48 @@
+@use "styles/typo-mixins" as typo;
+
+.suggestions {
+  display: grid;
+  gap: var(--spacing-2);
+
+  &__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-3);
+    padding: var(--spacing-3);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+  }
+
+  &__pair {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-3);
+  }
+
+  &__band {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+
+    > span:last-child {
+      display: grid;
+    }
+  }
+
+  &__meta {
+    color: var(--on-surface-variant);
+    @include typo.ui-small;
+  }
+
+  &__arrow {
+    color: var(--on-surface-variant);
+  }
+
+  &__actions {
+    display: flex;
+    gap: var(--spacing-2);
+  }
+}

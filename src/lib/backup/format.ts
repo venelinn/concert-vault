@@ -8,7 +8,7 @@ export const FORMAT_VERSION = 1
 export const APP = "concert-vault"
 
 /** Exported tables, in dependency order (parents before children). */
-export const EXPORTED_TABLES = ["setting", "source", "artist_lookup", "concert", "media_file", "artwork", "sidecar_file", "duplicate_dismissal"] as const
+export const EXPORTED_TABLES = ["setting", "source", "artist_lookup", "concert", "media_file", "artwork", "sidecar_file", "duplicate_dismissal", "artist_merge_dismissal"] as const
 export type ExportedTable = (typeof EXPORTED_TABLES)[number]
 
 /** Settings that never leave the machine. */

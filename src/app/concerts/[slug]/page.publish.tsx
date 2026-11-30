@@ -6,8 +6,10 @@ import { ConcertHero } from "@/components/ConcertHero"
 import { ViewTransitionTarget } from "@/components/ViewTransitionTarget"
 import { ConcertNotes } from "@/components/ConcertNotes"
 import { MoreFromBand } from "@/components/MoreFromBand"
+import { Setlist } from "@/components/Setlist"
+import { buildSetlist } from "@/lib/setlist"
 import { artistLogo, postersFor, resolveConcertArt } from "@/lib/artwork/repo"
-import { effective } from "@/lib/db/concerts"
+import { effective, listMediaFiles } from "@/lib/db/concerts"
 import { getDb } from "@/lib/db/connection"
 import { parseQuality } from "@/lib/db/queries"
 import { stmt } from "@/lib/db/statements"
@@ -72,6 +74,7 @@ export default async function PublishedConcertPage({ params }: Props) {
         logo={cached(artistLogo(db, concert.artist_key))}
       />
       <div className={styles.concert__body}>
+        <Setlist setlist={buildSetlist(listMediaFiles(db, concert.id))} />
         <ConcertNotes notes={concert.notes} />
         <MoreFromBand artist={e.artist} concerts={others} posters={postersFor(db, others.map((o) => o.id))} />
         {band && <AboutBand band={band} />}

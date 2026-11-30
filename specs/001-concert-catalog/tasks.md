@@ -300,6 +300,19 @@ SC-019.
 - [X] T116 [US8] Add a Publish section to Settings (last published time and URL, "Publish now" running the same pipeline with progress, and a one-time setup guide for linking Netlify) *(src/components/PublishPanel + src/actions/publish.ts)*
 - [X] T117 [US8] Document publishing in `README.md`, and add the published-site scenarios to `quickstart.md` *(README.md, quickstart 22–23)*
 
+## Phase 9e: Artists — smart recognition and combining (FR-063, FR-064)
+
+- [X] T118 Parent-folder artist rule and disc markers in `src/lib/scan/runner.ts` (`nameFor`) and `src/lib/parse/name.ts` (`stripDiscMarker`, `discNumber`); tests in `tests/unit/media-read.test.ts` and `tests/unit/parse-name.test.ts`
+- [X] T119 Known-artist pass after each source sync in `src/lib/scan/known-artists.ts` (collaborations skipped, smaller → bigger only); tests in `tests/unit/known-artists.test.ts`
+- [X] T120 Merge + suggestions + dismissals in `src/lib/fix/merge.ts`, table `artist_merge_dismissal` (schema.ts, db/postgres/schema.sql, backup), actions in `src/actions/bands.ts`
+- [X] T121 UI: `MergeBandModal` ("Same artist as…" on band pages), `MergeSuggestions` (Bands page), band-name suggestions in `CorrectionsPanel`; all dev-only
+
+## Phase 9f: Setlist from chapters (FR-065, FR-066)
+
+- [X] T122 Read chapters in the existing ffprobe call (`-show_chapters`, `src/lib/scan/probe.ts`), store them in `media_file.chapters` (schema.ts, db/postgres/schema.sql)
+- [X] T123 `src/lib/setlist.ts` (named chapters or numbered files, OGM text, NFO setlist text) and the `Setlist` section on local and published concert pages; the publish sanitizer keeps only cleaned song titles, durations and chapters
+- [X] T124 Sidecars: `<video>.chapters.txt` (kind `chapters`, `sidecar_file` rebuilt for the new CHECK) and the setlist appended to the NFO plot, stripped again by `parseNfo`; tests in `tests/unit/setlist.test.ts` and `tests/unit/sidecar.test.ts`
+
 ## Phase 10: Polish & Cross-Cutting Concerns
 
 - [X] T089 [P] Write `README.md` covering requirements (Node ≥ 22.18, optional ffmpeg), setup, `pnpm build && npm start`, the data and artwork locations, `CONCERT_VAULT_DATA_DIR` and `THEAUDIODB_API_KEY`, what online artwork sends, external drives, backup, and how to load the Postgres export into Supabase (and that moving there needs a constitution amendment) *(README.md)*

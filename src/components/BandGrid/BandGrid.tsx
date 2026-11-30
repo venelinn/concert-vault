@@ -23,20 +23,25 @@ function initials(name: string): string {
     .join("")
 }
 
+/** The round band portrait (photo, poster or initials); `size="sm"` for pickers and lists. */
+export function BandAvatar({ band, size = "lg", eager = false }: { band: Pick<BandCard, "name" | "artistKey" | "image">; size?: "sm" | "lg"; eager?: boolean }) {
+  return (
+    <span className={styles.grid__avatar} data-palette={paletteIndex(band.artistKey)} data-size={size} aria-hidden="true">
+      {band.image ? (
+        <img src={`/art/${band.image.id}/sm?v=${band.image.version}`} alt="" loading={eager ? "eager" : "lazy"} decoding="async" className={styles.grid__img} />
+      ) : (
+        <span className={styles.grid__initials}>{initials(band.name)}</span>
+      )}
+    </span>
+  )
+}
+
 /** One round band portrait card (used by the grid and by the Home "Bands" shelf). */
 export function BandTile({ band, eager = false }: { band: BandCard; eager?: boolean }) {
   const t = useTranslations("Bands")
   return (
     <Link href={`/artists/${band.slug}`} className={styles.grid__card}>
-      <span className={styles.grid__avatar} data-palette={paletteIndex(band.artistKey)}>
-        {band.image ? (
-          <img src={`/art/${band.image.id}/sm?v=${band.image.version}`} alt="" loading={eager ? "eager" : "lazy"} decoding="async" className={styles.grid__img} />
-        ) : (
-          <span className={styles.grid__initials} aria-hidden="true">
-            {initials(band.name)}
-          </span>
-        )}
-      </span>
+      <BandAvatar band={band} eager={eager} />
       <span className={styles.grid__name}>{band.name}</span>
       <span className={styles.grid__meta}>{[t("concerts", { count: band.concerts }), band.genre].filter(Boolean).join(" · ")}</span>
     </Link>

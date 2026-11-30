@@ -1,0 +1,52 @@
+@use "styles/base-variables" as base;
+@use "styles/typo-mixins" as typo;
+
+.setlist {
+  display: grid;
+  gap: var(--spacing-5);
+  max-inline-size: 72ch;
+
+  &__meta {
+    margin-block-end: var(--spacing-3);
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
+  }
+
+  &__label {
+    margin-block-end: var(--spacing-2);
+    color: var(--on-surface-variant);
+    @include typo.ui-caption($bold: true);
+  }
+
+  &__list {
+    display: grid;
+    border-block-start: 1px solid var(--outline-variant);
+
+    @media (min-width: base.$breakpoint-lg) {
+      column-gap: var(--spacing-8);
+    }
+  }
+
+  &__item {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--spacing-2);
+    padding-block: var(--spacing-2);
+    border-block-end: 1px solid var(--outline-variant);
+    @include typo.ui-body;
+  }
+
+  &__number,
+  &__time {
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+    @include typo.ui-caption;
+  }
+
+  &__title {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    color: var(--on-surface);
+  }
+}

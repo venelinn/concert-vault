@@ -6,8 +6,9 @@ import path from "node:path"
 import { nowIso, transaction, type Db } from "../db/connection.ts"
 import { getSource, isOnline, listSources, markSynced, type SourceRow } from "../db/sources.ts"
 import { stmt } from "../db/statements.ts"
-import { parseName, type ParsedName } from "../parse/name.ts"
+import { parseName, type ParsedName, stripDiscMarker } from "../parse/name.ts"
 import { normalizeText } from "../search/normalize.ts"
+import { resolveKnownArtists } from "./known-artists.ts"
 import { resolveDetails } from "./details.ts"
 import { markMissing, upsertConcert } from "./merge.ts"
 import { recognize, type Candidate } from "./recognize.ts"
@@ -131,6 +132,19 @@ export function nameFor(candidate: Candidate): ParsedName {
     fill(parseName(candidate.mediaFiles[0].name, true))
   }
   const ancestors = candidate.relPath.split("/").slice(0, -1).reverse()
+  // "David Gilmour/David Gilmour Live at the Circus Maximus BD2": a name that starts with its parent
+  // folder's name belongs to that artist; the rest is the show (disc markers dropped).
+  const parent = ancestors[0]
+  if (parent && !/\s[-–—]\s/.test(parent)) {
+    const own = stripDiscMarker(candidate.kind === "file" ? candidate.name.replace(/\.[^.]+$/, "") : candidate.name)
+    const p = normalizeText(parent)
+    const n = normalizeText(own)
+    if (p.length >= 3 && n.startsWith(`${p} `) && (!result.artist || normalizeText(result.artist).startsWith(p))) {
+      const rest = own.slice(parent.trim().length).replace(/^[\s:._-]+/, "").trim()
+      result.artist = parent.trim()
+      if (rest && (!result.venue || normalizeText(result.venue).startsWith(p))) result.venue = rest
+    }
+  }
   // A loose file inside an "Artist - Collection" folder (e.g. "Pink Floyd - The Early Years/
   // 3_DRAMATIS.ATION_1969.mkv") belongs to that artist; the file's own "artist" is really a title.
   if (candidate.kind === "file" && result.artist) {
@@ -251,6 +265,7 @@ export async function syncOneSource(
   const complete = walk.complete && !signal.aborted
   if (complete) {
     counters.missing = transaction(db, () => markMissing(db, source.id, seen))
+    resolveKnownArtists(db, source.id)
     saveProgress(db, syncSourceId, counters)
     markSynced(db, source.id)
   }

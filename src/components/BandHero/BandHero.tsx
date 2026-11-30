@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { ArrowLeft } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/Button"
@@ -13,10 +14,12 @@ type BandHeroProps = {
   facts: string[]
   backdrop: PosterArtwork | null
   logo: PosterArtwork | null
+  /** Owner actions (e.g. "Same artist as…"), dev only. */
+  actions?: ReactNode
 }
 
 // Band page hero: wide band photo (or a concert backdrop), logo or name, facts.
-export function BandHero({ name, artistKey, concerts, facts, backdrop, logo }: BandHeroProps) {
+export function BandHero({ name, artistKey, concerts, facts, backdrop, logo, actions }: BandHeroProps) {
   const t = useTranslations("Bands")
   return (
     <header className={styles.hero} data-palette={paletteIndex(artistKey)}>
@@ -32,6 +35,7 @@ export function BandHero({ name, artistKey, concerts, facts, backdrop, logo }: B
           {logo ? <img className={styles.hero__logo} src={`/art/${logo.id}/lg?v=${logo.version}`} alt={name} /> : name}
         </Heading>
         <p className={styles.hero__facts}>{[t("concerts", { count: concerts }), ...facts].join(" · ")}</p>
+        {actions}
       </div>
     </header>
   )

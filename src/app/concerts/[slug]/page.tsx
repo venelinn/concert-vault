@@ -12,8 +12,11 @@ import { ConcertNotes } from "@/components/ConcertNotes"
 import { NotesEditor } from "@/components/NotesEditor"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
 import { duplicatesOf } from "@/lib/duplicates/queries"
+import { listBands } from "@/lib/db/bands"
 import { RemoveConcertButton } from "@/components/RemoveConcertButton"
 import { MoreFromBand } from "@/components/MoreFromBand"
+import { Setlist } from "@/components/Setlist"
+import { buildSetlist } from "@/lib/setlist"
 import { artistLogo, postersFor, resolveConcertArt } from "@/lib/artwork/repo"
 import { stripArtistPrefix } from "@/lib/slug"
 import { getSettings } from "@/lib/db/settings"
@@ -105,10 +108,12 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
             <RemoveConcertButton concertId={concert.id} />
           </div>
         )}
+        <Setlist setlist={buildSetlist(listMediaFiles(db, concert.id))} />
         {!EDITING_ENABLED && <ConcertNotes notes={concert.notes} />}
         {EDITING_ENABLED && <NotesEditor concertId={concert.id} initial={concert.notes} />}
         {EDITING_ENABLED && <CorrectionsPanel
           concertId={concert.id}
+          bandNames={listBands(db, "name").map((b) => b.name)}
           fields={{
             artist: { scanned: concert.scanned_artist, override: concert.artist_override },
             date: { scanned: concert.scanned_date, override: concert.date_override },

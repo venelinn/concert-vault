@@ -8,16 +8,17 @@ import path from "node:path"
 import sharp from "sharp"
 import { existingCachePath } from "../artwork/process.ts"
 import { artistLogo, resolveConcertArt } from "../artwork/repo.ts"
-import { effective, getConcert, type ConcertRow } from "../db/concerts.ts"
+import { effective, getConcert, listMediaFiles, type ConcertRow } from "../db/concerts.ts"
+import { buildSetlist, namedChapters, ogmChapters, setlistText, type Setlist } from "../setlist.ts"
 import { nowIso, type Db } from "../db/connection.ts"
 import { getSource, isOnline } from "../db/sources.ts"
 import { stmt } from "../db/statements.ts"
 
-export type SidecarKind = "nfo" | "poster" | "fanart" | "clearlogo"
+export type SidecarKind = "nfo" | "poster" | "fanart" | "clearlogo" | "chapters"
 export type SidecarOutcome = { kind: SidecarKind; relPath: string; result: "written" | "unchanged" | "skipped-not-ours" | "no-artwork" }
 
 /** Kodi/Jellyfin movie-style names for a concert (folder vs. single file). */
-export function sidecarNames(concert: Pick<ConcertRow, "kind" | "rel_path">): Record<SidecarKind, string> {
+export function sidecarNames(concert: Pick<ConcertRow, "kind" | "rel_path">): Record<Exclude<SidecarKind, "chapters">, string> {
   if (concert.kind === "folder") {
     const dir = concert.rel_path
     return {
@@ -38,17 +39,24 @@ export function sidecarNames(concert: Pick<ConcertRow, "kind" | "rel_path">): Re
   }
 }
 
+/** "<dir>/<video stem>.chapters.txt" next to a media file. */
+export function chaptersFileName(mediaRelPath: string): string {
+  return mediaRelPath.replace(/\.[^./]+$/, "") + ".chapters.txt"
+}
+
 const xml = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
 /** Kodi `<movie>` NFO. The band becomes a movie "set" so Kodi groups its concerts. */
-export function buildNfo(concert: ConcertRow, genre: string | null): string {
+export function buildNfo(concert: ConcertRow, genre: string | null, setlist: Setlist | null = null): string {
   const e = effective(concert)
   const title = concert.title ?? e.venue ?? e.artist ?? path.posix.basename(concert.rel_path)
   // Title is the show only; the band is in <artist> and <set>, so the NFO round-trips cleanly on re-read.
   const lines = [`  <title>${xml(title)}</title>`]
   if (e.date) lines.push(`  <year>${e.date.slice(0, 4)}</year>`)
   if (e.date && e.date.length === 10) lines.push(`  <premiered>${e.date}</premiered>`)
-  if (concert.plot) lines.push(`  <plot>${xml(concert.plot)}</plot>`)
+  const plot = [concert.plot, setlist ? setlistText(setlist) : null].filter(Boolean).join("\n\n")
+  if (concert.plot) lines.push(`  <outline>${xml(concert.plot)}</outline>`)
+  if (plot) lines.push(`  <plot>${xml(plot)}</plot>`)
   lines.push(`  <genre>${xml(genre ?? "Concert")}</genre>`, "  <tag>Concert</tag>")
   if (e.artist) lines.push(`  <set>\n    <name>${xml(e.artist)}</name>\n  </set>`, `  <artist>${xml(e.artist)}</artist>`)
   if ([e.venue, e.city].some(Boolean)) lines.push(`  <studio>${xml([e.venue, e.city].filter(Boolean).join(", "))}</studio>`)
@@ -121,10 +129,16 @@ export async function saveConcertSidecars(db: Db, concertId: string): Promise<Si
   const names = sidecarNames(concert)
   const band = stmt(db, "SELECT genre FROM artist_lookup WHERE artist_key = ?").get(concert.artist_key) as { genre: string | null } | undefined
   const out: SidecarOutcome[] = []
-  out.push(await writeOne(db, source.id, source.path, names.nfo, "nfo", new TextEncoder().encode(buildNfo(concert, band?.genre ?? null))))
+  const files = listMediaFiles(db, concert.id)
+  out.push(await writeOne(db, source.id, source.path, names.nfo, "nfo", new TextEncoder().encode(buildNfo(concert, band?.genre ?? null, buildSetlist(files)))))
+  // Named chapters (song titles) as an OGM chapter file next to each video that has them.
+  for (const f of files) {
+    const chapters = namedChapters(f)
+    if (chapters) out.push(await writeOne(db, source.id, source.path, chaptersFileName(f.rel_path), "chapters", new TextEncoder().encode(ogmChapters(chapters))))
+  }
 
   const art = resolveConcertArt(db, concert)
-  const images: [SidecarKind, { id: string; origin: string } | null, "jpeg" | "png"][] = [
+  const images: ["poster" | "fanart" | "clearlogo", { id: string; origin: string } | null, "jpeg" | "png"][] = [
     ["poster", art.poster, "jpeg"],
     ["fanart", art.backdrop, "jpeg"],
     ["clearlogo", artistLogo(db, concert.artist_key), "png"],

@@ -74,6 +74,8 @@ export type MediaFileRow = {
   bit_depth: number | null
   bitrate: number | null
   lossless: number
+  /** JSON array of chapters (setlist), null when the file has none. */
+  chapters: string | null
 }
 
 /** Fields a sync owns (data-model.md "State transitions"). */
@@ -232,8 +234,8 @@ export function replaceMediaFiles(
   const insert = stmt(
     db,
     `INSERT INTO media_file (id, concert_id, rel_path, format, bytes, duration_seconds, width, height, video_codec,
-       video_bit_depth, frame_rate, hdr, audio_codec, audio_profile, audio_channels, sample_rate, bit_depth, bitrate, lossless)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       video_bit_depth, frame_rate, hdr, audio_codec, audio_profile, audio_channels, sample_rate, bit_depth, bitrate, lossless, chapters)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
   for (const f of files) {
     const q = f.quality
@@ -241,7 +243,7 @@ export function replaceMediaFiles(
       randomUUID(), concertId, f.rel_path, f.format, f.bytes, f.duration_seconds,
       q?.width ?? null, q?.height ?? null, q?.videoCodec ?? null, q?.videoBitDepth ?? null, q?.frameRate ?? null,
       q?.hdr ?? null, q?.audioCodec ?? null, q?.audioProfile ?? null, q?.audioChannels ?? null, q?.sampleRate ?? null,
-      q?.bitDepth ?? null, q?.bitrate ?? null, q?.lossless ? 1 : 0,
+      q?.bitDepth ?? null, q?.bitrate ?? null, q?.lossless ? 1 : 0, q?.chapters?.length ? JSON.stringify(q.chapters) : null,
     )
   }
 }

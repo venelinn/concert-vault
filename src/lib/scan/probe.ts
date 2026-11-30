@@ -1,6 +1,7 @@
 // Video metadata via ffprobe (research R3, amended). ffprobe reads only the container header
 // (≈0.2 s even for 20 GB MKVs), whereas a JS tag parser may scan deep into the file. Read-only.
 
+import type { Chapter } from "../setlist.ts"
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
 import { makeDate } from "../parse/date.ts"
@@ -37,9 +38,20 @@ function tag(tags: Record<string, string> | undefined, ...names: string[]): stri
 }
 
 /** Parses `ffprobe -of json -show_entries format=duration:format_tags` output. */
+/** ffprobe `-show_chapters` entries → chapters (title from the `title` tag, empty → null). */
+function parseChapters(raw: { start_time?: string; end_time?: string; tags?: Record<string, string> }[] | undefined): Chapter[] {
+  return (raw ?? [])
+    .map((c) => ({ start: Number(c.start_time), end: c.end_time !== undefined ? Number(c.end_time) : null, title: tag(c.tags, "title")?.trim() || null }))
+    .filter((c) => Number.isFinite(c.start))
+    .slice(0, 200)
+}
+
 export function parseProbeOutput(json: string): ProbeInfo {
   try {
-    const data = JSON.parse(json) as Parameters<typeof qualityFromProbe>[0] & { format?: { duration?: string; bit_rate?: string; tags?: Record<string, string> } }
+    const data = JSON.parse(json) as Parameters<typeof qualityFromProbe>[0] & {
+      format?: { duration?: string; bit_rate?: string; tags?: Record<string, string> }
+      chapters?: { start_time?: string; end_time?: string; tags?: Record<string, string> }[]
+    }
     const duration = Number(data.format?.duration)
     // Only explicit date tags; creation_time is the encode time, not the concert date.
     const rawDate = tag(data.format?.tags, "date", "date_recorded", "year")
@@ -48,7 +60,7 @@ export function parseProbeOutput(json: string): ProbeInfo {
       artist: tag(data.format?.tags, "album_artist", "artist", "performer"),
       date: m ? makeDate(Number(m[1]), m[2] ? Number(m[2]) : undefined, m[3] ? Number(m[3]) : undefined) : null,
       durationSeconds: Number.isFinite(duration) && duration > 0 ? duration : null,
-      quality: qualityFromProbe(data),
+      quality: { ...qualityFromProbe(data), chapters: parseChapters(data.chapters) },
     }
   } catch {
     return EMPTY
@@ -66,6 +78,7 @@ export async function probeVideo(absPath: string, timeoutMs = 20_000): Promise<P
         "error",
         "-show_entries",
         "stream=codec_type,codec_name,profile,codec_tag_string,width,height,pix_fmt,color_transfer,r_frame_rate,channels,sample_rate,bits_per_raw_sample:stream_disposition=attached_pic:stream_side_data=side_data_type:format=duration,bit_rate:format_tags",
+        "-show_chapters",
         "-of",
         "json",
         absPath,

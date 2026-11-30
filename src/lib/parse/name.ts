@@ -150,3 +150,14 @@ export function parseName(rawName: string, isFile = false): ParsedName {
 export function dateInFileName(fileName: string): string | null {
   return parseName(fileName, true).date
 }
+
+/** Removes a trailing disc marker ("BD2", "CD 1", "Disc 2", "DVD1", "Blu-ray 2", "(Disc 1)"). */
+export function stripDiscMarker(value: string): string {
+  return value.replace(/[\s._-]*[([]?\b(?:bd|cd|dvd|disc|disk|blu-?ray)[\s._-]*\d{1,2}[)\]]?\s*$/i, "").trim()
+}
+
+/** The number of a trailing disc marker, or null. */
+export function discNumber(value: string): number | null {
+  const m = /\b(?:bd|cd|dvd|disc|disk|blu-?ray)[\s._-]*(\d{1,2})[)\]]?\s*$/i.exec(value)
+  return m ? Number(m[1]) : null
+}

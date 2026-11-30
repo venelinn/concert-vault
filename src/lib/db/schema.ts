@@ -155,6 +155,7 @@ export const TABLES: Table[] = [
       { name: "bit_depth", type: "integer", nullable: true },
       { name: "bitrate", type: "integer", nullable: true },
       bool("lossless", "0"),
+      { name: "chapters", type: "json", nullable: true },
     ],
     uniques: [["concert_id", "rel_path"]],
   },
@@ -203,7 +204,7 @@ export const TABLES: Table[] = [
       { name: "id", type: "uuid", primaryKey: true },
       { name: "source_id", type: "uuid", references: { table: "source", column: "id", onDelete: "CASCADE" } },
       { name: "rel_path", type: "text" },
-      { name: "kind", type: "text", check: "kind IN ('nfo', 'poster', 'fanart', 'clearlogo')" },
+      { name: "kind", type: "text", check: "kind IN ('nfo', 'poster', 'fanart', 'clearlogo', 'chapters')" },
       { name: "bytes", type: "integer" },
       { name: "sha256", type: "text" },
       { name: "written_at", type: "timestamp" },
@@ -219,6 +220,17 @@ export const TABLES: Table[] = [
       { name: "dismissed_at", type: "timestamp" },
     ],
     uniques: [["dup_key", "members_signature"]],
+  },
+  {
+    // "Not the same artist" answers to merge suggestions (FR-063).
+    name: "artist_merge_dismissal",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "from_key", type: "text" },
+      { name: "to_key", type: "text" },
+      { name: "dismissed_at", type: "timestamp" },
+    ],
+    uniques: [["from_key", "to_key"]],
   },
   {
     name: "sync_run",
@@ -281,6 +293,7 @@ export const ADDED_COLUMNS: { table: string; column: string }[] = [
     "width", "height", "video_codec", "video_bit_depth", "frame_rate", "hdr", "audio_codec",
     "audio_profile", "audio_channels", "sample_rate", "bit_depth", "bitrate", "lossless",
   ].map((column) => ({ table: "media_file", column })),
+  { table: "media_file", column: "chapters" },
   ...["quality", "title", "plot", "match_provider", "match_id", "match_pinned"].map((column) => ({ table: "concert", column })),
   ...["biography", "genre", "origin_place", "formed_year", "website", "bio_source"].map((column) => ({ table: "artist_lookup", column })),
   { table: "source", column: "write_sidecars" },
@@ -297,7 +310,10 @@ export function columnDdl(table: string, column: string): string {
  * Tables whose CHECK constraints changed after they first shipped. SQLite can't ALTER a CHECK, so
  * these are rebuilt (copy → drop → rename) when the stored definition lacks the marker.
  */
-export const REBUILT_TABLES: { table: string; marker: string }[] = [{ table: "setting", marker: "tmdb_api_key" }]
+export const REBUILT_TABLES: { table: string; marker: string }[] = [
+  { table: "setting", marker: "tmdb_api_key" },
+  { table: "sidecar_file", marker: "'chapters'" },
+]
 
 /** CREATE TABLE statement for one table, optionally under another name (used by rebuilds). */
 export function createTableSql(table: string, as = table): string {

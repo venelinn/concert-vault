@@ -74,6 +74,8 @@ test("sanitizing a copy removes paths, source names and file names but keeps not
   ])
   for (const n of needles) assert.ok(!dump.includes(n), n)
   assert.ok(dump.includes("Front row!"))
+  // The setlist survives as cleaned titles only.
+  assert.deepEqual((db.prepare("SELECT rel_path, bytes FROM media_file").all() as { rel_path: string; bytes: number }[]).map((r) => [r.rel_path, r.bytes]), [["001. Ghost - Rite Here Rite Now.2160p", 0]])
   assert.equal(catalogQuery(db, parseCatalogState({})).concerts, 10) // still a working catalog
 })
 

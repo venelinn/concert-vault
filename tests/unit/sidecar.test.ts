@@ -139,3 +139,37 @@ test("NFO builder escapes XML and groups the band as a set", () => {
   assert.match(nfo, /<set>\s*<name>AC\/DC<\/name>\s*<\/set>/)
   assert.match(nfo, /<uniqueid type="tmdb" default="true">42<\/uniqueid>/)
 })
+
+test("Save to folder writes named chapters as an OGM file and the setlist into the NFO plot", async () => {
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), "cv-ch-")))
+  process.env.CONCERT_VAULT_DATA_DIR = path.join(root, "data")
+  const db = openDatabase(path.join(root, "data", "t.db"))
+  const lib = path.join(root, "lib")
+  mkdirSync(path.join(lib, "Tina"), { recursive: true })
+  writeFileSync(path.join(lib, "Tina", "Tina Turner - At the BBC.mkv"), "media")
+  const s = insertSource(db, { path: lib, name: "Lib" })
+  const id = insertConcert(db, {
+    source_id: s, rel_path: "Tina/Tina Turner - At the BBC.mkv", kind: "file", scanned_artist: "Tina Turner", scanned_date: "2021",
+    scanned_venue: "At the BBC", scanned_city: null, format: "MKV", media_type: "video", total_bytes: 5, duration_seconds: null, quality: null,
+  })
+  db.prepare("UPDATE concert SET plot = 'Live at the BBC.' WHERE id = ?").run(id)
+  const { replaceMediaFiles } = await import("../../src/lib/db/concerts.ts")
+  const chapters = [
+    { start: 0, end: 300, title: "The Best" },
+    { start: 300, end: 610.25, title: "Nutbush City Limits" },
+    { start: 610.25, end: 900, title: "Proud Mary" },
+  ]
+  replaceMediaFiles(db, id, [{ rel_path: "Tina/Tina Turner - At the BBC.mkv", format: "MKV", bytes: 5, duration_seconds: 900, quality: { ...(await import("../../src/lib/scan/quality.ts")).EMPTY_QUALITY, chapters } }])
+
+  const out = await saveConcertSidecars(db, id)
+  assert.ok(Array.isArray(out))
+  assert.equal(out.find((o) => o.kind === "chapters")?.result, "written")
+  assert.equal(
+    readFileSync(path.join(lib, "Tina", "Tina Turner - At the BBC.chapters.txt"), "utf8"),
+    "CHAPTER01=00:00:00.000\nCHAPTER01NAME=The Best\nCHAPTER02=00:05:00.000\nCHAPTER02NAME=Nutbush City Limits\nCHAPTER03=00:10:10.250\nCHAPTER03NAME=Proud Mary\n",
+  )
+  const nfoText = readFileSync(path.join(lib, "Tina", "Tina Turner - At the BBC.nfo"), "utf8")
+  assert.match(nfoText, /Live at the BBC\.\n\nSetlist:\n1\. The Best \(0:00\)\n2\. Nutbush City Limits \(5:00\)/)
+  assert.equal(parseNfo(nfoText)?.plot, "Live at the BBC.") // re-reading doesn't double the setlist into the plot
+  assert.equal(readFileSync(path.join(lib, "Tina", "Tina Turner - At the BBC.mkv"), "utf8"), "media")
+})

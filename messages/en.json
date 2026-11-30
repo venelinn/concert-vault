@@ -183,7 +183,8 @@
     "readOnly": "Editing is only available while running the app in development mode (pnpm dev).",
     "invalidBackup": "This backup can't be imported. Nothing was changed.",
     "backupTooLarge": "That file is too large for a backup.",
-    "groupNotFound": "That duplicate group no longer exists."
+    "groupNotFound": "That duplicate group no longer exists.",
+    "bandNotFound": "That band no longer exists."
   },
   "Concert": {
     "back": "Back to catalog",
@@ -483,5 +484,23 @@
       "audio": "Audio",
       "video": "Video"
     }
+  },
+  "MergeBands": {
+    "open": "Same artist as…",
+    "title": "Combine “{name}” with…",
+    "search": "Search your bands",
+    "noResults": "No other band matches.",
+    "confirmTitle": "Combine these artists?",
+    "confirmBody": "{count, plural, one {# concert} other {# concerts}} by “{from}” will move to “{to}”.",
+    "confirmNote": "Saved as artist corrections, so syncs keep it. You can undo it per concert in its Details. Your files are not touched.",
+    "combine": "Combine",
+    "suggestionsTitle": "Same artist?",
+    "notSame": "Not the same"
+  },
+  "Setlist": {
+    "title": "Setlist",
+    "fromChapters": "From the video's chapters",
+    "fromFiles": "From the file names",
+    "count": "{count, plural, one {# song} other {# songs}}"
   }
 }

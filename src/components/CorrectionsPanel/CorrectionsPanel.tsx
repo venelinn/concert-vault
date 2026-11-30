@@ -13,12 +13,17 @@ import type { CorrectableField } from "@/lib/db/concerts"
 import styles from "./CorrectionsPanel.module.scss"
 
 export type FieldValues = { scanned: string | null; override: string | null }
-type CorrectionsPanelProps = { concertId: string; fields: Record<CorrectableField, FieldValues> }
+type CorrectionsPanelProps = {
+  concertId: string
+  fields: Record<CorrectableField, FieldValues>
+  /** Existing band names, suggested while typing an artist (picking one joins that band). */
+  bandNames?: string[]
+}
 
 const FIELDS: CorrectableField[] = ["artist", "date", "venue", "city"]
 
 // Correct artist / date / venue / city (FR-021); corrected values win, survive syncs, can be reverted.
-export function CorrectionsPanel({ concertId, fields }: CorrectionsPanelProps) {
+export function CorrectionsPanel({ concertId, fields, bandNames = [] }: CorrectionsPanelProps) {
   const t = useTranslations("Corrections")
   const tErr = useTranslations("Errors")
   const tCommon = useTranslations("Common")
@@ -82,9 +87,18 @@ export function CorrectionsPanel({ concertId, fields }: CorrectionsPanelProps) {
                       placeholder={field === "date" ? "YYYY-MM-DD" : scanned ?? ""}
                       hint={field === "date" ? t("dateHint") : undefined}
                       error={error ?? undefined}
+                      list={field === "artist" && bandNames.length ? `bands-${concertId}` : undefined}
+                      autoComplete="off"
                       autoFocus
                       full
                     />
+                    {field === "artist" && bandNames.length > 0 && (
+                      <datalist id={`bands-${concertId}`}>
+                        {bandNames.map((n) => (
+                          <option key={n} value={n} />
+                        ))}
+                      </datalist>
+                    )}
                     <div className={styles.fields__actions}>
                       <Button type="submit" label={tCommon("save")} variant="primary" size="sm" disabled={pending} />
                       <Button label={tCommon("cancel")} variant="ghost" size="sm" onClick={() => { setEditing(null); setError(null) }} />

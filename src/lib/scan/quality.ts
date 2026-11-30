@@ -1,5 +1,7 @@
 // Technical quality per media file and per concert (FR-051, FR-052, research R16). Pure functions.
 
+import type { Chapter } from "../setlist.ts"
+
 export type FileQuality = {
   width: number | null
   height: number | null
@@ -14,6 +16,8 @@ export type FileQuality = {
   bitDepth: number | null
   bitrate: number | null
   lossless: boolean
+  /** Chapter marks read by the same probe (song titles in most concert MKV/MP4s); not a quality. */
+  chapters?: Chapter[]
 }
 
 export const EMPTY_QUALITY: FileQuality = {
