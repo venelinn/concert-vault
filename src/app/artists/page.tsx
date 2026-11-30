@@ -25,7 +25,7 @@ type ArtistsPageProps = { searchParams: Promise<Record<string, string | string[]
 
 export default async function ArtistsPage({ searchParams }: ArtistsPageProps) {
   const db = getDb()
-  if (sourceCount(db) === 0) redirect("/sources")
+  if (sourceCount(db) === 0) redirect("/settings/sources")
   const raw = (await searchParams).sort
   const sort: BandSort = raw === "concerts" || raw === "added" ? raw : "name"
   const bands = listBands(db, sort)

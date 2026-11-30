@@ -140,6 +140,6 @@ export async function getSources(): Promise<SourceSummary[]> {
 export async function setSourceSidecars(input: { id: string; on: boolean }): Promise<Result> {
   if (!getSource(getDb(), input.id)) return err("sourceNotFound")
   setWriteSidecars(getDb(), input.id, input.on)
-  revalidatePath("/sources")
+  revalidatePath("/settings/sources")
   return ok()
 }

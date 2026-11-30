@@ -21,7 +21,7 @@ type ModalProps = {
   /** Called on Esc / request-close; return false to keep the dialog open (unsaved changes). */
   onCancel?: () => boolean
   variant?: "center" | "sheet"
-  size?: "md" | "lg"
+  size?: "md" | "lg" | "xl"
 }
 
 // Native <dialog> opened with showModal() (modern-web-guidance `dialog`): the browser provides

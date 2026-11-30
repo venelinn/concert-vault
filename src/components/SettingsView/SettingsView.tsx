@@ -1,20 +1,20 @@
 "use client"
 
-import { CloudDownload, KeyRound } from "lucide-react"
+import { CloudDownload, KeyRound, Wifi } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useEffect, useState, useTransition } from "react"
 import { fetchOnline, saveTmdbKey, setOnlineArtwork, type PublicSettings } from "@/actions/online"
+import { SettingsGroup, SettingsRow } from "@/components/SettingsGroup"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Field"
-import { Heading } from "@/components/ui/Heading"
-import { Section } from "@/components/ui/Section"
 import { Switch } from "@/components/ui/Switch"
 import type { OnlineJob } from "@/lib/online/fetch"
 import styles from "./SettingsView.module.scss"
 
 type SettingsViewProps = { settings: PublicSettings; job: OnlineJob }
 
+// Settings → Covers & band info: the online switch, the optional TMDb key and the fetch job.
 export function SettingsView({ settings, job: initialJob }: SettingsViewProps) {
   const t = useTranslations("Settings")
   const tErr = useTranslations("Errors")
@@ -49,80 +49,105 @@ export function SettingsView({ settings, job: initialJob }: SettingsViewProps) {
   }, [polling, router])
 
   return (
-    <div className={styles.settings}>
-      <Heading as="h1" size="h1">
-        {t("title")}
-      </Heading>
-
-      <Section id="online" title={t("onlineTitle")}>
-        <Switch
-          id="online-artwork"
-          label={t("onlineLabel")}
-          description={t("onlineDescription")}
-          checked={online}
-          onChange={(e) => {
-            const next = e.target.checked
-            setOnline(next)
-            startTransition(async () => void (await setOnlineArtwork(next)))
-          }}
-        />
-
-        <form
-          className={styles.settings__key}
-          onSubmit={(e) => {
-            e.preventDefault()
-            startTransition(async () => {
-              const result = await saveTmdbKey(key)
-              setKeyMessage(result.ok ? (key ? t("keySaved") : t("keyRemoved")) : tErr(result.error, result.values))
-              if (result.ok) setKey("")
-            })
-          }}
-        >
-          <Input
-            id="tmdb-key"
-            type="password"
-            autoComplete="off"
-            label={t("tmdbLabel")}
-            hint={settings.hasTmdbKey ? t("tmdbSet") : t("tmdbHint")}
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-            disabled={!online}
-            full
+    <>
+      <SettingsGroup id="online" icon={Wifi} tone={3} title={t("onlineTitle")} description={t("onlineGroupDescription")}>
+        <SettingsRow>
+          <Switch
+            id="online-artwork"
+            label={t("onlineLabel")}
+            description={t("onlineDescription")}
+            checked={online}
+            onChange={(e) => {
+              const next = e.target.checked
+              setOnline(next)
+              startTransition(async () => void (await setOnlineArtwork(next)))
+            }}
           />
-          <Button type="submit" icon={KeyRound} label={t("saveKey")} variant="secondary" disabled={!online || pending} />
-          {keyMessage && <p className={styles.settings__note}>{keyMessage}</p>}
-        </form>
+        </SettingsRow>
 
-        <div className={styles.settings__fetch}>
-          <Button
-            icon={CloudDownload}
-            label={t("fetch")}
-            variant="primary"
-            disabled={!online || pending || job.state === "running"}
-            onClick={() =>
+        <SettingsRow label={t("tmdbLabel")} description={settings.hasTmdbKey ? t("tmdbSet") : t("tmdbHint")}>
+          <form
+            className={styles.settings__key}
+            onSubmit={(e) => {
+              e.preventDefault()
               startTransition(async () => {
-                const result = await fetchOnline()
-                if (result.ok) {
-                  setError(null)
-                  setPolling(true)
-                } else setError(tErr(result.error, result.values))
+                const result = await saveTmdbKey(key)
+                setKeyMessage(result.ok ? (key ? t("keySaved") : t("keyRemoved")) : tErr(result.error, result.values))
+                if (result.ok) setKey("")
               })
-            }
-          />
-          <p className={styles.settings__note}>{settings.hasTmdbKey ? t("fetchWithTmdb") : t("fetchWithoutTmdb")}</p>
+            }}
+          >
+            <Input
+              id="tmdb-key"
+              type="password"
+              autoComplete="off"
+              aria-label={t("tmdbLabel")}
+              placeholder={settings.hasTmdbKey ? t("tmdbPlaceholderSet") : t("tmdbPlaceholder")}
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              disabled={!online}
+              className={styles.settings__input}
+            />
+            <Button type="submit" icon={KeyRound} label={t("saveKey")} variant="secondary" disabled={!online || pending} />
+          </form>
+          {keyMessage && (
+            <p className={styles.settings__note} aria-live="polite">
+              {keyMessage}
+            </p>
+          )}
+        </SettingsRow>
+      </SettingsGroup>
+
+      <SettingsGroup id="fetch" icon={CloudDownload} tone={3} title={t("fetchTitle")} description={settings.hasTmdbKey ? t("fetchWithTmdb") : t("fetchWithoutTmdb")}>
+        <SettingsRow
+          description={online ? t("fetchDescription") : t("fetchNeedsOnline")}
+          control={
+            <Button
+              icon={CloudDownload}
+              label={t("fetch")}
+              variant="primary"
+              disabled={!online || pending || job.state === "running"}
+              onClick={() =>
+                startTransition(async () => {
+                  const result = await fetchOnline()
+                  if (result.ok) {
+                    setError(null)
+                    setPolling(true)
+                  } else setError(tErr(result.error, result.values))
+                })
+              }
+            />
+          }
+        >
           {error && <p className={styles.settings__error}>{error}</p>}
-          {job.state !== "idle" && (
+          {job.state === "running" && (
             <div className={styles.settings__progress} aria-live="polite">
-              <progress value={job.total ? job.done : undefined} max={job.total || undefined} className={styles.settings__bar} />
-              <p className={styles.settings__note}>
-                {job.state === "running"
-                  ? t("progress", { done: job.done, total: job.total, current: job.current ?? "" })
-                  : t("summary", { covers: job.covers, bands: job.bands, notFound: job.notFound })}
-              </p>
+              <progress value={job.total ? job.done : undefined} max={job.total || undefined} className={styles.settings__bar} aria-label={t("fetchLabel")} />
+              <p className={styles.settings__note}>{t("progress", { done: job.done, total: job.total, current: job.current ?? "" })}</p>
             </div>
           )}
-        </div>
-      </Section>
-    </div>
+          {job.state === "failed" && <p className={styles.settings__error}>{t("fetchFailed", { error: job.error ?? "" })}</p>}
+          {job.state === "done" && (
+            <div className={styles.settings__result}>
+              <p className={styles.settings__note}>{t("lastRun")}</p>
+              <dl className={styles.settings__stats}>
+                <div className={styles.settings__stat}>
+                  <dt>{t("resultCovers")}</dt>
+                  <dd>{job.covers}</dd>
+                </div>
+                <div className={styles.settings__stat}>
+                  <dt>{t("resultBands")}</dt>
+                  <dd>{job.bands}</dd>
+                </div>
+                <div className={styles.settings__stat}>
+                  <dt>{t("resultNotFound")}</dt>
+                  <dd>{job.notFound}</dd>
+                </div>
+              </dl>
+            </div>
+          )}
+        </SettingsRow>
+      </SettingsGroup>
+    </>
   )
 }

@@ -1,0 +1,147 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/motion";
+
+@include motion.motion-keyframes;
+
+.group {
+  @include motion.tone-tint;
+  @include motion.tone-modifiers;
+  @include motion.sibling-position(6);
+  @include motion.stagger-in($step: 80ms, $base: 60ms);
+
+  --_border: var(--outline-variant);
+
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  border: 1px solid var(--_border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-low);
+  overflow: clip;
+  scroll-margin-block-start: calc(var(--topbar-height) + var(--spacing-4));
+
+  // Soft glow behind the header, in the group's own muted colour.
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block-start: calc(-1 * var(--spacing-16));
+    inset-inline-start: calc(-1 * var(--spacing-12));
+    inline-size: 14rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, var(--_tint), transparent);
+    opacity: 0.3;
+    pointer-events: none;
+  }
+
+  // Briefly mark the group a menu link jumped to.
+  &:target {
+    --_border: color-mix(in oklch, var(--_tint) 60%, transparent);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: border-color var(--motion-page) var(--ease-out);
+  }
+
+  &__header {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--spacing-4);
+    padding: var(--spacing-6) var(--spacing-6) var(--spacing-4);
+  }
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    inline-size: var(--spacing-10);
+    block-size: var(--spacing-10);
+    border-radius: var(--radius-lg);
+    background: color-mix(in oklch, var(--_tint) 22%, var(--surface-container-high));
+    color: var(--_tint);
+
+    svg {
+      inline-size: var(--spacing-5);
+      block-size: var(--spacing-5);
+    }
+  }
+
+  &__heading {
+    display: grid;
+    gap: var(--spacing-1);
+    min-inline-size: 0;
+  }
+
+  &__description {
+    @include typo.ui-caption;
+
+    margin: 0;
+    max-inline-size: 65ch;
+    color: var(--on-surface-variant);
+  }
+
+  &__body {
+    display: grid;
+    padding-inline: var(--spacing-6);
+  }
+
+  @media (forced-colors: active) {
+    &::before {
+      display: none;
+    }
+  }
+}
+
+// Text on the left, control on the right; stacked on narrow screens.
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-3) var(--spacing-6);
+  padding-block: var(--spacing-5);
+  border-block-start: 1px solid var(--outline-variant);
+
+  @media (width >= 48rem) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  &__text {
+    display: grid;
+    gap: var(--spacing-1);
+    min-inline-size: 0;
+  }
+
+  &__label {
+    @include typo.ui-body(true);
+
+    margin: 0;
+    color: var(--on-surface);
+  }
+
+  &__description {
+    @include typo.ui-caption;
+
+    margin: 0;
+    max-inline-size: 60ch;
+    color: var(--on-surface-variant);
+  }
+
+  &__control {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2);
+
+    @media (width >= 48rem) {
+      justify-content: flex-end;
+    }
+  }
+
+  &__extra {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: var(--spacing-2);
+    min-inline-size: 0;
+  }
+}

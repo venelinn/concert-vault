@@ -1,0 +1,181 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins";
+@use "styles/motion";
+
+@include motion.motion-keyframes;
+
+// Rows: icon · name · meter + figure · status. Narrow screens drop the meter under the name.
+.meters {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__row {
+    @include motion.sibling-tint;
+
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "icon text status"
+      "icon measure measure";
+    align-items: center;
+    gap: var(--spacing-2) var(--spacing-4);
+    padding-block: var(--spacing-4);
+    border-block-end: 1px solid var(--outline-variant);
+
+    &:last-child {
+      border-block-end: 0;
+    }
+
+    @media (width >= 48rem) {
+      grid-template-columns: auto minmax(9rem, 14rem) minmax(0, 1fr) 11rem;
+      grid-template-areas: "icon text measure status";
+    }
+  }
+
+  &__icon {
+    grid-area: icon;
+    display: grid;
+    place-items: center;
+    inline-size: var(--spacing-10);
+    block-size: var(--spacing-10);
+    border-radius: var(--radius-lg);
+    background: color-mix(in oklch, var(--_tint) 22%, var(--surface-container-high));
+    color: var(--_tint);
+
+    svg {
+      inline-size: var(--spacing-5);
+      block-size: var(--spacing-5);
+    }
+  }
+
+  &__text {
+    grid-area: text;
+    display: grid;
+    min-inline-size: 0;
+  }
+
+  &__label {
+    @include typo.ui-body(true);
+
+    color: var(--on-surface);
+  }
+
+  &__hint {
+    @include typo.ui-small;
+
+    color: var(--on-surface-variant);
+  }
+
+  &__measure {
+    grid-area: measure;
+    display: grid;
+    gap: var(--spacing-1);
+  }
+
+  &__bar {
+    --_radius: var(--radius-pill);
+    --_fill: var(--chart-1);
+
+    appearance: none;
+    display: block;
+    inline-size: 100%;
+    block-size: var(--spacing-2);
+    border: 0 solid;
+    border-radius: var(--_radius);
+    overflow: clip;
+    background: var(--surface-container-highest);
+
+    @include motion.wipe-in($step: 90ms, $base: 300ms);
+  }
+
+  &__bar::-webkit-progress-bar {
+    background: transparent;
+  }
+
+  &__bar::-webkit-progress-value {
+    border-radius: var(--_radius);
+    background: var(--_fill);
+  }
+
+  &__bar::-moz-progress-bar {
+    border-radius: var(--_radius);
+    background: var(--_fill);
+  }
+
+  &__figure {
+    @include typo.ui-caption;
+
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__status {
+    @include typo.ui-caption(true);
+
+    grid-area: status;
+    justify-self: end;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-1);
+    padding: var(--spacing-1) var(--spacing-2) var(--spacing-1) var(--spacing-3);
+    border-radius: var(--radius-pill);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+
+    &--todo {
+      @include mixins.focus-ring;
+
+      background: var(--warning-container);
+      color: var(--on-warning-container);
+      text-decoration: none;
+      transition: background-color var(--motion-fast) var(--ease-out);
+
+      --_chevron-shift: 0;
+
+      @media (hover: hover) {
+        &:hover {
+          --_chevron-shift: 3px;
+
+          background: color-mix(in srgb, var(--warning-container), var(--warning) 25%);
+        }
+      }
+
+      svg:last-child {
+        translate: var(--_chevron-shift) 0;
+
+        @media (prefers-reduced-motion: no-preference) {
+          transition: translate var(--motion-fast) var(--ease-out);
+        }
+      }
+    }
+
+    &--done {
+      padding-inline-end: var(--spacing-3);
+      color: var(--success);
+    }
+  }
+
+  &__status-icon {
+    inline-size: var(--spacing-4);
+    block-size: var(--spacing-4);
+    flex-shrink: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &__status--todo {
+      transition: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    &__bar {
+      border: 1px solid CanvasText;
+    }
+
+    &__status {
+      border: 1px solid CanvasText;
+    }
+  }
+}

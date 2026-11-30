@@ -1,0 +1,35 @@
+@use "styles/typo-mixins" as typo;
+
+.settings {
+  display: grid;
+  gap: var(--spacing-6);
+
+  @media (width >= 62rem) {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    align-items: start;
+    gap: var(--spacing-10);
+  }
+
+  &__content {
+    min-inline-size: 0;
+  }
+
+  // Wrapper each settings page uses for its own content.
+  &__page {
+    display: grid;
+    gap: var(--spacing-6);
+  }
+
+  &__header {
+    display: grid;
+    gap: var(--spacing-2);
+  }
+
+  &__lead {
+    @include typo.ui-body;
+
+    margin: 0;
+    max-inline-size: 65ch;
+    color: var(--on-surface-variant);
+  }
+}

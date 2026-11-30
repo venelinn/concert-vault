@@ -1,25 +1,83 @@
 @use "styles/typo-mixins" as typo;
+@use "styles/motion";
 
+@include motion.motion-keyframes;
+
+// Label on top (with its icon) so the reader knows what the number is before reading it. Each tile
+// takes a muted colour from its position (siblings playground): a soft glow in the corner, the icon,
+// and the border on hover.
 .tile {
+  @include motion.sibling-tint;
+  @include motion.stagger-in($step: 60ms, $base: 120ms);
+
+  --_border: var(--outline-variant);
+  --_glow-opacity: 0.35;
+  --_lift: 0;
+
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-1);
   padding: var(--spacing-4);
-  border: 1px solid var(--outline-variant);
+  border: 1px solid var(--_border);
   border-radius: var(--radius-lg);
-  background: var(--surface-container-low);
+  background: linear-gradient(150deg, var(--surface-container), var(--surface-container-low));
+  overflow: clip;
+  translate: 0 var(--_lift);
+
+  // Glow in the top-right corner
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block-start: calc(-1 * var(--spacing-12));
+    inset-inline-end: calc(-1 * var(--spacing-10));
+    inline-size: 9rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, var(--_tint), transparent);
+    opacity: var(--_glow-opacity);
+    pointer-events: none;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      --_border: color-mix(in oklch, var(--_tint) 55%, transparent);
+      --_glow-opacity: 0.55;
+      --_lift: -3px;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      border-color var(--motion-fast) var(--ease-out),
+      translate var(--motion-fast) var(--ease-out);
+
+    &::before {
+      transition: opacity var(--motion-fast) var(--ease-out);
+    }
+  }
 
   &__label {
     @include typo.ui-caption;
 
-    order: 2;
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
     color: var(--on-surface-variant);
+  }
+
+  &__icon {
+    inline-size: var(--spacing-4);
+    block-size: var(--spacing-4);
+    flex-shrink: 0;
+    color: var(--_tint);
   }
 
   &__value {
     @include typo.h2;
 
-    order: 1;
     margin: 0;
     color: var(--on-surface);
     font-variant-numeric: tabular-nums;
@@ -28,8 +86,13 @@
   &__detail {
     @include typo.ui-small;
 
-    order: 3;
     margin: 0;
     color: var(--on-surface-variant);
+  }
+
+  @media (forced-colors: active) {
+    &::before {
+      display: none;
+    }
   }
 }

@@ -1,6 +1,20 @@
 @use "tokens";
 @use "typo-mixins" as typo;
 
+// Typed so each item computes its own position (sibling-index() resolves where it's declared, not
+// where it's used) and children inherit the number (styles/_motion.scss).
+@property --sibling-i {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --sibling-n {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 1;
+}
+
 *,
 *::before,
 *::after {

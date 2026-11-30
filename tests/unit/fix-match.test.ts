@@ -66,3 +66,28 @@ test("an artwork choice must belong to the concert (or its band) and match the r
   assert.equal(chooseConcertArtwork(db, other, "poster", "art-1"), true)
   assert.equal(chooseConcertArtwork(db, other, "poster", null), true)
 })
+
+test("your image can be used as poster and backdrop without uploading it twice", async () => {
+  const { db, add } = setup()
+  const { addManualConcertArtwork, reuseManualArtwork } = await import("../../src/lib/fix/local.ts")
+  const sharp = (await import("sharp")).default
+  const id = add("x", "Ghost")
+  const png = new Uint8Array(await sharp({ create: { width: 1200, height: 800, channels: 3, background: "#3366aa" } }).png().toBuffer())
+  const roles = () => (db.prepare("SELECT role FROM artwork WHERE concert_id = ? AND origin = 'manual' ORDER BY role").all(id) as { role: string }[]).map((r) => r.role)
+
+  const poster = await addManualConcertArtwork(db, id, "poster", png, "upload:aaaa:live.png")
+  assert.deepEqual(roles(), ["poster"])
+  // A second, different upload with the same file name is a second image, not a replacement.
+  await addManualConcertArtwork(db, id, "poster", png, "upload:bbbb:live.png")
+  assert.deepEqual(roles(), ["poster", "poster"])
+
+  const backdrop = await reuseManualArtwork(db, id, poster, "backdrop")
+  assert.ok(backdrop)
+  assert.deepEqual(roles(), ["backdrop", "poster", "poster"])
+  // Cropped from the kept original (1200 px wide), not from the 2:3 poster crop.
+  const row = db.prepare("SELECT width, source_ref FROM artwork WHERE id = ?").get(backdrop) as { width: number; source_ref: string }
+  assert.equal(row.width, 1200)
+  assert.equal(row.source_ref, "upload:aaaa:live.png")
+  // Same use again → nothing new.
+  assert.equal(await reuseManualArtwork(db, id, poster, "poster"), null)
+})

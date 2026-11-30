@@ -1,18 +1,18 @@
 "use client"
 
-import { Database, Download, Upload } from "lucide-react"
+import { Archive, Database, Download, RotateCcw, Upload } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useRef, useState, useTransition } from "react"
 import { importBackup } from "@/actions/backup"
+import { SettingsGroup, SettingsRow } from "@/components/SettingsGroup"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Field"
 import { Modal } from "@/components/ui/Modal"
-import { Section } from "@/components/ui/Section"
 import type { ImportProblem, ImportSummary } from "@/lib/backup/import"
 import styles from "./BackupPanel.module.scss"
 
-// Backup & portability (FR-029–FR-032): JSON export, Postgres/Supabase export, JSON import.
+// Settings → Backup & export (FR-029–FR-032): JSON export, Postgres/Supabase export, JSON import.
 export function BackupPanel({ canImport }: { canImport: boolean }) {
   const t = useTranslations("Backup")
   const tErr = useTranslations("Errors")
@@ -48,28 +48,50 @@ export function BackupPanel({ canImport }: { canImport: boolean }) {
     })
 
   return (
-    <Section id="backup" title={t("title")}>
-      <div className={styles.backup}>
-        <div className={styles.backup__row}>
-          <Button icon={Download} label={t("exportJson")} variant="secondary" href="/api/export" download />
-          <Button icon={Database} label={t("exportPostgres")} variant="secondary" href="/api/export/postgres" download />
-        </div>
-        <p className={styles.backup__note}>{t("notice")}</p>
-        {canImport && (
-          <form ref={form} className={styles.backup__row} onSubmit={(e) => { e.preventDefault(); submit(false) }}>
-            <Input id="backup-file" name="file" type="file" accept="application/json,.json" aria-label={t("importLabel")} />
-            <Button type="submit" icon={Upload} label={t("check")} variant="secondary" disabled={pending} />
-          </form>
-        )}
-        {message && <p className={styles.backup__message} aria-live="polite">{message}</p>}
-        {problems.length > 0 && (
-          <ul className={styles.backup__problems}>
-            {problems.slice(0, 10).map((p, i) => (
-              <li key={i}>{[t(`problem.${p.code}`), p.table, p.detail].filter(Boolean).join(" · ")}</li>
-            ))}
-          </ul>
-        )}
-      </div>
+    <>
+      <SettingsGroup id="export" icon={Archive} tone={4} title={t("exportTitle")} description={t("notice")}>
+        <SettingsRow
+          label={t("jsonLabel")}
+          description={t("jsonDescription")}
+          control={<Button icon={Download} label={t("download")} ariaLabel={t("downloadNamed", { name: t("jsonLabel") })} variant="secondary" href="/api/export" download />}
+        />
+        <SettingsRow
+          label={t("postgresLabel")}
+          description={t("postgresDescription")}
+          control={<Button icon={Database} label={t("download")} ariaLabel={t("downloadNamed", { name: t("postgresLabel") })} variant="secondary" href="/api/export/postgres" download />}
+        />
+      </SettingsGroup>
+
+      {canImport && (
+        <SettingsGroup id="restore" icon={RotateCcw} tone={4} title={t("restoreTitle")} description={t("restoreDescription")}>
+          <SettingsRow label={t("importLabel")} description={t("importDescription")}>
+            <form
+              ref={form}
+              className={styles.backup__row}
+              onSubmit={(e) => {
+                e.preventDefault()
+                submit(false)
+              }}
+            >
+              <Input id="backup-file" name="file" type="file" accept="application/json,.json" aria-label={t("importLabel")} />
+              <Button type="submit" icon={Upload} label={t("check")} variant="secondary" disabled={pending} />
+            </form>
+            {message && (
+              <p className={styles.backup__message} aria-live="polite">
+                {message}
+              </p>
+            )}
+            {problems.length > 0 && (
+              <ul className={styles.backup__problems}>
+                {problems.slice(0, 10).map((p, i) => (
+                  <li key={i}>{[t(`problem.${p.code}`), p.table, p.detail].filter(Boolean).join(" · ")}</li>
+                ))}
+              </ul>
+            )}
+          </SettingsRow>
+        </SettingsGroup>
+      )}
+
       <Modal
         id="backup-confirm"
         open={summary !== null}
@@ -91,6 +113,6 @@ export function BackupPanel({ canImport }: { canImport: boolean }) {
           </div>
         )}
       </Modal>
-    </Section>
+    </>
   )
 }

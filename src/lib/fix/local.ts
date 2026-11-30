@@ -3,8 +3,8 @@
 import { randomUUID } from "node:crypto"
 import { readdir, stat } from "node:fs/promises"
 import path from "node:path"
-import { processImage, removeCached, type ArtworkRole } from "../artwork/process.ts"
-import { upsertConcertArtwork } from "../artwork/repo.ts"
+import { processImage, readArtworkSource, removeCached, saveOriginal, type ArtworkRole } from "../artwork/process.ts"
+import { findConcertArtwork, upsertConcertArtwork } from "../artwork/repo.ts"
 import { getConcert, setOverrides, type ConcertRow } from "../db/concerts.ts"
 import { transaction, type Db } from "../db/connection.ts"
 import { getSource, isOnline } from "../db/sources.ts"
@@ -100,7 +100,11 @@ export function renameArtist(db: Db, fromKey: string, to: string): number {
   return ids.length
 }
 
-/** Owner-supplied artwork (FR-046): stored like other artwork, origin "manual", wins over everything. */
+/**
+ * Owner-supplied artwork (FR-046): stored like other artwork, origin "manual". You can keep several per
+ * use; the one you pick is in use. The same `sourceRef` in the same use updates that image instead of
+ * adding a copy. The original is kept (in the data folder) so it can be cropped again for the other use.
+ */
 export async function addManualConcertArtwork(
   db: Db,
   concertId: string,
@@ -108,18 +112,25 @@ export async function addManualConcertArtwork(
   bytes: Uint8Array,
   sourceRef: string,
 ): Promise<string> {
-  const id = randomUUID()
+  const id = findConcertArtwork(db, concertId, "manual", sourceRef, role)?.id ?? randomUUID()
   const processed = await processImage(bytes, role, id)
-  // One manual image per role: replace the previous one.
-  const old = stmt(db, "SELECT id, cache_key FROM artwork WHERE concert_id = ? AND origin = 'manual' AND role = ?").all(concertId, role) as {
-    id: string
-    cache_key: string
-  }[]
-  for (const o of old) {
-    stmt(db, "DELETE FROM artwork WHERE id = ?").run(o.id)
-    await removeCached(o.cache_key)
-  }
+  await saveOriginal(id, bytes)
   return upsertConcertArtwork(db, { concertId, origin: "manual", role, sourceRef, sourceSize: bytes.byteLength, sourceMtime: null, rank: 0, id }, processed)
+}
+
+/**
+ * Uses one of your images for the other use too (poster ↔ backdrop), cropped again from the kept
+ * original (or, for images added before originals were kept, from the largest cached size).
+ * Returns the new artwork id, or null when the image isn't yours or can't be read.
+ */
+export async function reuseManualArtwork(db: Db, concertId: string, artworkId: string, role: Exclude<ArtworkRole, "logo">): Promise<string | null> {
+  const row = stmt(db, "SELECT cache_key, source_ref, role FROM artwork WHERE id = ? AND concert_id = ? AND origin = 'manual'").get(artworkId, concertId) as
+    | { cache_key: string; source_ref: string; role: string }
+    | undefined
+  if (!row || row.role === role) return null
+  const bytes = await readArtworkSource(row.cache_key)
+  if (!bytes) return null
+  return addManualConcertArtwork(db, concertId, role, bytes, row.source_ref)
 }
 
 /** Removes owner-supplied artwork (only `manual` origin). */

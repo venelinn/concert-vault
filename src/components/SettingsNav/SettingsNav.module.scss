@@ -1,0 +1,173 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins";
+@use "styles/motion";
+
+$wide: 62rem;
+
+// Narrow: one sideways-scrolling row of chips, snapping to each (no group headings).
+// Wide: a sticky side menu with group headings, icons and a one-line hint per page.
+.nav {
+  display: flex;
+  gap: var(--spacing-2);
+  margin-inline: calc(-1 * var(--page-gutter));
+  padding: var(--spacing-1) var(--page-gutter);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--page-gutter);
+  scrollbar-width: none;
+
+  @media (width >= $wide) {
+    position: sticky;
+    inset-block-start: calc(var(--topbar-height) + var(--spacing-6));
+    flex-direction: column;
+    gap: var(--spacing-6);
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  &__group {
+    display: contents;
+
+    @media (width >= $wide) {
+      display: grid;
+      gap: var(--spacing-2);
+    }
+  }
+
+  &__heading {
+    @include typo.ui-small(true);
+
+    display: none;
+    margin: 0;
+    padding-inline: var(--spacing-3);
+    color: var(--on-surface-variant);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+
+    @media (width >= $wide) {
+      display: block;
+    }
+  }
+
+  &__list {
+    display: contents;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @media (width >= $wide) {
+      display: grid;
+      gap: var(--spacing-1);
+    }
+  }
+
+  &__item {
+    flex-shrink: 0;
+    scroll-snap-align: start;
+  }
+
+  &__link {
+    @include motion.tone-tint;
+    @include motion.tone-modifiers;
+    @include mixins.focus-ring;
+
+    --_bg: var(--chip-surface);
+    --_color: var(--on-surface-variant);
+    --_icon-bg: transparent;
+    --_shift: 0;
+
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-3);
+    padding: var(--spacing-2) var(--spacing-4) var(--spacing-2) var(--spacing-2);
+    border-radius: var(--radius-pill);
+    background: var(--_bg);
+    color: var(--_color);
+    text-decoration: none;
+    white-space: nowrap;
+
+    @media (width >= $wide) {
+      --_bg: transparent;
+
+      padding: var(--spacing-2) var(--spacing-3);
+      border-radius: var(--radius-lg);
+      white-space: normal;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        --_bg: var(--chip-surface);
+        --_color: var(--on-surface);
+        --_shift: 2px;
+      }
+    }
+
+    &[aria-current="page"] {
+      --_bg: color-mix(in oklch, var(--_tint) 16%, var(--surface-container-high));
+      --_color: var(--on-surface);
+      --_icon-bg: color-mix(in oklch, var(--_tint) 26%, transparent);
+      --_shift: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        background-color var(--motion-fast) var(--ease-out),
+        color var(--motion-fast) var(--ease-out);
+    }
+  }
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    inline-size: var(--spacing-8);
+    block-size: var(--spacing-8);
+    border-radius: var(--radius-pill);
+    background: var(--_icon-bg);
+    color: var(--_tint);
+    translate: var(--_shift) 0;
+
+    @media (width >= $wide) {
+      border-radius: var(--radius-card);
+    }
+
+    svg {
+      inline-size: var(--spacing-4);
+      block-size: var(--spacing-4);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        background-color var(--motion-fast) var(--ease-out),
+        translate var(--motion-fast) var(--ease-out);
+    }
+  }
+
+  &__text {
+    display: grid;
+    min-inline-size: 0;
+  }
+
+  &__label {
+    @include typo.ui-body(true);
+  }
+
+  &__hint {
+    @include typo.ui-small;
+
+    display: none;
+    color: var(--on-surface-variant);
+
+    @media (width >= $wide) {
+      display: block;
+    }
+  }
+
+  @media (forced-colors: active) {
+    &__link[aria-current="page"] {
+      outline: 2px solid CanvasText;
+    }
+  }
+}

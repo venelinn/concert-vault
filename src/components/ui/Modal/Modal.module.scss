@@ -59,6 +59,12 @@
     --_modal-width: 48rem;
   }
 
+  &--xl {
+    --_modal-width: 72rem;
+
+    max-block-size: 90dvh;
+  }
+
   // Drawer-only sheet sliding in from the inline end (modern-web-guidance `navigation-drawer`).
   &--sheet {
     --_modal-translate: 2rem 0;

@@ -2,7 +2,7 @@
 // inside the data directory — never next to the owner's media (Principle IV).
 
 import { existsSync } from "node:fs"
-import { mkdir, rename, rm } from "node:fs/promises"
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import sharp from "sharp"
 import { artworkDir } from "../db/connection.ts"
@@ -100,8 +100,31 @@ export async function frameScore(file: string): Promise<number> {
   return stats.entropy * exposure
 }
 
+/** The untouched image you supplied, kept so it can be cropped again for another use (poster ↔ backdrop). */
+function originalPath(cacheKey: string): string {
+  return path.join(artworkDir(), `${cacheKey}-original`)
+}
+
+export async function saveOriginal(cacheKey: string, bytes: Uint8Array): Promise<void> {
+  await mkdir(artworkDir(), { recursive: true })
+  await writeFile(originalPath(cacheKey), bytes)
+}
+
+/** Best source to re-crop from: the original if kept, else the largest cached size. */
+export async function readArtworkSource(cacheKey: string): Promise<Uint8Array | null> {
+  for (const file of [originalPath(cacheKey), cachePath(cacheKey, "lg")]) {
+    try {
+      return new Uint8Array(await readFile(file))
+    } catch {
+      // try the next one
+    }
+  }
+  return null
+}
+
 export async function removeCached(cacheKey: string): Promise<void> {
-  await Promise.all(
-    (["sm", "lg"] as const).flatMap((s) => [rm(cachePath(cacheKey, s), { force: true }), rm(legacyCachePath(cacheKey, s), { force: true })]),
-  )
+  await Promise.all([
+    ...(["sm", "lg"] as const).flatMap((s) => [rm(cachePath(cacheKey, s), { force: true }), rm(legacyCachePath(cacheKey, s), { force: true })]),
+    rm(originalPath(cacheKey), { force: true }),
+  ])
 }

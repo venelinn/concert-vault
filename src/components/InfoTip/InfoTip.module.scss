@@ -1,0 +1,108 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins";
+
+.info {
+  display: inline-flex;
+  vertical-align: middle;
+
+  &__button {
+    @include mixins.focus-ring;
+
+    --_bg: transparent;
+    --_color: var(--on-surface-variant);
+
+    display: grid;
+    place-items: center;
+    inline-size: var(--spacing-6);
+    block-size: var(--spacing-6);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--_bg);
+    color: var(--_color);
+    cursor: pointer;
+
+    svg {
+      inline-size: var(--spacing-4);
+      block-size: var(--spacing-4);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        --_bg: var(--chip-surface);
+        --_color: var(--on-surface);
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        background-color var(--motion-fast) var(--ease-out),
+        color var(--motion-fast) var(--ease-out);
+    }
+  }
+
+  // Without the Popover API: no button, the explanation is plain inline text.
+  &__popover {
+    @include typo.ui-caption;
+
+    color: var(--on-surface-variant);
+  }
+
+  @supports not selector(:popover-open) {
+    &__button {
+      display: none;
+    }
+  }
+}
+
+@supports selector(:popover-open) {
+  .info__popover {
+    --_shift: calc(-1 * var(--spacing-1));
+
+    max-inline-size: min(20rem, calc(100vw - 2 * var(--page-gutter)));
+    padding: var(--spacing-3) var(--spacing-4);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+    box-shadow: 0 var(--spacing-4) var(--spacing-8) color-mix(in srgb, var(--color-black) 50%, transparent);
+    text-wrap: pretty;
+    opacity: 0;
+    translate: 0 var(--_shift);
+
+    &:popover-open {
+      --_shift: 0;
+
+      opacity: 1;
+    }
+
+    // Fade and slide in on open, out on close (popover playground). display/overlay must transition
+    // discretely so the exit animation can play before the popover leaves the top layer.
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        opacity var(--motion-fast) var(--ease-out),
+        translate var(--motion-fast) var(--ease-out),
+        display var(--motion-fast) allow-discrete,
+        overlay var(--motion-fast) allow-discrete;
+    }
+  }
+
+  @starting-style {
+    .info__popover:popover-open {
+      --_shift: calc(-1 * var(--spacing-1));
+
+      opacity: 0;
+    }
+  }
+
+  // Next to its button where anchor positioning exists (implicit anchor from popovertarget); flips when
+  // there isn't room. Otherwise the browser default: centred on screen.
+  @supports (anchor-name: --a) {
+    .info__popover {
+      inset: auto;
+      margin: var(--spacing-2) 0;
+      position-area: block-end span-inline-end;
+      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    }
+  }
+}

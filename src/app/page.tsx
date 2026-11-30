@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic"
 
 export default async function HomePage() {
   const db = getDb()
-  if (sourceCount(db) === 0) redirect("/sources")
+  if (sourceCount(db) === 0) redirect("/settings/sources")
   const t = await getTranslations("Home")
   const tCommon = await getTranslations("Common")
 

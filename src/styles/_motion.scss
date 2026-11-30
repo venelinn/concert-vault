@@ -1,0 +1,106 @@
+// Motion and per-item tint helpers (ideas from the owner's clamp-playground "siblings" page).
+// Every animation here is decorative: it only runs inside `prefers-reduced-motion: no-preference`,
+// and content is fully visible without it.
+
+/// Sets --sibling-i (1-based position) and --sibling-n (sibling count) on the element.
+/// sibling-index()/sibling-count() where supported (Baseline 2026, so newer than our policy); a
+/// :nth-child() fallback for small fixed lists everywhere else (modern-web-guidance
+/// "dynamic-sibling-animations": gate both sides with a literal-time @supports, never var()).
+@mixin sibling-position($max: 12) {
+  @supports (animation-delay: calc(sibling-index() * 0.1s)) {
+    --sibling-i: sibling-index();
+    --sibling-n: sibling-count();
+  }
+
+  @supports not (animation-delay: calc(sibling-index() * 0.1s)) {
+    @for $k from 1 through $max {
+      &:nth-child(#{$k}) {
+        --sibling-i: #{$k};
+      }
+
+      &:first-child:nth-last-child(#{$k}),
+      &:first-child:nth-last-child(#{$k}) ~ & {
+        --sibling-n: #{$k};
+      }
+    }
+  }
+}
+
+/// A muted accent colour per item, spread evenly around the hue wheel by its position.
+/// Decorative only (never encodes data). Lightness/chroma/start come from tokens.
+@mixin sibling-tint($max: 12) {
+  @include sibling-position($max);
+
+  --_hue: calc(var(--tint-hue-start) + 360deg / var(--sibling-n) * (var(--sibling-i) - 1));
+  --_tint: oklch(var(--tint-lightness) var(--tint-chroma) var(--_hue));
+}
+
+/// Staggered entrance: each item rises in `$step` after the previous one.
+/// Needs `@include motion-keyframes` once in the same module (keyframe names are module-scoped).
+@mixin stagger-in($step: 70ms, $base: 0ms, $duration: 600ms) {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: rise $duration var(--ease-out) both;
+    animation-delay: calc($base + (var(--sibling-i) - 1) * $step);
+  }
+}
+
+/// A bar or meter drawing itself in from the inline start (clip-path, so no layout shift).
+@mixin wipe-in($step: 70ms, $base: 150ms, $duration: 900ms) {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: wipe $duration var(--ease-out) both;
+    animation-delay: calc($base + (var(--sibling-i, 1) - 1) * $step);
+  }
+}
+
+/// Reveal as the element scrolls into view (scroll-driven animations: Baseline 2026, so a progressive
+/// enhancement; the guide's double check filters out partial support). Without it the element is
+/// simply there.
+@mixin reveal-on-scroll {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports ((animation-timeline: view()) and (animation-range: 0% 100%)) {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+  }
+}
+
+@mixin motion-keyframes {
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(1.25rem) scale(0.97);
+    }
+
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes wipe {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+
+    to {
+      clip-path: inset(0);
+    }
+  }
+}
+
+/// A fixed muted colour from a tone number (1–6), for things that sit alone on their page but should
+/// still match their entry in a menu (Settings). Set `--tone` with a modifier class.
+@mixin tone-tint {
+  --_hue: calc(var(--tint-hue-start) + 60deg * (var(--tone, 1) - 1));
+  --_tint: oklch(var(--tint-lightness) var(--tint-chroma) var(--_hue));
+}
+
+/// Modifier classes `&--tone-1` … `&--tone-6`.
+@mixin tone-modifiers {
+  @for $k from 1 through 6 {
+    &--tone-#{$k} {
+      --tone: #{$k};
+    }
+  }
+}

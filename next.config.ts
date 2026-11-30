@@ -1,6 +1,7 @@
 import type { NextConfig } from "next"
 import path from "node:path"
 import createNextIntlPlugin from "next-intl/plugin"
+import { UPLOAD_BODY_LIMIT } from "./src/lib/upload-limits.ts"
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts")
 
@@ -16,6 +17,17 @@ const nextConfig: NextConfig = {
     loadPaths: [path.join(process.cwd(), "src")],
   },
   poweredByHeader: false,
+  // Server action uploads (artwork, backup import): see src/lib/upload-limits.ts.
+  experimental: { serverActions: { bodySizeLimit: UPLOAD_BODY_LIMIT } },
+  // Stats and Sources moved under Settings; old links keep working (not in the static publish build).
+  ...(publish
+    ? {}
+    : {
+        redirects: async () => [
+          { source: "/stats", destination: "/settings/stats", permanent: false },
+          { source: "/sources", destination: "/settings/sources", permanent: false },
+        ],
+      }),
   ...(publish ? { output: "export" as const, distDir: "publish/out", pageExtensions: ["publish.tsx", "publish.ts"], images: { unoptimized: true } } : {}),
 }
 

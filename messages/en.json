@@ -185,7 +185,7 @@
     "invalidDate": "Use YYYY, YYYY-MM or YYYY-MM-DD (a real date).",
     "notMissing": "Only concerts missing from disk can be removed.",
     "invalidImageUrl": "That web address can't be used.",
-    "invalidImage": "That file isn't a usable image (max 20 MB).",
+    "invalidImage": "That file isn't a usable image (max 4 MB).",
     "noFile": "Choose an image first.",
     "invalidArtwork": "That image can't be used here.",
     "invalidId": "Invalid identifier.",
@@ -200,7 +200,8 @@
     "playOffline": "This concert's drive isn't connected.",
     "vlcMissing": "VLC isn't installed. Get it from videolan.org, then try again.",
     "vlcFailed": "VLC couldn't be opened.",
-    "nothingToPlay": "This concert has no files to play."
+    "nothingToPlay": "This concert has no files to play.",
+    "noArtworkRole": "Pick where to use it: poster, backdrop or both."
   },
   "Concert": {
     "back": "Back to catalog",
@@ -266,7 +267,7 @@
   },
   "Settings": {
     "title": "Settings",
-    "onlineTitle": "Covers & band information",
+    "onlineTitle": "Online lookups",
     "onlineLabel": "Look up official covers and band info online",
     "onlineDescription": "Off by default. When on, and only when you press “Fetch”, Concert Vault sends artist names, concert titles and years to TMDb, MusicBrainz/Cover Art Archive, TheAudioDB and Wikipedia. Nothing else leaves this Mac; images are saved locally.",
     "tmdbLabel": "TMDb API key (optional, recommended)",
@@ -279,7 +280,19 @@
     "fetchWithTmdb": "Uses TMDb first, then MusicBrainz/Cover Art Archive.",
     "fetchWithoutTmdb": "Without a TMDb key, covers come from MusicBrainz/Cover Art Archive only.",
     "progress": "{done} of {total} · {current}",
-    "summary": "Done: {covers} covers, {bands} bands found · {notFound} without a match"
+    "summary": "Done: {covers} covers, {bands} bands found · {notFound} without a match",
+    "onlineGroupDescription": "Off until you turn it on. Nothing is sent until you press Fetch.",
+    "tmdbPlaceholder": "Paste your TMDb API key",
+    "tmdbPlaceholderSet": "Saved · paste a new key to replace it",
+    "fetchTitle": "Fetch covers & band info",
+    "fetchLabel": "Fetch covers & band info",
+    "fetchDescription": "Looks up every concert still missing a cover and every artist without band info. Covers you picked yourself are never replaced.",
+    "fetchNeedsOnline": "Turn on online lookups above first.",
+    "fetchFailed": "The last fetch stopped: {error}",
+    "lastRun": "Last fetch",
+    "resultCovers": "Covers found",
+    "resultBands": "Bands found",
+    "resultNotFound": "Without a match"
   },
   "Band": {
     "title": "About {name}",
@@ -395,10 +408,7 @@
     "useAsPoster": "Use as poster",
     "useAsBackdrop": "Use as backdrop",
     "remove": "Remove",
-    "addAs": "Add as",
-    "upload": "Upload image",
-    "fromUrl": "From web address",
-    "added": "Image added.",
+    "fromUrl": "Use image",
     "refresh": "Refresh from files",
     "noChanges": "Nothing changed in the files.",
     "field": {
@@ -412,7 +422,32 @@
     },
     "renameLabel": "Rename this artist on all {count, plural, one {# concert} other {# concerts}}",
     "rename": "Rename everywhere",
-    "renamed": "Artist renamed."
+    "renamed": "Artist renamed.",
+    "roleHint": {
+      "poster": "The tall image on cards and at the top of the concert page.",
+      "backdrop": "The wide image behind the concert page header."
+    },
+    "inUse": "In use",
+    "auto": "Pick automatically",
+    "autoDone": "Back to the automatic choice.",
+    "nowInUse": "Now in use.",
+    "noneYet": "No images yet. Add your own below.",
+    "removed": "Image removed.",
+    "addTitle": "Add your own image",
+    "addHint": "Add it once, then use it as the poster, the backdrop or both.",
+    "dropTitle": "Drop an image, or click to choose",
+    "dropHint": "JPEG, PNG or WebP, up to 4 MB",
+    "useFor": "Use it as",
+    "otherFile": "Choose another",
+    "addImage": "Use image",
+    "addedAs": "Now in use as the {roles}.",
+    "and": "and",
+    "urlLabel": "Or paste a web address",
+    "urlHint": "It's downloaded once and kept on this Mac.",
+    "cropNote": "Each use is cropped to its shape. You can add it to the other one later too.",
+    "useHere": "Use here",
+    "reuseAs": "Use your image as the {role} too",
+    "reused": "Your image is now the {role} too."
   },
   "Publish": {
     "title": "Publish to the web",
@@ -422,9 +457,13 @@
     "failed": "Last publish failed: {error}",
     "publishNow": "Publish now",
     "publishing": "Publishing…",
-    "setup1": "Create a free Netlify account, then run pnpm publish:site once in Terminal in this project folder and follow the prompts to log in and create or link a site.",
-    "setup2": "choose the password visitors must enter (the site refuses everyone until it has one).",
-    "setup3": "After that, “Publish now” here updates the site whenever you like."
+    "setup1": "Create a free Netlify account, then run pnpm publish:site and follow the prompts to log in and create or link a site.",
+    "setup2": "Choose the password visitors must enter (the site refuses everyone until it has one):",
+    "setup3": "Come back here: “Publish now” updates the site whenever you like.",
+    "siteTitle": "Your web copy",
+    "siteDescription": "Publish again whenever you've added concerts or changed details.",
+    "setupTitle": "One-time setup",
+    "setupDescription": "Do these once in Terminal, in this project's folder. Then a Publish button appears here."
   },
   "Backup": {
     "title": "Backup & export",
@@ -459,7 +498,17 @@
       "notesTooLong": "Notes too long",
       "twoPreferred": "Two preferred copies in one duplicate group",
       "artworkOwner": "Artwork must belong to a concert or a band"
-    }
+    },
+    "exportTitle": "Export",
+    "download": "Download",
+    "jsonLabel": "Concert Vault backup (JSON)",
+    "jsonDescription": "Everything needed to restore this catalog here or on another Mac.",
+    "postgresLabel": "Supabase / Postgres (SQL)",
+    "postgresDescription": "Loads your catalog into a Postgres database such as Supabase.",
+    "restoreTitle": "Restore",
+    "restoreDescription": "Replace this catalog with a backup. You'll see what's in the file before anything changes.",
+    "importDescription": "Choose a JSON backup, then check it.",
+    "downloadNamed": "Download {name}"
   },
   "Duplicates": {
     "title": "Duplicates",
@@ -524,21 +573,31 @@
   },
   "Stats": {
     "title": "Stats",
+    "lead": "A snapshot of your library. Every number you can click opens those concerts in the catalog.",
+    "hero": {
+      "label": "Fully detailed",
+      "summary": "{complete, plural, one {# of {total} concerts has} other {# of {total} concerts have}} everything a concert page needs: artist, date, venue, cover and band info.",
+      "allDone": "Every concert has all its details. Nice work.",
+      "fix": "{count, plural, one {Fix the # that needs work} other {Fix the # that need work}}",
+      "meter": "Concerts with every detail"
+    },
     "tile": {
       "concerts": "Concerts",
       "artists": "Artists",
-      "complete": "Complete",
-      "completeDetail": "{count, plural, one {# of {total} concert} other {# of {total} concerts}}",
       "hours": "Playing time",
       "size": "On disk",
       "files": "{count, plural, one {# file} other {# files}}",
-      "notes": "With your notes"
+      "notes": "With your notes",
+      "sources": "Library folders"
     },
-    "completeTitle": "How complete",
-    "completeDescription": "A concert is complete when it has an artist, a date, a venue, a cover and band info. A setlist is counted separately, because not every concert has chapters or one file per song.",
-    "haveOf": "{have} of {total} · {percent}",
+    "work": {
+      "title": "What needs work",
+      "description": "How many concerts have each detail. Pick a gap to see the concerts and fill it in.",
+      "done": "All set",
+      "missing": "{count, plural, one {# missing} other {# missing}}",
+      "have": "{have} of {total} · {percent}"
+    },
     "detail": {
-      "complete": "Complete",
       "artist": "Artist",
       "date": "Date",
       "venue": "Venue",
@@ -546,19 +605,39 @@
       "band": "Band info",
       "setlist": "Setlist"
     },
+    "hint": {
+      "artist": "Who played",
+      "date": "When it happened",
+      "venue": "Where it happened",
+      "cover": "A poster, not a video frame",
+      "band": "Photo, bio and genre",
+      "setlist": "Optional: from chapters or one file per song"
+    },
     "without": {
-      "complete": "{count, plural, one {Show # concert with missing details} other {Show # concerts with missing details}}",
-      "artist": "{count, plural, one {Show # without an artist} other {Show # without an artist}}",
-      "date": "{count, plural, one {Show # without a date} other {Show # without a date}}",
-      "venue": "{count, plural, one {Show # without a venue} other {Show # without a venue}}",
-      "cover": "{count, plural, one {Show # without a cover} other {Show # without a cover}}",
-      "band": "{count, plural, one {Show # without band info} other {Show # without band info}}",
-      "setlist": "{count, plural, one {Show # without a setlist} other {Show # without a setlist}}"
+      "artist": "Show the {count, plural, one {# concert} other {# concerts}} without an artist",
+      "date": "Show the {count, plural, one {# concert} other {# concerts}} without a date",
+      "venue": "Show the {count, plural, one {# concert} other {# concerts}} without a venue",
+      "cover": "Show the {count, plural, one {# concert} other {# concerts}} without a cover",
+      "band": "Show the {count, plural, one {# concert} other {# concerts}} without band info",
+      "setlist": "Show the {count, plural, one {# concert} other {# concerts}} without a setlist"
     },
     "missingFiles": "{count, plural, one {# concert's files are missing} other {# concerts' files are missing}}",
     "duplicates": "{count, plural, one {# duplicate group to review} other {# duplicate groups to review}}",
-    "resolutionTitle": "Picture",
-    "highlightsTitle": "Picture & sound extras",
+    "collectionTitle": "Inside your collection",
+    "resolution": {
+      "title": "Picture quality",
+      "description": "Best video resolution of each concert.",
+      "label": "Concerts by picture quality: {summary}"
+    },
+    "decades": {
+      "title": "When the concerts happened",
+      "description": "Concerts per decade, by concert date.",
+      "label": "Concerts per decade"
+    },
+    "highlights": {
+      "title": "Premium picture & sound",
+      "description": "Concerts with at least one of these."
+    },
     "highlight": {
       "dolbyVision": "Dolby Vision",
       "hdr": "HDR",
@@ -567,12 +646,55 @@
       "surround": "5.1 or 7.1 surround",
       "lossless": "Lossless audio"
     },
-    "decadesTitle": "By decade",
-    "artistsTitle": "Most concerts",
-    "genresTitle": "Genres",
-    "sourcesTitle": "Sources",
+    "artists": {
+      "title": "Most concerts",
+      "description": "The artists you have the most shows of."
+    },
+    "genres": {
+      "title": "Genres",
+      "description": "By each artist's main genre."
+    },
+    "sources": {
+      "title": "Sources",
+      "description": "Concerts per library folder."
+    },
+    "shareOf": "{count} · {percent}",
     "concerts": "{count, plural, one {# concert} other {# concerts}}",
     "openArtist": "Open {name}",
-    "openGenre": "Show {genre} concerts"
+    "openGenre": "Show {genre} concerts",
+    "info": {
+      "label": "About {topic}",
+      "hero": "A concert is fully detailed when it has an artist, a date, a venue, a cover and band info. Covers count only when they are real posters or artwork, not a frame from the video. The setlist doesn't count, because many concerts have no chapters.",
+      "work": "Fix one concert with “Fix details & artwork” on its page. Covers and band info for the whole library come from Settings → Covers & band info. A setlist comes from the video's chapters or from one file per song.",
+      "resolution": "From each concert's best video file: 4K is about 2160 lines, Full HD about 1080, HD about 720, SD anything smaller. Audio-only concerts aren't counted.",
+      "highlights": "Lossless audio means FLAC, ALAC, PCM, Dolby TrueHD or DTS-HD Master Audio. One concert can have several of these, so the rows don't add up to the total.",
+      "genres": "Each artist's main genre from their band info. Concerts by artists without band info aren't counted."
+    }
+  },
+  "SettingsNav": {
+    "label": "Settings",
+    "group": {
+      "library": "Library",
+      "data": "Data & sharing"
+    },
+    "item": {
+      "sources": "Sources",
+      "stats": "Stats",
+      "online": "Covers & band info",
+      "backup": "Backup & export",
+      "publish": "Publish to the web"
+    },
+    "hint": {
+      "sources": "Folders Concert Vault reads",
+      "stats": "What's in the library",
+      "online": "Official covers, photos and bios",
+      "backup": "Download or restore your catalog",
+      "publish": "A read-only copy online"
+    },
+    "lead": {
+      "online": "Concert Vault works fully offline. Turn this on to look up official covers, band photos, bios and genres when you ask for them.",
+      "backup": "Keep a copy of your catalog (sources, details, notes and duplicate choices) or move it to another database.",
+      "publish": "Builds a password-protected, read-only copy of your catalog (covers, band info and notes, with no folder paths, drive names or file details) and puts it on your Netlify site. Your Mac stays the only source."
+    }
   }
 }

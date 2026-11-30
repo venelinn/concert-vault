@@ -2,13 +2,14 @@
 
 // "Fix details & artwork" (FR-044–FR-049, research R15): Kodi-style refresh / identify / choose.
 
+import { MAX_IMAGE_BYTES } from "@/lib/upload-limits"
 import { revalidatePath } from "next/cache"
-import { artistLogo, listArtworkFor, onlyCached, toView, type ArtworkView } from "@/lib/artwork/repo"
+import { artistLogo, listArtworkFor, onlyCached, resolveConcertArt, toView, type ArtworkView } from "@/lib/artwork/repo"
 import { effective, getConcert } from "@/lib/db/concerts"
 import { getDb } from "@/lib/db/connection"
 import { getSettings } from "@/lib/db/settings"
 import { stmt } from "@/lib/db/statements"
-import { addManualConcertArtwork, chooseConcertArtwork, concertsOfArtist, refreshConcert, removeManualArtwork, renameArtist, type FieldChange } from "@/lib/fix/local"
+import { addManualConcertArtwork, chooseConcertArtwork, concertsOfArtist, refreshConcert, removeManualArtwork, renameArtist, reuseManualArtwork, type FieldChange } from "@/lib/fix/local"
 import { applyConcertMatch, clearConcertMatch, fetchBand } from "@/lib/online/fetch"
 import { getImage } from "@/lib/online/http"
 import { coverArtSearch, isArtworkHost, musicbrainzArtists, tmdbSearch, type ArtistCandidate, type CoverCandidate } from "@/lib/online/providers"
@@ -16,7 +17,6 @@ import { EDITING_ENABLED } from "@/lib/edit-mode"
 import { err, ok, type Result } from "@/lib/result"
 import { syncCandidate } from "@/lib/scan/runner"
 
-const MAX_UPLOAD = 20 * 1024 * 1024
 
 function refresh() {
   revalidatePath("/", "layout")
@@ -90,7 +90,15 @@ export async function pickBand(input: { concertId: string; musicbrainzId: string
   return ok()
 }
 
-export type ArtworkOption = ArtworkView & { owner: "concert" | "band"; chosen: boolean; removable: boolean }
+/**
+ * `chosen`: the owner pinned it; `inUse`: it's what the concert shows now (pinned or picked automatically).
+ * `reuseOf`: one of your images from the other use, offered here too; choosing it crops it for this use.
+ */
+export type ArtworkOption = ArtworkView & { owner: "concert" | "band"; chosen: boolean; inUse: boolean; removable: boolean; reuseOf?: string }
+
+type ArtRole = "poster" | "backdrop"
+const ART_ROLES: readonly ArtRole[] = ["poster", "backdrop"]
+const rolesFrom = (values: unknown[]): ArtRole[] => ART_ROLES.filter((r) => values.includes(r))
 
 export async function listArtwork(concertId: string): Promise<Result<{ options: ArtworkOption[] }>> {
   if (!EDITING_ENABLED) return err("readOnly")
@@ -98,6 +106,7 @@ export async function listArtwork(concertId: string): Promise<Result<{ options: 
   const concert = getConcert(db, concertId)
   if (!concert) return err("concertNotFound")
   const logo = artistLogo(db, concert.artist_key)
+  const current = resolveConcertArt(db, concert)
   const options = listArtworkFor(db, concert.id, concert.artist_key)
     .filter((r) => r.role !== "logo" || r.id === logo?.id)
     .map((r) => ({ row: r, view: onlyCached(toView(r)) }))
@@ -106,9 +115,19 @@ export async function listArtwork(concertId: string): Promise<Result<{ options: 
       ...view,
       owner: row.concert_id ? ("concert" as const) : ("band" as const),
       chosen: row.id === concert.poster_artwork_id || row.id === concert.backdrop_artwork_id,
+      inUse: row.id === current.poster?.id || row.id === current.backdrop?.id,
       removable: row.origin === "manual",
     }))
-  return ok({ options })
+  // Your images from one use, offered in the other use too (unless already there).
+  const manual = options.filter((o) => o.origin === "manual" && o.owner === "concert" && (o.role === "poster" || o.role === "backdrop"))
+  const refOf = new Map(listArtworkFor(db, concert.id, null).map((r) => [r.id, r.source_ref]))
+  const has = new Set(manual.map((o) => `${o.role}|${refOf.get(o.id)}`))
+  const reusable: ArtworkOption[] = manual.flatMap((o) => {
+    const other = o.role === "poster" ? "backdrop" : "poster"
+    if (has.has(`${other}|${refOf.get(o.id)}`)) return []
+    return [{ ...o, id: `reuse-${o.id}`, role: other, chosen: false, inUse: false, removable: false, reuseOf: o.id }]
+  })
+  return ok({ options: [...options, ...reusable] })
 }
 
 export async function chooseArtwork(input: { concertId: string; role: "poster" | "backdrop"; artworkId: string | null }): Promise<Result> {
@@ -118,18 +137,19 @@ export async function chooseArtwork(input: { concertId: string; role: "poster" |
   return ok()
 }
 
-/** Upload your own poster/backdrop (FR-046). */
-export async function uploadArtwork(formData: FormData): Promise<Result> {
-  if (!EDITING_ENABLED) return err("readOnly")
-  const concertId = String(formData.get("concertId") ?? "")
-  const role = formData.get("role") === "backdrop" ? "backdrop" : "poster"
-  const file = formData.get("file")
-  if (!(file instanceof File) || file.size === 0) return err("noFile")
-  if (file.size > MAX_UPLOAD || !file.type.startsWith("image/")) return err("invalidImage")
+/**
+ * Stores one image of yours for every use picked (poster and/or backdrop), each cropped for its shape,
+ * and puts it in use there, so the same picture never has to be added twice.
+ */
+async function addOwnArtwork(concertId: string, roles: ArtRole[], bytes: Uint8Array, sourceRef: string): Promise<Result> {
+  if (roles.length === 0) return err("noArtworkRole")
   const db = getDb()
   if (!getConcert(db, concertId)) return err("concertNotFound")
   try {
-    await addManualConcertArtwork(db, concertId, role, new Uint8Array(await file.arrayBuffer()), `upload:${file.name.slice(0, 200)}`)
+    for (const role of roles) {
+      const id = await addManualConcertArtwork(db, concertId, role, bytes, sourceRef)
+      chooseConcertArtwork(db, concertId, role, id)
+    }
   } catch {
     return err("invalidImage")
   }
@@ -137,8 +157,37 @@ export async function uploadArtwork(formData: FormData): Promise<Result> {
   return ok()
 }
 
+/** Uses one of your images (from the other use) here too, cropped for this shape, and puts it in use. */
+export async function reuseArtwork(input: { concertId: string; artworkId: string; role: ArtRole }): Promise<Result> {
+  if (!EDITING_ENABLED) return err("readOnly")
+  if (!ART_ROLES.includes(input.role)) return err("invalidArtwork")
+  const db = getDb()
+  let id: string | null
+  try {
+    id = await reuseManualArtwork(db, input.concertId, input.artworkId, input.role)
+  } catch {
+    return err("invalidImage")
+  }
+  if (!id) return err("invalidArtwork")
+  chooseConcertArtwork(db, input.concertId, input.role, id)
+  refresh()
+  return ok()
+}
+
+/** Upload your own artwork (FR-046): form fields `concertId`, `file` and one `role` per use. */
+export async function uploadArtwork(formData: FormData): Promise<Result> {
+  if (!EDITING_ENABLED) return err("readOnly")
+  const file = formData.get("file")
+  if (!(file instanceof File) || file.size === 0) return err("noFile")
+  if (file.size > MAX_IMAGE_BYTES || !file.type.startsWith("image/")) return err("invalidImage")
+  const roles = rolesFrom(formData.getAll("role"))
+  // A fresh token per upload: two different files with the same name stay two images.
+  const sourceRef = `upload:${crypto.randomUUID().slice(0, 8)}:${file.name.slice(0, 200)}`
+  return addOwnArtwork(String(formData.get("concertId") ?? ""), roles, new Uint8Array(await file.arrayBuffer()), sourceRef)
+}
+
 /** Your own artwork from a web address (downloaded once; needs online lookups on). */
-export async function artworkFromUrl(input: { concertId: string; role: "poster" | "backdrop"; url: string }): Promise<Result> {
+export async function artworkFromUrl(input: { concertId: string; roles: ArtRole[]; url: string }): Promise<Result> {
   if (!EDITING_ENABLED) return err("readOnly")
   if (!onlineOn()) return err("onlineOff")
   let parsed: URL
@@ -149,15 +198,11 @@ export async function artworkFromUrl(input: { concertId: string; role: "poster" 
   }
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return err("invalidImageUrl")
   if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.|\[?::1)/.test(parsed.hostname)) return err("invalidImageUrl")
+  const roles = rolesFrom(input.roles)
+  if (roles.length === 0) return err("noArtworkRole")
   const bytes = await getImage(parsed.toString())
   if (!bytes) return err("invalidImage")
-  try {
-    await addManualConcertArtwork(getDb(), input.concertId, input.role, bytes, parsed.toString())
-  } catch {
-    return err("invalidImage")
-  }
-  refresh()
-  return ok()
+  return addOwnArtwork(input.concertId, roles, bytes, parsed.toString())
 }
 
 export async function removeArtwork(artworkId: string): Promise<Result> {

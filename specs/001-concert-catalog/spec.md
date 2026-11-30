@@ -614,6 +614,9 @@ name or file name appears anywhere in the published files.
   published copy). It opens the concert's files in natural order as a VLC playlist, or a Blu-ray folder
   (`BDMV`) as a disc, is disabled while the drive isn't connected, and explains when VLC isn't installed.
   Files are only read; nothing leaves the Mac.
+- **FR-070**: Settings MUST be one area with a menu of pages: Library (Sources, Stats) and Data &
+  sharing (Covers & band info, Backup & export, Publish to the web). `/settings` opens Sources; the old
+  `/sources` and `/stats` addresses redirect to their new pages.
 
 **Publishing (read-only web copy)**
 

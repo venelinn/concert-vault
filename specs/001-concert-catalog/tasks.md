@@ -318,6 +318,9 @@ SC-019.
 - [X] T125 `src/lib/stats/library.ts` (`libraryStats`, `concertIdsMissing`; completeness = artist, date, venue, cover, band info) and the `missing=` catalog filter in `src/lib/search/url-state.ts` and `src/lib/db/queries.ts`; tests in `tests/unit/stats.test.ts`
 - [X] T126 `/stats` page (`src/app/stats/page.tsx`) with `StatTile` and `BarList` (restyled native `<progress>`), a Stats menu item, and the removable "missing" filter in `CatalogToolbar`
 - [X] T127 "Play in VLC" (FR-069): `src/lib/play/vlc.ts` (`findVlc`, `playTargets`, `absoluteTargets`, `open -a` via execFile), `src/actions/play.ts`, `PlayButton` in the concert hero; tests in `tests/unit/play.test.ts`
+- [X] T128 Stats polish (FR-067): hand-built SVG charts (`SegmentedBar`, `ColumnChart`), `MeterList`, `InfoTip` popovers, per-item muted tints and staggered/scroll-driven motion (`src/styles/_motion.scss`)
+- [X] T129 Settings area (FR-070): `src/app/settings/layout.tsx` + `SettingsNav`, pages `sources`, `stats`, `online`, `backup`, `publish`; `SettingsGroup`/`SettingsRow`; redirects in `next.config.ts`
+- [X] T130 Fix modal artwork (FR-046): one upload or web image used as poster and/or backdrop (`addOwnArtwork` in `src/actions/fix.ts`, each cropped and put in use); `ArtworkPicker` (per-use rows, click to use, "In use"/"Pick automatically", drop zone with both-shape preview); 4 MB limit in `src/lib/upload-limits.ts`
 
 ## Phase 10: Polish & Cross-Cutting Concerns
 

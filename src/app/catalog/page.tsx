@@ -31,7 +31,7 @@ type CatalogPageProps = { searchParams: Promise<Record<string, string | string[]
 export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   const state = parseCatalogState(await searchParams)
   const sources = await getSources()
-  if (sources.length === 0) redirect("/sources")
+  if (sources.length === 0) redirect("/settings/sources")
 
   const db = getDb()
   const page = catalogQuery(db, state, state.view === "list" ? 100 : 60)

@@ -1,16 +1,21 @@
 @use "styles/typo-mixins" as typo;
 @use "styles/mixins";
+@use "styles/motion";
+
+@include motion.motion-keyframes;
 
 // Native <progress> fully restyled (modern-web-guidance "progress"): appearance none, track on the
 // element, fill via the engine pseudo-elements — never grouped in one rule.
 .list {
   display: grid;
-  gap: var(--spacing-4);
+  gap: var(--spacing-3);
   margin: 0;
   padding: 0;
   list-style: none;
 
   &__item {
+    @include motion.sibling-position;
+
     display: grid;
     gap: var(--spacing-1);
   }
@@ -30,6 +35,20 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+
+    &--link {
+      @include mixins.focus-ring;
+
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+
+      @media (hover: hover) {
+        &:hover {
+          text-decoration: underline;
+          text-underline-offset: 0.2em;
+        }
+      }
+    }
   }
 
   &__value {
@@ -42,7 +61,7 @@
 
   &__bar {
     --_radius: var(--radius-pill);
-    --_fill: var(--primary);
+    --_fill: var(--chart-1);
 
     appearance: none;
     display: block;
@@ -52,6 +71,8 @@
     border-radius: var(--_radius);
     overflow: clip;
     background: var(--surface-container-highest);
+
+    @include motion.wipe-in($step: 60ms, $base: 250ms);
   }
 
   &__bar::-webkit-progress-bar {
@@ -66,23 +87,6 @@
   &__bar::-moz-progress-bar {
     border-radius: var(--_radius);
     background: var(--_fill);
-  }
-
-  &__link {
-    @include typo.ui-caption;
-    @include mixins.focus-ring;
-
-    justify-self: start;
-    color: var(--on-surface-variant);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-    border-radius: var(--radius-sm);
-
-    @media (hover: hover) {
-      &:hover {
-        color: var(--on-surface);
-      }
-    }
   }
 
   @media (forced-colors: active) {

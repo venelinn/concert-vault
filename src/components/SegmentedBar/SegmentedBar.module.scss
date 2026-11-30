@@ -1,0 +1,90 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/motion";
+
+@include motion.motion-keyframes;
+
+.split {
+  display: grid;
+  gap: var(--spacing-4);
+  margin: 0;
+
+  &__bar {
+    display: block;
+    inline-size: 100%;
+    block-size: var(--spacing-12);
+    overflow: visible;
+
+    @include motion.wipe-in($base: 250ms, $duration: 1100ms);
+  }
+
+  // Each block picks its fill from its slot; the swatch in the legend reuses the same class.
+  &__block--1 { --_fill: var(--chart-1); }
+  &__block--2 { --_fill: var(--chart-2); }
+  &__block--3 { --_fill: var(--chart-3); }
+  &__block--4 { --_fill: var(--chart-4); }
+
+  &__rect {
+    fill: var(--_fill);
+    stroke: var(--surface-container-low);
+    stroke-width: 2px;
+  }
+
+  &__share {
+    @include typo.ui-caption(true);
+
+    fill: var(--on-chart);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__legend {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+    gap: var(--spacing-2) var(--spacing-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__item {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: var(--spacing-2);
+  }
+
+  &__swatch {
+    inline-size: var(--spacing-3);
+    block-size: var(--spacing-3);
+    border-radius: var(--radius-sm);
+    background: var(--_fill);
+  }
+
+  &__name {
+    @include typo.ui-body;
+
+    color: var(--on-surface);
+  }
+
+  &__figure {
+    @include typo.ui-caption;
+
+    grid-column: 2;
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (forced-colors: active) {
+    &__rect {
+      stroke: Canvas;
+      fill: CanvasText;
+    }
+
+    &__share {
+      fill: Canvas;
+    }
+
+    &__swatch {
+      border: 1px solid CanvasText;
+    }
+  }
+}

@@ -3,7 +3,6 @@
 .backup {
   display: grid;
   gap: var(--spacing-3);
-  max-inline-size: 72ch;
 
   &__row {
     display: flex;
@@ -13,21 +12,26 @@
   }
 
   &__note {
-    color: var(--on-surface-variant);
     @include typo.ui-caption;
+
+    color: var(--on-surface-variant);
   }
 
   &__message {
-    color: var(--on-surface);
     @include typo.ui-caption($bold: true);
+
+    margin: 0;
+    color: var(--on-surface);
   }
 
   &__problems {
+    @include typo.ui-small;
+
     display: grid;
     gap: var(--spacing-1);
+    margin: 0;
     padding-inline-start: var(--spacing-5);
     list-style: disc;
     color: var(--error);
-    @include typo.ui-small;
   }
 }
