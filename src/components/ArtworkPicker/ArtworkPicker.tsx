@@ -1,12 +1,14 @@
 "use client"
 
-import { Check, ImagePlus, Plus, Trash2 } from "lucide-react"
+import { Check, Globe, ImagePlus, LoaderCircle, Plus, RefreshCw, Trash2 } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useEffect, useId, useMemo, useState, type DragEvent } from "react"
-import { artworkFromUrl, chooseArtwork, removeArtwork, reuseArtwork, uploadArtwork, type ArtworkOption } from "@/actions/fix"
+import { artworkFromUrl, chooseArtwork, onlineArtworkOptions, removeArtwork, reuseArtwork, uploadArtwork, pickOnlineArtwork, type ArtworkOption, type OnlineSourceNote } from "@/actions/fix"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Field"
+import { Skeleton } from "@/components/ui/Skeleton"
 import { cx } from "@/lib/cx"
+import type { OnlineImage } from "@/lib/online/providers"
 import { MAX_IMAGE_BYTES } from "@/lib/upload-limits"
 import styles from "./ArtworkPicker.module.scss"
 
@@ -18,8 +20,10 @@ type ArtworkPickerProps = {
   options: ArtworkOption[]
   onlineEnabled: boolean
   pending: boolean
-  /** Runs an action, shows `done` (or the error) and reloads the options. */
-  run: (fn: () => Promise<Outcome>, done?: string) => void
+  /** Key of the action in progress (set through `run`), for spinners. */
+  busy: string | null
+  /** Runs an action, shows `done` (or the error) and reloads the options; `busyKey` marks what's working. */
+  run: (fn: () => Promise<Outcome>, done?: string, busyKey?: string) => void
   onInvalid: (message: string) => void
 }
 
@@ -28,7 +32,7 @@ const ROLES: readonly Role[] = ["poster", "backdrop"]
 // "Fix details & artwork" → Artwork. Top: add your own image once (file or web address), previewed in
 // both shapes, used wherever you tick. Below, side by side: Poster and Backdrop, where clicking an image
 // puts it in use. Your images show in both columns; using one in the other column crops it to fit.
-export function ArtworkPicker({ concertId, options, onlineEnabled, pending, run, onInvalid }: ArtworkPickerProps) {
+export function ArtworkPicker({ concertId, options, onlineEnabled, pending, busy, run, onInvalid }: ArtworkPickerProps) {
   const t = useTranslations("Fix")
   const tErr = useTranslations("Errors")
   const id = useId()
@@ -36,6 +40,24 @@ export function ArtworkPicker({ concertId, options, onlineEnabled, pending, run,
   const [roles, setRoles] = useState<Role[]>(["poster", "backdrop"])
   const [url, setUrl] = useState("")
   const [dragging, setDragging] = useState(false)
+  const [found, setFound] = useState<{ posters: OnlineImage[]; backdrops: OnlineImage[]; notes: OnlineSourceNote[] } | null>(null)
+  const [searching, setSearching] = useState(false)
+  const [picked, setPicked] = useState<Set<string>>(() => new Set())
+
+  // Online images are only looked up when you ask (nothing is sent before that).
+  const findOnline = async () => {
+    setSearching(true)
+    const r = await onlineArtworkOptions(concertId)
+    setSearching(false)
+    if (r.ok) setFound(r)
+    else onInvalid(tErr(r.error, r.values))
+  }
+  const takeFound = (image: OnlineImage, role: Role) =>
+    run(async () => {
+      const r = await pickOnlineArtwork({ concertId, url: image.url, role })
+      if (r.ok) setPicked((current) => new Set(current).add(`${role}|${image.url}`))
+      return r
+    }, t("nowInUse"), `online:${role}|${image.url}`)
 
   // A local preview of the picked file (nothing is uploaded until "Add image").
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
@@ -65,13 +87,13 @@ export function ArtworkPicker({ concertId, options, onlineEnabled, pending, run,
       const r = await uploadArtwork(fd)
       if (r.ok) setFile(null)
       return r
-    }, t("addedAs", { roles: rolesLabel }))
+    }, t("addedAs", { roles: rolesLabel }), "upload")
   }
 
   const use = (a: ArtworkOption, role: Role) =>
     a.reuseOf
-      ? run(() => reuseArtwork({ concertId, artworkId: a.reuseOf!, role }), t("reused", { role: t(`role.${role}`).toLowerCase() }))
-      : run(() => chooseArtwork({ concertId, role, artworkId: a.id }), t("nowInUse"))
+      ? run(() => reuseArtwork({ concertId, artworkId: a.reuseOf!, role }), t("reused", { role: t(`role.${role}`).toLowerCase() }), `choose:${a.id}`)
+      : run(() => chooseArtwork({ concertId, role, artworkId: a.id }), t("nowInUse"), `choose:${a.id}`)
 
   const roleChecks = (withPreview: boolean) =>
     ROLES.map((role) => (
@@ -122,7 +144,7 @@ export function ArtworkPicker({ concertId, options, onlineEnabled, pending, run,
                     const r = await artworkFromUrl({ concertId, roles, url })
                     if (r.ok) setUrl("")
                     return r
-                  }, t("addedAs", { roles: rolesLabel }))
+                  }, t("addedAs", { roles: rolesLabel }), "url")
                 }}
               >
                 <Input id={`${id}-url`} type="url" label={t("urlLabel")} placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} full />
@@ -131,7 +153,7 @@ export function ArtworkPicker({ concertId, options, onlineEnabled, pending, run,
                     <legend className={styles.picker__legend}>{t("useFor")}</legend>
                     {roleChecks(false)}
                   </fieldset>
-                  <Button type="submit" icon={Check} label={t("fromUrl")} size="sm" variant="secondary" disabled={pending || !url || roles.length === 0} />
+                  <Button type="submit" icon={Check} label={busy === "url" ? t("saving") : t("fromUrl")} size="sm" variant="secondary" loading={busy === "url"} disabled={pending || !url || roles.length === 0} />
                 </div>
               </form>
             )}
@@ -148,10 +170,99 @@ export function ArtworkPicker({ concertId, options, onlineEnabled, pending, run,
               {roles.length === 0 && <span className={styles.picker__warn}>{tErr("noArtworkRole")}</span>}
               <div className={styles.picker__buttons}>
                 <Button label={t("otherFile")} size="sm" variant="ghost" onClick={() => setFile(null)} disabled={pending} />
-                <Button icon={Check} label={t("addImage")} variant="primary" disabled={pending || roles.length === 0} onClick={upload} />
+                <Button icon={Check} label={busy === "upload" ? t("saving") : t("addImage")} variant="primary" loading={busy === "upload"} disabled={pending || roles.length === 0} onClick={upload} />
               </div>
             </div>
           </div>
+        )}
+      </section>
+
+      <section className={styles.picker__online} aria-labelledby={`${id}-online`}>
+        <header className={styles.picker__header}>
+          <div>
+            <h3 id={`${id}-online`} className={styles.picker__title}>
+              {t("onlineTitle")}
+            </h3>
+            <p className={styles.picker__hint}>{t("onlineHint")}</p>
+          </div>
+          {onlineEnabled && (
+            <Button
+              icon={found ? RefreshCw : Globe}
+              label={searching ? t("searching") : found ? t("onlineRefresh") : t("onlineFind")}
+              size="sm"
+              variant="secondary"
+              loading={searching}
+              disabled={pending}
+              onClick={() => void findOnline()}
+            />
+          )}
+        </header>
+        {!onlineEnabled && <p className={styles.picker__hint}>{t("onlineOff")}</p>}
+        {searching && (
+          <div role="status" className={styles.picker__found}>
+            <p className={styles.picker__hint}>{t("onlineSearching")}</p>
+            {ROLES.map((role) => (
+              <ul key={role} className={cx(styles.picker__shelf, styles[`picker__shelf--${role}`])} aria-hidden="true">
+                {Array.from({ length: role === "poster" ? 7 : 4 }, (_, i) => (
+                  <li key={i}>
+                    <Skeleton className={cx(styles.picker__img, styles[`picker__img--${role}`])} />
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        )}
+        {!searching && found && (
+          <>
+            {found.notes.length > 0 && (
+              <ul className={styles.picker__notes}>
+                {found.notes.map((n) => (
+                  <li key={n}>{t(`onlineNote.${n}`)}</li>
+                ))}
+              </ul>
+            )}
+            {found.posters.length === 0 && found.backdrops.length === 0 && <p className={styles.picker__hint}>{t("onlineNone")}</p>}
+            {ROLES.map((role) => {
+              const list = role === "poster" ? found.posters : found.backdrops
+              if (list.length === 0) return null
+              return (
+                <div key={role} className={styles.picker__found}>
+                  <p className={styles["picker__found-title"]}>{t("onlineFor", { role: t(`role.${role}`), count: list.length })}</p>
+                  <ul className={cx(styles.picker__shelf, styles[`picker__shelf--${role}`])}>
+                    {list.map((image) => {
+                      const inUse = picked.has(`${role}|${image.url}`)
+                      return (
+                        <li key={image.url} className={styles.picker__item}>
+                          <button
+                            type="button"
+                            className={styles.picker__choice}
+                            aria-pressed={inUse}
+                            disabled={pending || inUse}
+                            aria-label={t(role === "poster" ? "useAsPoster" : "useAsBackdrop")}
+                            onClick={() => takeFound(image, role)}
+                          >
+                            <img src={`/api/online/thumb?url=${encodeURIComponent(image.thumb)}`} alt="" className={cx(styles.picker__img, styles[`picker__img--${role}`])} loading="lazy" />
+                            <span className={styles.picker__origin}>
+                              {[t(`onlineSource.${image.source}`), image.kind === "album" || image.kind === "photo" ? t(`onlineKind.${image.kind}`) : null, image.width && image.height ? `${image.width}×${image.height}` : null]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                            {inUse && (
+                              <span className={styles.picker__badge}>
+                                <Check aria-hidden="true" />
+                                {t("inUse")}
+                              </span>
+                            )}
+                            {busy === `online:${role}|${image.url}` && <Saving label={t("saving")} />}
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )
+            })}
+          </>
         )}
       </section>
 
@@ -206,6 +317,7 @@ export function ArtworkPicker({ concertId, options, onlineEnabled, pending, run,
                             {t("useHere")}
                           </span>
                         )}
+                        {busy === `choose:${a.id}` && <Saving label={t("saving")} />}
                       </button>
                       {a.removable && (
                         <Button
@@ -228,5 +340,15 @@ export function ArtworkPicker({ concertId, options, onlineEnabled, pending, run,
         })}
       </div>
     </div>
+  )
+}
+
+/** Covers a tile while its image is downloaded, fitted and put in use. */
+function Saving({ label }: { label: string }) {
+  return (
+    <span className={styles.picker__saving} role="status">
+      <LoaderCircle className={styles["picker__saving-icon"]} aria-hidden="true" />
+      {label}
+    </span>
   )
 }

@@ -129,6 +129,16 @@
     min-inline-size: 0;
   }
 
+  &__loading {
+    display: grid;
+    gap: var(--spacing-3);
+    inline-size: 100%;
+  }
+
+  &__skeleton-short {
+    inline-size: 40%;
+  }
+
   &__note {
     @include typo.ui-small;
 

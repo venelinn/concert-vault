@@ -4,7 +4,7 @@ import { CloudDownload, KeyRound, Wifi } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useEffect, useState, useTransition } from "react"
-import { fetchOnline, saveTmdbKey, setOnlineArtwork, type PublicSettings } from "@/actions/online"
+import { fetchOnline, saveFanartKey, saveTmdbKey, setOnlineArtwork, type PublicSettings } from "@/actions/online"
 import { SettingsGroup, SettingsRow } from "@/components/SettingsGroup"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Field"
@@ -22,6 +22,8 @@ export function SettingsView({ settings, job: initialJob }: SettingsViewProps) {
   const [online, setOnline] = useState(settings.onlineArtwork)
   const [key, setKey] = useState("")
   const [keyMessage, setKeyMessage] = useState<string | null>(null)
+  const [fanartKey, setFanartKey] = useState("")
+  const [fanartMessage, setFanartMessage] = useState<string | null>(null)
   const [job, setJob] = useState(initialJob)
   const [polling, setPolling] = useState(initialJob.state === "running")
   const [error, setError] = useState<string | null>(null)
@@ -96,6 +98,40 @@ export function SettingsView({ settings, job: initialJob }: SettingsViewProps) {
             </p>
           )}
         </SettingsRow>
+        <SettingsRow label={t("fanartLabel")} description={settings.hasFanartKey ? t("fanartSet") : t("fanartHint")}>
+          <form
+            className={styles.settings__key}
+            onSubmit={(e) => {
+              e.preventDefault()
+              startTransition(async () => {
+                const result = await saveFanartKey(fanartKey)
+                setFanartMessage(result.ok ? (fanartKey ? t("fanartSaved") : t("keyRemoved")) : tErr(result.error, result.values))
+                if (result.ok) {
+                  setFanartKey("")
+                  router.refresh()
+                }
+              })
+            }}
+          >
+            <Input
+              id="fanart-key"
+              type="password"
+              autoComplete="off"
+              aria-label={t("fanartLabel")}
+              placeholder={settings.hasFanartKey ? t("tmdbPlaceholderSet") : t("fanartPlaceholder")}
+              value={fanartKey}
+              onChange={(e) => setFanartKey(e.target.value)}
+              disabled={!online}
+              className={styles.settings__input}
+            />
+            <Button type="submit" icon={KeyRound} label={t("saveKey")} variant="secondary" disabled={!online || pending} />
+          </form>
+          {fanartMessage && (
+            <p className={styles.settings__note} aria-live="polite">
+              {fanartMessage}
+            </p>
+          )}
+        </SettingsRow>
       </SettingsGroup>
 
       <SettingsGroup id="fetch" icon={CloudDownload} tone={3} title={t("fetchTitle")} description={settings.hasTmdbKey ? t("fetchWithTmdb") : t("fetchWithoutTmdb")}>
@@ -138,6 +174,10 @@ export function SettingsView({ settings, job: initialJob }: SettingsViewProps) {
                 <div className={styles.settings__stat}>
                   <dt>{t("resultBands")}</dt>
                   <dd>{job.bands}</dd>
+                </div>
+                <div className={styles.settings__stat}>
+                  <dt>{t("resultImages")}</dt>
+                  <dd>{job.images ?? 0}</dd>
                 </div>
                 <div className={styles.settings__stat}>
                   <dt>{t("resultNotFound")}</dt>

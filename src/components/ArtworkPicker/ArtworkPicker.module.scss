@@ -256,6 +256,66 @@
     margin-block-start: var(--spacing-2);
   }
 
+  // ---------- Find online images ----------
+  &__online {
+    display: grid;
+    gap: var(--spacing-3);
+    padding: var(--spacing-4);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container-low);
+  }
+
+  &__notes {
+    @include typo.ui-small;
+
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding-inline-start: var(--spacing-4);
+    color: var(--on-surface-variant);
+  }
+
+  &__found {
+    display: grid;
+    gap: var(--spacing-2);
+    min-inline-size: 0;
+  }
+
+  &__found-title {
+    @include typo.ui-caption(true);
+
+    margin: 0;
+    color: var(--on-surface);
+  }
+
+  // One sideways-scrolling row per use that snaps to each image (scroll-carousel playground), so a
+  // long list of finds doesn't make the modal taller.
+  &__shelf {
+    --_item: 7.5rem;
+
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: var(--_item);
+    gap: var(--spacing-3);
+    margin: 0;
+    padding: var(--spacing-1) var(--spacing-1) var(--spacing-3);
+    list-style: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: var(--spacing-1);
+    scrollbar-width: thin;
+
+    > * {
+      scroll-snap-align: start;
+    }
+
+    &--backdrop {
+      --_item: 14rem;
+    }
+  }
+
   // ---------- Poster | Backdrop ----------
   &__columns {
     display: grid;
@@ -396,6 +456,30 @@
     color: var(--color-white);
   }
 
+  // Covers a tile while its image is being saved.
+  &__saving {
+    @include typo.ui-caption(true);
+
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: var(--spacing-2);
+    border-radius: var(--radius-card);
+    background: color-mix(in srgb, var(--color-black) 60%, transparent);
+    color: var(--color-white);
+  }
+
+  &__saving-icon {
+    inline-size: var(--spacing-6);
+    block-size: var(--spacing-6);
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: picker-spin 0.9s linear infinite;
+    }
+  }
+
   &__remove {
     position: absolute;
     inset-block-start: var(--spacing-2);
@@ -406,5 +490,11 @@
     &__choice[aria-pressed="true"] {
       outline: 3px solid Highlight;
     }
+  }
+}
+
+@keyframes picker-spin {
+  to {
+    rotate: 1turn;
   }
 }

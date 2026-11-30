@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { cx } from "@/lib/cx"
 import { navigateWithMorph } from "@/lib/view-transition"
 import { GeneratedPoster } from "../GeneratedPoster"
+import { resolutionTone } from "@/lib/resolution-tone"
 import styles from "./Poster.module.scss"
 
 export type PosterArtwork = { id: string; version: string; placeholder: string }
@@ -20,6 +21,8 @@ type PosterProps = {
   badges?: { missing?: boolean; offline?: boolean; duplicates?: number }
   /** Best resolution label ("4K", "HD") shown in the corner, Netflix-style (FR-051). */
   qualityLabel?: string | null
+  /** Raw resolution ("4K", "Full HD", "HD", "SD") so the corner label gets its tier colour. */
+  resolution?: string | null
   /** Number of concerts this card stands for (a band group): draws a stack and a count label. */
   stackCount?: number
   stackLabel?: string
@@ -39,6 +42,7 @@ export function Poster({
   generated,
   badges,
   qualityLabel,
+  resolution,
   stackCount,
   stackLabel,
   caption,
@@ -100,7 +104,7 @@ export function Poster({
           ) : (
             <GeneratedPoster {...generated} />
           )}
-          {qualityLabel && !stackLabel && <span className={styles.poster__quality}>{qualityLabel}</span>}
+          {qualityLabel && !stackLabel && <span className={styles.poster__quality} data-resolution={resolutionTone(resolution)}>{qualityLabel}</span>}
           {stackLabel && <span className={styles.poster__stackLabel}>{stackLabel}</span>}
           {(badges?.missing || badges?.offline || Boolean(badges?.duplicates)) && (
             <span className={styles.poster__badges}>

@@ -3,7 +3,7 @@
 -- both declare the same tables and columns with matching portable types.
 
 CREATE TABLE IF NOT EXISTS setting (
-  key text PRIMARY KEY CHECK (key IN ('online_artwork', 'default_view', 'tmdb_api_key', 'fetch_concert_covers')),
+  key text PRIMARY KEY CHECK (key IN ('online_artwork', 'default_view', 'tmdb_api_key', 'fetch_concert_covers', 'fanart_api_key')),
   value jsonb NOT NULL,
   updated_at timestamptz NOT NULL
 );
@@ -34,7 +34,8 @@ CREATE TABLE IF NOT EXISTS artist_lookup (
   origin_place text,
   formed_year bigint,
   website text,
-  bio_source text
+  bio_source text,
+  fanart_checked_at timestamptz
 );
 
 CREATE TABLE IF NOT EXISTS concert (
@@ -122,6 +123,7 @@ CREATE TABLE IF NOT EXISTS artwork (
   height bigint NOT NULL,
   dominant_color text NOT NULL,
   placeholder text NOT NULL,
+  fit text CHECK (fit IS NULL OR fit IN ('crop', 'fill')),
   rank bigint NOT NULL,
   created_at timestamptz NOT NULL,
   CHECK ((concert_id IS NULL) <> (artist_key IS NULL)),

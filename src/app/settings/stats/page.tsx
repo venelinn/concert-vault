@@ -32,7 +32,7 @@ const missingHref = (missing: MissingFilter) => `/catalog?${serializeCatalogStat
 
 const DETAIL_ICONS = { artist: User, date: Calendar, venue: MapPin, cover: Image, band: MicVocal, setlist: ListMusic } as const
 /** Chart slot per resolution: fixed, so a resolution keeps its colour whatever else is present. */
-const RESOLUTION_TONES: Record<string, Segment["tone"]> = { "4K": 1, "Full HD": 2, HD: 3, SD: 4 }
+const RESOLUTION_TONES: Record<string, Segment["tone"]> = { "4K": 1, HD: 3, SD: 4 }
 
 // Stats (FR-067, FR-068): one headline (how complete), what to fix, then what the collection holds.
 export default async function StatsPage() {

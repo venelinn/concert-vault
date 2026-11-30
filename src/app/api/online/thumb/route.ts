@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server"
+import sharp from "sharp"
 import { getImage, OfflineDisabledError } from "@/lib/online/http"
 import { isArtworkHost } from "@/lib/online/providers"
 
@@ -12,7 +13,9 @@ export async function GET(request: NextRequest) {
   try {
     const bytes = await getImage(url)
     if (!bytes) return new NextResponse(null, { status: 404 })
-    return new NextResponse(Buffer.from(bytes), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600" } })
+    // Previews only: shrink big originals (fanart.tv backgrounds are 1920 px) before they reach the page.
+    const small = await sharp(bytes).rotate().resize({ width: 480, height: 480, fit: "inside", withoutEnlargement: true }).webp({ quality: 78 }).toBuffer()
+    return new NextResponse(new Uint8Array(small), { headers: { "Content-Type": "image/webp", "Cache-Control": "private, max-age=3600" } })
   } catch (error) {
     return new NextResponse(null, { status: error instanceof OfflineDisabledError ? 403 : 502 })
   }

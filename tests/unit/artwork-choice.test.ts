@@ -71,7 +71,7 @@ test("artist artwork rows use the id their cached files were written under; repa
   const { repairArtworkCache } = await import("../../src/lib/artwork/repair.ts")
   const db = openDatabase(path.join(root, "t.db"))
   db.prepare("INSERT INTO artist_lookup (artist_key, id, display_name, state, query, pinned, looked_up_at) VALUES ('ghost', 'x', 'Ghost', 'matched', 'Ghost', 0, 'now')").run()
-  const processed = { width: 1, height: 1, dominantColor: "#000000", placeholder: "data:," }
+  const processed = { width: 1, height: 1, dominantColor: "#000000", placeholder: "data:,", fit: "crop" as const }
   const id = "11111111-1111-4111-8111-111111111111"
   assert.equal(upsertArtistArtwork(db, { artistKey: "ghost", origin: "online", role: "logo", sourceRef: "u", id }, processed), id)
   const row = db.prepare("SELECT id, cache_key FROM artwork").get() as { id: string; cache_key: string }
@@ -83,4 +83,37 @@ test("artist artwork rows use the id their cached files were written under; repa
   assert.deepEqual(result, { removedRows: 1, removedFiles: 1 })
   assert.equal((db.prepare("SELECT looked_up_at FROM artist_lookup").get() as { looked_up_at: string | null }).looked_up_at, null)
   assert.equal(existsSync(path.join(root, "artwork", "22222222-2222-4222-8222-222222222222-sm.webp")), false)
+})
+
+test("backdrops: a band backdrop beats a video frame, but not the concert's own backdrop", () => {
+  const frame = art("frame", "video_frame", "backdrop")
+  const band = art("band", "online", "backdrop", 0, "artist")
+  assert.equal(chooseArtwork([frame, band], "backdrop", null, C, "radiohead")?.id, "band")
+  assert.equal(chooseArtwork([frame, band, art("folder", "folder", "backdrop")], "backdrop", null, C, "radiohead")?.id, "folder")
+  assert.equal(chooseArtwork([frame], "backdrop", null, C, "radiohead")?.id, "frame")
+  // Posters are unchanged: the concert's own video frame still comes before a band photo.
+  assert.equal(chooseArtwork([art("pf", "video_frame", "poster"), art("bp", "online", "poster", 0, "artist")], "poster", null, C, "radiohead")?.id, "pf")
+})
+
+test("far-off shapes are placed whole on a blurred fill; close ones are cropped", async () => {
+  const { fitFor, processImage } = await import("../../src/lib/artwork/process.ts")
+  assert.equal(fitFor("poster", 1000, 1000), "fill") // square album cover in a 2:3 poster
+  assert.equal(fitFor("poster", 2000, 3000), "crop") // TMDb poster
+  assert.equal(fitFor("backdrop", 1920, 1080), "crop")
+  assert.equal(fitFor("backdrop", 1000, 1000), "fill")
+  assert.equal(fitFor("backdrop", 1440, 1080), "crop") // 4:3 frame
+  assert.equal(fitFor("poster", 1920, 1080, "crop"), "crop") // video frames are always cropped
+
+  const { mkdtempSync } = await import("node:fs")
+  const { tmpdir } = await import("node:os")
+  const path = (await import("node:path")).default
+  const sharp = (await import("sharp")).default
+  process.env.CONCERT_VAULT_DATA_DIR = mkdtempSync(path.join(tmpdir(), "cv-fit-"))
+  const square = new Uint8Array(await sharp({ create: { width: 800, height: 800, channels: 3, background: "#cc3344" } }).png().toBuffer())
+  const id = "22222222-2222-4222-8222-222222222222"
+  const p = await processImage(square, "poster", id)
+  assert.equal(p.fit, "fill")
+  const { cachePath } = await import("../../src/lib/artwork/process.ts")
+  const out = await sharp(cachePath(id, "sm")).metadata()
+  assert.deepEqual([out.width, out.height], [400, 600]) // full 2:3 slot, square shown whole inside
 })

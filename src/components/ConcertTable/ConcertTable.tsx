@@ -9,6 +9,7 @@ import type { CatalogItem } from "@/lib/db/queries"
 import { formatConcertDate } from "@/lib/format-date"
 import { splitArticle } from "@/lib/search/normalize"
 import { concertHref, slugify, stripArtistPrefix } from "@/lib/slug"
+import { resolutionTone } from "@/lib/resolution-tone"
 import styles from "./ConcertTable.module.scss"
 
 type ConcertTableProps = {
@@ -67,11 +68,11 @@ export function ConcertTable({ items, posters, offlineSourceIds, backQuery, dupl
             const art = posters[item.id]
             const show = group ? tBands("concerts", { count: group }) : (stripArtistPrefix(item.title, item.artist) ?? item.venue)
             const badges = [
-              item.quality?.resolution ? tQuality(`resolution.${item.quality.resolution}`) : null,
-              item.status === "missing" ? tPoster("missing") : null,
-              offline.has(item.sourceId) ? tPoster("offline") : null,
-              !group && duplicateCounts?.[item.id] ? tPoster("copies", { count: duplicateCounts[item.id] }) : null,
-            ].filter((b): b is string => Boolean(b))
+              item.quality?.resolution ? { text: tQuality(`resolution.${item.quality.resolution}`), tone: resolutionTone(item.quality.resolution) } : null,
+              item.status === "missing" ? { text: tPoster("missing") } : null,
+              offline.has(item.sourceId) ? { text: tPoster("offline") } : null,
+              !group && duplicateCounts?.[item.id] ? { text: tPoster("copies", { count: duplicateCounts[item.id] }) } : null,
+            ].filter((b): b is { text: string; tone?: ReturnType<typeof resolutionTone> } => Boolean(b))
             return (
               <tr key={item.id}>
                 <th scope="row" className={styles.table__artist}>
@@ -102,8 +103,8 @@ export function ConcertTable({ items, posters, offlineSourceIds, backQuery, dupl
                   {badges.length > 0 && (
                     <span className={styles.table__badges}>
                       {badges.map((b) => (
-                        <span key={b} className={styles.table__badge}>
-                          {b}
+                        <span key={b.text} className={styles.table__badge} data-resolution={b.tone}>
+                          {b.text}
                         </span>
                       ))}
                     </span>

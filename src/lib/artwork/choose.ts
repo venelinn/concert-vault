@@ -13,10 +13,11 @@ export type ArtworkRef = {
 }
 
 /**
- * Precedence (FR-033 as amended): a concert always prefers ITS OWN artwork — owner's manual →
+ * Precedence (FR-033 as amended): a concert poster always prefers ITS OWN artwork — owner's manual →
  * sidecar/folder images → official online cover → embedded cover → a frame from its video — and
  * only then the band's images (manual, online), then the generated poster. (Band photos represent
- * a band group card, not each of its concerts.)
+ * a band group card, not each of its concerts.) Backdrops differ in one step: a band backdrop comes
+ * before a video frame (FR-071).
  */
 const CONCERT_ORDER: ArtworkOrigin[] = ["manual", "folder", "online", "embedded", "video_frame"]
 const ARTIST_ORDER: ArtworkOrigin[] = ["manual", "online"]
@@ -46,6 +47,14 @@ export function chooseArtwork(
   const owned = rows.filter((r) => r.concert_id === concertId || (artistKey !== null && r.artist_key === artistKey))
   const chosen = chosenId ? owned.find((r) => r.id === chosenId && r.role === role) : undefined
   if (chosen) return chosen
+  // Backdrops: a band backdrop (yours, or online such as an HD fanart.tv background) beats a random
+  // frame from the video, but not the concert's own sidecar, embedded or online backdrop.
+  if (role === "backdrop") {
+    const own = best(owned.filter((r) => r.origin !== "video_frame"), role, "concert")
+    const pick = own ?? best(owned, role, "artist") ?? best(owned, role, "concert")
+    if (pick) return pick
+    return chooseArtwork(rows, "poster", null, concertId, artistKey)
+  }
   const found = best(owned, role, "concert") ?? best(owned, role, "artist") ?? best(owned, role, "last")
   if (found || role === "poster") return found
   return chooseArtwork(rows, "poster", null, concertId, artistKey)

@@ -8,7 +8,7 @@ import { getSettings } from "../db/settings.ts"
 const USER_AGENT = "concert-vault/0.1 (personal media catalog)"
 const TIMEOUT_MS = 15_000
 const MAX_BYTES = 20 * 1024 * 1024
-const MIN_GAP_MS: Record<string, number> = { "musicbrainz.org": 1100, "www.theaudiodb.com": 1100 }
+const MIN_GAP_MS: Record<string, number> = { "musicbrainz.org": 1100, "www.theaudiodb.com": 1100, "webservice.fanart.tv": 400 }
 
 const lastCall = new Map<string, Promise<void>>()
 
@@ -47,6 +47,35 @@ export async function getJson<T>(url: string): Promise<T | null> {
     const res = await request(url, "application/json")
     if (!res.ok) return null
     return (await res.json()) as T
+  } catch (error) {
+    if (error instanceof OfflineDisabledError) throw error
+    return null
+  }
+}
+
+/**
+ * Like getJson, but tells a failed lookup (refused, rate-limited, timed out, offline) apart from an
+ * empty answer: `null` means it failed, so callers can say so instead of showing "no results".
+ */
+export async function tryJson<T>(url: string): Promise<T | null> {
+  try {
+    const res = await request(url, "application/json")
+    if (!res.ok) {
+      console.warn(`[online] ${new URL(url).host} answered ${res.status}`)
+      return null
+    }
+    return (await res.json()) as T
+  } catch (error) {
+    if (error instanceof OfflineDisabledError) throw error
+    console.warn(`[online] ${new URL(url).host} failed: ${error instanceof Error ? error.message : String(error)}`)
+    return null
+  }
+}
+
+/** Only the HTTP status of a GET (for checking an API key); `null` when the request failed. */
+export async function fetchStatus(url: string): Promise<number | null> {
+  try {
+    return (await request(url, "application/json")).status
   } catch (error) {
     if (error instanceof OfflineDisabledError) throw error
     return null

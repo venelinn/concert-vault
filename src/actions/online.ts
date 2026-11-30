@@ -7,14 +7,14 @@ import { revalidatePath } from "next/cache"
 import { getDb } from "@/lib/db/connection"
 import { getSettings, saveSetting } from "@/lib/db/settings"
 import { startOnlineFetch } from "@/lib/online/fetch"
-import { tmdbKeyValid } from "@/lib/online/providers"
+import { fanartKeyValid, tmdbKeyValid } from "@/lib/online/providers"
 import { err, ok, type Result } from "@/lib/result"
 
-export type PublicSettings = { onlineArtwork: boolean; hasTmdbKey: boolean }
+export type PublicSettings = { onlineArtwork: boolean; hasTmdbKey: boolean; hasFanartKey: boolean }
 
 export async function getPublicSettings(): Promise<PublicSettings> {
   const s = getSettings(getDb())
-  return { onlineArtwork: s.online_artwork, hasTmdbKey: s.tmdb_api_key.length > 0 }
+  return { onlineArtwork: s.online_artwork, hasTmdbKey: s.tmdb_api_key.length > 0, hasFanartKey: s.fanart_api_key.length > 0 }
 }
 
 export async function setOnlineArtwork(enabled: boolean): Promise<Result> {
@@ -38,6 +38,26 @@ export async function saveTmdbKey(key: string): Promise<Result> {
   }
   try {
     saveSetting(db, "tmdb_api_key", trimmed)
+  } catch {
+    return err("saveFailed")
+  }
+  return ok()
+}
+
+/**
+ * Saves the fanart.tv personal key after checking it with a fixed, public artist id (no personal
+ * data). Bands identified before get their fanart.tv images on the next fetch.
+ */
+export async function saveFanartKey(key: string): Promise<Result> {
+  const db = getDb()
+  const trimmed = key.trim()
+  if (trimmed && !/^[0-9a-f]{16,64}$/i.test(trimmed)) return err("fanartKeyInvalid")
+  if (trimmed) {
+    if (!getSettings(db).online_artwork) return err("onlineOff")
+    if (!(await fanartKeyValid(trimmed))) return err("fanartKeyInvalid")
+  }
+  try {
+    saveSetting(db, "fanart_api_key", trimmed)
   } catch {
     return err("saveFailed")
   }

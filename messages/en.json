@@ -201,7 +201,9 @@
     "vlcMissing": "VLC isn't installed. Get it from videolan.org, then try again.",
     "vlcFailed": "VLC couldn't be opened.",
     "nothingToPlay": "This concert has no files to play.",
-    "noArtworkRole": "Pick where to use it: poster, backdrop or both."
+    "noArtworkRole": "Pick where to use it: poster, backdrop or both.",
+    "bandSearchFailed": "Couldn't reach MusicBrainz or TheAudioDB. Check your internet connection and try again in a minute.",
+    "fanartKeyInvalid": "fanart.tv didn't accept that key. Copy your personal API key from your fanart.tv profile."
   },
   "Concert": {
     "back": "Back to catalog",
@@ -269,7 +271,7 @@
     "title": "Settings",
     "onlineTitle": "Online lookups",
     "onlineLabel": "Look up official covers and band info online",
-    "onlineDescription": "Off by default. When on, and only when you press “Fetch”, Concert Vault sends artist names, concert titles and years to TMDb, MusicBrainz/Cover Art Archive, TheAudioDB and Wikipedia. Nothing else leaves this Mac; images are saved locally.",
+    "onlineDescription": "Off by default. When on, and only when you press “Fetch”, Concert Vault sends artist names, concert titles and years to TMDb, MusicBrainz/Cover Art Archive, TheAudioDB and Wikipedia, and identified bands' MusicBrainz ids to fanart.tv. Nothing else leaves this Mac; images are saved locally.",
     "tmdbLabel": "TMDb API key (optional, recommended)",
     "tmdbHint": "Best covers for concert films. Get a free key at themoviedb.org → Settings → API.",
     "tmdbSet": "A key is saved. Enter a new one to replace it, or save empty to remove it.",
@@ -286,13 +288,19 @@
     "tmdbPlaceholderSet": "Saved · paste a new key to replace it",
     "fetchTitle": "Fetch covers & band info",
     "fetchLabel": "Fetch covers & band info",
-    "fetchDescription": "Looks up every concert still missing a cover and every artist without band info. Covers you picked yourself are never replaced.",
+    "fetchDescription": "Looks up every concert still missing a cover and every artist without band info, adds fanart.tv images for identified bands, and re-fits older square covers so they aren't cut off. Covers you picked yourself are never replaced.",
     "fetchNeedsOnline": "Turn on online lookups above first.",
     "fetchFailed": "The last fetch stopped: {error}",
     "lastRun": "Last fetch",
     "resultCovers": "Covers found",
     "resultBands": "Bands found",
-    "resultNotFound": "Without a match"
+    "resultNotFound": "Without a match",
+    "fanartLabel": "fanart.tv personal API key (optional)",
+    "fanartHint": "HD band backgrounds, photos and logos for bands that have been identified. Get a free personal key at fanart.tv → your profile → API.",
+    "fanartSet": "A key is saved. Bands found before get their fanart.tv images on the next fetch.",
+    "fanartPlaceholder": "Paste your fanart.tv API key",
+    "fanartSaved": "Key verified and saved. Run Fetch to add fanart.tv images.",
+    "resultImages": "Images improved"
   },
   "Band": {
     "title": "About {name}",
@@ -447,7 +455,35 @@
     "cropNote": "Each use is cropped to its shape. You can add it to the other one later too.",
     "useHere": "Use here",
     "reuseAs": "Use your image as the {role} too",
-    "reused": "Your image is now the {role} too."
+    "reused": "Your image is now the {role} too.",
+    "onlineTitle": "Find online images",
+    "onlineHint": "Posters and backdrops from TMDb and fanart.tv for this concert and band. Click one to use it.",
+    "onlineFind": "Show images",
+    "onlineRefresh": "Look again",
+    "onlineSearching": "Looking on TMDb and fanart.tv…",
+    "onlineNone": "No images found for this concert or band.",
+    "onlineFor": "{role} · {count}",
+    "onlineSource": {
+      "tmdb": "TMDb",
+      "fanart": "fanart.tv"
+    },
+    "onlineKind": {
+      "album": "Album",
+      "photo": "Band photo"
+    },
+    "onlineNote": {
+      "tmdbNoKey": "TMDb: add a TMDb key in Settings → Covers & band info.",
+      "tmdbNotMatched": "TMDb: identify this concert in the Concert cover tab first.",
+      "tmdbFailed": "TMDb didn't answer. Try again in a minute.",
+      "fanartNoKey": "fanart.tv: add a fanart.tv key in Settings → Covers & band info.",
+      "fanartNoBand": "fanart.tv: identify the band in the Band tab first.",
+      "fanartFailed": "fanart.tv didn't answer. Try again in a minute."
+    },
+    "searching": "Searching…",
+    "searchingCovers": "Searching TMDb and MusicBrainz…",
+    "searchingBands": "Searching MusicBrainz…",
+    "saving": "Saving…",
+    "refreshing": "Reading the files…"
   },
   "Publish": {
     "title": "Publish to the web",
@@ -666,7 +702,7 @@
       "label": "About {topic}",
       "hero": "A concert is fully detailed when it has an artist, a date, a venue, a cover and band info. Covers count only when they are real posters or artwork, not a frame from the video. The setlist doesn't count, because many concerts have no chapters.",
       "work": "Fix one concert with “Fix details & artwork” on its page. Covers and band info for the whole library come from Settings → Covers & band info. A setlist comes from the video's chapters or from one file per song.",
-      "resolution": "From each concert's best video file: 4K is about 2160 lines, Full HD about 1080, HD about 720, SD anything smaller. Audio-only concerts aren't counted.",
+      "resolution": "From each concert's best video file: 4K is about 2160 lines, HD is 720 to 1080 lines (Full HD counts as HD), SD anything smaller. Audio-only concerts aren't counted.",
       "highlights": "Lossless audio means FLAC, ALAC, PCM, Dolby TrueHD or DTS-HD Master Audio. One concert can have several of these, so the rows don't add up to the total.",
       "genres": "Each artist's main genre from their band info. Concerts by artists without band info aren't counted."
     }

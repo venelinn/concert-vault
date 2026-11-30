@@ -617,6 +617,12 @@ name or file name appears anywhere in the published files.
 - **FR-070**: Settings MUST be one area with a menu of pages: Library (Sources, Stats) and Data &
   sharing (Covers & band info, Backup & export, Publish to the web). `/settings` opens Sources; the old
   `/sources` and `/stats` addresses redirect to their new pages.
+- **FR-071**: With the owner's fanart.tv personal key, identified bands MUST get fanart.tv images (HD
+  backgrounds, photos, logo; up to 4 backdrops and 3 photos per band, most liked first), looked up by
+  MusicBrainz id only and asked once per band. A band backdrop MUST rank above a concert's video frame
+  (not above its own sidecar, embedded or online backdrop). Images whose shape is far from their slot
+  (e.g. square covers as 2:3 posters) MUST be shown whole on a blurred copy of themselves instead of
+  cropped; video frames are always cropped; older stored images are re-fitted once.
 
 **Publishing (read-only web copy)**
 

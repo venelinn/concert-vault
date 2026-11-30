@@ -321,6 +321,8 @@ SC-019.
 - [X] T128 Stats polish (FR-067): hand-built SVG charts (`SegmentedBar`, `ColumnChart`), `MeterList`, `InfoTip` popovers, per-item muted tints and staggered/scroll-driven motion (`src/styles/_motion.scss`)
 - [X] T129 Settings area (FR-070): `src/app/settings/layout.tsx` + `SettingsNav`, pages `sources`, `stats`, `online`, `backup`, `publish`; `SettingsGroup`/`SettingsRow`; redirects in `next.config.ts`
 - [X] T130 Fix modal artwork (FR-046): one upload or web image used as poster and/or backdrop (`addOwnArtwork` in `src/actions/fix.ts`, each cropped and put in use); `ArtworkPicker` (per-use rows, click to use, "In use"/"Pick automatically", drop zone with both-shape preview); 4 MB limit in `src/lib/upload-limits.ts`
+- [X] T131 fanart.tv + shape-aware fitting (FR-071): `fanartArtist`/`fanartKeyValid` in `src/lib/online/providers.ts`, `fetchFanart`/`refitArtwork` in `src/lib/online/fetch.ts`, `fitFor` + blurred fill in `src/lib/artwork/process.ts`, `artwork.fit` and `artist_lookup.fanart_checked_at` columns, `fanart_api_key` setting (secret), backdrop ranking in `choose.ts`; tests in `artwork-choice.test.ts`
+- [X] T132 "Find online images" in Fix → Artwork: `onlineArtworkOptions` (TMDb `/movie/{id}/images` for the matched film, fanart.tv backgrounds/photos/album cover for the identified band) and `pickOnlineArtwork` in `src/actions/fix.ts`; on demand only; previews shrunk by `/api/online/thumb`
 
 ## Phase 10: Polish & Cross-Cutting Concerns
 

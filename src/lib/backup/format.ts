@@ -12,7 +12,7 @@ export const EXPORTED_TABLES = ["setting", "source", "artist_lookup", "concert",
 export type ExportedTable = (typeof EXPORTED_TABLES)[number]
 
 /** Settings that never leave the machine. */
-export const SECRET_SETTINGS = ["tmdb_api_key"]
+export const SECRET_SETTINGS = ["tmdb_api_key", "fanart_api_key"]
 
 export type BackupRow = Record<string, string | number | boolean | null | object>
 export type BackupFile = {

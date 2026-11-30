@@ -6,6 +6,7 @@ import type { Db } from "../db/connection.ts"
 import { effective, ensureDerivedUpToDate, type ConcertRow } from "../db/concerts.ts"
 import { openGroupCount } from "../duplicates/queries.ts"
 import type { ConcertQuality } from "../scan/quality.ts"
+import { resolutionTier } from "../resolution-tone.ts"
 import { buildSetlist } from "../setlist.ts"
 
 /** A detail a concert can be missing. "complete" = has every detail in COMPLETE_KEYS. */
@@ -110,7 +111,8 @@ function tally(map: Map<string, number>, key: string): void {
 const sortedBuckets = (map: Map<string, number>): Bucket[] =>
   [...map].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
 
-const RESOLUTIONS = ["4K", "Full HD", "HD", "SD"] as const
+/** Shown as three tiers: Full HD counts as HD (src/lib/resolution-tone.ts). */
+const RESOLUTIONS = ["4K", "HD", "SD"] as const
 
 export function libraryStats(db: Db): LibraryStats {
   const all = rows(db)
@@ -139,7 +141,8 @@ export function libraryStats(db: Db): LibraryStats {
     if (year && /^\d{4}$/.test(year)) tally(decades, `${year.slice(0, 3)}0s`)
 
     const q = parseQuality(r.quality)
-    if (q?.resolution) tally(resolution, q.resolution)
+    const tier = resolutionTier(q?.resolution)
+    if (tier) tally(resolution, tier)
     if (q?.hdr === "DV" || q?.hdr === "DV+HDR10") highlights.dolbyVision++
     else if (q?.hdr) highlights.hdr++
     if (q?.atmos) highlights.atmos++

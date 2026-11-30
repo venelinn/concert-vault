@@ -1,5 +1,5 @@
 import Link from "next/link"
-import type { LucideIcon } from "lucide-react"
+import { LoaderCircle, type LucideIcon } from "lucide-react"
 import type { ButtonHTMLAttributes, ReactNode } from "react"
 import { cx } from "@/lib/cx"
 import styles from "./Button.module.scss"
@@ -20,6 +20,8 @@ type ButtonProps = {
   download?: boolean
   isRounded?: boolean
   full?: boolean
+  /** Work in progress: a spinner replaces the icon, the button is disabled and marked busy. */
+  loading?: boolean
   className?: string
 } & Pick<
   ButtonHTMLAttributes<HTMLButtonElement>,
@@ -37,8 +39,10 @@ export function Button({
   download,
   isRounded,
   full,
+  loading,
   className,
   type = "button",
+  disabled,
   ...rest
 }: ButtonProps) {
   const classes = cx(
@@ -52,7 +56,11 @@ export function Button({
   )
   const content = (
     <>
-      {Icon && <Icon className={styles.button__icon} aria-hidden="true" />}
+      {loading ? (
+        <LoaderCircle className={cx(styles.button__icon, styles.button__spinner)} aria-hidden="true" />
+      ) : (
+        Icon && <Icon className={styles.button__icon} aria-hidden="true" />
+      )}
       {label && <span className={styles.button__label}>{label}</span>}
       {IconAfter && <IconAfter className={styles.button__icon} aria-hidden="true" />}
     </>
@@ -75,7 +83,7 @@ export function Button({
   }
 
   return (
-    <button type={type} className={classes} aria-label={ariaLabel} {...rest}>
+    <button type={type} className={classes} aria-label={ariaLabel} disabled={disabled || loading} aria-busy={loading || undefined} {...rest}>
       {content}
     </button>
   )

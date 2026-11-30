@@ -9,6 +9,7 @@ import { ArtworkPicker } from "@/components/ArtworkPicker"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Field"
 import { Modal } from "@/components/ui/Modal"
+import { Skeleton } from "@/components/ui/Skeleton"
 import type { FieldChange } from "@/lib/fix/local"
 import type { ArtistCandidate, CoverCandidate } from "@/lib/online/providers"
 import { cx } from "@/lib/cx"
@@ -30,6 +31,8 @@ export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, 
   const done = (text: string) => setMessage({ text, kind: "done" })
   const fail = (text: string) => setMessage({ text, kind: "error" })
   const [pending, startTransition] = useTransition()
+  /** What is in progress (a search, or the item being saved), for spinners and placeholders. */
+  const [busy, setBusy] = useState<string | null>(null)
 
   const [coverQ, setCoverQ] = useState(coverQuery)
   const [covers, setCovers] = useState<CoverCandidate[] | null>(null)
@@ -40,27 +43,34 @@ export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, 
   const [renameCount, setRenameCount] = useState<number | null>(null)
   const [changes, setChanges] = useState<FieldChange[] | null>(null)
 
-  const run = (fn: () => Promise<Outcome>, doneText?: string) =>
+  const run = (fn: () => Promise<Outcome>, doneText?: string, busyKey?: string) => {
+    setBusy(busyKey ?? null)
     startTransition(async () => {
       const result = await fn()
+      setBusy(null)
       if (result && !result.ok) fail(tErr(result.error ?? "saveFailed", result.values))
       else {
         if (doneText) done(doneText)
         router.refresh()
       }
     })
+  }
 
   const loadArt = async () => {
     const r = await listArtwork(concertId)
     if (r.ok) setArt(r.options)
   }
   /** Artwork changes also reload the options, so "In use" moves right away. */
-  const runArt = (fn: () => Promise<Outcome>, doneText?: string) =>
-    run(async () => {
-      const r = await fn()
-      await loadArt()
-      return r
-    }, doneText)
+  const runArt = (fn: () => Promise<Outcome>, doneText?: string, busyKey?: string) =>
+    run(
+      async () => {
+        const r = await fn()
+        await loadArt()
+        return r
+      },
+      doneText,
+      busyKey,
+    )
 
   useEffect(() => {
     if (!open) return
@@ -74,16 +84,22 @@ export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, 
 
   const searchCovers = (e: FormEvent) => {
     e.preventDefault()
+    setMessage(null)
+    setBusy("covers")
     startTransition(async () => {
       const r = await searchConcertCovers({ concertId, query: coverQ })
+      setBusy(null)
       if (r.ok) setCovers(r.candidates)
       else fail(tErr(r.error, r.values))
     })
   }
   const searchBand = (e: FormEvent) => {
     e.preventDefault()
+    setMessage(null)
+    setBusy("bands")
     startTransition(async () => {
       const r = await searchBands(bandQ)
+      setBusy(null)
       if (r.ok) setBands(r.candidates)
       else fail(tErr(r.error, r.values))
     })
@@ -122,10 +138,23 @@ export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, 
             <div className={styles.fix__panel}>
               <form className={styles.fix__search} onSubmit={searchCovers}>
                 <Input id="fix-cover-q" aria-label={t("coverSearch")} value={coverQ} onChange={(e) => setCoverQ(e.target.value)} full />
-                <Button type="submit" icon={Search} label={t("search")} variant="secondary" disabled={pending} />
+                <Button type="submit" icon={Search} label={busy === "covers" ? t("searching") : t("search")} variant="secondary" loading={busy === "covers"} disabled={pending} />
               </form>
-              {covers && covers.length === 0 && <p className={styles.fix__note}>{t("noResults")}</p>}
-              {covers && covers.length > 0 && (
+              {busy === "covers" && (
+                <div className={styles.fix__loading} role="status">
+                  <p className={styles.fix__note}>{t("searchingCovers")}</p>
+                  <ul className={styles.fix__covers} aria-hidden="true">
+                    {Array.from({ length: 6 }, (_, i) => (
+                      <li key={i} className={styles.fix__cover}>
+                        <Skeleton shape="poster" />
+                        <Skeleton shape="line" />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {busy !== "covers" && covers && covers.length === 0 && <p className={styles.fix__note}>{t("noResults")}</p>}
+              {busy !== "covers" && covers && covers.length > 0 && (
                 <ul className={styles.fix__covers}>
                   {covers.map((c) => (
                     <li key={`${c.provider}-${c.id}`} className={styles.fix__cover}>
@@ -138,7 +167,16 @@ export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, 
                         <strong className={styles["fix__cover-title"]}>{c.title}</strong>
                         <span className={styles.fix__note}>{[c.year, t(`provider.${c.provider}`)].filter(Boolean).join(" · ")}</span>
                       </span>
-                      <Button icon={Check} label={t("use")} size="sm" variant="secondary" full disabled={pending} onClick={() => run(() => pickConcertCover({ concertId, candidate: c }), t("coverSet"))} />
+                      <Button
+                        icon={Check}
+                        label={busy === `cover:${c.id}` ? t("saving") : t("use")}
+                        size="sm"
+                        variant="secondary"
+                        full
+                        loading={busy === `cover:${c.id}`}
+                        disabled={pending}
+                        onClick={() => run(() => pickConcertCover({ concertId, candidate: c }), t("coverSet"), `cover:${c.id}`)}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -154,17 +192,40 @@ export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, 
             <div className={styles.fix__panel}>
               <form className={styles.fix__search} onSubmit={searchBand}>
                 <Input id="fix-band-q" aria-label={t("bandSearch")} value={bandQ} onChange={(e) => setBandQ(e.target.value)} full />
-                <Button type="submit" icon={Search} label={t("search")} variant="secondary" disabled={pending} />
+                <Button type="submit" icon={Search} label={busy === "bands" ? t("searching") : t("search")} variant="secondary" loading={busy === "bands"} disabled={pending} />
               </form>
-              {bands && bands.length === 0 && <p className={styles.fix__note}>{t("noResults")}</p>}
+              {busy === "bands" && (
+                <div className={styles.fix__loading} role="status">
+                  <p className={styles.fix__note}>{t("searchingBands")}</p>
+                  <ul className={styles.fix__results} aria-hidden="true">
+                    {Array.from({ length: 4 }, (_, i) => (
+                      <li key={i} className={styles.fix__result}>
+                        <span className={styles.fix__info}>
+                          <Skeleton shape="line" />
+                          <Skeleton shape="line" className={styles["fix__skeleton-short"]} />
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {busy !== "bands" && bands && bands.length === 0 && <p className={styles.fix__note}>{t("noResults")}</p>}
               <ul className={styles.fix__results}>
-                {bands?.map((b) => (
+                {busy !== "bands" && bands?.map((b) => (
                   <li key={b.musicbrainzId} className={styles.fix__result}>
                     <span className={styles.fix__info}>
                       <strong>{b.name}</strong>
                       <span className={styles.fix__note}>{[b.disambiguation, b.type, b.country, b.lifeSpan].filter(Boolean).join(" · ")}</span>
                     </span>
-                    <Button icon={Check} label={t("use")} size="sm" variant="secondary" disabled={pending} onClick={() => run(() => pickBand({ concertId, musicbrainzId: b.musicbrainzId }), t("bandSet"))} />
+                    <Button
+                      icon={Check}
+                      label={busy === `band:${b.musicbrainzId}` ? t("saving") : t("use")}
+                      size="sm"
+                      variant="secondary"
+                      loading={busy === `band:${b.musicbrainzId}`}
+                      disabled={pending}
+                      onClick={() => run(() => pickBand({ concertId, musicbrainzId: b.musicbrainzId }), t("bandSet"), `band:${b.musicbrainzId}`)}
+                    />
                   </li>
                 ))}
               </ul>
@@ -175,24 +236,27 @@ export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, 
           ))}
 
         {tab === "artwork" && (
-          <ArtworkPicker concertId={concertId} options={art} onlineEnabled={onlineEnabled} pending={pending} run={runArt} onInvalid={fail} />
+          <ArtworkPicker concertId={concertId} options={art} onlineEnabled={onlineEnabled} pending={pending} busy={busy} run={runArt} onInvalid={fail} />
         )}
 
         {tab === "files" && (
           <div className={styles.fix__panel}>
             <Button
               icon={RefreshCw}
-              label={t("refresh")}
+              label={busy === "refresh" ? t("refreshing") : t("refresh")}
               variant="secondary"
+              loading={busy === "refresh"}
               disabled={pending}
-              onClick={() =>
+              onClick={() => {
+                setBusy("refresh")
                 startTransition(async () => {
                   const r = await refreshFromFiles(concertId)
+                  setBusy(null)
                   if (!r.ok) return fail(tErr(r.error, r.values))
                   setChanges(r.changes)
                   router.refresh()
                 })
-              }
+              }}
             />
             {changes && (
               <p className={styles.fix__note}>
@@ -203,11 +267,11 @@ export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, 
               className={styles.fix__search}
               onSubmit={(e) => {
                 e.preventDefault()
-                run(async () => renameArtistEverywhere({ concertId, to: renameTo }), t("renamed"))
+                run(async () => renameArtistEverywhere({ concertId, to: renameTo }), t("renamed"), "rename")
               }}
             >
               <Input id="fix-rename" label={t("renameLabel", { count: renameCount ?? 0 })} value={renameTo} onChange={(e) => setRenameTo(e.target.value)} full />
-              <Button type="submit" label={t("rename")} variant="secondary" disabled={pending || !renameTo.trim()} />
+              <Button type="submit" label={busy === "rename" ? t("saving") : t("rename")} variant="secondary" loading={busy === "rename"} disabled={pending || !renameTo.trim()} />
             </form>
           </div>
         )}

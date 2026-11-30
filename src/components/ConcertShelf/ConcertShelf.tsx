@@ -33,6 +33,7 @@ export function ConcertShelf({ id, title, seeAllHref, items, posters }: ConcertS
               artwork={posters.get(item.id) ?? null}
               generated={{ artist, date, venue: show, paletteKey: item.artistKey }}
               qualityLabel={item.quality?.resolution ? tq(`resolution.${item.quality.resolution}`) : null}
+              resolution={item.quality?.resolution ?? null}
               loading={i < 7 ? "eager" : "lazy"}
               fetchPriority={i < 7 ? undefined : "low"}
               caption={

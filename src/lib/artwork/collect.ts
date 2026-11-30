@@ -11,7 +11,7 @@ import { backdropRank, classify, posterRank } from "../scan/media-types.ts"
 import type { FileEntry } from "../scan/recognize.ts"
 import type { AfterMergeHook } from "../scan/runner.ts"
 import { withBestFrame } from "./ffmpeg.ts"
-import { cachePath, processImage, removeCached, type ArtworkRole, type Processed } from "./process.ts"
+import { cachePath, fitFor, processImage, removeCached, type ArtworkRole, type Processed } from "./process.ts"
 import { findConcertArtwork, pruneLocalArtwork, upsertConcertArtwork } from "./repo.ts"
 import type { ArtworkOrigin } from "./choose.ts"
 
@@ -40,7 +40,9 @@ export const collectArtwork: AfterMergeHook = async ({ db, concertId, source, ca
   /** Returns true when an up-to-date row exists (and records it as kept). */
   const isFresh = async (spec: Spec): Promise<boolean> => {
     const existing = findConcertArtwork(db, concertId, spec.origin, spec.sourceRef, spec.role)
-    if (existing && existing.source_size === spec.sourceSize && existing.source_mtime === spec.sourceMtime && (await cached(existing.cache_key))) {
+    // Images processed before shapes were handled (fit unset) are re-made when their shape is far off.
+    const fitted = existing?.fit != null || spec.origin === "video_frame" || (existing && fitFor(spec.role, existing.width, existing.height) === "crop")
+    if (existing && fitted && existing.source_size === spec.sourceSize && existing.source_mtime === spec.sourceMtime && (await cached(existing.cache_key))) {
       keep.add(existing.id)
       return true
     }
@@ -113,7 +115,7 @@ export const collectArtwork: AfterMergeHook = async ({ db, concertId, source, ca
           for (const spec of stale) {
             const id = idFor(spec)
             try {
-              save(spec, id, await processImage(frame, spec.role, id))
+              save(spec, id, await processImage(frame, spec.role, id, "crop"))
             } catch {
               // ignore: generated poster remains
             }

@@ -16,6 +16,8 @@ export type ArtworkRow = ArtworkRef & {
   dominant_color: string
   placeholder: string
   created_at: string
+  /** How the source was fitted to its slot; null for images stored before this existed. */
+  fit: "crop" | "fill" | null
 }
 
 /** What the UI needs to render an image without layout shift. */
@@ -91,15 +93,15 @@ export function upsertConcertArtwork(
   if (existing) {
     stmt(
       db,
-      `UPDATE artwork SET source_size = ?, source_mtime = ?, width = ?, height = ?, dominant_color = ?, placeholder = ?, rank = ?
+      `UPDATE artwork SET source_size = ?, source_mtime = ?, width = ?, height = ?, dominant_color = ?, placeholder = ?, rank = ?, fit = ?
        WHERE id = ?`,
-    ).run(input.sourceSize, input.sourceMtime, processed.width, processed.height, processed.dominantColor, processed.placeholder, input.rank, id)
+    ).run(input.sourceSize, input.sourceMtime, processed.width, processed.height, processed.dominantColor, processed.placeholder, input.rank, processed.fit ?? null, id)
   } else {
     stmt(
       db,
       `INSERT INTO artwork (id, concert_id, artist_key, origin, role, source_ref, source_size, source_mtime, cache_key,
-         width, height, dominant_color, placeholder, rank, created_at)
-       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         width, height, dominant_color, placeholder, rank, created_at, fit)
+       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       id,
       input.concertId,
@@ -115,6 +117,7 @@ export function upsertConcertArtwork(
       processed.placeholder,
       input.rank,
       nowIso(),
+      processed.fit ?? null,
     )
   }
   return id
@@ -134,8 +137,8 @@ export function upsertArtistArtwork(
   if (existing && existing.id !== input.id) stmt(db, "DELETE FROM artwork WHERE id = ?").run(existing.id)
   const id = input.id
   if (existing && existing.id === id) {
-    stmt(db, "UPDATE artwork SET source_ref = ?, width = ?, height = ?, dominant_color = ?, placeholder = ? WHERE id = ?").run(
-      input.sourceRef, processed.width, processed.height, processed.dominantColor, processed.placeholder, id,
+    stmt(db, "UPDATE artwork SET source_ref = ?, width = ?, height = ?, dominant_color = ?, placeholder = ?, fit = ? WHERE id = ?").run(
+      input.sourceRef, processed.width, processed.height, processed.dominantColor, processed.placeholder, processed.fit ?? null, id,
     )
   } else {
     stmt(
@@ -144,8 +147,46 @@ export function upsertArtistArtwork(
          width, height, dominant_color, placeholder, rank, created_at)
        VALUES (?, NULL, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, 0, ?)`,
     ).run(id, input.artistKey, input.origin, input.role, input.sourceRef, id, processed.width, processed.height, processed.dominantColor, processed.placeholder, nowIso())
+    stmt(db, "UPDATE artwork SET fit = ? WHERE id = ?").run(processed.fit ?? null, id)
   }
   return id
+}
+
+/**
+ * Replaces an artist's online images for one role with `items` (best first), keeping ids (and cached
+ * files) for images that are still there. Used for fanart.tv, which offers several backgrounds per band.
+ * Returns the ids of rows that were dropped, with their cache keys, for cleanup.
+ */
+export function replaceArtistOnlineSet(
+  db: Db,
+  artistKey: string,
+  role: Role,
+  items: { sourceRef: string; id: string; processed: Processed }[],
+): { id: string; cache_key: string }[] {
+  const keep = new Set<string>()
+  items.forEach((item, rank) => {
+    const existing = stmt(db, "SELECT id FROM artwork WHERE artist_key = ? AND origin = 'online' AND role = ? AND source_ref = ?").get(artistKey, role, item.sourceRef) as
+      | { id: string }
+      | undefined
+    const p = item.processed
+    if (existing) {
+      stmt(db, "UPDATE artwork SET width = ?, height = ?, dominant_color = ?, placeholder = ?, fit = ?, rank = ? WHERE id = ?").run(p.width, p.height, p.dominantColor, p.placeholder, p.fit, rank, existing.id)
+      keep.add(existing.id)
+    } else {
+      stmt(
+        db,
+        `INSERT INTO artwork (id, concert_id, artist_key, origin, role, source_ref, source_size, source_mtime, cache_key,
+           width, height, dominant_color, placeholder, rank, created_at, fit)
+         VALUES (?, NULL, ?, 'online', ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(item.id, artistKey, role, item.sourceRef, item.id, p.width, p.height, p.dominantColor, p.placeholder, rank, nowIso(), p.fit)
+      keep.add(item.id)
+    }
+  })
+  const stale = (stmt(db, "SELECT id, cache_key FROM artwork WHERE artist_key = ? AND origin = 'online' AND role = ?").all(artistKey, role) as { id: string; cache_key: string }[]).filter(
+    (r) => !keep.has(r.id),
+  )
+  for (const r of stale) stmt(db, "DELETE FROM artwork WHERE id = ?").run(r.id)
+  return stale
 }
 
 /** The artist's logo (FR-053): manual first, then online. */
@@ -153,7 +194,7 @@ export function artistLogo(db: Db, artistKey: string | null): ArtworkView | null
   if (!artistKey) return null
   const row = stmt(
     db,
-    "SELECT * FROM artwork WHERE artist_key = ? AND role = 'logo' ORDER BY CASE origin WHEN 'manual' THEN 0 ELSE 1 END LIMIT 1",
+    "SELECT * FROM artwork WHERE artist_key = ? AND role = 'logo' ORDER BY CASE origin WHEN 'manual' THEN 0 ELSE 1 END, rank LIMIT 1",
   ).get(artistKey) as ArtworkRow | undefined
   return row ? toView(row) : null
 }
@@ -230,7 +271,7 @@ export function artistArtFor(db: Db, artistKeys: string[]): Map<string, ArtistAr
   const rows = db
     .prepare(
       `SELECT * FROM artwork WHERE artist_key IN (${artistKeys.map(() => "?").join(",")})
-       ORDER BY CASE origin WHEN 'manual' THEN 0 ELSE 1 END`,
+       ORDER BY CASE origin WHEN 'manual' THEN 0 ELSE 1 END, rank`,
     )
     .all(...artistKeys) as ArtworkRow[]
   for (const r of rows) {

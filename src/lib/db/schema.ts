@@ -34,7 +34,7 @@ export const TABLES: Table[] = [
   {
     name: "setting",
     columns: [
-      { name: "key", type: "text", primaryKey: true, check: "key IN ('online_artwork', 'default_view', 'tmdb_api_key', 'fetch_concert_covers')" },
+      { name: "key", type: "text", primaryKey: true, check: "key IN ('online_artwork', 'default_view', 'tmdb_api_key', 'fetch_concert_covers', 'fanart_api_key')" },
       { name: "value", type: "json" },
       { name: "updated_at", type: "timestamp" },
     ],
@@ -70,6 +70,8 @@ export const TABLES: Table[] = [
       { name: "formed_year", type: "integer", nullable: true },
       { name: "website", type: "text", nullable: true },
       { name: "bio_source", type: "text", nullable: true },
+      /** When fanart.tv was last asked for this artist's images (so it's asked once, not every fetch). */
+      { name: "fanart_checked_at", type: "timestamp", nullable: true },
     ],
   },
   {
@@ -185,6 +187,8 @@ export const TABLES: Table[] = [
       { name: "height", type: "integer" },
       { name: "dominant_color", type: "text" },
       { name: "placeholder", type: "text" },
+      /** How the source was fitted to its slot: "crop", or "fill" (whole image on a blurred copy). NULL = before this existed. */
+      { name: "fit", type: "text", nullable: true, check: "fit IS NULL OR fit IN ('crop', 'fill')" },
       { name: "rank", type: "integer" },
       { name: "created_at", type: "timestamp" },
     ],
@@ -297,6 +301,8 @@ export const ADDED_COLUMNS: { table: string; column: string }[] = [
   ...["quality", "title", "plot", "match_provider", "match_id", "match_pinned"].map((column) => ({ table: "concert", column })),
   ...["biography", "genre", "origin_place", "formed_year", "website", "bio_source"].map((column) => ({ table: "artist_lookup", column })),
   { table: "source", column: "write_sidecars" },
+  { table: "artist_lookup", column: "fanart_checked_at" },
+  { table: "artwork", column: "fit" },
 ]
 
 export function columnDdl(table: string, column: string): string {
@@ -311,7 +317,7 @@ export function columnDdl(table: string, column: string): string {
  * these are rebuilt (copy → drop → rename) when the stored definition lacks the marker.
  */
 export const REBUILT_TABLES: { table: string; marker: string }[] = [
-  { table: "setting", marker: "tmdb_api_key" },
+  { table: "setting", marker: "fanart_api_key" },
   { table: "sidecar_file", marker: "'chapters'" },
 ]
 

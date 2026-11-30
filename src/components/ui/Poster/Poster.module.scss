@@ -111,6 +111,7 @@
     color: var(--color-white);
     letter-spacing: 0.05em;
     @include typo.ui-small($bold: true);
+    @include shared.resolution-tone;
   }
 
   // A band group: two offset "cards" peek out behind the poster.

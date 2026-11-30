@@ -50,7 +50,7 @@ test("counts complete concerts and each missing detail", () => {
   assert.equal(s.complete, 1)
   assert.deepEqual(s.missing, { artist: 1, date: 1, venue: 1, cover: 2, band: 1, setlist: 2, files: 0 })
   assert.deepEqual(s.decades, [{ label: "1980s", count: 1 }, { label: "1990s", count: 1 }])
-  assert.deepEqual(s.resolution, [{ label: "Full HD", count: 1 }])
+  assert.deepEqual(s.resolution, [{ label: "HD", count: 1 }]) // Full HD shows as HD
   assert.deepEqual(s.highlights.map((h) => h.key), ["atmos", "surround", "lossless"])
   assert.equal(s.seconds, 3 * 3600)
   assert.ok(getConcert(db, bare))

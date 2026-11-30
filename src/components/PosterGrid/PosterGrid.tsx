@@ -51,6 +51,7 @@ export function PosterGrid({ items, posters, offlineSourceIds, backQuery, captio
               label={label}
               artwork={posters[item.id] ?? null}
               qualityLabel={item.quality?.resolution ? tQuality(`resolution.${item.quality.resolution}`) : null}
+              resolution={item.quality?.resolution ?? null}
               stackCount={group || undefined}
               stackLabel={concertsLabel ?? undefined}
               generated={{ artist, date: shortDate, venue: item.title ?? item.venue, paletteKey: item.artistKey }}

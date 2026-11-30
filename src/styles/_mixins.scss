@@ -27,3 +27,25 @@
   white-space: nowrap;
   border: 0;
 }
+
+/// Colours a resolution label from its `data-resolution` (uhd/hd/sd): coloured border and a light
+/// fill of the same colour, light text. Same slots as the Stats chart. The word stays the main cue.
+@mixin resolution-tone {
+  &[data-resolution] {
+    border: 1px solid var(--_tone);
+    background: color-mix(in srgb, var(--_tone) 30%, color-mix(in srgb, var(--color-black) 55%, transparent));
+    color: var(--color-white);
+  }
+
+  &[data-resolution="uhd"] {
+    --_tone: var(--chart-1);
+  }
+
+  &[data-resolution="hd"] {
+    --_tone: var(--chart-3);
+  }
+
+  &[data-resolution="sd"] {
+    --_tone: var(--chart-4);
+  }
+}

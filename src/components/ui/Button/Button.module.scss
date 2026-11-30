@@ -58,6 +58,13 @@
     flex-shrink: 0;
   }
 
+  // Spins only when motion is welcome; otherwise the loader icon and the "…ing" label say it.
+  &__spinner {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: button-spin 0.9s linear infinite;
+    }
+  }
+
   &__label {
     min-inline-size: 0;
     overflow: hidden;
@@ -119,5 +126,11 @@
 
   &--full {
     inline-size: 100%;
+  }
+}
+
+@keyframes button-spin {
+  to {
+    rotate: 1turn;
   }
 }

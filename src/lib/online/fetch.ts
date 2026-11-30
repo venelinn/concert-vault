@@ -2,15 +2,15 @@
 // information. One job at a time; progress is polled. Only artist/title/year are sent.
 
 import { randomUUID } from "node:crypto"
-import { removeCached, processImage } from "../artwork/process.ts"
+import { fitFor, hasOriginal, processImage, readArtworkSource, removeCached, type Processed } from "../artwork/process.ts"
 import { repairArtworkCache } from "../artwork/repair.ts"
-import { findConcertArtwork, upsertArtistArtwork, upsertConcertArtwork } from "../artwork/repo.ts"
+import { findConcertArtwork, replaceArtistOnlineSet, upsertConcertArtwork } from "../artwork/repo.ts"
 import { effective, recomputeDerived, type ConcertRow } from "../db/concerts.ts"
 import { nowIso, type Db } from "../db/connection.ts"
 import { getSettings } from "../db/settings.ts"
 import { stmt } from "../db/statements.ts"
 import { yearOf } from "../parse/date.ts"
-import { bandFind, bandFindByMbid, coverArtFind, getImage, tmdbFind, type BandInfo, type CoverCandidate, type CoverResult } from "./providers.ts"
+import { bandFind, bandFindByMbid, coverArtFind, fanartArtist, getImage, tmdbFind, type BandInfo, type CoverCandidate, type CoverResult, type FanartImages } from "./providers.ts"
 
 export type OnlineJob = {
   state: "idle" | "running" | "done" | "failed"
@@ -19,6 +19,8 @@ export type OnlineJob = {
   current: string | null
   covers: number
   bands: number
+  /** Band images added from fanart.tv, plus images re-fitted to their shape. */
+  images: number
   notFound: number
   error: string | null
 }
@@ -26,39 +28,119 @@ export type OnlineJob = {
 const g = globalThis as unknown as { __cvOnlineJob?: OnlineJob }
 
 export function onlineJobStatus(): OnlineJob {
-  return g.__cvOnlineJob ?? { state: "idle", total: 0, done: 0, current: null, covers: 0, bands: 0, notFound: 0, error: null }
+  return g.__cvOnlineJob ?? { state: "idle", total: 0, done: 0, current: null, covers: 0, bands: 0, images: 0, notFound: 0, error: null }
 }
 
-async function saveConcertImage(db: Db, concertId: string, role: "poster" | "backdrop", url: string): Promise<boolean> {
+/**
+ * Downloads one online image for a concert. `replace` (the automatic fetch) removes the concert's other
+ * online images of that role; picking one yourself in "Fix details & artwork" keeps them, so you can
+ * switch back. Returns the artwork id, or null when the image couldn't be used.
+ */
+export async function saveConcertImage(db: Db, concertId: string, role: "poster" | "backdrop", url: string, replace = true): Promise<string | null> {
   const bytes = await getImage(url)
-  if (!bytes) return false
+  if (!bytes) return null
   const existing = findConcertArtwork(db, concertId, "online", url, role)
   const id = existing?.id ?? randomUUID()
   try {
     upsertConcertArtwork(db, { concertId, origin: "online", role, sourceRef: url, sourceSize: bytes.byteLength, sourceMtime: null, rank: 0, id }, await processImage(bytes, role, id))
     // Older online images of the same role are replaced.
-    const stale = stmt(db, "SELECT id, cache_key FROM artwork WHERE concert_id = ? AND origin = 'online' AND role = ? AND id <> ?").all(concertId, role, id) as { id: string; cache_key: string }[]
+    const stale = replace ? (stmt(db, "SELECT id, cache_key FROM artwork WHERE concert_id = ? AND origin = 'online' AND role = ? AND id <> ?").all(concertId, role, id) as { id: string; cache_key: string }[]) : []
     for (const s of stale) {
       stmt(db, "DELETE FROM artwork WHERE id = ?").run(s.id)
       await removeCached(s.cache_key)
     }
-    return true
+    return id
   } catch {
-    return false
+    return null
   }
 }
 
-async function saveArtistImage(db: Db, artistKey: string, role: "poster" | "backdrop" | "logo", url: string | null): Promise<void> {
-  if (!url) return
-  const bytes = await getImage(url)
-  if (!bytes) return
-  const existing = stmt(db, "SELECT id FROM artwork WHERE artist_key = ? AND origin = 'online' AND role = ?").get(artistKey, role) as { id: string } | undefined
-  const id = existing?.id ?? randomUUID()
-  try {
-    upsertArtistArtwork(db, { artistKey, origin: "online", role, sourceRef: url, id }, await processImage(bytes, role, id))
-  } catch {
-    // unusable image: skip
+/** How many online images a band keeps per use (fanart.tv often has dozens). */
+const MAX_BAND_IMAGES = { poster: 3, backdrop: 4, logo: 1 } as const
+
+/**
+ * Sets a band's online images for one use to `urls` (best first, duplicates and failures skipped).
+ * Images already stored keep their files; ones no longer listed are removed. Nothing is removed when
+ * none of the new images could be downloaded. Returns how many images are stored.
+ */
+async function saveArtistImages(db: Db, artistKey: string, role: "poster" | "backdrop" | "logo", urls: (string | null | undefined)[]): Promise<number> {
+  const wanted = [...new Set(urls.filter((u): u is string => Boolean(u)))].slice(0, MAX_BAND_IMAGES[role])
+  if (wanted.length === 0) return 0
+  const items: { sourceRef: string; id: string; processed: Processed }[] = []
+  for (const url of wanted) {
+    const existing = stmt(db, "SELECT id FROM artwork WHERE artist_key = ? AND origin = 'online' AND role = ? AND source_ref = ?").get(artistKey, role, url) as { id: string } | undefined
+    const bytes = await getImage(url)
+    if (!bytes) continue
+    const id = existing?.id ?? randomUUID()
+    try {
+      items.push({ sourceRef: url, id, processed: await processImage(bytes, role, id) })
+    } catch {
+      // unusable image: skip
+    }
   }
+  if (items.length === 0) return 0
+  for (const stale of replaceArtistOnlineSet(db, artistKey, role, items)) await removeCached(stale.cache_key)
+  return items.length
+}
+
+/** The band's current online image addresses for one use (to keep them alongside new ones). */
+function onlineRefs(db: Db, artistKey: string, role: string): string[] {
+  return (stmt(db, "SELECT source_ref FROM artwork WHERE artist_key = ? AND origin = 'online' AND role = ? ORDER BY rank").all(artistKey, role) as { source_ref: string }[]).map((r) => r.source_ref)
+}
+
+/**
+ * Adds fanart.tv images for an identified band: HD backgrounds first for backdrops, its photos after
+ * the existing ones, and its HD logo. Marks the band as checked even when fanart.tv has nothing, so it
+ * isn't asked again every fetch. Returns how many images were stored, or null when the lookup failed.
+ */
+export async function fetchFanart(db: Db, artistKey: string, mbid: string, apiKey: string, base?: FanartImages | null): Promise<number | null> {
+  const fanart = base ?? (await fanartArtist(apiKey, mbid))
+  if (!fanart) return null
+  let stored = 0
+  if (fanart.backgrounds.length) stored += await saveArtistImages(db, artistKey, "backdrop", [...fanart.backgrounds, ...onlineRefs(db, artistKey, "backdrop")])
+  if (fanart.thumbs.length) stored += await saveArtistImages(db, artistKey, "poster", [...onlineRefs(db, artistKey, "poster"), ...fanart.thumbs])
+  if (fanart.logo) stored += await saveArtistImages(db, artistKey, "logo", [fanart.logo])
+  stmt(db, "UPDATE artist_lookup SET fanart_checked_at = ? WHERE artist_key = ?").run(nowIso(), artistKey)
+  return stored
+}
+
+/**
+ * Re-fits images stored before shapes were handled (fit IS NULL) whose shape is far from their slot,
+ * e.g. square album covers cropped into 2:3 posters. Online images are downloaded again; your own
+ * images are re-made from their kept original (older ones without an original are left as they are).
+ */
+export async function refitArtwork(db: Db, onProgress?: (label: string) => void): Promise<number> {
+  const rows = stmt(db, "SELECT id, origin, role, source_ref, cache_key, width, height FROM artwork WHERE fit IS NULL AND origin IN ('online', 'manual') AND role IN ('poster', 'backdrop')").all() as {
+    id: string
+    origin: "online" | "manual"
+    role: "poster" | "backdrop"
+    source_ref: string
+    cache_key: string
+    width: number
+    height: number
+  }[]
+  let refitted = 0
+  for (const row of rows) {
+    if (fitFor(row.role, row.width, row.height) === "crop") {
+      stmt(db, "UPDATE artwork SET fit = 'crop' WHERE id = ?").run(row.id)
+      continue
+    }
+    onProgress?.(row.source_ref)
+    // Without its original, your image would be re-fitted from its own crop: leave it as it is.
+    const bytes = row.origin === "online" ? await getImage(row.source_ref) : (await hasOriginal(row.cache_key)) ? await readArtworkSource(row.cache_key) : null
+    if (!bytes) {
+      stmt(db, "UPDATE artwork SET fit = 'crop' WHERE id = ?").run(row.id)
+      continue
+    }
+    try {
+      const p = await processImage(bytes, row.role, row.cache_key)
+      stmt(db, "UPDATE artwork SET width = ?, height = ?, dominant_color = ?, placeholder = ?, fit = ? WHERE id = ?").run(p.width, p.height, p.dominantColor, p.placeholder, p.fit, row.id)
+      refitted++
+    } catch {
+      stmt(db, "UPDATE artwork SET fit = 'crop' WHERE id = ?").run(row.id)
+    }
+  }
+  return refitted
 }
 
 /** Finds and stores one concert's official cover (TMDb first, then Cover Art Archive). */
@@ -89,11 +171,23 @@ export async function fetchConcertCover(db: Db, concert: ConcertRow, tmdbKey: st
   return found
 }
 
-/** Applies a chosen "Identify concert" candidate: downloads its images and pins the match. */
+/**
+ * Applies a chosen "Identify concert" candidate: downloads its images, pins the match and puts the
+ * images in use. Picking a cover is an explicit choice, so it replaces an earlier choice (such as
+ * your own upload, which stays available in Fix → Artwork).
+ */
 export async function applyConcertMatch(db: Db, concertId: string, c: CoverCandidate): Promise<boolean> {
   let saved = false
-  if (c.posterUrl) saved = (await saveConcertImage(db, concertId, "poster", c.posterUrl)) || saved
-  if (c.backdropUrl) saved = (await saveConcertImage(db, concertId, "backdrop", c.backdropUrl)) || saved
+  const posterId = c.posterUrl ? await saveConcertImage(db, concertId, "poster", c.posterUrl) : null
+  const backdropId = c.backdropUrl ? await saveConcertImage(db, concertId, "backdrop", c.backdropUrl) : null
+  if (posterId) {
+    stmt(db, "UPDATE concert SET poster_artwork_id = ? WHERE id = ?").run(posterId, concertId)
+    saved = true
+  }
+  if (backdropId) {
+    stmt(db, "UPDATE concert SET backdrop_artwork_id = ? WHERE id = ?").run(backdropId, concertId)
+    saved = true
+  }
   stmt(db, "UPDATE concert SET match_provider = ?, match_id = ?, match_pinned = 1, title = ?, plot = COALESCE(?, plot) WHERE id = ?").run(
     c.provider, c.id, c.title, c.overview, concertId,
   )
@@ -112,7 +206,7 @@ export async function clearConcertMatch(db: Db, concertId: string): Promise<void
 }
 
 /** Finds and stores one artist's information and images (TheAudioDB, Wikipedia fallback). */
-export async function fetchBand(db: Db, artistKey: string, displayName: string, identified?: { mbid: string }): Promise<boolean> {
+export async function fetchBand(db: Db, artistKey: string, displayName: string, identified?: { mbid: string }, fanartKey?: string | null): Promise<boolean> {
   const info: BandInfo | null = identified ? await bandFindByMbid(identified.mbid, displayName) : await bandFind(displayName)
   if (identified) {
     // Replace any previous (possibly wrong) online band images.
@@ -139,9 +233,13 @@ export async function fetchBand(db: Db, artistKey: string, displayName: string, 
   )
   if (identified) stmt(db, "UPDATE artist_lookup SET pinned = 1, musicbrainz_id = ? WHERE artist_key = ?").run(identified.mbid, artistKey)
   if (!info) return false
-  await saveArtistImage(db, artistKey, "poster", info.thumbUrl)
-  await saveArtistImage(db, artistKey, "backdrop", info.fanartUrl)
-  await saveArtistImage(db, artistKey, "logo", info.logoUrl)
+  // fanart.tv (when you've added a key) has HD backgrounds and logos; TheAudioDB's images come after.
+  const mbid = identified?.mbid ?? info.musicbrainzId
+  const fanart = fanartKey && mbid ? await fanartArtist(fanartKey, mbid) : null
+  await saveArtistImages(db, artistKey, "poster", [info.thumbUrl, ...(fanart?.thumbs ?? [])])
+  await saveArtistImages(db, artistKey, "backdrop", [...(fanart?.backgrounds ?? []), info.fanartUrl])
+  await saveArtistImages(db, artistKey, "logo", [fanart?.logo ?? info.logoUrl])
+  if (fanart) stmt(db, "UPDATE artist_lookup SET fanart_checked_at = ? WHERE artist_key = ?").run(nowIso(), artistKey)
   return true
 }
 
@@ -178,7 +276,19 @@ export function startOnlineFetch(db: Db, options: { concertId?: string; force?: 
         ).all()
   ) as { artist_key: string; name: string }[]
 
-  const job: OnlineJob = { state: "running", total: concerts.length + artists.length, done: 0, current: null, covers: 0, bands: 0, notFound: 0, error: null }
+  const fanartKey = settings.fanart_api_key || null
+  // Bands identified earlier that fanart.tv hasn't been asked about yet.
+  const forFanart = (
+    fanartKey
+      ? options.concertId
+        ? stmt(db, "SELECT l.artist_key, l.musicbrainz_id, l.display_name FROM artist_lookup l JOIN concert c ON c.artist_key = l.artist_key WHERE c.id = ? AND l.musicbrainz_id IS NOT NULL").all(options.concertId)
+        : stmt(db, "SELECT artist_key, musicbrainz_id, display_name FROM artist_lookup WHERE state = 'matched' AND musicbrainz_id IS NOT NULL AND fanart_checked_at IS NULL").all()
+      : []
+  ) as { artist_key: string; musicbrainz_id: string; display_name: string }[]
+  const freshArtists = new Set(artists.map((a) => a.artist_key))
+  const fanartOnly = forFanart.filter((a) => !freshArtists.has(a.artist_key))
+
+  const job: OnlineJob = { state: "running", total: concerts.length + artists.length + fanartOnly.length + 1, done: 0, current: null, covers: 0, bands: 0, images: 0, notFound: 0, error: null }
   g.__cvOnlineJob = job
   const tmdbKey = settings.tmdb_api_key || null
 
@@ -186,7 +296,12 @@ export function startOnlineFetch(db: Db, options: { concertId?: string; force?: 
     try {
       for (const a of artists) {
         job.current = a.name
-        if (await fetchBand(db, a.artist_key, a.name)) job.bands++
+        if (await fetchBand(db, a.artist_key, a.name, undefined, fanartKey)) job.bands++
+        job.done++
+      }
+      for (const a of fanartOnly) {
+        job.current = a.display_name
+        job.images += (await fetchFanart(db, a.artist_key, a.musicbrainz_id, fanartKey as string)) ?? 0
         job.done++
       }
       for (const c of concerts) {
@@ -196,6 +311,9 @@ export function startOnlineFetch(db: Db, options: { concertId?: string; force?: 
         else job.notFound++
         job.done++
       }
+      // Images stored before shapes were handled: square covers cropped into posters are re-fitted once.
+      job.images += await refitArtwork(db, () => (job.current = null))
+      job.done++
       job.state = "done"
     } catch (error) {
       job.state = "failed"

@@ -9,15 +9,18 @@ export type Settings = {
   /** The owner's TMDb v3 API key. Stored locally only; never exported. */
   tmdb_api_key: string
   fetch_concert_covers: boolean
+  /** The owner's fanart.tv personal API key. Stored locally only; never exported. */
+  fanart_api_key: string
 }
 
-export const DEFAULT_SETTINGS: Settings = { online_artwork: false, default_view: "grid", tmdb_api_key: "", fetch_concert_covers: true }
+export const DEFAULT_SETTINGS: Settings = { online_artwork: false, default_view: "grid", tmdb_api_key: "", fetch_concert_covers: true, fanart_api_key: "" }
 
 const VALIDATORS: { [K in keyof Settings]: (v: unknown) => v is Settings[K] } = {
   online_artwork: (v): v is boolean => typeof v === "boolean",
   default_view: (v): v is "grid" | "list" => v === "grid" || v === "list",
   tmdb_api_key: (v): v is string => typeof v === "string" && v.length <= 200 && /^[\w.-]*$/.test(v),
   fetch_concert_covers: (v): v is boolean => typeof v === "boolean",
+  fanart_api_key: (v): v is string => typeof v === "string" && /^[0-9a-f]{0,64}$/i.test(v),
 }
 
 export function isSettingKey(key: string): key is keyof Settings {

@@ -1,6 +1,6 @@
 // Metadata providers (research R12, R12a). Only artist / title / year leave the machine.
 
-import { getImage, getJson } from "./http.ts"
+import { fetchStatus, getImage, getJson, tryJson } from "./http.ts"
 import { pickMovie, titleScore, type MovieCandidate } from "./match.ts"
 
 export type CoverResult = {
@@ -50,7 +50,7 @@ export type CoverCandidate = {
 }
 
 /** Hosts the app may download chosen artwork from (prevents fetching arbitrary URLs). */
-export const ARTWORK_HOSTS = ["image.tmdb.org", "coverartarchive.org", "archive.org", "www.theaudiodb.com", "r2.theaudiodb.com"]
+export const ARTWORK_HOSTS = ["image.tmdb.org", "coverartarchive.org", "archive.org", "www.theaudiodb.com", "r2.theaudiodb.com", "assets.fanart.tv"]
 
 export function isArtworkHost(url: string): boolean {
   try {
@@ -101,20 +101,40 @@ export async function coverArtSearch(query: string): Promise<CoverCandidate[]> {
 
 export type ArtistCandidate = { musicbrainzId: string; name: string; disambiguation: string | null; country: string | null; lifeSpan: string | null; type: string | null }
 
-/** MusicBrainz artist search for "Identify band" (research R15). */
-export async function musicbrainzArtists(query: string): Promise<ArtistCandidate[]> {
+/** MusicBrainz artist search for "Identify band" (research R15). `null` = the lookup failed. */
+export async function musicbrainzArtists(query: string): Promise<ArtistCandidate[] | null> {
   const url = new URL("https://musicbrainz.org/ws/2/artist/")
   url.searchParams.set("query", query)
   url.searchParams.set("fmt", "json")
   url.searchParams.set("limit", "10")
-  const data = await getJson<{
+  const data = await tryJson<{
     artists?: { id: string; name: string; disambiguation?: string; country?: string; type?: string; "life-span"?: { begin?: string; end?: string; ended?: boolean } }[]
   }>(url.toString())
-  return (data?.artists ?? []).map((a) => {
+  if (!data) return null
+  return (data.artists ?? []).map((a) => {
     const ls = a["life-span"]
     const life = ls?.begin ? `${ls.begin.slice(0, 4)}–${ls.ended ? (ls.end?.slice(0, 4) ?? "") : ""}` : null
     return { musicbrainzId: a.id, name: a.name, disambiguation: a.disambiguation || null, country: a.country || null, lifeSpan: life, type: a.type || null }
   })
+}
+
+/**
+ * TheAudioDB name search, the fallback for "Identify band" when MusicBrainz fails or finds nothing.
+ * Only artists that carry a MusicBrainz id are offered (picking a band pins that id). `null` = failed.
+ */
+export async function audiodbArtists(query: string): Promise<ArtistCandidate[] | null> {
+  const data = await tryJson<{ artists?: AudioDbArtist[] | null }>(`https://www.theaudiodb.com/api/v1/json/${KEY}/search.php?s=${encodeURIComponent(query)}`)
+  if (!data) return null
+  return (data.artists ?? [])
+    .filter((a) => a.strMusicBrainzID)
+    .map((a) => ({
+      musicbrainzId: a.strMusicBrainzID!,
+      name: a.strArtist,
+      disambiguation: a.strGenre || null,
+      country: a.strCountry || null,
+      lifeSpan: a.intFormedYear ? `${a.intFormedYear}–` : null,
+      type: null,
+    }))
 }
 
 /** TheAudioDB by MusicBrainz id (an identified band), with the Wikipedia fallback biography. */
@@ -248,3 +268,92 @@ export async function bandFind(artist: string): Promise<BandInfo | null> {
 }
 
 export { getImage }
+
+// ---------- fanart.tv (personal API key; looked up by MusicBrainz artist id) ----------
+
+type FanartImage = { url?: string; likes?: string | number }
+type FanartArtist = {
+  artistbackground?: FanartImage[]
+  artistthumb?: FanartImage[]
+  hdmusiclogo?: FanartImage[]
+  musiclogo?: FanartImage[]
+  /** Per MusicBrainz release group: its covers (1:1, 1000×1000). */
+  albums?: Record<string, { albumcover?: FanartImage[] }>
+}
+
+/**
+ * fanart.tv images for one artist, best (most liked) first. Shapes: artistbackground 16:9
+ * (1920×1080), artistthumb 1:1 (1000×1000), hdmusiclogo 800×310 with transparency. Only the
+ * MusicBrainz id is sent. `null` = the lookup failed; an artist fanart.tv doesn't know → empty lists.
+ */
+export type FanartImages = { backgrounds: string[]; thumbs: string[]; logo: string | null; albums: Record<string, string[]> }
+
+const byLikes = (list: FanartImage[] | undefined): string[] =>
+  (list ?? [])
+    .filter((i): i is FanartImage & { url: string } => typeof i.url === "string" && isArtworkHost(i.url))
+    .sort((a, b) => Number(b.likes ?? 0) - Number(a.likes ?? 0))
+    .map((i) => i.url)
+
+export async function fanartArtist(apiKey: string, mbid: string): Promise<FanartImages | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(mbid)) return { backgrounds: [], thumbs: [], logo: null, albums: {} }
+  const url = `https://webservice.fanart.tv/v3/music/${mbid}?api_key=${encodeURIComponent(apiKey)}`
+  const data = await tryJson<FanartArtist>(url)
+  if (!data) return null
+  return {
+    backgrounds: byLikes(data.artistbackground),
+    thumbs: byLikes(data.artistthumb),
+    logo: byLikes(data.hdmusiclogo)[0] ?? byLikes(data.musiclogo)[0] ?? null,
+    albums: Object.fromEntries(Object.entries(data.albums ?? {}).map(([rgid, a]) => [rgid, byLikes(a.albumcover)])),
+  }
+}
+
+/** Checks a fanart.tv key with a fixed, public artist id (no personal data): a bad key is refused (401). */
+export async function fanartKeyValid(apiKey: string): Promise<boolean> {
+  try {
+    const res = await fetchStatus(`https://webservice.fanart.tv/v3/music/0383dadf-2a4e-4d10-a46a-e9e041da8eb3?api_key=${encodeURIComponent(apiKey)}`)
+    return res !== null && res !== 401 && res !== 403
+  } catch {
+    return false
+  }
+}
+
+// ---------- Images to pick from in "Fix details & artwork" ----------
+
+/** One image offered in the Fix modal: full-size `url` (downloaded only when picked) and a small preview. */
+export type OnlineImage = { url: string; thumb: string; width: number | null; height: number | null; source: "tmdb" | "fanart"; kind: "poster" | "backdrop" | "photo" | "album" }
+
+type TmdbImage = { file_path: string; width?: number; height?: number; vote_average?: number; vote_count?: number; iso_639_1?: string | null }
+
+/** All posters and backdrops TMDb has for a matched film (English or no text first), best voted first. */
+export async function tmdbImages(key: string, movieId: string): Promise<{ posters: OnlineImage[]; backdrops: OnlineImage[] } | null> {
+  if (!/^\d+$/.test(movieId)) return { posters: [], backdrops: [] }
+  const url = new URL(`https://api.themoviedb.org/3/movie/${movieId}/images`)
+  url.searchParams.set("api_key", key)
+  url.searchParams.set("include_image_language", "en,null")
+  const data = await tryJson<{ posters?: TmdbImage[]; backdrops?: TmdbImage[] }>(url.toString())
+  if (!data) return null
+  const map = (list: TmdbImage[] | undefined, kind: "poster" | "backdrop", thumbSize: string): OnlineImage[] =>
+    (list ?? [])
+      .slice()
+      .sort((a, b) => (b.vote_count ?? 0) - (a.vote_count ?? 0) || (b.vote_average ?? 0) - (a.vote_average ?? 0))
+      .slice(0, 16)
+      .map((i) => ({
+        url: `https://image.tmdb.org/t/p/original${i.file_path}`,
+        thumb: `https://image.tmdb.org/t/p/${thumbSize}${i.file_path}`,
+        width: i.width ?? null,
+        height: i.height ?? null,
+        source: "tmdb" as const,
+        kind,
+      }))
+  return { posters: map(data.posters, "poster", "w342"), backdrops: map(data.backdrops, "backdrop", "w780") }
+}
+
+/** fanart.tv images as Fix-modal options (previews are made small by the app's thumbnail route). */
+export function fanartOptions(images: FanartImages, releaseGroupId: string | null): { posters: OnlineImage[]; backdrops: OnlineImage[] } {
+  const opt = (url: string, kind: OnlineImage["kind"]): OnlineImage => ({ url, thumb: url, width: null, height: null, source: "fanart", kind })
+  const albums = releaseGroupId ? (images.albums[releaseGroupId] ?? []) : []
+  return {
+    posters: [...albums.map((u) => opt(u, "album")), ...images.thumbs.map((u) => opt(u, "photo"))].slice(0, 16),
+    backdrops: images.backgrounds.slice(0, 16).map((u) => opt(u, "backdrop")),
+  }
+}

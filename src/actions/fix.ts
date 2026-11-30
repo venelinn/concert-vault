@@ -10,9 +10,9 @@ import { getDb } from "@/lib/db/connection"
 import { getSettings } from "@/lib/db/settings"
 import { stmt } from "@/lib/db/statements"
 import { addManualConcertArtwork, chooseConcertArtwork, concertsOfArtist, refreshConcert, removeManualArtwork, renameArtist, reuseManualArtwork, type FieldChange } from "@/lib/fix/local"
-import { applyConcertMatch, clearConcertMatch, fetchBand } from "@/lib/online/fetch"
+import { applyConcertMatch, clearConcertMatch, fetchBand, saveConcertImage } from "@/lib/online/fetch"
 import { getImage } from "@/lib/online/http"
-import { coverArtSearch, isArtworkHost, musicbrainzArtists, tmdbSearch, type ArtistCandidate, type CoverCandidate } from "@/lib/online/providers"
+import { audiodbArtists, coverArtSearch, fanartArtist, fanartOptions, isArtworkHost, musicbrainzArtists, tmdbImages, tmdbSearch, type ArtistCandidate, type CoverCandidate, type OnlineImage } from "@/lib/online/providers"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
 import { err, ok, type Result } from "@/lib/result"
 import { syncCandidate } from "@/lib/scan/runner"
@@ -66,7 +66,15 @@ export async function searchBands(query: string): Promise<Result<{ candidates: A
   if (!EDITING_ENABLED) return err("readOnly")
   if (!onlineOn()) return err("onlineOff")
   const q = query.trim().slice(0, 200)
-  return ok({ candidates: q ? await musicbrainzArtists(q) : [] })
+  if (!q) return ok({ candidates: [] })
+  // MusicBrainz first; TheAudioDB when it fails or finds nothing. A failure is reported, not shown as
+  // "no results".
+  const fromMusicBrainz = await musicbrainzArtists(q)
+  if (fromMusicBrainz?.length) return ok({ candidates: fromMusicBrainz })
+  const fromAudioDb = await audiodbArtists(q)
+  if (fromAudioDb?.length) return ok({ candidates: fromAudioDb })
+  if (fromMusicBrainz === null && fromAudioDb === null) return err("bandSearchFailed")
+  return ok({ candidates: [] })
 }
 
 /** Identifies the concert's band (pinned). `musicbrainzId: null` = "None of these". */
@@ -85,7 +93,7 @@ export async function pickBand(input: { concertId: string; musicbrainzId: string
   }
   if (!onlineOn()) return err("onlineOff")
   if (!/^[0-9a-f-]{36}$/.test(input.musicbrainzId)) return err("invalidId")
-  await fetchBand(db, concert.artist_key, name, { mbid: input.musicbrainzId })
+  await fetchBand(db, concert.artist_key, name, { mbid: input.musicbrainzId }, getSettings(db).fanart_api_key || null)
   refresh()
   return ok()
 }
@@ -228,4 +236,65 @@ export async function renameArtistEverywhere(input: { concertId: string; to: str
   const count = renameArtist(db, concert.artist_key, input.to)
   refresh()
   return ok({ count })
+}
+
+/** Why a source has nothing to offer in "Find online images" (shown as a hint, not an error). */
+export type OnlineSourceNote = "tmdbNoKey" | "tmdbNotMatched" | "tmdbFailed" | "fanartNoKey" | "fanartNoBand" | "fanartFailed"
+
+/**
+ * Posters and backdrops to pick from, from TMDb (the concert's matched film) and fanart.tv (its
+ * identified band, plus the album cover when the concert is matched to a MusicBrainz release).
+ * Only ids are sent (TMDb film id, MusicBrainz ids); nothing is downloaded until you pick one.
+ */
+export async function onlineArtworkOptions(concertId: string): Promise<Result<{ posters: OnlineImage[]; backdrops: OnlineImage[]; notes: OnlineSourceNote[] }>> {
+  if (!EDITING_ENABLED) return err("readOnly")
+  if (!onlineOn()) return err("onlineOff")
+  const db = getDb()
+  const concert = getConcert(db, concertId)
+  if (!concert) return err("concertNotFound")
+  const settings = getSettings(db)
+  const posters: OnlineImage[] = []
+  const backdrops: OnlineImage[] = []
+  const notes: OnlineSourceNote[] = []
+
+  if (!settings.tmdb_api_key) notes.push("tmdbNoKey")
+  else if (concert.match_provider !== "tmdb" || !concert.match_id) notes.push("tmdbNotMatched")
+  else {
+    const tmdb = await tmdbImages(settings.tmdb_api_key, concert.match_id)
+    if (!tmdb) notes.push("tmdbFailed")
+    else {
+      posters.push(...tmdb.posters)
+      backdrops.push(...tmdb.backdrops)
+    }
+  }
+
+  const band = concert.artist_key
+    ? (stmt(db, "SELECT musicbrainz_id FROM artist_lookup WHERE artist_key = ? AND musicbrainz_id IS NOT NULL").get(concert.artist_key) as { musicbrainz_id: string } | undefined)
+    : undefined
+  if (!settings.fanart_api_key) notes.push("fanartNoKey")
+  else if (!band) notes.push("fanartNoBand")
+  else {
+    const fanart = await fanartArtist(settings.fanart_api_key, band.musicbrainz_id)
+    if (!fanart) notes.push("fanartFailed")
+    else {
+      const options = fanartOptions(fanart, concert.match_provider === "musicbrainz" ? concert.match_id : null)
+      posters.push(...options.posters)
+      backdrops.push(...options.backdrops)
+    }
+  }
+  return ok({ posters, backdrops, notes })
+}
+
+/** Downloads a picked online image (TMDb / fanart.tv), fits it to the role and puts it in use. */
+export async function pickOnlineArtwork(input: { concertId: string; url: string; role: ArtRole }): Promise<Result> {
+  if (!EDITING_ENABLED) return err("readOnly")
+  if (!onlineOn()) return err("onlineOff")
+  if (!ART_ROLES.includes(input.role) || !isArtworkHost(input.url)) return err("invalidImageUrl")
+  const db = getDb()
+  if (!getConcert(db, input.concertId)) return err("concertNotFound")
+  const id = await saveConcertImage(db, input.concertId, input.role, input.url, false)
+  if (!id) return err("invalidImage")
+  chooseConcertArtwork(db, input.concertId, input.role, id)
+  refresh()
+  return ok()
 }
