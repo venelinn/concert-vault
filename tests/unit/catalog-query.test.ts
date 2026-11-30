@@ -61,7 +61,7 @@ test("bands group concerts by artist", () => {
 
 test("URL state omits defaults and ignores junk", () => {
   assert.equal(serializeCatalogState(parseCatalogState({ sort: "artist", dir: "asc", q: " ghost " })), "q=ghost&sort=artist")
-  assert.deepEqual(parseCatalogState({ sort: "drop table", media: "x", page: "-3" }), { q: "", sort: "date", dir: "desc", genre: null, media: null, page: 1, group: true })
+  assert.deepEqual(parseCatalogState({ sort: "drop table", media: "x", page: "-3", dups: "all" }), { q: "", sort: "date", dir: "desc", genre: null, media: null, page: 1, group: true, dups: null, view: "grid" })
 })
 
 test("grouped mode: one card per band with a count; ungrouped lists every concert", () => {

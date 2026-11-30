@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import type { ReactNode } from "react"
 import { NextIntlClientProvider } from "next-intl"
 import { getTranslations } from "next-intl/server"
+import { SkipLink } from "@/components/SkipLink"
 import { Suspense } from "react"
 import { TopBar } from "@/components/TopBar"
 import { TopBarSearch } from "@/components/TopBarSearch"
@@ -19,6 +20,7 @@ export default function PublishedLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <body>
         <NextIntlClientProvider>
+          <SkipLink />
           <TopBar
             items={["home", "catalog"]}
             actions={
@@ -27,7 +29,7 @@ export default function PublishedLayout({ children }: { children: ReactNode }) {
               </Suspense>
             }
           />
-          <main className={styles.main}>{children}</main>
+          <main id="content" tabIndex={-1} className={styles.main}>{children}</main>
         </NextIntlClientProvider>
       </body>
     </html>

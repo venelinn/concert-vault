@@ -16,6 +16,8 @@ type ButtonProps = {
   icon?: LucideIcon
   iconAfter?: LucideIcon
   href?: string
+  /** With `href`: a file download (plain link, no client-side navigation). */
+  download?: boolean
   isRounded?: boolean
   full?: boolean
   className?: string
@@ -32,6 +34,7 @@ export function Button({
   icon: Icon,
   iconAfter: IconAfter,
   href,
+  download,
   isRounded,
   full,
   className,
@@ -54,6 +57,14 @@ export function Button({
       {IconAfter && <IconAfter className={styles.button__icon} aria-hidden="true" />}
     </>
   )
+
+  if (href && download) {
+    return (
+      <a href={href} download className={classes} aria-label={ariaLabel}>
+        {content}
+      </a>
+    )
+  }
 
   if (href) {
     return (

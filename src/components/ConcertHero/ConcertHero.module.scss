@@ -106,3 +106,22 @@
     margin-block-start: var(--spacing-2);
   }
 }
+
+// Poster → backdrop morph (T065): the new page's backdrop is named only while a morph runs.
+:global(:root[data-vt-concert="target"]) .hero__image {
+  view-transition-name: concert-art;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(::view-transition-group(concert-art)) {
+    animation-duration: 400ms;
+    animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  // Poster (2:3) and backdrop (16:9) differ in shape: crop instead of stretching.
+  :global(::view-transition-old(concert-art)),
+  :global(::view-transition-new(concert-art)) {
+    block-size: 100%;
+    object-fit: cover;
+  }
+}

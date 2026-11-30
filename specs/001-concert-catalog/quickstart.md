@@ -144,3 +144,21 @@ pnpm lint
 pnpm test            # node --test: parsing, recognition, overlap, sync merge, duplicates,
                     # artwork ranking, export/import, Postgres schema parity
 ```
+
+## Audit notes (2026-11-29)
+
+- **Privacy / offline (T091)**: the only outbound HTTP is `src/lib/online/http.ts` (`getJson`,
+  `getImage`), and both throw `OfflineDisabledError` unless `online_artwork` is on; the browser
+  only calls the app's own `/api/*` routes (candidate thumbnails are proxied). No CDN, no web
+  fonts, telemetry disabled. Filesystem writes: the artwork cache, temporary ffmpeg frames and
+  `publish.log`/`publish.json` all live under the data directory; `src/lib/sidecar/write.ts` is the
+  only writer next to media (opt-in, exclusive create, never overwrites files it didn't write).
+  `scripts/publish.ts` writes only `publish/` and is owner-triggered.
+- **Performance (T090)**, 10,000 synthetic concerts, 800 artists: catalog 1–96 ms (worst case:
+  grouped A–Z), duplicates 1 ms, home shelves 5 ms, bands 9 ms. No index changes needed.
+- **Frontend rules (T092)**: every component folder has `index.ts`, no `.stories.tsx`, no raw
+  headings/buttons/inputs/selects outside `src/components/ui/`, no literal colors outside
+  `tokens.scss`, no `!important`, no inline styles, all motion inside
+  `prefers-reduced-motion: no-preference`. Added a skip link and a forced-colors focus outline for
+  posters. One `<h1>` per page (extra ones are inside `<dialog>`s). Still to do by hand: keyboard-only
+  pass, AA contrast on the lightest backdrop, and hover/scroll long tasks in the Performance panel.

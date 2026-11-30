@@ -10,9 +10,13 @@ export type CatalogState = {
   page: number
   /** Group a band's concerts into one stacked card (default on). */
   group: boolean
+  /** "only": concerts in an open duplicate group; "preferred": hide non-preferred copies. */
+  dups: "only" | "preferred" | null
+  /** Poster grid or list (table) view (FR-040). */
+  view: "grid" | "list"
 }
 
-export const DEFAULT_STATE: CatalogState = { q: "", sort: "date", dir: "desc", genre: null, media: null, page: 1, group: true }
+export const DEFAULT_STATE: CatalogState = { q: "", sort: "date", dir: "desc", genre: null, media: null, page: 1, group: true, dups: null, view: "grid" }
 
 /** Natural default direction per sort (newest first, A→Z, most recently added first). */
 export const DEFAULT_DIR: Record<CatalogSort, "asc" | "desc"> = { date: "desc", artist: "asc", title: "asc", added: "desc" }
@@ -28,6 +32,7 @@ export function parseCatalogState(params: Params): CatalogState {
   const media = one(params.media)
   const page = Number(one(params.page))
   const genre = one(params.genre)?.trim()
+  const dups = one(params.dups)
   return {
     q: (one(params.q) ?? "").trim().slice(0, 200),
     sort,
@@ -36,6 +41,8 @@ export function parseCatalogState(params: Params): CatalogState {
     media: media === "audio" || media === "video" ? media : null,
     page: Number.isInteger(page) && page > 1 ? page : 1,
     group: one(params.group) !== "0",
+    dups: dups === "only" || dups === "preferred" ? dups : null,
+    view: one(params.view) === "list" ? "list" : "grid",
   }
 }
 
@@ -49,6 +56,8 @@ export function serializeCatalogState(state: Partial<CatalogState>): string {
   if (s.genre) p.set("genre", s.genre)
   if (s.media) p.set("media", s.media)
   if (!s.group) p.set("group", "0")
+  if (s.dups) p.set("dups", s.dups)
+  if (s.view === "list") p.set("view", "list")
   if (s.page > 1) p.set("page", String(s.page))
   return p.toString()
 }

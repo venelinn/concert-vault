@@ -45,6 +45,9 @@ move outside, like Supabase"
   (logo used as the title), and the band's other concerts in the collection.
 - Q: How is quality shown? → A: Netflix-style badges (4K, HD, HDR, Dolby Vision, Dolby Atmos, 5.1,
   Lossless 24-bit/96 kHz); full technical details on the concert page.
+- Q: Where can the catalog be edited? → A: Only while running in development mode (`pnpm dev`):
+  notes, corrections, fixing matches/artwork, "Save to folder", removing concerts and importing a
+  backup. A production build shows concerts read-only and refuses those changes.
 - Q: How can the catalog be viewed on the web (Netlify)? → A: A read-only snapshot published by the
   owner (static site built from the local catalog), password-protected, including notes but not
   file details or local paths. The Mac stays the source of truth; constitution amended to v3.0.0.

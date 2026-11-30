@@ -6,18 +6,25 @@ import { concertHref, slugify, stripArtistPrefix } from "@/lib/slug"
 
 export type OtherConcert = { id: string; artist: string | null; date: string | null; venue: string | null; title: string | null; artist_key: string | null }
 
-type MoreFromBandProps = { artist: string | null; concerts: OtherConcert[]; posters: Map<string, PosterArtwork> }
+type MoreFromBandProps = {
+  artist: string | null
+  concerts: OtherConcert[]
+  posters: Map<string, PosterArtwork>
+  /** Overrides the "More from <band>" title (e.g. "Also in your collection"). */
+  title?: string
+  id?: string
+}
 
 // "More from <band>" shelf on a concert page; "See all" opens the band page.
-export function MoreFromBand({ artist, concerts, posters }: MoreFromBandProps) {
+export function MoreFromBand({ artist, concerts, posters, title, id = "more-from-band" }: MoreFromBandProps) {
   const t = useTranslations("Concert")
   const format = useFormatter()
   if (concerts.length === 0) return null
   return (
     <Shelf
-      id="more-from-band"
-      title={t("moreFrom", { artist: artist ?? "" })}
-      seeAllHref={artist ? `/artists/${slugify(artist)}` : undefined}
+      id={id}
+      title={title ?? t("moreFrom", { artist: artist ?? "" })}
+      seeAllHref={title ? undefined : artist ? `/artists/${slugify(artist)}` : undefined}
       items={concerts.map((o) => ({
         key: o.id,
         node: (

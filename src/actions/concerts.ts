@@ -7,6 +7,7 @@ import { CORRECTABLE_FIELDS, effective, getConcert, setNotes, setOverrides, type
 import { getDb, nowIso, transaction } from "@/lib/db/connection"
 import { stmt } from "@/lib/db/statements"
 import { isValidConcertDate } from "@/lib/parse/date"
+import { EDITING_ENABLED } from "@/lib/edit-mode"
 import { err, ok, type Result } from "@/lib/result"
 import { concertSlug } from "@/lib/slug"
 
@@ -21,6 +22,7 @@ function canonicalHref(id: string): string | null {
 
 /** Autosaved notes (FR-020). */
 export async function saveNotes(input: { id: string; notes: string }): Promise<Result<{ savedAt: string }>> {
+  if (!EDITING_ENABLED) return err("readOnly")
   const db = getDb()
   if (!getConcert(db, input.id)) return err("concertNotFound")
   if (input.notes.length > MAX_NOTES) return err("notesTooLong")
@@ -31,6 +33,7 @@ export async function saveNotes(input: { id: string; notes: string }): Promise<R
 
 /** Sets or reverts one corrected field (FR-021). Empty/null reverts to the scanned value. */
 export async function saveCorrection(input: { id: string; field: CorrectableField; value: string | null }): Promise<Result<{ href: string | null }>> {
+  if (!EDITING_ENABLED) return err("readOnly")
   const db = getDb()
   if (!getConcert(db, input.id)) return err("concertNotFound")
   if (!CORRECTABLE_FIELDS.includes(input.field)) return err("invalidField")
@@ -44,6 +47,7 @@ export async function saveCorrection(input: { id: string; field: CorrectableFiel
 
 /** Removes all corrections at once (FR-048). */
 export async function resetCorrections(input: { id: string }): Promise<Result<{ href: string | null }>> {
+  if (!EDITING_ENABLED) return err("readOnly")
   const db = getDb()
   if (!getConcert(db, input.id)) return err("concertNotFound")
   setOverrides(db, input.id, { artist: null, date: null, venue: null, city: null })
@@ -53,6 +57,7 @@ export async function resetCorrections(input: { id: string }): Promise<Result<{ 
 
 /** Removes a concert that is missing from disk (FR-022). Concerts still on disk can't be removed. */
 export async function removeConcert(input: { id: string }): Promise<Result> {
+  if (!EDITING_ENABLED) return err("readOnly")
   const db = getDb()
   const c = getConcert(db, input.id)
   if (!c) return err("concertNotFound")

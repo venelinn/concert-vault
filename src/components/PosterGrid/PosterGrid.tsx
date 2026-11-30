@@ -15,10 +15,12 @@ type PosterGridProps = {
   backQuery?: string
   /** "show" on a band page: the caption names the show (the band is already the page title). */
   caption?: "artist" | "show"
+  /** Copies per concert in open duplicate groups (badge). */
+  duplicateCounts?: Record<string, number>
 }
 
 // Auto-fill poster grid (contracts/ui-screens.md "Catalog").
-export function PosterGrid({ items, posters, offlineSourceIds, backQuery, caption = "artist" }: PosterGridProps) {
+export function PosterGrid({ items, posters, offlineSourceIds, backQuery, caption = "artist", duplicateCounts }: PosterGridProps) {
   const t = useTranslations("Common")
   const tQuality = useTranslations("Quality")
   const tBands = useTranslations("Bands")
@@ -52,7 +54,7 @@ export function PosterGrid({ items, posters, offlineSourceIds, backQuery, captio
               stackCount={group || undefined}
               stackLabel={concertsLabel ?? undefined}
               generated={{ artist, date: shortDate, venue: item.title ?? item.venue, paletteKey: item.artistKey }}
-              badges={{ missing: item.status === "missing", offline: offline.has(item.sourceId) }}
+              badges={{ missing: item.status === "missing", offline: offline.has(item.sourceId), duplicates: group ? undefined : duplicateCounts?.[item.id] }}
               loading={index < 12 ? "eager" : "lazy"}
               caption={
                 <>

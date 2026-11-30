@@ -1,9 +1,11 @@
 "use client"
 
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { cx } from "@/lib/cx"
+import { navigateWithMorph } from "@/lib/view-transition"
 import { GeneratedPoster } from "../GeneratedPoster"
 import styles from "./Poster.module.scss"
 
@@ -49,6 +51,8 @@ export function Poster({
   const [failed, setFailed] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const imgRef = useRef<HTMLImageElement>(null)
+  const frameRef = useRef<HTMLSpanElement>(null)
+  const router = useRouter()
 
   // Server-rendered images can finish loading before React hydrates and attaches onLoad/onError,
   // so check the element's state once on mount (otherwise the poster stays faded out forever).
@@ -62,8 +66,20 @@ export function Poster({
 
   return (
     <div className={cx(styles.poster, Boolean(stackCount && stackCount > 1) && styles["poster--stack"])}>
-      <Link href={href} className={styles.poster__link} aria-label={label} id={id} aria-describedby={describedBy}>
-        <span className={styles.poster__frame} data-loaded={showImage ? String(loaded) : "true"}>
+      <Link
+        href={href}
+        className={styles.poster__link}
+        aria-label={label}
+        id={id}
+        aria-describedby={describedBy}
+        onClick={(event) => {
+          // Concert posters morph into the detail backdrop; plain clicks only (new tab etc. stay native).
+          if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+          if (!href.startsWith("/concerts/") || !frameRef.current) return
+          if (navigateWithMorph(router, href, frameRef.current)) event.preventDefault()
+        }}
+      >
+        <span ref={frameRef} className={styles.poster__frame} data-loaded={showImage ? String(loaded) : "true"}>
           {showImage && artwork ? (
             <>
               <img className={styles.poster__placeholder} src={artwork.placeholder} alt="" aria-hidden="true" />

@@ -4,10 +4,14 @@ import { getFormatter, getTranslations } from "next-intl/server"
 import { formatConcertDate } from "@/lib/format-date"
 import { ConcertFiles } from "@/components/ConcertFiles"
 import { ConcertHero } from "@/components/ConcertHero"
+import { ViewTransitionTarget } from "@/components/ViewTransitionTarget"
 import { AboutBand } from "@/components/AboutBand"
 import { ConcertActions } from "@/components/ConcertActions"
 import { CorrectionsPanel } from "@/components/CorrectionsPanel"
+import { ConcertNotes } from "@/components/ConcertNotes"
 import { NotesEditor } from "@/components/NotesEditor"
+import { EDITING_ENABLED } from "@/lib/edit-mode"
+import { duplicatesOf } from "@/lib/duplicates/queries"
 import { RemoveConcertButton } from "@/components/RemoveConcertButton"
 import { MoreFromBand } from "@/components/MoreFromBand"
 import { artistLogo, postersFor, resolveConcertArt } from "@/lib/artwork/repo"
@@ -62,8 +66,11 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
   const band = bandFor(db, concert.artist_key, e.artist)
   const others = moreFromBand(db, concert.id, concert.artist_key)
   const otherPosters = postersFor(db, others.map((o) => o.id))
+  const copies = duplicatesOf(db, concert.id).map((m) => ({ id: m.id, artist: m.artist, date: m.date, venue: m.venue, title: `${m.sourceName} · ${m.format}`, artist_key: m.artistKey }))
+  const tDup = await getTranslations("Duplicates")
   return (
     <div className={styles.concert}>
+      <ViewTransitionTarget />
       <ConcertHero
         artist={e.artist}
         date={e.date}
@@ -84,7 +91,7 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
         plot={concert.plot}
         logo={cached(artistLogo(db, concert.artist_key))}
         actions={
-          <ConcertActions
+          EDITING_ENABLED && <ConcertActions
             concertId={concert.id}
             onlineEnabled={online}
             coverQuery={[e.artist, stripArtistPrefix(concert.title, e.artist) ?? e.venue].filter(Boolean).join(" ")}
@@ -93,13 +100,14 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
         }
       />
       <div className={styles.concert__body}>
-        {concert.status === "missing" && (
+        {EDITING_ENABLED && concert.status === "missing" && (
           <div className={styles.concert__missing}>
             <RemoveConcertButton concertId={concert.id} />
           </div>
         )}
-        <NotesEditor concertId={concert.id} initial={concert.notes} />
-        <CorrectionsPanel
+        {!EDITING_ENABLED && <ConcertNotes notes={concert.notes} />}
+        {EDITING_ENABLED && <NotesEditor concertId={concert.id} initial={concert.notes} />}
+        {EDITING_ENABLED && <CorrectionsPanel
           concertId={concert.id}
           fields={{
             artist: { scanned: concert.scanned_artist, override: concert.artist_override },
@@ -107,7 +115,8 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
             venue: { scanned: concert.scanned_venue, override: concert.venue_override },
             city: { scanned: concert.scanned_city, override: concert.city_override },
           }}
-        />
+        />}
+        <MoreFromBand id="also-in-collection" title={tDup("alsoIn")} artist={e.artist} concerts={copies} posters={postersFor(db, copies.map((c) => c.id))} />
         <MoreFromBand artist={e.artist} concerts={others} posters={otherPosters} />
         {band && <AboutBand band={band} />}
         <ConcertFiles files={listMediaFiles(db, concert.id)} />

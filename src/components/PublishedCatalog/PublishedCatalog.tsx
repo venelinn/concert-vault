@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl"
 import { CatalogHeader } from "@/components/CatalogHeader"
 import { CatalogToolbar } from "@/components/CatalogToolbar"
 import { Pagination } from "@/components/Pagination"
+import { ConcertTable } from "@/components/ConcertTable"
 import { PosterGrid } from "@/components/PosterGrid"
 import { EmptyState } from "@/components/ui/EmptyState"
 import type { PosterArtwork } from "@/components/ui/Poster"
@@ -26,7 +27,7 @@ export function PublishedCatalog({ items, posters, bandPhotos, genres }: Publish
   const t = useTranslations("Catalog")
   const params = useSearchParams()
   const state = parseCatalogState(Object.fromEntries(params.entries()))
-  const page = queryPublished(items, state)
+  const page = queryPublished(items, state, state.view === "list" ? 100 : 60)
   const shown: Record<string, PosterArtwork> = {}
   for (const item of page.items) {
     const photo = (item.groupCount ?? 0) > 1 && item.artistKey ? bandPhotos[item.artistKey] : undefined
@@ -45,7 +46,11 @@ export function PublishedCatalog({ items, posters, bandPhotos, genres }: Publish
       {page.total === 0 ? (
         <EmptyState icon={SearchX} title={t("noMatches")} description={t("noMatchesDescription")} action={{ label: t("clear"), href: "/catalog" }} bordered />
       ) : (
-        <PosterGrid items={page.items} posters={shown} offlineSourceIds={[]} backQuery={serializeCatalogState({ ...state, page: page.page })} />
+        state.view === "list" ? (
+          <ConcertTable items={page.items} posters={shown} offlineSourceIds={[]} backQuery={serializeCatalogState({ ...state, page: page.page })} />
+        ) : (
+          <PosterGrid items={page.items} posters={shown} offlineSourceIds={[]} backQuery={serializeCatalogState({ ...state, page: page.page })} />
+        )
       )}
       <Pagination page={page.page} pageCount={page.pageCount} hrefFor={hrefFor} />
     </>

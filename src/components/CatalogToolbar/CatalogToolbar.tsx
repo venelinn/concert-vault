@@ -1,6 +1,6 @@
 "use client"
 
-import { Layers, Search, X } from "lucide-react"
+import { LayoutGrid, Layers, List, Search, X } from "lucide-react"
 import { usePathname, useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useEffect, useState, useTransition } from "react"
@@ -9,7 +9,12 @@ import { Input, Select } from "@/components/ui/Field"
 import { serializeCatalogState, type CatalogSort, type CatalogState } from "@/lib/search/url-state"
 import styles from "./CatalogToolbar.module.scss"
 
-type CatalogToolbarProps = { state: CatalogState; genres: { genre: string; count: number }[] }
+type CatalogToolbarProps = {
+  state: CatalogState
+  genres: { genre: string; count: number }[]
+  /** Open duplicate groups; the duplicates filter only shows when there are some. */
+  duplicates?: number
+}
 
 const SORTS: { value: string; sort: CatalogSort; dir: "asc" | "desc" }[] = [
   { value: "date-desc", sort: "date", dir: "desc" },
@@ -21,7 +26,7 @@ const SORTS: { value: string; sort: CatalogSort; dir: "asc" | "desc" }[] = [
 ]
 
 // Catalog search, sort and filters (FR-014–FR-018, FR-057). All state lives in the URL.
-export function CatalogToolbar({ state, genres }: CatalogToolbarProps) {
+export function CatalogToolbar({ state, genres, duplicates = 0 }: CatalogToolbarProps) {
   const t = useTranslations("Catalog")
   const router = useRouter()
   const pathname = usePathname()
@@ -41,7 +46,7 @@ export function CatalogToolbar({ state, genres }: CatalogToolbarProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q])
 
-  const filtered = Boolean(state.q || state.genre || state.media)
+  const filtered = Boolean(state.q || state.genre || state.media || state.dups)
 
   return (
     <div className={styles.toolbar} role="search">
@@ -85,6 +90,13 @@ export function CatalogToolbar({ state, genres }: CatalogToolbarProps) {
             ))}
           </Select>
         )}
+        {(duplicates > 0 || state.dups) && (
+          <Select id="catalog-dups" aria-label={t("dupsLabel")} value={state.dups ?? ""} onChange={(e) => go({ dups: (e.target.value || null) as CatalogState["dups"] })}>
+            <option value="">{t("dups.all")}</option>
+            <option value="only">{t("dups.only")}</option>
+            <option value="preferred">{t("dups.preferred")}</option>
+          </Select>
+        )}
         <Button
           icon={Layers}
           label={t("groupByBand")}
@@ -94,6 +106,20 @@ export function CatalogToolbar({ state, genres }: CatalogToolbarProps) {
           className={styles.toolbar__toggle}
           onClick={() => go({ group: !state.group })}
         />
+        <div className={styles.toolbar__segment} role="group" aria-label={t("viewLabel")}>
+          {(["grid", "list"] as const).map((v) => (
+            <Button
+              key={v}
+              icon={v === "grid" ? LayoutGrid : List}
+              ariaLabel={t(`view.${v}`)}
+              size="sm"
+              variant="ghost"
+              aria-pressed={state.view === v}
+              className={styles.toolbar__segmentButton}
+              onClick={() => go({ view: v })}
+            />
+          ))}
+        </div>
         <div className={styles.toolbar__segment} role="group" aria-label={t("mediaLabel")}>
           {([null, "video", "audio"] as const).map((m) => (
             <Button
@@ -117,7 +143,7 @@ export function CatalogToolbar({ state, genres }: CatalogToolbarProps) {
             variant="ghost"
             onClick={() => {
               setQ("")
-              go({ q: "", genre: null, media: null })
+              go({ q: "", genre: null, media: null, dups: null })
             }}
           />
         )}

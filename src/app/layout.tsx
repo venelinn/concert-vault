@@ -2,9 +2,12 @@ import type { Metadata } from "next"
 import type { ReactNode } from "react"
 import { NextIntlClientProvider } from "next-intl"
 import { getTranslations } from "next-intl/server"
+import { SkipLink } from "@/components/SkipLink"
 import { Suspense } from "react"
 import { TopBar } from "@/components/TopBar"
 import { TopBarSearch } from "@/components/TopBarSearch"
+import { getDb } from "@/lib/db/connection"
+import { openGroupCount } from "@/lib/duplicates/queries"
 import "@/styles/globals.scss"
 import styles from "./layout.module.scss"
 
@@ -20,14 +23,16 @@ export default function RootLayout({ children }: RootLayoutProps) {
     <html lang="en">
       <body>
         <NextIntlClientProvider>
+          <SkipLink />
           <TopBar
+            duplicates={openGroupCount(getDb())}
             actions={
               <Suspense>
                 <TopBarSearch />
               </Suspense>
             }
           />
-          <main className={styles.main}>{children}</main>
+          <main id="content" tabIndex={-1} className={styles.main}>{children}</main>
         </NextIntlClientProvider>
       </body>
     </html>

@@ -12,6 +12,7 @@ import { addManualConcertArtwork, chooseConcertArtwork, concertsOfArtist, refres
 import { applyConcertMatch, clearConcertMatch, fetchBand } from "@/lib/online/fetch"
 import { getImage } from "@/lib/online/http"
 import { coverArtSearch, isArtworkHost, musicbrainzArtists, tmdbSearch, type ArtistCandidate, type CoverCandidate } from "@/lib/online/providers"
+import { EDITING_ENABLED } from "@/lib/edit-mode"
 import { err, ok, type Result } from "@/lib/result"
 import { syncCandidate } from "@/lib/scan/runner"
 
@@ -26,6 +27,7 @@ function onlineOn(): boolean {
 }
 
 export async function refreshFromFiles(concertId: string): Promise<Result<{ changes: FieldChange[] }>> {
+  if (!EDITING_ENABLED) return err("readOnly")
   const result = await refreshConcert(getDb(), concertId, syncCandidate)
   if (!result.ok) return err(result.error)
   refresh()
@@ -33,6 +35,7 @@ export async function refreshFromFiles(concertId: string): Promise<Result<{ chan
 }
 
 export async function searchConcertCovers(input: { concertId: string; query: string }): Promise<Result<{ candidates: CoverCandidate[] }>> {
+  if (!EDITING_ENABLED) return err("readOnly")
   if (!onlineOn()) return err("onlineOff")
   const query = input.query.trim().slice(0, 200)
   if (!query) return ok({ candidates: [] })
@@ -43,6 +46,7 @@ export async function searchConcertCovers(input: { concertId: string; query: str
 
 /** Applies a chosen cover (pinned), or "None of these" when `candidate` is null. */
 export async function pickConcertCover(input: { concertId: string; candidate: CoverCandidate | null }): Promise<Result> {
+  if (!EDITING_ENABLED) return err("readOnly")
   const db = getDb()
   if (!getConcert(db, input.concertId)) return err("concertNotFound")
   if (!input.candidate) {
@@ -59,6 +63,7 @@ export async function pickConcertCover(input: { concertId: string; candidate: Co
 }
 
 export async function searchBands(query: string): Promise<Result<{ candidates: ArtistCandidate[] }>> {
+  if (!EDITING_ENABLED) return err("readOnly")
   if (!onlineOn()) return err("onlineOff")
   const q = query.trim().slice(0, 200)
   return ok({ candidates: q ? await musicbrainzArtists(q) : [] })
@@ -66,6 +71,7 @@ export async function searchBands(query: string): Promise<Result<{ candidates: A
 
 /** Identifies the concert's band (pinned). `musicbrainzId: null` = "None of these". */
 export async function pickBand(input: { concertId: string; musicbrainzId: string | null }): Promise<Result> {
+  if (!EDITING_ENABLED) return err("readOnly")
   const db = getDb()
   const concert = getConcert(db, input.concertId)
   if (!concert?.artist_key) return err("concertNotFound")
@@ -87,6 +93,7 @@ export async function pickBand(input: { concertId: string; musicbrainzId: string
 export type ArtworkOption = ArtworkView & { owner: "concert" | "band"; chosen: boolean; removable: boolean }
 
 export async function listArtwork(concertId: string): Promise<Result<{ options: ArtworkOption[] }>> {
+  if (!EDITING_ENABLED) return err("readOnly")
   const db = getDb()
   const concert = getConcert(db, concertId)
   if (!concert) return err("concertNotFound")
@@ -105,6 +112,7 @@ export async function listArtwork(concertId: string): Promise<Result<{ options: 
 }
 
 export async function chooseArtwork(input: { concertId: string; role: "poster" | "backdrop"; artworkId: string | null }): Promise<Result> {
+  if (!EDITING_ENABLED) return err("readOnly")
   if (!chooseConcertArtwork(getDb(), input.concertId, input.role, input.artworkId)) return err("invalidArtwork")
   refresh()
   return ok()
@@ -112,6 +120,7 @@ export async function chooseArtwork(input: { concertId: string; role: "poster" |
 
 /** Upload your own poster/backdrop (FR-046). */
 export async function uploadArtwork(formData: FormData): Promise<Result> {
+  if (!EDITING_ENABLED) return err("readOnly")
   const concertId = String(formData.get("concertId") ?? "")
   const role = formData.get("role") === "backdrop" ? "backdrop" : "poster"
   const file = formData.get("file")
@@ -130,6 +139,7 @@ export async function uploadArtwork(formData: FormData): Promise<Result> {
 
 /** Your own artwork from a web address (downloaded once; needs online lookups on). */
 export async function artworkFromUrl(input: { concertId: string; role: "poster" | "backdrop"; url: string }): Promise<Result> {
+  if (!EDITING_ENABLED) return err("readOnly")
   if (!onlineOn()) return err("onlineOff")
   let parsed: URL
   try {
@@ -151,12 +161,14 @@ export async function artworkFromUrl(input: { concertId: string; role: "poster" 
 }
 
 export async function removeArtwork(artworkId: string): Promise<Result> {
+  if (!EDITING_ENABLED) return err("readOnly")
   if (!(await removeManualArtwork(getDb(), artworkId))) return err("invalidArtwork")
   refresh()
   return ok()
 }
 
 export async function renamePreview(concertId: string): Promise<Result<{ from: string; count: number }>> {
+  if (!EDITING_ENABLED) return err("readOnly")
   const db = getDb()
   const concert = getConcert(db, concertId)
   if (!concert?.artist_key) return err("concertNotFound")
@@ -164,6 +176,7 @@ export async function renamePreview(concertId: string): Promise<Result<{ from: s
 }
 
 export async function renameArtistEverywhere(input: { concertId: string; to: string }): Promise<Result<{ count: number }>> {
+  if (!EDITING_ENABLED) return err("readOnly")
   const db = getDb()
   const concert = getConcert(db, input.concertId)
   if (!concert?.artist_key) return err("concertNotFound")

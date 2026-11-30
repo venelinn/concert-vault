@@ -1,0 +1,1 @@
+export { ViewTransitionTarget } from "./ViewTransitionTarget"

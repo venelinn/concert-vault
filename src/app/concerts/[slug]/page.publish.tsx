@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import { getFormatter, getTranslations } from "next-intl/server"
 import { AboutBand } from "@/components/AboutBand"
 import { ConcertHero } from "@/components/ConcertHero"
+import { ViewTransitionTarget } from "@/components/ViewTransitionTarget"
 import { ConcertNotes } from "@/components/ConcertNotes"
 import { MoreFromBand } from "@/components/MoreFromBand"
 import { artistLogo, postersFor, resolveConcertArt } from "@/lib/artwork/repo"
@@ -49,6 +50,7 @@ export default async function PublishedConcertPage({ params }: Props) {
   const others = moreFromBand(db, concert.id, concert.artist_key)
   return (
     <div className={styles.concert}>
+      <ViewTransitionTarget />
       <ConcertHero
         artist={e.artist}
         date={e.date}

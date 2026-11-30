@@ -1,4 +1,5 @@
 "use server"
+import { EDITING_ENABLED } from "@/lib/edit-mode"
 
 // Online settings and fetch (contracts/server-interface.md "Artwork and settings"). Opt-in only.
 
@@ -44,6 +45,7 @@ export async function saveTmdbKey(key: string): Promise<Result> {
 }
 
 export async function fetchOnline(input: { concertId?: string } = {}): Promise<Result> {
+  if (input.concertId && !EDITING_ENABLED) return err("readOnly")
   const started = startOnlineFetch(getDb(), input)
   return started.ok ? ok() : err(started.error)
 }

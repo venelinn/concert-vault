@@ -21,7 +21,8 @@
     "settings": "Settings",
     "bands": "Bands",
     "search": "Search",
-    "searchPlaceholder": "Search concerts"
+    "searchPlaceholder": "Search concerts",
+    "skip": "Skip to main content"
   },
   "Poster": {
     "missing": "Missing",
@@ -57,7 +58,18 @@
     "clear": "Clear filters",
     "noMatches": "No concerts match",
     "noMatchesDescription": "Try a different search or clear the filters.",
-    "groupByBand": "Group by band"
+    "groupByBand": "Group by band",
+    "dupsLabel": "Duplicates",
+    "dups": {
+      "all": "All copies",
+      "only": "Only duplicates",
+      "preferred": "Hide non-preferred copies"
+    },
+    "viewLabel": "View",
+    "view": {
+      "grid": "Poster grid",
+      "list": "List"
+    }
   },
   "Pagination": {
     "label": "Pages",
@@ -167,7 +179,11 @@
     "invalidId": "Invalid identifier.",
     "concertMoved": "This concert's files moved or changed shape — run a sync of its source instead.",
     "publishRunning": "A publish is already running.",
-    "publishNotLinked": "Link a Netlify site first: run pnpm publish:site once in Terminal."
+    "publishNotLinked": "Link a Netlify site first: run pnpm publish:site once in Terminal.",
+    "readOnly": "Editing is only available while running the app in development mode (pnpm dev).",
+    "invalidBackup": "This backup can't be imported. Nothing was changed.",
+    "backupTooLarge": "That file is too large for a backup.",
+    "groupNotFound": "That duplicate group no longer exists."
   },
   "Concert": {
     "back": "Back to catalog",
@@ -389,5 +405,83 @@
     "setup1": "Create a free Netlify account, then run pnpm publish:site once in Terminal in this project folder and follow the prompts to log in and create or link a site.",
     "setup2": "choose the password visitors must enter (the site refuses everyone until it has one).",
     "setup3": "After that, “Publish now” here updates the site whenever you like."
+  },
+  "Backup": {
+    "title": "Backup & export",
+    "exportJson": "Export backup (JSON)",
+    "exportPostgres": "Export for Supabase / Postgres",
+    "notice": "Both files contain your folder paths and notes (never your TMDb key). Artwork images aren't included — they stay in the app's data folder.",
+    "importLabel": "Backup file to import",
+    "check": "Check backup…",
+    "confirmTitle": "Replace your catalog with this backup?",
+    "summary": "{sources, plural, one {# source} other {# sources}}, {concerts, plural, one {# concert} other {# concerts}}, {notes, plural, one {# note} other {# notes}}, {artwork, plural, one {# image} other {# images}}.",
+    "offline": "Not found on this Mac (shown as offline until you relocate them): {paths}",
+    "replacesWarning": "Everything in the current catalog is replaced. Your media files are not touched.",
+    "replace": "Replace catalog",
+    "imported": "Backup imported: {count, plural, one {# concert} other {# concerts}}.",
+    "problem": {
+      "notBackup": "Not a Concert Vault backup",
+      "unknownVersion": "Unknown backup version",
+      "malformedJson": "Not valid JSON",
+      "missingTable": "Missing table",
+      "badRow": "Bad row",
+      "unknownColumn": "Unknown field",
+      "missingValue": "Missing value",
+      "badUuid": "Invalid id",
+      "badValue": "Invalid value",
+      "duplicateId": "Duplicate id",
+      "duplicateKey": "Duplicate entry",
+      "danglingReference": "Points to a missing record",
+      "relativeSourcePath": "Source path isn't absolute",
+      "overlappingSources": "Source folders overlap",
+      "badRelPath": "Invalid relative path",
+      "badDate": "Invalid date",
+      "notesTooLong": "Notes too long",
+      "twoPreferred": "Two preferred copies in one duplicate group",
+      "artworkOwner": "Artwork must belong to a concert or a band"
+    }
+  },
+  "Duplicates": {
+    "title": "Duplicates",
+    "count": "{count, plural, =0 {No duplicate groups} one {# group of copies of the same show} other {# groups of copies of the same show}}",
+    "dismissedCount": "{count, plural, =0 {Nothing marked “not duplicates”} one {# group marked “not duplicates”} other {# groups marked “not duplicates”}}",
+    "none": "No duplicates",
+    "noneDescription": "Concerts by the same artist on the same full date show up here, across all your sources.",
+    "noneDismissed": "Nothing marked “not duplicates”",
+    "restore": "Show again",
+    "notDuplicates": "Not duplicates",
+    "source": "Source",
+    "format": "Format",
+    "size": "Size",
+    "location": "Location",
+    "media": {
+      "audio": "Audio",
+      "video": "Video"
+    },
+    "preferred": "Preferred",
+    "markPreferred": "Mark preferred",
+    "sourceFilter": "Filter by source",
+    "allSources": "All sources",
+    "view": "Which groups",
+    "open": "Open",
+    "dismissed": "Not duplicates",
+    "alsoIn": "Also in your collection"
+  },
+  "ConcertTable": {
+    "caption": "{count, plural, one {# row} other {# rows}} on this page",
+    "artist": "Artist",
+    "date": "Date",
+    "show": "Show / venue",
+    "city": "City",
+    "format": "Format",
+    "source": "Source",
+    "duration": "Duration",
+    "status": "Status",
+    "hours": "{hours}h {minutes}m",
+    "minutes": "{minutes}m",
+    "media": {
+      "audio": "Audio",
+      "video": "Video"
+    }
   }
 }

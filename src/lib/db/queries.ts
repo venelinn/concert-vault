@@ -7,6 +7,7 @@ import type { CatalogState } from "../search/url-state.ts"
 import { ensureDerivedUpToDate } from "./concerts.ts"
 import type { Db } from "./connection.ts"
 import { stmt } from "./statements.ts"
+import { openDupKeys } from "../duplicates/queries.ts"
 
 export type CatalogItem = {
   id: string
@@ -132,6 +133,14 @@ export function catalogQuery(
   if (state.media) {
     where.push("c.media_type = ?")
     args.push(state.media)
+  }
+  if (state.dups === "only") {
+    const keys = openDupKeys(db)
+    where.push(keys.length ? `c.dup_key IN (${keys.map(() => "?").join(", ")})` : "0")
+    args.push(...keys)
+  }
+  if (state.dups === "preferred") {
+    where.push("NOT EXISTS (SELECT 1 FROM concert p WHERE c.dup_key IS NOT NULL AND p.dup_key = c.dup_key AND p.is_preferred = 1 AND p.id <> c.id)")
   }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : ""
   const dir = state.dir === "asc" ? "ASC" : "DESC"

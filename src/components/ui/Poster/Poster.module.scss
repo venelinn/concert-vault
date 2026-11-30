@@ -23,6 +23,14 @@
     &:focus-visible {
       --_poster-ring: var(--primary);
     }
+
+    // The ring is a box-shadow; High Contrast Mode drops shadows, so draw an outline there.
+    @media (forced-colors: active) {
+      &:focus-visible {
+        outline: 2px solid CanvasText;
+        outline-offset: 2px;
+      }
+    }
   }
 
   &__frame {
@@ -149,4 +157,9 @@
     gap: 2px;
     min-inline-size: 0;
   }
+}
+
+// Poster → backdrop morph (T065): only the clicked poster carries the shared name.
+.poster__frame[data-vt-concert="source"] {
+  view-transition-name: concert-art;
 }

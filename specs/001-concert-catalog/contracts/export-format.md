@@ -4,57 +4,26 @@ The export is a UTF-8, pretty-printed (2-space) JSON file. It must be readable i
 (FR-029) and contain everything needed to rebuild the catalog (Principle IV). Every record keeps
 its UUID (FR-031). For the Postgres export, see [postgres-export.md](./postgres-export.md).
 
+> **Amended 2026-11-29**: the body is one array of rows per table, generated from
+> `src/lib/db/schema.ts`. That makes it complete by construction as the schema grows, and it maps
+> 1:1 onto the Postgres tables ([postgres-export.md](./postgres-export.md)). Column names are the
+> database names; booleans are `true`/`false`; JSON columns are embedded as JSON.
+
 ```json
 {
   "formatVersion": 1,
   "app": "concert-vault",
   "exportedAt": "2026-11-29T10:00:00.000Z",
-  "settings": { "online_artwork": true, "default_view": "grid" },
-  "sources": [
-    { "id": "6f1c…", "name": "Internal", "path": "/Users/me/Music/Concerts", "addedAt": "2026-11-29T08:00:00.000Z", "lastSyncedAt": "2026-11-29T09:00:00.000Z" },
-    { "id": "a93e…", "name": "External A", "path": "/Volumes/External A/Shows", "addedAt": "2026-11-29T08:05:00.000Z", "lastSyncedAt": null }
-  ],
-  "concerts": [
-    {
-      "id": "0d2b…",
-      "sourceId": "6f1c…",
-      "relPath": "Radiohead - 1997-06-28 - Glastonbury, Pilton",
-      "kind": "folder",
-      "status": "present",
-      "addedAt": "2026-11-29T09:00:00.000Z",
-      "scanned": { "artist": "Radiohead", "date": "1997-06-28", "venue": "Glastonbury", "city": "Pilton" },
-      "overrides": { "venue": "Glastonbury Festival, Pyramid Stage" },
-      "format": "FLAC",
-      "mediaType": "audio",
-      "totalBytes": 734003200,
-      "durationSeconds": 6120.5,
-      "notes": "Best Paranoid Android.",
-      "notesUpdatedAt": "2026-11-29T09:30:00.000Z",
-      "preferred": true,
-      "posterArtworkId": "c771…",
-      "backdropArtworkId": null,
-      "files": [
-        { "id": "91aa…", "relPath": "Radiohead - 1997-06-28 - Glastonbury, Pilton/01 Lucky.flac", "format": "FLAC", "bytes": 41000000, "durationSeconds": 262.4 }
-      ]
-    }
-  ],
-  "artwork": [
-    { "id": "c771…", "concertId": "0d2b…", "artistKey": null, "origin": "folder", "role": "poster", "sourceRef": "Radiohead - 1997-06-28 - Glastonbury, Pilton/folder.jpg", "width": 1000, "height": 1500, "dominantColor": "#2b3a55", "rank": 1 }
-  ],
-  "artistLookups": [
-    { "id": "5e0f…", "artistKey": "radiohead", "displayName": "Radiohead", "state": "matched", "providerArtistId": "111239", "lookedUpAt": "2026-11-29T09:40:00.000Z" }
-  ],
-  "duplicateDismissals": [
-    {
-      "id": "77b2…",
-      "dupKey": "phish|1995-12-31",
-      "members": [
-        { "sourceId": "6f1c…", "relPath": "Videos/Phish 1995-12-31 MSG.mkv" },
-        { "sourceId": "a93e…", "relPath": "Phish/1995-12-31 late show" }
-      ],
-      "dismissedAt": "2026-11-29T09:45:00.000Z"
-    }
-  ]
+  "tables": {
+    "setting":      [{ "key": "online_artwork", "value": true, "updated_at": "…" }],
+    "source":       [{ "id": "6f1c…", "name": "Internal", "path": "/Users/me/Music/Concerts", "added_at": "…", "last_synced_at": "…", "write_sidecars": false }],
+    "artist_lookup":[{ "artist_key": "radiohead", "id": "5e0f…", "display_name": "Radiohead", "state": "matched", "pinned": false, "genre": "Alternative", "…": "…" }],
+    "concert":      [{ "id": "0d2b…", "source_id": "6f1c…", "rel_path": "Radiohead - 1997-06-28 - Glastonbury", "scanned_artist": "Radiohead", "venue_override": "Pyramid Stage", "notes": "Best Paranoid Android.", "poster_artwork_id": "c771…", "quality": { "resolution": "1080p" }, "…": "…" }],
+    "media_file":   [{ "id": "91aa…", "concert_id": "0d2b…", "rel_path": "Radiohead - 1997-06-28 - Glastonbury/01 Lucky.flac", "…": "…" }],
+    "artwork":      [{ "id": "c771…", "concert_id": "0d2b…", "artist_key": null, "origin": "folder", "role": "poster", "placeholder": "data:image/webp;base64,…", "…": "…" }],
+    "sidecar_file": [],
+    "duplicate_dismissal": []
+  }
 }
 ```
 
@@ -80,5 +49,7 @@ Rules:
   - each artwork has exactly one of `concertId` and `artistKey`.
 - Importing doesn't touch any source folder. Sources whose paths don't exist on this machine are
   shown as offline until they are relocated (FR-005).
-- Sync history isn't exported. The `placeholder` field of `artwork` isn't exported either; it is
-  rebuilt along with the cached files.
+- Sync history isn't exported, and neither is the TMDb key (`setting.tmdb_api_key`); an import
+  keeps the key already on this machine.
+- Every column must be known, typed correctly, and unique where the schema says so; dates use the
+  data-model formats; notes are at most 100,000 characters.

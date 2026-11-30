@@ -9,6 +9,7 @@ import styles from "./TopBar.module.scss"
 const NAV_ITEMS = [
   { key: "home", href: "/" },
   { key: "catalog", href: "/catalog" },
+  { key: "duplicates", href: "/duplicates" },
   { key: "sources", href: "/sources" },
   { key: "settings", href: "/settings" },
 ] as const
@@ -20,10 +21,12 @@ type TopBarProps = {
   actions?: ReactNode
   /** Which menu items to show (the published read-only copy has no Sources/Settings). */
   items?: readonly NavKey[]
+  /** Open duplicate groups; the Duplicates pill only shows when there are some. */
+  duplicates?: number
 }
 
 // Fixed bar, transparent over the hero, blurred surface once the page scrolls (contracts/ui-screens.md).
-export function TopBar({ actions, items }: TopBarProps) {
+export function TopBar({ actions, items, duplicates = 0 }: TopBarProps) {
   const t = useTranslations("Nav")
   const pathname = usePathname()
   const [scrolled, setScrolled] = useState(false)
@@ -43,7 +46,7 @@ export function TopBar({ actions, items }: TopBarProps) {
         {t("logo")}
       </Link>
       <nav aria-label={t("label")} className={styles.topbar__nav}>
-        {NAV_ITEMS.filter((item) => !items || items.includes(item.key)).map((item) => (
+        {NAV_ITEMS.filter((item) => (!items || items.includes(item.key)) && (item.key !== "duplicates" || duplicates > 0)).map((item) => (
           <Link
             key={item.key}
             href={item.href}
@@ -51,6 +54,7 @@ export function TopBar({ actions, items }: TopBarProps) {
             aria-current={isActive(item.href) ? "page" : undefined}
           >
             {t(item.key)}
+            {item.key === "duplicates" && <span className={styles.topbar__count}>{duplicates}</span>}
           </Link>
         ))}
       </nav>

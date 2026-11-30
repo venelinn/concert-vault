@@ -1,0 +1,20 @@
+@use "styles/mixins" as shared;
+@use "styles/typo-mixins" as typo;
+
+.skip {
+  position: fixed;
+  inset-block-start: var(--spacing-2);
+  inset-inline-start: var(--spacing-2);
+  z-index: calc(var(--z-topbar) + 1);
+  padding: var(--spacing-2) var(--spacing-4);
+  border-radius: var(--radius-pill);
+  background: var(--inverse-surface);
+  color: var(--inverse-on-surface);
+  text-decoration: none;
+  @include typo.ui-caption($bold: true);
+  @include shared.focus-ring;
+
+  &:not(:focus-visible) {
+    @include shared.visually-hidden;
+  }
+}

@@ -78,4 +78,16 @@
     align-items: center;
     gap: var(--spacing-2);
   }
+
+  &__count {
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: 1.25rem;
+    margin-inline-start: var(--spacing-1);
+    padding-inline: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--chip-surface-strong);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
 }

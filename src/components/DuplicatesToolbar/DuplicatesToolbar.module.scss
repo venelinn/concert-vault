@@ -1,0 +1,27 @@
+@use "styles/typo-mixins" as typo;
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-3);
+
+  &__count {
+    margin-inline-end: auto;
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
+  }
+
+  &__switch {
+    display: flex;
+    gap: var(--spacing-1);
+  }
+
+  &__pill {
+    --_btn-radius: var(--radius-pill);
+
+    &[aria-pressed="true"] {
+      --_btn-bg: var(--chip-surface-strong);
+    }
+  }
+}

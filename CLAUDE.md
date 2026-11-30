@@ -28,6 +28,9 @@ enhancement (the page must work without them). No polyfill packages.
   `@media (prefers-reduced-motion: no-preference)`.
 - `src/lib/**` uses relative imports with `.ts` extensions and no Next.js imports, so
   `node --test` can run it directly (type stripping: no enums, no parameter properties).
+- Editing is dev-only: notes, corrections, Fix details & artwork, Find cover, Save to folder,
+  remove and backup import render and run only when `EDITING_ENABLED` (`src/lib/edit-mode.ts`,
+  `NODE_ENV !== "production"`); every such server action returns `err("readOnly")` otherwise.
 - Privacy (constitution I/II): network calls only via `src/lib/online/http.ts` (gated by the
   `online_artwork` setting; sends artist/title/year only); Next.js telemetry stays disabled.
 - Media files are never modified (constitution IV v2.0.0): `src/lib/artwork/` writes only inside
