@@ -1,0 +1,81 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins";
+
+.crumbs {
+  justify-self: start;
+  max-inline-size: 100%;
+
+  &__list {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-1);
+    min-inline-size: 0;
+    margin: 0;
+    padding: var(--spacing-1) var(--spacing-3);
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--color-black) 55%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    list-style: none;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-1);
+    min-inline-size: 0;
+
+    // Only the current page shrinks (and truncates) when space runs out.
+    &:last-child {
+      flex: 0 1 auto;
+    }
+
+    &:not(:last-child) {
+      flex-shrink: 0;
+    }
+  }
+
+  &__link,
+  &__current {
+    @include typo.ui-caption(true);
+
+    display: block;
+    padding: var(--spacing-1) var(--spacing-2);
+    border-radius: var(--radius-pill);
+    white-space: nowrap;
+  }
+
+  &__link {
+    @include mixins.focus-ring;
+
+    color: color-mix(in srgb, var(--color-white) 80%, transparent);
+    text-decoration: none;
+
+    @media (hover: hover) {
+      &:hover {
+        background: color-mix(in srgb, var(--color-white) 14%, transparent);
+        color: var(--color-white);
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        background-color var(--motion-fast) var(--ease-out),
+        color var(--motion-fast) var(--ease-out);
+    }
+  }
+
+  &__current {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--color-white);
+  }
+
+  &__separator {
+    inline-size: var(--spacing-4);
+    block-size: var(--spacing-4);
+    flex-shrink: 0;
+    color: color-mix(in srgb, var(--color-white) 55%, transparent);
+  }
+}

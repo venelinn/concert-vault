@@ -226,7 +226,11 @@
     "fix": "Fix details & artwork",
     "playInVlc": "Play in VLC",
     "playing": "Opened in VLC.",
-    "playUnavailable": "Connect this concert's drive to play it."
+    "playUnavailable": "Connect this concert's drive to play it.",
+    "breadcrumb": "Breadcrumb",
+    "crumbCatalog": "Concerts",
+    "crumbConcert": "This concert",
+    "fileDetails": "Files"
   },
   "Quality": {
     "label": "Quality",
