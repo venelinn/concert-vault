@@ -30,6 +30,8 @@ type PosterProps = {
   caption?: ReactNode
   /** A control over the poster's corner (e.g. My list). Rendered beside the link, never inside it. */
   action?: ReactNode
+  /** Share played (0–1) for a concert in progress: a thin bar along the bottom edge. */
+  progress?: number
   loading?: "lazy" | "eager"
   fetchPriority?: "high" | "low"
   id?: string
@@ -50,6 +52,7 @@ export function Poster({
   stackLabel,
   caption,
   action,
+  progress,
   loading = "lazy",
   fetchPriority,
   id,
@@ -111,6 +114,9 @@ export function Poster({
             <GeneratedPoster {...generated} />
           )}
           <span className={styles.poster__sheen} aria-hidden="true" />
+          {progress !== undefined && progress > 0 && (
+            <progress className={styles.poster__progress} max={1} value={Math.min(1, progress)} aria-hidden="true" />
+          )}
           {qualityLabel && <span className={styles.poster__quality} data-resolution={resolutionTone(resolution)}>{qualityLabel}</span>}
           {(badges?.missing || badges?.offline || Boolean(badges?.duplicates) || Boolean(stackCount && stackCount > 1)) && (
             <span className={styles.poster__badges}>

@@ -349,6 +349,7 @@
     "details": "View details",
     "band": "More from the band",
     "shelves": {
+      "continueWatching": "Continue watching",
       "myList": "My list",
       "recent": "Recently added",
       "bands": "Bands",
@@ -808,5 +809,11 @@
     "neverSeen": "not used yet",
     "remove": "Remove",
     "removeNamed": "Remove {name}"
+  },
+  "Watched": {
+    "mark": "Mark as watched",
+    "watched": "Watched",
+    "progress": "{percent}% watched",
+    "failed": "Couldn't save that. Please try again."
   }
 }

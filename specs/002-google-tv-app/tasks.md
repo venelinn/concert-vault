@@ -112,7 +112,7 @@ watch list (plan.md delivery order).
 - [X] T042 [P] [US1] `src/lib/tv/addresses.ts`: non-internal IPv4 addresses + port for display (research T14)
 - [X] T043 [US1] Server actions `src/actions/tv.ts`: toggle `tv_access`, generate code, remove device
 - [X] T044 [US1] Settings → TV page `src/app/settings/tv/page.tsx` (access toggle, addresses to type, code with countdown, devices table with remove) using `SettingsGroup`/`SettingsRow`; add "TV" to `SettingsNav`; copy in `messages/en.json` (load `frontend-rules` + modern-web-guidance first)
-- [ ] T045 [US1] TV: pairing flow in `tv/…/ui/ConnectScreen.kt` (address + 6-digit code + device name → store token), "Not paired" / "Can't reach the Mac" states with Retry and Change address (spec edge cases), 401 anywhere → back to Connect — *done except: a 401 during playback still shows the player error instead of returning to Connect (do with US3 screens)*
+- [X] T045 [US1] TV: pairing flow in `tv/…/ui/ConnectScreen.kt` (address + 6-digit code + device name → store token), "Not paired" / "Can't reach the Mac" states with Retry and Change address (spec edge cases), 401 anywhere → back to Connect — *a 401 anywhere, including during playback, returns to pairing*
 
 **Checkpoint**: pair the Chromecast in under a minute; remove it → it must pair again.
 
@@ -149,13 +149,13 @@ watch list (plan.md delivery order).
 
 **Independent test**: quickstart.md → "Resume and watched".
 
-- [ ] T055 [US5] Add `playback_progress` (data-model.md `playback_progress.concert_id`, `.media_file_id`, `.position_seconds`, `.played_seconds`, `.duration_seconds`, `.watched`, `.watched_at`, `.updated_at`) to `src/lib/db/schema.ts` and `db/postgres/schema.sql`
-- [ ] T056 [US5] `src/lib/db/progress.ts`: `report` (90% rule, state transitions per data-model.md `playback_progress`), `clear`, `markWatched`, `continueWatching` (≥ 30 s, < 90%, newest first), `resumeFor`
-- [ ] T057 [P] [US5] `tests/unit/progress.test.ts`: transitions, 90% threshold, Continue watching filter/order, cascade and SET NULL on file removal
-- [ ] T058 [US5] Add `playback_progress` to `EXPORTED_TABLES` (optional on import) in `src/lib/backup/format.ts` / `import.ts`; extend `tests/unit/backup.test.ts` and `tests/unit/publish.test.ts`
-- [ ] T059 [US5] Routes `src/app/api/tv/v1/progress/[concertId]/route.ts` (PUT, DELETE) and `src/app/api/tv/v1/progress/[concertId]/watched/route.ts` (POST); include `progress`/`resume` in `present.ts` output
-- [ ] T060 [US5] "Continue watching" shelf (first) in `src/lib/shelves/home.ts` (web + TV home); web actions `src/actions/progress.ts` (mark watched / unwatched, no `EDITING_ENABLED` gate) with a control on the concert page; copy in `messages/en.json`
-- [ ] T061 [US5] `tv/…/player/ProgressReporter.kt`: report every 15 s, on pause and on stop; Resume / Start over prompt in `tv/…/ui/ConcertScreen.kt`; watched badge on cards
+- [X] T055 [US5] Add `playback_progress` (data-model.md `playback_progress.concert_id`, `.media_file_id`, `.position_seconds`, `.played_seconds`, `.duration_seconds`, `.watched`, `.watched_at`, `.updated_at`) to `src/lib/db/schema.ts` and `db/postgres/schema.sql`
+- [X] T056 [US5] `src/lib/db/progress.ts`: `report` (90% rule, state transitions per data-model.md `playback_progress`), `clear`, `markWatched`, `continueWatching` (≥ 30 s, < 90%, newest first), `resumeFor`
+- [X] T057 [P] [US5] `tests/unit/progress.test.ts`: transitions, 90% threshold, Continue watching filter/order, cascade and SET NULL on file removal
+- [X] T058 [US5] Add `playback_progress` to `EXPORTED_TABLES` (optional on import) in `src/lib/backup/format.ts` / `import.ts`; extend `tests/unit/backup.test.ts` and `tests/unit/publish.test.ts`
+- [X] T059 [US5] Routes `src/app/api/tv/v1/progress/[concertId]/route.ts` (PUT, DELETE) and `src/app/api/tv/v1/progress/[concertId]/watched/route.ts` (POST); include `progress`/`resume` in `present.ts` output
+- [X] T060 [US5] "Continue watching" shelf (first) in `src/lib/shelves/home.ts` (web + TV home); web actions `src/actions/progress.ts` (mark watched / unwatched, no `EDITING_ENABLED` gate) with a control on the concert page; copy in `messages/en.json`
+- [X] T061 [US5] `tv/…/player/ProgressReporter.kt`: report every 15 s, on pause and on stop; Resume / Start over prompt in `tv/…/ui/ConcertScreen.kt`; watched badge on cards
 
 ---
 
@@ -163,9 +163,13 @@ watch list (plan.md delivery order).
 
 - [X] T065 Cinematic TV UI (owner request 2026-11-30, inspired by Cinaura's player/feel, own design): immersive Home (backdrop follows focus, band logo + details above clean poster rows), cinematic concert page with setlist row, Figtree font (OFL, bundled; `tv/licenses/`) and a quieter type scale, compact pill buttons; API adds `backdrop`/`logo`/`color` to summaries
 - [X] T066 Songs/chapters: API adds `title` (one file per song) and named `chapters` to `PlayableFile` (reusing `src/lib/setlist.ts`); TV player with own controls (song ticks on the bar, previous/next song, remote media keys), setlist side panel with "Now playing", song toast, optional Stats overlay; start playback from any song
-- [ ] T062 [P] Update `README.md` (running with TV access, `pnpm dev:tv`, `pnpm tv:install`) and `specs/002-google-tv-app/quickstart.md` with anything learned
+- [X] T067 Web-style TV Home (owner request 2026-12-01): header like the web (brand, Home · Concerts, Search and Settings icons), "Featured tonight" spotlight, and a **Concerts** grid of the whole catalog paged from `GET /catalog?page=` (`tv/…/ui/ConcertsScreen.kt`)
+- [X] T068 Netflix-style row cards (`tv/…/ui/ShelfCard.kt`): after a short pause the focused poster pops up over its neighbours as a wide card (backdrop, logo, show, year · length, quality badge; Play/Resume, My list, More info buttons chosen with Down/Left/Right/OK while focus stays on the card); rows don't reflow or pivot (scroll only at the edges); cards near the right edge open leftwards; the spotlight folds away while in the rows; quality badge only on the open card
+- [X] T069 YouTube-style player controls: frosted pills under a thin chaptered bar (play/pause, time, current song ›; previous, next, setlist and stats grouped on the right), red seek thumb
+- [X] T070 Chapter previews: `GET /thumbs/:fileId?t=` (`src/lib/tv/thumbs.ts`, ffmpeg, one at a time, cached in `<data>/thumbs/`; contract in `contracts/tv-api.md`, tests `tests/unit/tv-thumbs.test.ts`); frames in the player's setlist panel and as gradient song cards on the concert page (`previewSecond` in `tv/…/data/Setlist.kt`)
+- [X] T062 [P] Update `README.md` (running with TV access, `pnpm dev:tv`, `pnpm tv:install`) and `specs/002-google-tv-app/quickstart.md` with anything learned
 - [ ] T063 [P] Performance pass against SC-003/SC-004 on the Chromecast (image sizes `sm` for rows, prefetch next row, player buffer settings); note results in `phase0-results.md`
-- [ ] T064 Run gates: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `cd tv && ./gradlew lint assembleRelease`; run the whole quickstart.md on the TV
+- [X] T064 Run gates: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `cd tv && ./gradlew lint assembleRelease`; run the whole quickstart.md on the TV
 
 ---
 

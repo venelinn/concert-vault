@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -41,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -54,7 +58,11 @@ import app.concertvault.tv.R
 import app.concertvault.tv.data.ConcertDetail
 import app.concertvault.tv.data.Song
 import app.concertvault.tv.data.clock
+import app.concertvault.tv.data.StartAt
+import app.concertvault.tv.data.resumeAt
 import app.concertvault.tv.data.songsOf
+import app.concertvault.tv.data.startAt
+import app.concertvault.tv.data.totalSeconds
 import app.concertvault.tv.ui.theme.Palette
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
@@ -67,7 +75,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun ConcertScreen(
     concert: ConcertDetail,
-    onPlay: (Song?) -> Unit,
+    onPlay: (StartAt?) -> Unit,
+    onStartOver: () -> Unit,
     onToggleList: suspend (inList: Boolean) -> Boolean,
 ) {
     val backend = LocalBackend.current
@@ -77,7 +86,8 @@ fun ConcertScreen(
     val first = remember { FocusRequester() }
     val songs = remember(concert.id) { songsOf(concert.playlist) }
     val offsets = remember(concert.id) { concert.playlist.runningFold(0.0) { acc, f -> acc + (f.durationSeconds ?: 0.0) } }
-    LaunchedEffect(concert.id) { runCatching { first.requestFocus() } }
+    // Refocus the main button whenever the page is (re)loaded, e.g. Play becoming Resume after watching.
+    LaunchedEffect(concert) { runCatching { first.requestFocus() } }
 
     // A slow push-in on the backdrop, the "cinematic" touch.
     val drift = rememberInfiniteTransition(label = "drift")
@@ -104,20 +114,45 @@ fun ConcertScreen(
                     if (concert.metaLine.isNotBlank()) Text(concert.metaLine, style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     durationLabel(concert.durationSeconds)?.let { Chip(it) }
                     concert.quality?.let { Chip(it, strong = true) }
+                    if (concert.progress?.watched == true) Chip(stringResource(R.string.watched))
+                }
+                // Left part-way: how far, and how much is left.
+                val resume = concert.resumeAt()
+                val total = concert.totalSeconds()
+                val played = concert.progress?.playedSeconds
+                if (resume != null && total != null && played != null && total > 0) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(160.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Palette.Text.copy(alpha = 0.25f))) {
+                            Box(Modifier.fillMaxHeight().fillMaxWidth((played / total).toFloat().coerceIn(0f, 1f)).background(Palette.Accent))
+                        }
+                        durationLabel(total - played)?.let { Text(stringResource(R.string.time_left, it), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted) }
+                    }
                 }
                 if (concert.formatLabel.isNotBlank()) Text(concert.formatLabel, style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted)
                 concert.plot?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Text.copy(alpha = 0.85f), maxLines = 3, overflow = TextOverflow.Ellipsis) }
                 Spacer(Modifier.height(2.dp))
                 val playable = concert.available && concert.playlist.isNotEmpty()
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PillButton(
-                        stringResource(R.string.play),
-                        onClick = { onPlay(null) },
-                        icon = Icons.Play,
-                        primary = true,
-                        enabled = playable,
-                        modifier = if (playable) Modifier.focusRequester(first) else Modifier,
-                    )
+                    if (resume != null) {
+                        PillButton(
+                            stringResource(R.string.resume_at, clock(resume.seconds + concert.playlist.take(resume.fileIndex).sumOf { it.durationSeconds ?: 0.0 })),
+                            onClick = { onPlay(resume) },
+                            icon = Icons.Play,
+                            primary = true,
+                            enabled = playable,
+                            modifier = if (playable) Modifier.focusRequester(first) else Modifier,
+                        )
+                        PillButton(stringResource(R.string.start_over), onClick = onStartOver, icon = Icons.Previous, enabled = playable)
+                    } else {
+                        PillButton(
+                            stringResource(R.string.play),
+                            onClick = { onPlay(null) },
+                            icon = Icons.Play,
+                            primary = true,
+                            enabled = playable,
+                            modifier = if (playable) Modifier.focusRequester(first) else Modifier,
+                        )
+                    }
                     PillButton(
                         stringResource(if (inList) R.string.in_my_list else R.string.add_to_my_list),
                         icon = if (inList) Icons.Check else Icons.Plus,
@@ -147,7 +182,7 @@ fun ConcertScreen(
                 }
                 LazyRow(contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     items(songs, key = { it.number }) { song ->
-                        SongCard(song, start = (offsets.getOrNull(song.fileIndex) ?: 0.0) + song.startSeconds, enabled = concert.available) { onPlay(song) }
+                        SongCard(song, start = (offsets.getOrNull(song.fileIndex) ?: 0.0) + song.startSeconds, enabled = concert.available, preview = { SongPreview(songs, song, concert.playlist, it) }) { onPlay(song.startAt()) }
                     }
                 }
             }
@@ -156,27 +191,33 @@ fun ConcertScreen(
 }
 
 @Composable
-private fun SongCard(song: Song, start: Double, enabled: Boolean, onClick: () -> Unit) {
+private fun SongCard(song: Song, start: Double, enabled: Boolean, preview: @Composable (Modifier) -> Unit, onClick: () -> Unit) {
+    // Just the frame: the title and time sit on a black-to-clear gradient over its lower part.
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.width(176.dp).height(64.dp),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+        modifier = Modifier.width(160.dp).height(90.dp),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(10.dp))),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.White.copy(alpha = 0.1f),
-            focusedContainerColor = Color.White,
+            containerColor = Color.Black,
+            focusedContainerColor = Color.Black,
             contentColor = Color.White,
-            focusedContentColor = Palette.Background,
+            focusedContentColor = Color.White,
         ),
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Text(song.title, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 14.sp)
-            Text(
-                "${song.number} · ${clock(start)}",
-                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                color = LocalContentColor.current.copy(alpha = 0.6f),
-            )
+        Box(Modifier.fillMaxSize()) {
+            preview(Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.9f))))
+            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(song.title, style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "${song.number} · ${clock(start)}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = Color.White.copy(alpha = 0.7f),
+                )
+            }
         }
     }
 }

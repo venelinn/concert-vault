@@ -165,6 +165,18 @@ CREATE TABLE IF NOT EXISTS watchlist_entry (
 );
 CREATE INDEX IF NOT EXISTS watchlist_entry_added_at ON watchlist_entry (added_at);
 
+CREATE TABLE IF NOT EXISTS playback_progress (
+  concert_id uuid PRIMARY KEY REFERENCES concert(id) ON DELETE CASCADE,
+  media_file_id uuid REFERENCES media_file(id) ON DELETE SET NULL,
+  position_seconds double precision NOT NULL CHECK (position_seconds >= 0),
+  played_seconds double precision NOT NULL CHECK (played_seconds >= 0),
+  duration_seconds double precision,
+  watched boolean NOT NULL DEFAULT false,
+  watched_at timestamptz,
+  updated_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS playback_progress_updated_at ON playback_progress (updated_at);
+
 CREATE TABLE IF NOT EXISTS paired_device (
   id uuid PRIMARY KEY,
   name text NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 60),

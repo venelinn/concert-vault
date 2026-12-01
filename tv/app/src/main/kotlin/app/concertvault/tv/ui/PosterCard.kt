@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.tv.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -77,6 +81,20 @@ fun PosterCard(
                         modifier = Modifier.align(Alignment.TopStart).padding(4.dp)
                             .background(Palette.Accent, RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 1.dp),
                     )
+                }
+                val progress = concert.progress
+                if (progress?.watched == true) {
+                    Icon(
+                        Icons.Check,
+                        contentDescription = null,
+                        tint = Palette.Background,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(Palette.Text, RoundedCornerShape(50)).padding(3.dp).size(10.dp),
+                    )
+                } else if (progress != null && (progress.durationSeconds ?: 0.0) > 0) {
+                    val share = (progress.playedSeconds / (progress.durationSeconds ?: 1.0)).toFloat().coerceIn(0f, 1f)
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp).background(Palette.Background.copy(alpha = 0.6f))) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(share).background(Palette.Accent))
+                    }
                 }
                 concert.quality?.let {
                     Text(

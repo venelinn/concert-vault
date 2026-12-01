@@ -62,6 +62,8 @@ fun TvTextField(
     secret: Boolean = false,
     width: Dp = 640.dp,
     onDone: (() -> Unit)? = null,
+    /** A small icon at the start of the box (e.g. the search magnifier). */
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
 ) {
     var editing by remember { mutableStateOf(false) }
     var returnFocus by remember { mutableStateOf(false) }
@@ -71,7 +73,7 @@ fun TvTextField(
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val shape = RoundedCornerShape(8.dp)
-    val textStyle = MaterialTheme.typography.titleLarge
+    val textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp))
 
     fun finish(submit: Boolean) {
         keyboard?.hide()
@@ -143,8 +145,20 @@ fun TvTextField(
                             else -> false
                         }
                     }
-                    .border(2.dp, Palette.Accent, shape)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .border(2.dp, Palette.Accent, shape),
+                // Same layout as the box below, so nothing jumps when typing starts.
+                decorationBox = { inner ->
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        leadingIcon?.let {
+                            androidx.tv.material3.Icon(it, contentDescription = null, tint = Palette.TextMuted, modifier = Modifier.width(16.dp))
+                            androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
+                        }
+                        androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { inner() }
+                    }
+                },
             )
         } else {
             Surface(
@@ -168,13 +182,18 @@ fun TvTextField(
                     secret -> PasswordVisualTransformation().filter(androidx.compose.ui.text.AnnotatedString(value)).text.text
                     else -> value
                 }
-                Text(
-                    shown,
-                    style = textStyle,
-                    color = if (value.isEmpty()) Palette.TextMuted else Palette.Text,
-                    maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                )
+                androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    leadingIcon?.let {
+                        androidx.tv.material3.Icon(it, contentDescription = null, tint = Palette.TextMuted, modifier = Modifier.padding(start = 14.dp).then(Modifier.width(16.dp)))
+                    }
+                    Text(
+                        shown,
+                        style = textStyle,
+                        color = if (value.isEmpty()) Palette.TextMuted else Palette.Text,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = if (leadingIcon != null) 10.dp else 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+                    )
+                }
             }
         }
     }

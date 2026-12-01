@@ -8,10 +8,10 @@ import { splitArticle } from "@/lib/search/normalize"
 import { concertHref, stripArtistPrefix } from "@/lib/slug"
 import styles from "./ConcertShelf.module.scss"
 
-type ConcertShelfProps = { id: string; title: string; seeAllHref?: string | null; items: CatalogItem[]; posters: Map<string, PosterArtwork>; myList?: Set<string> }
+type ConcertShelfProps = { id: string; title: string; seeAllHref?: string | null; items: CatalogItem[]; posters: Map<string, PosterArtwork>; myList?: Set<string>; progress?: Map<string, number> }
 
 // A Shelf of concert posters with artist + date captions.
-export function ConcertShelf({ id, title, seeAllHref, items, posters, myList }: ConcertShelfProps) {
+export function ConcertShelf({ id, title, seeAllHref, items, posters, myList, progress }: ConcertShelfProps) {
   const t = useTranslations("Common")
   const tq = useTranslations("Quality")
   const format = useFormatter()
@@ -37,6 +37,7 @@ export function ConcertShelf({ id, title, seeAllHref, items, posters, myList }: 
               resolution={item.quality?.resolution ?? null}
               loading={i < 7 ? "eager" : "lazy"}
               fetchPriority={i < 7 ? undefined : "low"}
+              progress={progress?.get(item.id)}
               action={myList ? <MyListButton concertId={item.id} inList={myList.has(item.id)} appearance="compact" /> : undefined}
               caption={
                 <>

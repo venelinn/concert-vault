@@ -240,6 +240,32 @@
     block-size: var(--spacing-3);
   }
 
+  // How far a concert in progress was played (Continue watching), along the frame's bottom edge.
+  &__progress {
+    position: absolute;
+    inset-inline: var(--spacing-2);
+    inset-block-end: var(--spacing-2);
+    appearance: none;
+    display: block;
+    block-size: 4px;
+    border: 0 solid;
+    border-radius: var(--radius-pill);
+    overflow: clip;
+    background: color-mix(in srgb, var(--color-white) 30%, transparent);
+  }
+
+  &__progress::-webkit-progress-bar {
+    background: transparent;
+  }
+
+  &__progress::-webkit-progress-value {
+    background: var(--primary);
+  }
+
+  &__progress::-moz-progress-bar {
+    background: var(--primary);
+  }
+
   // Corner action (My list), outside the link. Hovering or focusing it keeps the poster lifted, and it
   // rides along with the lift. Hidden until the card is hovered or focused, unless pressed or on
   // touch screens (no hover).

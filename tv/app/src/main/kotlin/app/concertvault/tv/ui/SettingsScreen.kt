@@ -14,9 +14,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import app.concertvault.tv.R
 import app.concertvault.tv.data.AudioMode
@@ -45,17 +43,18 @@ fun SettingsScreen(
                 for (mode in AudioMode.entries) {
                     val label = stringResource(if (mode == AudioMode.Auto) R.string.audio_mode_auto else R.string.audio_mode_decode)
                     val m = if (mode == AudioMode.Auto) Modifier.focusRequester(first) else Modifier
-                    if (mode == audioMode) Button(onClick = {}, modifier = m) { Text(label) } else OutlinedButton(onClick = { onAudioMode(mode) }, modifier = m) { Text(label) }
+                    // The chosen mode carries a check; picking the other switches.
+                    PillButton(label, onClick = { onAudioMode(mode) }, icon = if (mode == audioMode) Icons.Check else null, modifier = m)
                 }
             }
         }
 
         Section(stringResource(R.string.settings_playback_test), stringResource(R.string.settings_playback_test_hint)) {
-            OutlinedButton(onClick = onPlaybackTest) { Text(stringResource(R.string.settings_playback_test)) }
+            PillButton(stringResource(R.string.settings_playback_test), onClick = onPlaybackTest)
         }
 
         Section(stringResource(R.string.settings_unpair), stringResource(R.string.settings_unpair_hint)) {
-            OutlinedButton(onClick = onUnpair) { Text(stringResource(R.string.settings_unpair)) }
+            PillButton(stringResource(R.string.settings_unpair), onClick = onUnpair)
         }
     }
 }

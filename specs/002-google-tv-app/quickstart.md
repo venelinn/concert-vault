@@ -24,7 +24,8 @@
    - `GET /api/tv/v1/dev/samples` without the token → `401`.
    - `curl -r 0-1023 -H "Authorization: Bearer …" …/media/<id> -o /dev/null -w "%{http_code}"` → `206`.
 3. Build and install the TV app: `adb connect <tv-ip>:5555`, then `pnpm tv:install`.
-4. On the TV, enter the Mac address and dev token; play every sample. For each, record in
+4. On the TV, pair (address + code from Settings → TV), then **Settings → Playback test** on the TV;
+   play every sample with **Stats** on in the player. For each, record in
    `specs/002-google-tv-app/phase0-results.md`: starts (Y/N, seconds), picture OK, sound OK, what the
    receiver's display says (e.g. "DTS", "PCM 5.1", "Dolby Digital"), seek OK.
 5. Repeat the DTS and TrueHD samples with the TV setting **Audio output: Always decode on TV**.
@@ -56,12 +57,24 @@
 - Concert page: backdrop, details, Play, My list; toggle → visible in the web app after reload (SC-005).
 - Offline source: concert shows unavailable, Play disabled.
 - Search "1994" and an artist → same results as the web catalog.
+- Home rows: pause on a poster → it pops up as a wide card over its neighbours (the row doesn't
+  move); Left/Right reach the next poster; Down → Play / My list / More info, OK runs one, Up returns;
+  the last poster of a row opens to the left. **Concerts** (top bar) lists the whole catalog.
+- Player: the setlist (Down) and the concert page's song row show a preview frame per song; the first
+  look takes a moment (ffmpeg on the Mac), later ones are instant (`data/thumbs/`).
 
 ## Resume and watched (User Story 5)
 
 - Play 2 min, stop, reopen → Resume lands within 10 s of the stop point (SC-007).
 - Seek to 95% and let it end → watched; gone from Continue watching on TV and web.
 - Mark unwatched on the web → progress cleared.
+
+## Without the TV: the emulator
+
+Android Studio → Device Manager → **Google_TV_API_34** (Google TV image, API 34, as the Chromecast).
+Keyboard: arrows, Enter = OK, Esc = Back (the AVD needs `hw.keyboard=yes`). The emulator reaches the
+Mac at `10.0.2.2:<port>`; its traffic arrives as local, so TV access needn't be on, and the LAN gate
+and passthrough audio can only be checked on the real TV.
 
 ## Gates
 

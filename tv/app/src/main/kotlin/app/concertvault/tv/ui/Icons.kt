@@ -47,6 +47,13 @@ object Icons {
         moveTo(5.5f, 5f); lineTo(14.5f, 12f); lineTo(5.5f, 19f); close()
         moveTo(16f, 5f); lineTo(18.5f, 5f); lineTo(18.5f, 19f); lineTo(16f, 19f); close()
     }
+    /** A circled "i": stream details (Stats). */
+    val Info = icon("info", filled = false) {
+        moveTo(12f, 3.5f)
+        arcTo(8.5f, 8.5f, 0f, true, true, 11.99f, 3.5f)
+        moveTo(12f, 11f); lineTo(12f, 16.5f); moveTo(12f, 7.6f); lineTo(12f, 7.7f)
+    }
+    val ChevronRight = icon("chevron-right", filled = false) { moveTo(9.5f, 6f); lineTo(15.5f, 12f); lineTo(9.5f, 18f) }
     val Previous = icon("previous") {
         moveTo(18.5f, 5f); lineTo(9.5f, 12f); lineTo(18.5f, 19f); close()
         moveTo(5.5f, 5f); lineTo(8f, 5f); lineTo(8f, 19f); lineTo(5.5f, 19f); close()

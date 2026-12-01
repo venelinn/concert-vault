@@ -20,7 +20,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.concertvault.tv.R
@@ -72,9 +71,12 @@ fun ConnectScreen(initialAddress: String, initialError: String? = null, onConnec
                 keyboardType = KeyboardType.NumberPassword,
                 onDone = submit,
             )
-            Button(onClick = submit, enabled = !busy && address.isNotBlank() && token.length == 6) {
-                Text(stringResource(if (busy) R.string.connect_checking else R.string.connect_button))
-            }
+            PillButton(
+                stringResource(if (busy) R.string.connect_checking else R.string.connect_button),
+                onClick = submit,
+                primary = true,
+                enabled = !busy && address.isNotBlank() && token.length == 6,
+            )
             error?.let { Text(it, color = Palette.Error, style = MaterialTheme.typography.bodyLarge) }
         }
     }

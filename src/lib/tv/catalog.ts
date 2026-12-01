@@ -6,12 +6,13 @@ import type { Db } from "../db/connection.ts"
 import { catalogItemsByIds } from "../db/queries.ts"
 import { getSource, isOnline } from "../db/sources.ts"
 import { listIdSet } from "../db/watchlist.ts"
+import { progressMap, resumeFor } from "../db/progress.ts"
 import { tvPlaylist } from "./playlist.ts"
 import { toDetail, toSummary, type ConcertDetail, type ConcertSummary, type ViewingData } from "./present.ts"
 
-/** The owner's viewing data for marking concerts (My list now; progress with US5). */
+/** The owner's viewing data for marking concerts: My list and playback progress. */
 export function viewingData(db: Db): ViewingData {
-  return { inMyList: listIdSet(db) }
+  return { inMyList: listIdSet(db), progress: progressMap(db) }
 }
 
 export function loadSummaries(db: Db, ids: string[], viewing?: ViewingData): ConcertSummary[] {
@@ -32,6 +33,7 @@ export async function loadDetail(db: Db, id: string, viewing?: ViewingData): Pro
   const source = getSource(db, concert.source_id)
   const available = concert.status === "present" && !!source && (await isOnline(source.path))
   const art = resolveConcertArt(db, concert)
+  const playlist = tvPlaylist(listMediaFiles(db, id))
   return toDetail({
     item,
     plot: concert.plot,
@@ -39,7 +41,9 @@ export async function loadDetail(db: Db, id: string, viewing?: ViewingData): Pro
     poster: art.poster,
     backdrop: art.backdrop,
     logo: concert.artist_key ? artistArtFor(db, [concert.artist_key]).get(concert.artist_key)?.logo : null,
-    playlist: tvPlaylist(listMediaFiles(db, id)),
+    playlist,
+    // Only a file the TV will actually play can be resumed.
+    resume: ((r) => (r && playlist.some((f) => f.id === r.fileId) ? r : null))(resumeFor(db, id)),
     viewing,
   })
 }

@@ -20,9 +20,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import app.concertvault.tv.R
 import app.concertvault.tv.ui.theme.Palette
@@ -41,7 +39,8 @@ fun OfflineScreen(message: String, onRetry: suspend () -> Unit, onChangeAddress:
             Text(stringResource(R.string.offline_title), style = MaterialTheme.typography.headlineMedium)
             Text(message, style = MaterialTheme.typography.bodyLarge, color = Palette.TextMuted)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Button(
+                PillButton(
+                    stringResource(if (busy) R.string.connect_checking else R.string.retry),
                     onClick = {
                         if (!busy) scope.launch {
                             busy = true
@@ -49,9 +48,10 @@ fun OfflineScreen(message: String, onRetry: suspend () -> Unit, onChangeAddress:
                             busy = false
                         }
                     },
+                    primary = true,
                     modifier = Modifier.focusRequester(retry),
-                ) { Text(stringResource(if (busy) R.string.connect_checking else R.string.retry)) }
-                OutlinedButton(onClick = onChangeAddress) { Text(stringResource(R.string.change_address)) }
+                )
+                PillButton(stringResource(R.string.change_address), onClick = onChangeAddress)
             }
         }
     }

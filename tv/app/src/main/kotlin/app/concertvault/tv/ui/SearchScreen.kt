@@ -74,7 +74,8 @@ fun SearchScreen(
             onValueChange = { state.query = it.take(200) },
             placeholder = stringResource(R.string.search_hint),
             keyboardType = KeyboardType.Text,
-            width = 560.dp,
+            width = 480.dp,
+            leadingIcon = Icons.Search,
             modifier = Modifier.focusRequester(field),
         )
         val results = state.results

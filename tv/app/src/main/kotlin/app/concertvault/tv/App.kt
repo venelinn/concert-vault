@@ -33,12 +33,15 @@ import app.concertvault.tv.data.AudioMode
 import app.concertvault.tv.data.ConcertDetail
 import app.concertvault.tv.data.Home
 import app.concertvault.tv.data.SettingsRepository
-import app.concertvault.tv.data.Song
+import app.concertvault.tv.data.StartAt
+import app.concertvault.tv.data.resumeAt
 import app.concertvault.tv.data.TvSettings
 import app.concertvault.tv.data.apiBase
 import app.concertvault.tv.player.PlayerScreen
 import app.concertvault.tv.ui.Backend
 import app.concertvault.tv.ui.ConcertScreen
+import app.concertvault.tv.ui.ConcertsScreen
+import app.concertvault.tv.ui.ConcertsState
 import app.concertvault.tv.ui.ConnectScreen
 import app.concertvault.tv.ui.HomeScreen
 import app.concertvault.tv.ui.HomeState
@@ -51,6 +54,7 @@ import app.concertvault.tv.ui.SettingsScreen
 import app.concertvault.tv.ui.Intro
 import app.concertvault.tv.ui.imageLoaderFor
 import app.concertvault.tv.ui.theme.Palette
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private sealed interface Screen {
@@ -60,9 +64,10 @@ private sealed interface Screen {
     data object Home : Screen
     data class Concert(val detail: ConcertDetail) : Screen
     data object Search : Screen
+    data object Concerts : Screen
     data object Settings : Screen
     data class Samples(val items: List<ConcertDetail>) : Screen
-    data class Player(val concert: ConcertDetail, val startAt: Song? = null) : Screen
+    data class Player(val concert: ConcertDetail, val startAt: StartAt? = null) : Screen
 }
 
 /** Turns a failed call into the message shown to the owner. */
@@ -95,6 +100,7 @@ fun App(repo: SettingsRepository) {
     var home by remember { mutableStateOf<Home?>(null) }
     val homeState = remember { HomeState() }
     val searchState = remember { SearchState() }
+    val concertsState = remember { ConcertsState() }
     var notice by remember { mutableStateOf<String?>(null) }
     // The opening animation plays over the first screen while it loads.
     var intro by remember { mutableStateOf(true) }
@@ -204,20 +210,32 @@ fun App(repo: SettingsRepository) {
                         home = h,
                         state = homeState,
                         onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
-                        onPlay = { push(Screen.Player(it)) },
+                        onPlay = { push(Screen.Player(it, it.resumeAt())) },
+                        onPlayId = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Player(it, it.resumeAt())) } } },
+                        onToggleList = { id, inList -> call { it.setInMyList(id, inList) } != null },
                         onSearch = { push(Screen.Search) },
+                        onConcerts = { push(Screen.Concerts) },
                         onSettings = { push(Screen.Settings) },
                     )
                 }
             }
             is Screen.Concert -> ConcertScreen(
                 concert = current.detail,
-                onPlay = { song -> push(Screen.Player(current.detail, song)) },
+                onPlay = { start -> push(Screen.Player(current.detail, start)) },
+                onStartOver = {
+                    backend?.api?.let { api -> scope.launch { api.clearProgress(current.detail.id) } }
+                    push(Screen.Player(current.detail, null))
+                },
                 onToggleList = { inList -> call { it.setInMyList(current.detail.id, inList) } != null },
             )
             Screen.Search -> SearchScreen(
                 state = searchState,
                 onSearch = { q -> call { it.search(q) } },
+                onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
+            )
+            Screen.Concerts -> ConcertsScreen(
+                state = concertsState,
+                onPage = { page -> call { it.catalog(page) } },
                 onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
             )
             Screen.Settings -> SettingsScreen(
@@ -246,7 +264,28 @@ fun App(repo: SettingsRepository) {
                 if (b == null || s == null) {
                     pop()
                 } else {
-                    PlayerScreen(api = b.api, concert = current.concert, audioMode = s.audioMode, startAt = current.startAt, onBack = { pop() })
+                    PlayerScreen(
+                        api = b.api,
+                        concert = current.concert,
+                        audioMode = s.audioMode,
+                        startAt = current.startAt,
+                        // Saved in the background; a failed report is simply replaced by the next one.
+                        onProgress = { report -> scope.launch { b.api.reportProgress(current.concert.id, report) } },
+                        onUnpaired = { scope.launch { afterFailure(s.address, ApiResult.Unauthorized) } },
+                        onBack = {
+                            pop()
+                            // Back on the concert's page: reload it once the last report is in, so Resume is current.
+                            val top = stack.last()
+                            if (top is Screen.Concert) {
+                                scope.launch {
+                                    delay(700)
+                                    call { it.concert(top.detail.id) }?.let { fresh ->
+                                        if (stack.last() == top) stack[stack.lastIndex] = Screen.Concert(fresh)
+                                    }
+                                }
+                            }
+                        },
+                    )
                 }
             }
         }

@@ -2,6 +2,11 @@ package app.concertvault.tv.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.clip
+import app.concertvault.tv.data.PlayableFile
+import app.concertvault.tv.data.Song
+import app.concertvault.tv.data.previewSecond
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -89,6 +94,27 @@ fun PillButton(
         ) {
             icon?.let { androidx.tv.material3.Icon(it, contentDescription = null, modifier = Modifier.padding(0.dp).then(Modifier.heightIn(max = 15.dp).widthIn(max = 15.dp))) }
             Text(label, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/**
+ * A song's preview frame from the Mac (GET /thumbs), on a dark tile while it loads; audio-only
+ * files keep the plain tile.
+ */
+@Composable
+fun SongPreview(songs: List<Song>, song: Song, files: List<PlayableFile>, modifier: Modifier = Modifier) {
+    val backend = LocalBackend.current
+    val file = files.getOrNull(song.fileIndex)
+    Box(modifier.clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.08f))) {
+        if (file != null && file.videoCodec != null) {
+            AsyncImage(
+                model = backend.api.thumbUrl(file.id, previewSecond(songs, song, files)),
+                imageLoader = backend.images,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }

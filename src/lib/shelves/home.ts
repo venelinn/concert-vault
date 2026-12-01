@@ -3,7 +3,8 @@
 
 import { ensureDerivedUpToDate } from "../db/concerts.ts"
 import type { Db } from "../db/connection.ts"
-import { toItem, type CatalogItem } from "../db/queries.ts"
+import { catalogItemsByIds, toItem, type CatalogItem } from "../db/queries.ts"
+import { continueWatchingIds } from "../db/progress.ts"
 import { serializeCatalogState } from "../search/url-state.ts"
 
 const LIMIT = 24
@@ -51,6 +52,8 @@ export function featuredConcertId(db: Db, today = new Date()): string | null {
 export function homeShelves(db: Db): HomeShelf[] {
   ensureDerivedUpToDate(db)
   const shelves: HomeShelf[] = [
+    // Started on a TV but not finished, most recently played first (FR-021).
+    { id: "continue", titleKey: "continueWatching", seeAll: null, items: catalogItemsByIds(db, continueWatchingIds(db, LIMIT)) },
     {
       id: "my-list",
       titleKey: "myList",

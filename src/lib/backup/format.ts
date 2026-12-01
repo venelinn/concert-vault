@@ -8,11 +8,11 @@ export const FORMAT_VERSION = 1
 export const APP = "concert-vault"
 
 /** Exported tables, in dependency order (parents before children). */
-export const EXPORTED_TABLES = ["setting", "source", "artist_lookup", "concert", "media_file", "artwork", "sidecar_file", "duplicate_dismissal", "artist_merge_dismissal", "watchlist_entry"] as const
+export const EXPORTED_TABLES = ["setting", "source", "artist_lookup", "concert", "media_file", "artwork", "sidecar_file", "duplicate_dismissal", "artist_merge_dismissal", "watchlist_entry", "playback_progress"] as const
 export type ExportedTable = (typeof EXPORTED_TABLES)[number]
 
 /** Tables added after format 1 shipped: older backups without them import as empty (spec 002 research T11). */
-export const OPTIONAL_TABLES: readonly ExportedTable[] = ["watchlist_entry"]
+export const OPTIONAL_TABLES: readonly ExportedTable[] = ["watchlist_entry", "playback_progress"]
 
 /** Settings that never leave the machine. */
 export const SECRET_SETTINGS = ["tmdb_api_key", "fanart_api_key", "tv_access"]

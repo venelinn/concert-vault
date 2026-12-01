@@ -228,6 +228,21 @@ export const TABLES: Table[] = [
     indexes: [{ name: "watchlist_entry_added_at", columns: "added_at" }],
   },
   {
+    // How far a concert was played (spec 002 US5, data-model.md playback_progress). Shared by all TVs.
+    name: "playback_progress",
+    columns: [
+      { name: "concert_id", type: "uuid", primaryKey: true, references: { table: "concert", column: "id", onDelete: "CASCADE" } },
+      { name: "media_file_id", type: "uuid", nullable: true, references: { table: "media_file", column: "id", onDelete: "SET NULL" } },
+      { name: "position_seconds", type: "real", check: "position_seconds >= 0" },
+      { name: "played_seconds", type: "real", check: "played_seconds >= 0" },
+      { name: "duration_seconds", type: "real", nullable: true },
+      bool("watched", "0"),
+      { name: "watched_at", type: "timestamp", nullable: true },
+      { name: "updated_at", type: "timestamp" },
+    ],
+    indexes: [{ name: "playback_progress_updated_at", columns: "updated_at" }],
+  },
+  {
     // TVs allowed to use the TV API (spec 002, data-model.md paired_device). Never exported (FR-022).
     name: "paired_device",
     columns: [

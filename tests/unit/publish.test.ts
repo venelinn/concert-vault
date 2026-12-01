@@ -66,6 +66,7 @@ test("sanitizing a copy removes paths, source names and file names but keeps not
   const needles = privateNeedles(db)
   assert.ok(needles.includes("/Volumes/8TB/Secret Shows") && needles.includes("Big Drive") && needles.includes("Ghost - Rite Here Rite Now.2160p.mkv"))
   db.prepare("INSERT INTO watchlist_entry (concert_id, added_at) SELECT id, 'now' FROM concert LIMIT 2").run()
+  db.prepare("INSERT INTO playback_progress (concert_id, position_seconds, played_seconds, updated_at) SELECT id, 60, 60, 'now' FROM concert LIMIT 2").run()
   sanitizeDatabase(db)
   const dump = JSON.stringify([
     db.prepare("SELECT * FROM source").all(),
@@ -76,6 +77,7 @@ test("sanitizing a copy removes paths, source names and file names but keeps not
   for (const n of needles) assert.ok(!dump.includes(n), n)
   assert.ok(dump.includes("Front row!"))
   assert.equal((db.prepare("SELECT COUNT(*) AS n FROM watchlist_entry").get() as { n: number }).n, 0) // My list is private
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM playback_progress").get() as { n: number }).n, 0) // so is what was watched
   // The setlist survives as cleaned titles only.
   assert.deepEqual((db.prepare("SELECT rel_path, bytes FROM media_file").all() as { rel_path: string; bytes: number }[]).map((r) => [r.rel_path, r.bytes]), [["001. Ghost - Rite Here Rite Now.2160p", 0]])
   assert.equal(catalogQuery(db, parseCatalogState({})).concerts, 10) // still a working catalog

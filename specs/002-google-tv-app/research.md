@@ -191,3 +191,18 @@ The spike TV app is the real `tv/` project with a single list screen + player, w
 the full app. The dev token path is removed when pairing lands.
 
 **Rationale**: Proves SC-002 in ~1 day without building pairing first, and nothing is throwaway.
+
+## T16 — Song (chapter) previews
+
+**Decision**: The Mac grabs one small frame per song on demand, `GET /thumbs/:fileId?t=<second>`, with
+the system ffmpeg (fast input seek, 320 px wide JPEG), one grab at a time, cached in
+`<data>/thumbs/<fileId>/<second>.jpg`. The TV picks the second (`previewSecond`: up to 15 s into the
+song, never past its end) so the same frames are reused. Audio-only files get no preview.
+
+**Rationale**: Reuses the ffmpeg already used for video-frame artwork (R11); media files are only read
+(constitution IV); the cache is a plain folder in the data directory (not in the database, so not in
+backups or the published copy) and can be deleted at any time. A first setlist costs ~0.5 s per song on the Mac, then nothing.
+
+**Alternatives considered**: Pre-generating previews during the scan (slow scans for a view that's
+rarely opened); trick-play from the TV's own decoder (the Chromecast can't decode a second stream
+cheaply, and seeking a 20 GB MKV over the network per frame is slow).

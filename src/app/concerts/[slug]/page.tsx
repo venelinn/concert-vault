@@ -9,6 +9,8 @@ import { AboutBand } from "@/components/AboutBand"
 import { ConcertActions } from "@/components/ConcertActions"
 import { PlayButton } from "@/components/PlayButton"
 import { MyListButton } from "@/components/MyListButton"
+import { WatchedButton } from "@/components/WatchedButton"
+import { getProgress } from "@/lib/db/progress"
 import { isInList } from "@/lib/db/watchlist"
 import { CorrectionsPanel } from "@/components/CorrectionsPanel"
 import { ConcertNotes } from "@/components/ConcertNotes"
@@ -102,6 +104,7 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
           <>
             <PlayButton concertId={concert.id} available={sourceOnline && concert.status !== "missing"} />
             <MyListButton concertId={concert.id} inList={isInList(db, concert.id)} />
+            <WatchedButton concertId={concert.id} watched={Boolean(getProgress(db, concert.id)?.watched)} />
             {EDITING_ENABLED && (
               <ConcertActions
                 concertId={concert.id}

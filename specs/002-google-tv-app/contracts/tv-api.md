@@ -28,7 +28,9 @@ type ConcertSummary = {
   quality: "4K" | "HD" | "SD" | null
   durationSeconds: number | null
   poster: string | null       // "art/<id>/sm?v=<version>"
-  backdrop: string | null     // "art/<id>/lg?v=…" — only on concert details / featured; rows use posters
+  backdrop: string | null     // "art/<id>/lg?v=…" — the immersive home shows it behind the focused card
+  logo: string | null         // the band's transparent logo ("art/<id>/lg?v=…"), if one was found
+  color: string | null        // the poster's main colour ("#2b3a55"), for tinting while images load
   inMyList: boolean
   progress: { playedSeconds: number; durationSeconds: number | null; watched: boolean } | null
 }
@@ -43,6 +45,8 @@ type PlayableFile = {
   videoCodec: string | null
   audioCodec: string | null
   audioChannels: number | null
+  title: string | null        // the song, when a concert is one file per song (cleaned name, never a path)
+  chapters: { start: number; title: string }[]  // songs inside the file; named chapters only
 }
 
 type ConcertDetail = ConcertSummary & {
@@ -114,6 +118,14 @@ Streams the file unchanged (research T3).
 ### `GET /art/:artworkId/:size`
 
 `size` ∈ `sm`, `lg`. Same bytes and caching as the web app's `/art/[id]/[size]`. `404` if unknown.
+
+### `GET /thumbs/:fileId?t=<second>`
+
+A setlist preview: one JPEG frame (320 px wide) of the file at whole second `t` (0–86400), grabbed with
+the system ffmpeg on first request and cached in `<data>/thumbs/<fileId>/<t>.jpg` (frames are taken one
+at a time). `Cache-Control: private, max-age=31536000, immutable`. 400 `invalidRequest` for a bad `t`;
+404 `unavailable` when the file is offline, ffmpeg is missing or there's no frame there (audio-only).
+The TV asks for a few seconds into each song (`previewSecond` in `tv/…/data/Setlist.kt`).
 
 ### Dev only (playback test, removed when the TV browse screens ship in US3)
 

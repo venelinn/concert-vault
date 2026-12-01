@@ -117,7 +117,9 @@ export function CatalogToolbar({ state, genres, duplicates = 0, myList = false }
             label={t("groupByBand")}
             size="sm"
             variant="ghost"
-            aria-pressed={state.group}
+            aria-pressed={state.group && !state.list}
+            // My list holds individual concerts, so grouping doesn't apply there.
+            disabled={state.list}
             className={styles.toolbar__toggle}
             onClick={() => go({ group: !state.group })}
           />

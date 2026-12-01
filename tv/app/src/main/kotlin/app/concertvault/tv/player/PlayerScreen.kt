@@ -85,11 +85,17 @@ import app.concertvault.tv.R
 import app.concertvault.tv.data.Api
 import app.concertvault.tv.data.AudioMode
 import app.concertvault.tv.data.ConcertDetail
+import app.concertvault.tv.data.ProgressReport
 import app.concertvault.tv.data.Song
+import app.concertvault.tv.data.StartAt
+import app.concertvault.tv.data.playedAcross
+import app.concertvault.tv.data.totalSeconds
 import app.concertvault.tv.data.clock
 import app.concertvault.tv.data.songAt
 import app.concertvault.tv.data.songsOf
 import app.concertvault.tv.ui.BandTitle
+import app.concertvault.tv.ui.SongPreview
+import app.concertvault.tv.data.PlayableFile
 import app.concertvault.tv.ui.Icons
 import app.concertvault.tv.ui.theme.Palette
 import kotlinx.coroutines.delay
@@ -109,7 +115,15 @@ private const val SEEK_STEP_MS = 10_000L
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun PlayerScreen(api: Api, concert: ConcertDetail, audioMode: AudioMode, startAt: Song? = null, onBack: () -> Unit) {
+fun PlayerScreen(
+    api: Api,
+    concert: ConcertDetail,
+    audioMode: AudioMode,
+    startAt: StartAt? = null,
+    onProgress: (ProgressReport) -> Unit = {},
+    onUnpaired: () -> Unit = {},
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
     val songs = remember(concert.id) { songsOf(concert.playlist) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -121,7 +135,7 @@ fun PlayerScreen(api: Api, concert: ConcertDetail, audioMode: AudioMode, startAt
     val player = remember {
         buildPlayer(context, api.authHeader, audioMode).apply {
             setMediaItems(concert.playlist.map { MediaItem.Builder().setMediaId(it.id).setUri(api.resolve(it.url)).build() })
-            if (startAt != null) seekTo(startAt.fileIndex, (startAt.startSeconds * 1000).toLong())
+            if (startAt != null) seekTo(startAt.fileIndex, (startAt.seconds * 1000).toLong())
             prepare()
             playWhenReady = true
         }
@@ -142,14 +156,35 @@ fun PlayerScreen(api: Api, concert: ConcertDetail, audioMode: AudioMode, startAt
     var scrubTick by remember { mutableLongStateOf(0L) }
     val scope = rememberCoroutineScope()
 
+    // Progress for resume and Continue watching (FR-020): every 15 s while playing, on pause, at the end, on leaving.
+    val total = remember(concert.id) { concert.totalSeconds() }
+    fun report() {
+        val index = player.currentMediaItemIndex
+        val file = concert.playlist.getOrNull(index) ?: return
+        val position = player.currentPosition / 1000.0
+        onProgress(ProgressReport(file.id, position, playedAcross(concert.playlist, index, position), total))
+    }
+
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) {
+                // The TV was removed on the Mac: back to pairing rather than a raw error.
+                val http = generateSequence(e.cause) { it.cause }.filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>().firstOrNull()
+                if (http?.responseCode == 401) return onUnpaired()
                 error = listOfNotNull(e.errorCodeName, e.cause?.message).joinToString(" — ")
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
+                if (!isPlaying && player.playbackState == Player.STATE_READY) report()
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                // The end of the concert: save it (now watched) and go back to its page.
+                if (state == Player.STATE_ENDED) {
+                    report()
+                    onBack()
+                }
             }
         }
         val analytics = object : AnalyticsListener {
@@ -168,9 +203,17 @@ fun PlayerScreen(api: Api, concert: ConcertDetail, audioMode: AudioMode, startAt
         player.addListener(listener)
         player.addAnalyticsListener(analytics)
         onDispose {
+            report()
             player.removeListener(listener)
             player.removeAnalyticsListener(analytics)
             player.release()
+        }
+    }
+
+    LaunchedEffect(player) {
+        while (true) {
+            delay(15_000)
+            if (player.isPlaying) report()
         }
     }
 
@@ -320,8 +363,8 @@ fun PlayerScreen(api: Api, concert: ConcertDetail, audioMode: AudioMode, startAt
                     current?.let {
                         Text(
                             stringResource(R.string.player_now_playing, it.title, it.number, songs.size),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Palette.TextMuted,
+                            style = MaterialTheme.typography.bodyMedium.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 8f)),
+                            color = Color.White.copy(alpha = 0.85f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -346,25 +389,35 @@ fun PlayerScreen(api: Api, concert: ConcertDetail, audioMode: AudioMode, startAt
                             onScrub = { dir, repeat -> scrub(dir, repeat); lastInput = System.currentTimeMillis() },
                             onSelect = { if (scrubTarget != null) commitScrub() else togglePlay() },
                         )
-                        // Under the bar, YouTube-style: play, time, the current song; song and view buttons on the right.
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            ControlButton(
-                                if (playing) Icons.Pause else Icons.Play,
-                                stringResource(if (playing) R.string.player_pause else R.string.play),
-                                Modifier.focusRequester(playPause).focusProperties { up = bar },
-                            ) { togglePlay() }
-                            Text(
-                                clock(shown / 1000.0) + " / " + clock(duration / 1000.0),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Color.White,
-                            )
+                        // Under the bar, YouTube-style glass pills: play on its own, the time, the current song;
+                        // on the right one pill holding the song and view buttons.
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            GlassPill {
+                                IconControl(
+                                    if (playing) Icons.Pause else Icons.Play,
+                                    stringResource(if (playing) R.string.player_pause else R.string.play),
+                                    Modifier.focusRequester(playPause).focusProperties { up = bar },
+                                ) { togglePlay() }
+                            }
+                            GlassPill {
+                                Text(
+                                    clock(shown / 1000.0) + " / " + clock(duration / 1000.0),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                                )
+                            }
                             val playingSong = songAt(songs, fileIndex, shown / 1000.0)
                             if (playingSong != null) SongPill(playingSong.title) { setlistOpen = true }
                             Box(Modifier.weight(1f))
-                            if (songs.isNotEmpty()) ControlButton(Icons.Previous, stringResource(R.string.player_previous_song)) { step(-1) }
-                            if (songs.isNotEmpty()) ControlButton(Icons.Next, stringResource(R.string.player_next_song)) { step(1) }
-                            if (songs.isNotEmpty()) ControlButton(Icons.Setlist, stringResource(R.string.setlist)) { setlistOpen = true }
-                            ControlButton(null, stringResource(R.string.player_stats), selected = stats) { stats = !stats }
+                            GlassPill {
+                                if (songs.isNotEmpty()) {
+                                    IconControl(Icons.Previous, stringResource(R.string.player_previous_song)) { step(-1) }
+                                    IconControl(Icons.Next, stringResource(R.string.player_next_song)) { step(1) }
+                                    IconControl(Icons.Setlist, stringResource(R.string.setlist)) { setlistOpen = true }
+                                }
+                                IconControl(Icons.Info, stringResource(R.string.player_stats), selected = stats) { stats = !stats }
+                            }
                         }
                     }
                 }
@@ -378,7 +431,7 @@ fun PlayerScreen(api: Api, concert: ConcertDetail, audioMode: AudioMode, startAt
             enter = slideInHorizontally { it / 3 } + fadeIn(),
             exit = slideOutHorizontally { it / 3 } + fadeOut(),
         ) {
-            SetlistPanel(songs = songs, playlist = concert.playlist.map { it.durationSeconds }, current = current) {
+            SetlistPanel(songs = songs, files = concert.playlist, current = current) {
                 jumpTo(it)
                 setlistOpen = false
                 controls = false
@@ -415,25 +468,35 @@ fun PlayerScreen(api: Api, concert: ConcertDetail, audioMode: AudioMode, startAt
     }
 }
 
-/** Round transport button; [icon] null shows the label as text (e.g. "Stats"). */
+private val Glass = Color.Black.copy(alpha = 0.42f)
+
+/** A dark translucent pill grouping controls, as under YouTube's progress bar. */
 @Composable
-private fun ControlButton(icon: ImageVector?, label: String, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
+private fun GlassPill(content: @Composable () -> Unit) {
+    Row(
+        Modifier.height(44.dp).background(Glass, RoundedCornerShape(50)).padding(horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) { content() }
+}
+
+/** A bare icon inside a [GlassPill]; focus fills it white. [selected] keeps a faint fill (Stats on). */
+@Composable
+private fun IconControl(icon: ImageVector, label: String, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.size(40.dp),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) Color.White.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.12f),
+            containerColor = if (selected) Color.White.copy(alpha = 0.2f) else Color.Transparent,
             focusedContainerColor = Color.White,
             contentColor = Color.White,
             focusedContentColor = Palette.Background,
         ),
     ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = label, modifier = Modifier.padding(10.dp).size(22.dp))
-        } else {
-            Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp))
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -494,7 +557,7 @@ private fun SeekBar(
         ) {
             if (duration <= 0) return@Canvas
             val gap = if (edges.size > 2) 3.dp.toPx() else 0f
-            val base = if (focused) 5.dp.toPx() else 3.dp.toPx()
+            val base = if (focused) 4.dp.toPx() else 3.dp.toPx()
             val playedX = size.width * fraction
             for (i in 0 until edges.size - 1) {
                 val x0 = size.width * edges[i] / duration
@@ -508,7 +571,7 @@ private fun SeekBar(
                 val filled = (playedX.coerceIn(x0, x1) - x0)
                 if (filled > 0) drawRoundRect(Palette.Accent, Offset(x0, top), Size(filled, h), radius)
             }
-            if (focused) drawCircle(Color.White, radius = 7.dp.toPx(), center = Offset(playedX, size.height / 2))
+            if (focused) drawCircle(Palette.Accent, radius = 8.dp.toPx(), center = Offset(playedX, size.height / 2))
         }
     }
 }
@@ -518,27 +581,31 @@ private fun SeekBar(
 private fun SongPill(title: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
+        modifier = Modifier.height(44.dp),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.White.copy(alpha = 0.12f),
+            containerColor = Glass,
             focusedContainerColor = Color.White,
             contentColor = Color.White,
             focusedContentColor = Palette.Background,
         ),
     ) {
-        Text("$title  ›", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 320.dp).padding(horizontal = 14.dp, vertical = 9.dp))
+        Row(Modifier.fillMaxHeight().padding(start = 16.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 300.dp))
+            Icon(Icons.ChevronRight, contentDescription = null, modifier = Modifier.padding(start = 4.dp).size(16.dp))
+        }
     }
 }
 
 /** The songs, with the current one marked; OK on a song plays from there. */
 @Composable
-private fun SetlistPanel(songs: List<Song>, playlist: List<Double?>, current: Song?, onPick: (Song) -> Unit) {
+private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, current: Song?, onPick: (Song) -> Unit) {
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = ((current?.number ?: 1) - 3).coerceAtLeast(0))
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     // Start times across the whole concert, so a one-file-per-song folder still reads 0:00, 4:12, …
-    val offsets = remember(playlist) { playlist.runningFold(0.0) { acc, d -> acc + (d ?: 0.0) } }
+    val offsets = remember(files) { files.runningFold(0.0) { acc, f -> acc + (f.durationSeconds ?: 0.0) } }
 
     Column(
         Modifier
@@ -569,9 +636,10 @@ private fun SetlistPanel(songs: List<Song>, playlist: List<Double?>, current: So
                     // Medium-weight titles and dimmed fixed-width numbers read crisper on a TV than regular text.
                     val dim = LocalContentColor.current.copy(alpha = 0.55f)
                     val numbers = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum", fontSize = 11.sp)
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("${song.number}", style = numbers, color = dim, modifier = Modifier.width(20.dp))
-                        Text(song.title, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("${song.number}", style = numbers, color = dim, modifier = Modifier.width(18.dp))
+                        SongPreview(songs, song, files, Modifier.width(64.dp).height(36.dp))
+                        Text(song.title, style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.5.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         if (isCurrent) {
                             Text(
                                 stringResource(R.string.player_current),
