@@ -30,7 +30,8 @@ function tvAccess(): boolean {
   return cached.value
 }
 
-const app = next({ dev })
+// Tell Next.js the real port, so its "already running at …" notice points at this server.
+const app = next({ dev, port, hostname: "localhost" })
 const handle = app.getRequestHandler()
 await app.prepare()
 
