@@ -45,6 +45,7 @@ test("detail plays files in natural order, by id, and an offline source makes it
   assert.equal(detail.playlist.length, 2)
   assert.match(detail.playlist[0].url, /^media\/[0-9a-f-]{36}$/)
   assert.equal(detail.playlist[0].durationSeconds, 3600)
+  assert.equal(detail.playlist[0].title, "Part one") // one file per song: the cleaned name, never the path
   assert.equal(detail.formatLabel, "MKV · H.264 · DTS 5.1")
   assert.equal(await loadDetail(db, "00000000-0000-0000-0000-000000000000"), null)
 })
@@ -56,5 +57,25 @@ test("samples cover each container/codec combination once", () => {
 
 test("format label without codecs", () => {
   assert.equal(formatLabel("M2TS", undefined), "M2TS")
-  assert.equal(formatLabel("MKV", { id: "x", url: "media/x", durationSeconds: null, container: "MKV", videoCodec: "hevc", audioCodec: null, audioChannels: 2 }), "MKV · HEVC · Stereo")
+  assert.equal(formatLabel("MKV", { id: "x", url: "media/x", durationSeconds: null, container: "MKV", videoCodec: "hevc", audioCodec: null, audioChannels: 2, title: null, chapters: [] }), "MKV · HEVC · Stereo")
+})
+
+test("named chapters become the file's songs; generic ones are left out", async () => {
+  const { db, id } = seed()
+  const songs = JSON.stringify([
+    { start: 0, end: 300, title: "Kaisarion" },
+    { start: 300, end: 600, title: "Rise" },
+    { start: 600, end: 900, title: "Mary on a Cross" },
+  ])
+  const generic = JSON.stringify([1, 2, 3].map((n) => ({ start: n * 100, end: n * 100 + 100, title: `Chapter ${n}` })))
+  const files = db.prepare("SELECT id FROM media_file WHERE concert_id = ? ORDER BY rel_path").all(id) as { id: string }[]
+  db.prepare("UPDATE media_file SET chapters = ? WHERE id = ?").run(songs, files[0].id)
+  db.prepare("UPDATE media_file SET chapters = ? WHERE id = ?").run(generic, files[1].id)
+  const detail = await loadDetail(db, id)
+  assert.deepEqual(detail?.playlist[0].chapters, [
+    { start: 0, title: "Kaisarion" },
+    { start: 300, title: "Rise" },
+    { start: 600, title: "Mary on a Cross" },
+  ])
+  assert.deepEqual(detail?.playlist[1].chapters, [])
 })

@@ -5,6 +5,7 @@
 import { stripArtistPrefix } from "../slug.ts"
 import type { ArtworkView } from "../artwork/repo.ts"
 import type { MediaFileRow } from "../db/concerts.ts"
+import { namedChapters, trackTitle } from "../setlist.ts"
 import type { CatalogItem } from "../db/queries.ts"
 import { resolutionTier, type ResolutionTier } from "../resolution-tone.ts"
 
@@ -22,8 +23,12 @@ export type ConcertSummary = {
   quality: ResolutionTier | null
   durationSeconds: number | null
   poster: string | null
-  /** Only filled on a concert's detail (and the featured concert); rows use posters. */
+  /** Wide image behind the focused concert (rows) or the page (details). */
   backdrop: string | null
+  /** The band's transparent logo, if one was found online. */
+  logo: string | null
+  /** Main colour of the poster ("#2b3a55"), for tinting while images load. */
+  color: string | null
   inMyList: boolean
   progress: TvProgress | null
 }
@@ -36,7 +41,14 @@ export type PlayableFile = {
   videoCodec: string | null
   audioCodec: string | null
   audioChannels: number | null
+  /** The song, when the concert is one file per song; null for a single file. */
+  title: string | null
+  /** Songs inside the file (named chapters only; "Chapter 01"-style lists are left out). */
+  chapters: { start: number; title: string }[]
 }
+
+/** The art a summary shows; any of it may be missing. */
+export type SummaryArt = { poster?: ArtworkView | null; backdrop?: ArtworkView | null; logo?: ArtworkView | null }
 
 export type ConcertDetail = ConcertSummary & {
   plot: string | null
@@ -56,7 +68,7 @@ export function artUrl(view: ArtworkView | null | undefined, size: "sm" | "lg"):
   return view ? `art/${view.id}/${size}?v=${view.version}` : null
 }
 
-export function toSummary(item: CatalogItem, poster: ArtworkView | null | undefined, viewing: ViewingData = {}, backdrop: ArtworkView | null = null): ConcertSummary {
+export function toSummary(item: CatalogItem, art: SummaryArt = {}, viewing: ViewingData = {}): ConcertSummary {
   return {
     id: item.id,
     artist: item.artist,
@@ -69,14 +81,16 @@ export function toSummary(item: CatalogItem, poster: ArtworkView | null | undefi
     available: item.status === "present",
     quality: resolutionTier(item.quality?.resolution) ?? null,
     durationSeconds: item.durationSeconds,
-    poster: artUrl(poster, "sm"),
-    backdrop: artUrl(backdrop, "lg"),
+    poster: artUrl(art.poster, "sm"),
+    backdrop: artUrl(art.backdrop, "lg"),
+    logo: artUrl(art.logo, "lg"),
+    color: art.poster?.dominantColor ?? null,
     inMyList: viewing.inMyList?.has(item.id) ?? false,
     progress: viewing.progress?.get(item.id) ?? null,
   }
 }
 
-export function toPlayableFile(f: MediaFileRow): PlayableFile {
+export function toPlayableFile(f: MediaFileRow, oneOfMany = false): PlayableFile {
   return {
     id: f.id,
     url: `media/${f.id}`,
@@ -85,6 +99,9 @@ export function toPlayableFile(f: MediaFileRow): PlayableFile {
     videoCodec: f.video_codec,
     audioCodec: f.audio_codec,
     audioChannels: f.audio_channels,
+    // A cleaned song name ("01. Lucky.flac" → "Lucky"), never the path (FR-010).
+    title: oneOfMany ? trackTitle(f.rel_path) || null : null,
+    chapters: (namedChapters(f) ?? []).map((c) => ({ start: c.start, title: (c.title ?? "").trim() })).filter((c) => c.title),
   }
 }
 
@@ -132,12 +149,13 @@ export function toDetail(input: {
   available: boolean
   poster: ArtworkView | null
   backdrop: ArtworkView | null
+  logo?: ArtworkView | null
   playlist: MediaFileRow[]
   viewing?: ViewingData
   resume?: { fileId: string; positionSeconds: number } | null
 }): ConcertDetail {
-  const playlist = input.playlist.map(toPlayableFile)
-  const summary = toSummary(input.item, input.poster, input.viewing, input.backdrop)
+  const playlist = input.playlist.map((f) => toPlayableFile(f, input.playlist.length > 1))
+  const summary = toSummary(input.item, { poster: input.poster, backdrop: input.backdrop, logo: input.logo }, input.viewing)
   return {
     ...summary,
     available: input.available,

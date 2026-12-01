@@ -140,8 +140,8 @@ watch list (plan.md delivery order).
 
 **Independent test**: same query on TV and web returns the same concerts.
 
-- [ ] T053 [US4] `GET /api/tv/v1/catalog` in `src/app/api/tv/v1/catalog/route.ts`: `parseCatalogState` + `catalogQuery` with grouping off, `present.ts` mapping
-- [ ] T054 [US4] `tv/…/ui/SearchScreen.kt`: text field (on-screen keyboard / voice typing), debounced query, results grid, "No results" state; entry point on Home
+- [X] T053 [US4] `GET /api/tv/v1/catalog` in `src/app/api/tv/v1/catalog/route.ts`: `parseCatalogState` + `catalogQuery` with grouping off, `present.ts` mapping
+- [X] T054 [US4] `tv/…/ui/SearchScreen.kt`: text field (on-screen keyboard / voice typing), debounced query, results grid, "No results" state; entry point on Home
 
 ---
 
@@ -161,6 +161,8 @@ watch list (plan.md delivery order).
 
 ## Phase 9: Polish & cross-cutting
 
+- [X] T065 Cinematic TV UI (owner request 2026-11-30, inspired by Cinaura's player/feel, own design): immersive Home (backdrop follows focus, band logo + details above clean poster rows), cinematic concert page with setlist row, Figtree font (OFL, bundled; `tv/licenses/`) and a quieter type scale, compact pill buttons; API adds `backdrop`/`logo`/`color` to summaries
+- [X] T066 Songs/chapters: API adds `title` (one file per song) and named `chapters` to `PlayableFile` (reusing `src/lib/setlist.ts`); TV player with own controls (song ticks on the bar, previous/next song, remote media keys), setlist side panel with "Now playing", song toast, optional Stats overlay; start playback from any song
 - [ ] T062 [P] Update `README.md` (running with TV access, `pnpm dev:tv`, `pnpm tv:install`) and `specs/002-google-tv-app/quickstart.md` with anything learned
 - [ ] T063 [P] Performance pass against SC-003/SC-004 on the Chromecast (image sizes `sm` for rows, prefetch next row, player buffer settings); note results in `phase0-results.md`
 - [ ] T064 Run gates: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `cd tv && ./gradlew lint assembleRelease`; run the whole quickstart.md on the TV

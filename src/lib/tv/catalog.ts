@@ -1,6 +1,6 @@
 // Loads catalog data for the TV API and maps it through present.ts (contracts/tv-api.md).
 
-import { postersFor, resolveConcertArt } from "../artwork/repo.ts"
+import { artistArtFor, backdropsFor, postersFor, resolveConcertArt } from "../artwork/repo.ts"
 import { getConcert, listMediaFiles } from "../db/concerts.ts"
 import type { Db } from "../db/connection.ts"
 import { catalogItemsByIds } from "../db/queries.ts"
@@ -16,8 +16,13 @@ export function viewingData(db: Db): ViewingData {
 
 export function loadSummaries(db: Db, ids: string[], viewing?: ViewingData): ConcertSummary[] {
   const items = catalogItemsByIds(db, ids)
-  const posters = postersFor(db, items.map((i) => i.id))
-  return items.map((i) => toSummary(i, posters.get(i.id), viewing))
+  const concertIds = items.map((i) => i.id)
+  const posters = postersFor(db, concertIds)
+  const backdrops = backdropsFor(db, concertIds)
+  const bands = artistArtFor(db, [...new Set(items.map((i) => i.artistKey).filter((k): k is string => k !== null))])
+  return items.map((i) =>
+    toSummary(i, { poster: posters.get(i.id), backdrop: backdrops.get(i.id), logo: i.artistKey ? bands.get(i.artistKey)?.logo : null }, viewing),
+  )
 }
 
 export async function loadDetail(db: Db, id: string, viewing?: ViewingData): Promise<ConcertDetail | null> {
@@ -33,6 +38,7 @@ export async function loadDetail(db: Db, id: string, viewing?: ViewingData): Pro
     available,
     poster: art.poster,
     backdrop: art.backdrop,
+    logo: concert.artist_key ? artistArtFor(db, [concert.artist_key]).get(concert.artist_key)?.logo : null,
     playlist: tvPlaylist(listMediaFiles(db, id)),
     viewing,
   })

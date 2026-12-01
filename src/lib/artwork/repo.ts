@@ -258,6 +258,33 @@ export function postersFor(db: Db, concertIds: string[]): Map<string, ArtworkVie
 }
 
 /** Only returns a view whose cached image file exists (never render a broken image). */
+/** Each concert's backdrop, in one query: the owner's pick, the concert's own images, then the band's. */
+export function backdropsFor(db: Db, concertIds: string[]): Map<string, ArtworkView> {
+  const out = new Map<string, ArtworkView>()
+  if (concertIds.length === 0) return out
+  const rows = db
+    .prepare(
+      `SELECT c.id AS concert_id, a.id, a.placeholder, a.dominant_color, a.origin, a.role
+       FROM concert c
+       JOIN artwork a ON a.id = COALESCE(
+         (SELECT x.id FROM artwork x WHERE x.id = c.backdrop_artwork_id AND x.role = 'backdrop'),
+         (SELECT x.id FROM artwork x
+            WHERE x.role = 'backdrop' AND (x.concert_id = c.id OR (c.artist_key IS NOT NULL AND x.artist_key = c.artist_key))
+            ORDER BY CASE
+              WHEN x.concert_id IS NOT NULL AND x.origin = 'manual' THEN 0
+              WHEN x.concert_id IS NOT NULL AND x.origin = 'folder' THEN 1
+              WHEN x.concert_id IS NOT NULL AND x.origin = 'online' THEN 2
+              WHEN x.artist_key IS NOT NULL THEN 3
+              WHEN x.concert_id IS NOT NULL AND x.origin = 'embedded' THEN 4
+              ELSE 5 END, x.rank
+            LIMIT 1))
+       WHERE c.id IN (${concertIds.map(() => "?").join(",")})`,
+    )
+    .all(...concertIds) as { concert_id: string; id: string; placeholder: string; dominant_color: string; origin: ArtworkOrigin; role: Role }[]
+  for (const r of rows) out.set(r.concert_id, toView(r))
+  return out
+}
+
 export function onlyCached(view: ArtworkView | null): ArtworkView | null {
   return view && existingCachePath(view.id, "sm") ? view : null
 }

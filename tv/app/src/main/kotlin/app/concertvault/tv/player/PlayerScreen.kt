@@ -2,23 +2,67 @@ package app.concertvault.tv.player
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -29,23 +73,45 @@ import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.concertvault.tv.R
 import app.concertvault.tv.data.Api
 import app.concertvault.tv.data.AudioMode
 import app.concertvault.tv.data.ConcertDetail
+import app.concertvault.tv.data.Song
+import app.concertvault.tv.data.clock
+import app.concertvault.tv.data.songAt
+import app.concertvault.tv.data.songsOf
+import app.concertvault.tv.ui.BandTitle
+import app.concertvault.tv.ui.Icons
+import app.concertvault.tv.ui.theme.Palette
+import kotlinx.coroutines.delay
+
+private const val HIDE_AFTER_MS = 5_000L
+private const val SEEK_STEP_MS = 10_000L
 
 /**
- * Full-screen playback of a concert's playlist (FR-015, FR-017). The remote's D-pad shows the
- * controls; Back leaves. For the Phase 0 test, a line at the top shows which audio format is
- * playing and whether it is passed through to the receiver or decoded on the TV.
+ * Full-screen playback (FR-015, FR-017). The picture stays clean until a key is pressed:
+ * - Hidden: OK pauses/plays, Left/Right start seeking, Up shows the controls, Down opens the setlist.
+ * - Controls: a progress bar split into songs (focused first: Left/Right seek with a time + song
+ *   preview, faster when held; OK plays/pauses), and under it Play/Pause, time, the current song
+ *   (opens the setlist), Previous/Next song, Setlist, Stats.
+ * - Back: cancels a seek, closes the setlist, hides the controls, then leaves — always.
+ * - Remote media keys: play/pause, rewind/fast-forward, previous/next song.
+ * When a new song starts with the controls hidden, its name shows briefly in the corner.
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun PlayerScreen(api: Api, concert: ConcertDetail, audioMode: AudioMode, onBack: () -> Unit) {
+fun PlayerScreen(api: Api, concert: ConcertDetail, audioMode: AudioMode, startAt: Song? = null, onBack: () -> Unit) {
     val context = LocalContext.current
+    val songs = remember(concert.id) { songsOf(concert.playlist) }
     var error by remember { mutableStateOf<String?>(null) }
     var audioFormat by remember { mutableStateOf<String?>(null) }
     var audioPath by remember { mutableStateOf<String?>(null) }
@@ -55,20 +121,40 @@ fun PlayerScreen(api: Api, concert: ConcertDetail, audioMode: AudioMode, onBack:
     val player = remember {
         buildPlayer(context, api.authHeader, audioMode).apply {
             setMediaItems(concert.playlist.map { MediaItem.Builder().setMediaId(it.id).setUri(api.resolve(it.url)).build() })
+            if (startAt != null) seekTo(startAt.fileIndex, (startAt.startSeconds * 1000).toLong())
             prepare()
             playWhenReady = true
         }
     }
+
+    var playing by remember { mutableStateOf(true) }
+    var position by remember { mutableLongStateOf(0L) }
+    var duration by remember { mutableLongStateOf(0L) }
+    var fileIndex by remember { mutableStateOf(startAt?.fileIndex ?: 0) }
+    var controls by remember { mutableStateOf(false) }
+    var setlistOpen by remember { mutableStateOf(false) }
+    var stats by remember { mutableStateOf(false) }
+    var lastInput by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var toast by remember { mutableStateOf<Song?>(null) }
+    var controlsFocused by remember { mutableStateOf(false) }
+    // Seeking: Left/Right move a target; playback jumps there once the presses stop.
+    var scrubTarget by remember { mutableStateOf<Long?>(null) }
+    var scrubTick by remember { mutableLongStateOf(0L) }
+    val scope = rememberCoroutineScope()
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) {
                 error = listOfNotNull(e.errorCodeName, e.cause?.message).joinToString(" — ")
             }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playing = isPlaying
+            }
         }
         val analytics = object : AnalyticsListener {
             override fun onAudioInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
-                audioFormat = listOfNotNull(format.sampleMimeType, format.codecs, "${format.channelCount} ch").joinToString(" · ")
+                audioFormat = listOfNotNull(format.sampleMimeType?.substringAfter('/'), format.codecs, "${format.channelCount} ch").joinToString(" · ")
             }
 
             override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
@@ -88,9 +174,124 @@ fun PlayerScreen(api: Api, concert: ConcertDetail, audioMode: AudioMode, onBack:
         }
     }
 
-    BackHandler(onBack = onBack)
+    // Clock: position for the bar and the current song; hide the controls after a while.
+    LaunchedEffect(player) {
+        while (true) {
+            position = player.currentPosition
+            duration = player.duration.takeIf { it > 0 } ?: ((concert.playlist.getOrNull(player.currentMediaItemIndex)?.durationSeconds ?: 0.0) * 1000).toLong()
+            fileIndex = player.currentMediaItemIndex
+            if ((controls || setlistOpen) && playing && System.currentTimeMillis() - lastInput > HIDE_AFTER_MS && !setlistOpen) controls = false
+            delay(250)
+        }
+    }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    val current = songAt(songs, fileIndex, position / 1000.0)
+    // A new song while the picture is clean: show its name for a few seconds.
+    LaunchedEffect(current?.number) {
+        if (current != null && !controls && !setlistOpen && position > 1500) {
+            toast = current
+            delay(4_000)
+            toast = null
+        }
+    }
+
+    fun seekBy(ms: Long) {
+        player.seekTo((player.currentPosition + ms).coerceIn(0L, (player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE)))
+        position = player.currentPosition
+    }
+    fun jumpTo(song: Song) {
+        player.seekTo(song.fileIndex, (song.startSeconds * 1000).toLong())
+        player.play()
+    }
+    fun step(delta: Int) {
+        if (songs.isEmpty()) return seekBy(delta * 30_000L)
+        val now = current
+        val target = when {
+            now == null -> songs.first()
+            // "Previous" restarts the song unless it just began.
+            delta < 0 && position / 1000.0 - now.startSeconds > 3 && now.fileIndex == fileIndex -> now
+            else -> songs.getOrNull((now.number - 1) + delta) ?: return
+        }
+        jumpTo(target)
+    }
+    fun togglePlay() = if (player.isPlaying) player.pause() else player.play()
+
+    fun commitScrub() {
+        scrubTarget?.let { player.seekTo(it); position = it }
+        scrubTarget = null
+    }
+    /** Moves the seek target; a held key ([repeat]) goes faster. Playback jumps 700 ms after the last press. */
+    fun scrub(direction: Int, repeat: Int) {
+        val step = when {
+            repeat > 20 -> 120_000L
+            repeat > 6 -> 30_000L
+            else -> SEEK_STEP_MS
+        }
+        val limit = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+        scrubTarget = ((scrubTarget ?: player.currentPosition) + direction * step).coerceIn(0L, limit)
+        val tick = System.nanoTime()
+        scrubTick = tick
+        scope.launch {
+            delay(700)
+            if (scrubTick == tick) commitScrub()
+        }
+    }
+    /** Back: cancel a seek, close the setlist, hide the controls, then leave. */
+    fun back() {
+        when {
+            scrubTarget != null -> scrubTarget = null
+            setlistOpen -> setlistOpen = false
+            controls -> controls = false
+            else -> onBack()
+        }
+    }
+
+    val root = remember { FocusRequester() }
+    val bar = remember { FocusRequester() }
+    val playPause = remember { FocusRequester() }
+    LaunchedEffect(controls, setlistOpen) {
+        if (!controls && !setlistOpen) runCatching { root.requestFocus() }
+        if (controls && !setlistOpen) runCatching { bar.requestFocus() }
+    }
+
+    // Fallback if a key ever reaches the activity instead of Compose; normally Back is handled below.
+    BackHandler { back() }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .focusRequester(root)
+            .focusable()
+            .onPreviewKeyEvent { e ->
+                // Back always works, whatever has focus: act on release, swallow the press.
+                if (e.key == Key.Back || e.key == Key.Escape) {
+                    if (e.type == KeyEventType.KeyUp) back()
+                    return@onPreviewKeyEvent true
+                }
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                lastInput = System.currentTimeMillis()
+                when (e.key) {
+                    Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { togglePlay(); true }
+                    Key.MediaFastForward -> { seekBy(30_000); controls = true; true }
+                    Key.MediaRewind -> { seekBy(-30_000); controls = true; true }
+                    Key.MediaNext -> { step(1); true }
+                    Key.MediaPrevious -> { step(-1); true }
+                    // Controls showing but nothing focused (e.g. keys pressed mid-fade): put focus on the bar.
+                    else -> if (controls && !setlistOpen && !controlsFocused) {
+                        runCatching { bar.requestFocus() }
+                        true
+                    } else if (controls || setlistOpen) false else when (e.key) {
+                        Key.DirectionCenter, Key.Enter -> { togglePlay(); controls = true; true }
+                        Key.DirectionLeft -> { controls = true; scrub(-1, e.nativeKeyEvent.repeatCount); true }
+                        Key.DirectionRight -> { controls = true; scrub(1, e.nativeKeyEvent.repeatCount); true }
+                        Key.DirectionUp -> { controls = true; true }
+                        Key.DirectionDown -> { if (songs.isNotEmpty()) setlistOpen = true else controls = true; true }
+                        else -> false
+                    }
+                }
+            },
+    ) {
         if (concert.playlist.isEmpty()) {
             Text(stringResource(R.string.player_nothing), Modifier.align(Alignment.Center), style = MaterialTheme.typography.headlineSmall)
         } else {
@@ -98,22 +299,290 @@ fun PlayerScreen(api: Api, concert: ConcertDetail, audioMode: AudioMode, onBack:
                 factory = { ctx ->
                     PlayerView(ctx).apply {
                         this.player = player
+                        useController = false
+                        isFocusable = false
+                        descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
                         keepScreenOn = true
-                        isFocusable = true
-                        post { requestFocus() }
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     }
                 },
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        Column(Modifier.align(Alignment.TopStart).padding(24.dp).background(Color.Black.copy(alpha = 0.6f)).padding(12.dp)) {
-            Text(concert.heading, style = MaterialTheme.typography.titleMedium, color = Color.White)
-            Text(concert.formatLabel, style = MaterialTheme.typography.bodyMedium, color = Color.White)
-            audioFormat?.let {
-                Text(stringResource(R.string.player_audio_track, listOfNotNull(it, audioPath).joinToString(" — ")), style = MaterialTheme.typography.bodyMedium, color = Color.White)
+
+        // Controls: title at the top left, transport and progress at the bottom.
+        AnimatedVisibility(controls || setlistOpen, enter = fadeIn(), exit = fadeOut()) {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.35f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
+                Column(Modifier.align(Alignment.TopStart).padding(start = 40.dp, top = 28.dp).width(460.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BandTitle(concert.artist, concert.logo, maxWidth = 300.dp, maxHeight = 90.dp)
+                    concert.show?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    current?.let {
+                        Text(
+                            stringResource(R.string.player_now_playing, it.title, it.number, songs.size),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Palette.TextMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (!setlistOpen) {
+                    Column(
+                        Modifier.align(Alignment.BottomStart).fillMaxWidth().onFocusChanged { controlsFocused = it.hasFocus }.padding(horizontal = 40.dp, vertical = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        val shown = scrubTarget ?: position
+                        val fileSongs = songs.filter { it.fileIndex == fileIndex }
+                        SeekBar(
+                            position = shown,
+                            duration = duration,
+                            starts = fileSongs.map { (it.startSeconds * 1000).toLong() },
+                            preview = scrubTarget?.let { t ->
+                                val song = songAt(songs, fileIndex, t / 1000.0)
+                                listOfNotNull(clock(t / 1000.0), song?.title).joinToString(" · ")
+                            },
+                            modifier = Modifier.focusRequester(bar).focusProperties { down = playPause },
+                            onScrub = { dir, repeat -> scrub(dir, repeat); lastInput = System.currentTimeMillis() },
+                            onSelect = { if (scrubTarget != null) commitScrub() else togglePlay() },
+                        )
+                        // Under the bar, YouTube-style: play, time, the current song; song and view buttons on the right.
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ControlButton(
+                                if (playing) Icons.Pause else Icons.Play,
+                                stringResource(if (playing) R.string.player_pause else R.string.play),
+                                Modifier.focusRequester(playPause).focusProperties { up = bar },
+                            ) { togglePlay() }
+                            Text(
+                                clock(shown / 1000.0) + " / " + clock(duration / 1000.0),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color.White,
+                            )
+                            val playingSong = songAt(songs, fileIndex, shown / 1000.0)
+                            if (playingSong != null) SongPill(playingSong.title) { setlistOpen = true }
+                            Box(Modifier.weight(1f))
+                            if (songs.isNotEmpty()) ControlButton(Icons.Previous, stringResource(R.string.player_previous_song)) { step(-1) }
+                            if (songs.isNotEmpty()) ControlButton(Icons.Next, stringResource(R.string.player_next_song)) { step(1) }
+                            if (songs.isNotEmpty()) ControlButton(Icons.Setlist, stringResource(R.string.setlist)) { setlistOpen = true }
+                            ControlButton(null, stringResource(R.string.player_stats), selected = stats) { stats = !stats }
+                        }
+                    }
+                }
             }
-            error?.let {
-                Text(stringResource(R.string.player_error, it), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFFF8A80))
+        }
+
+        // Setlist panel on the right; the picture keeps playing beside it.
+        AnimatedVisibility(
+            setlistOpen,
+            modifier = Modifier.align(Alignment.CenterEnd),
+            enter = slideInHorizontally { it / 3 } + fadeIn(),
+            exit = slideOutHorizontally { it / 3 } + fadeOut(),
+        ) {
+            SetlistPanel(songs = songs, playlist = concert.playlist.map { it.durationSeconds }, current = current) {
+                jumpTo(it)
+                setlistOpen = false
+                controls = false
+            }
+        }
+
+        // The song that just started, while the controls are hidden.
+        AnimatedVisibility(toast != null && !controls && !setlistOpen, modifier = Modifier.align(Alignment.BottomStart), enter = fadeIn(), exit = fadeOut()) {
+            toast?.let {
+                Row(
+                    Modifier.padding(32.dp).background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(24.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(Icons.Setlist, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(18.dp))
+                    Text(it.title, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+
+        // Stats: what the receiver is getting (Phase 0 checks), off by default.
+        if (stats || error != null) {
+            Column(
+                Modifier.align(Alignment.TopEnd).padding(24.dp).background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp)).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (stats) {
+                    Text(concert.formatLabel, style = MaterialTheme.typography.labelMedium, color = Color.White)
+                    audioFormat?.let { Text(stringResource(R.string.player_audio_track, listOfNotNull(it, audioPath).joinToString(" — ")), style = MaterialTheme.typography.labelMedium, color = Color.White) }
+                }
+                error?.let { Text(stringResource(R.string.player_error, it), style = MaterialTheme.typography.labelMedium, color = Palette.Error) }
+            }
+        }
+    }
+}
+
+/** Round transport button; [icon] null shows the label as text (e.g. "Stats"). */
+@Composable
+private fun ControlButton(icon: ImageVector?, label: String, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (selected) Color.White.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.12f),
+            focusedContainerColor = Color.White,
+            contentColor = Color.White,
+            focusedContentColor = Palette.Background,
+        ),
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = label, modifier = Modifier.padding(10.dp).size(22.dp))
+        } else {
+            Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp))
+        }
+    }
+}
+
+/**
+ * Progress split into one segment per song (YouTube-style chapters). Focused: taller, the current
+ * segment taller still, with a thumb; Left/Right move the seek target ([preview] shows its time and
+ * song above the thumb); OK plays/pauses or confirms the seek.
+ */
+@Composable
+private fun SeekBar(
+    position: Long,
+    duration: Long,
+    starts: List<Long>,
+    preview: String?,
+    modifier: Modifier = Modifier,
+    onScrub: (direction: Int, repeat: Int) -> Unit,
+    onSelect: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    // Segment edges in ms: [0, s1), [s1, s2) … [sn, duration].
+    val edges = remember(starts, duration) { (listOf(0L) + starts.filter { it in 1 until duration } + listOf(duration)).distinct().sorted() }
+
+    BoxWithConstraints(modifier.fillMaxWidth().height(if (preview != null) 56.dp else 18.dp)) {
+        val width = maxWidth
+        if (preview != null) {
+            // Bubble above the thumb, kept on screen.
+            val bubbleWidth = 220.dp
+            val x = (width * fraction - bubbleWidth / 2).coerceIn(0.dp, width - bubbleWidth)
+            Box(Modifier.offset(x = x).width(bubbleWidth), contentAlignment = Alignment.Center) {
+                Text(
+                    preview,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+            }
+        }
+        Canvas(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .height(18.dp)
+                .onFocusChanged { focused = it.isFocused }
+                .focusable()
+                .onKeyEvent {
+                    if (it.type != KeyEventType.KeyDown) return@onKeyEvent false
+                    when (it.key) {
+                        Key.DirectionLeft -> { onScrub(-1, it.nativeKeyEvent.repeatCount); true }
+                        Key.DirectionRight -> { onScrub(1, it.nativeKeyEvent.repeatCount); true }
+                        Key.DirectionCenter, Key.Enter -> { onSelect(); true }
+                        else -> false
+                    }
+                },
+        ) {
+            if (duration <= 0) return@Canvas
+            val gap = if (edges.size > 2) 3.dp.toPx() else 0f
+            val base = if (focused) 5.dp.toPx() else 3.dp.toPx()
+            val playedX = size.width * fraction
+            for (i in 0 until edges.size - 1) {
+                val x0 = size.width * edges[i] / duration
+                val x1 = size.width * edges[i + 1] / duration - gap
+                if (x1 <= x0) continue
+                val current = playedX >= x0 && playedX < x1 + gap
+                val h = if (focused && current) base * 1.8f else base
+                val top = (size.height - h) / 2
+                val radius = CornerRadius(h / 2)
+                drawRoundRect(Color.White.copy(alpha = 0.28f), Offset(x0, top), Size(x1 - x0, h), radius)
+                val filled = (playedX.coerceIn(x0, x1) - x0)
+                if (filled > 0) drawRoundRect(Palette.Accent, Offset(x0, top), Size(filled, h), radius)
+            }
+            if (focused) drawCircle(Color.White, radius = 7.dp.toPx(), center = Offset(playedX, size.height / 2))
+        }
+    }
+}
+
+/** The current song as a pill under the bar ("Animal ›"); OK opens the setlist. */
+@Composable
+private fun SongPill(title: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color.White.copy(alpha = 0.12f),
+            focusedContainerColor = Color.White,
+            contentColor = Color.White,
+            focusedContentColor = Palette.Background,
+        ),
+    ) {
+        Text("$title  ›", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 320.dp).padding(horizontal = 14.dp, vertical = 9.dp))
+    }
+}
+
+/** The songs, with the current one marked; OK on a song plays from there. */
+@Composable
+private fun SetlistPanel(songs: List<Song>, playlist: List<Double?>, current: Song?, onPick: (Song) -> Unit) {
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = ((current?.number ?: 1) - 3).coerceAtLeast(0))
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    // Start times across the whole concert, so a one-file-per-song folder still reads 0:00, 4:12, …
+    val offsets = remember(playlist) { playlist.runningFold(0.0) { acc, d -> acc + (d ?: 0.0) } }
+
+    Column(
+        Modifier
+            .fillMaxHeight()
+            .width(420.dp)
+            .padding(vertical = 16.dp, horizontal = 16.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Palette.Background.copy(alpha = 0.95f))
+            .padding(vertical = 12.dp),
+    ) {
+        Text(stringResource(R.string.setlist), style = MaterialTheme.typography.titleMedium, color = Palette.TextMuted, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+        LazyColumn(state = listState, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            itemsIndexed(songs, key = { _, s -> s.number }) { _, song ->
+                val isCurrent = song.number == current?.number
+                val start = (offsets.getOrNull(song.fileIndex) ?: 0.0) + song.startSeconds
+                Surface(
+                    onClick = { onPick(song) },
+                    modifier = if (isCurrent || (current == null && song.number == 1)) Modifier.focusRequester(first) else Modifier,
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = if (isCurrent) Color.White.copy(alpha = 0.12f) else Color.Transparent,
+                        focusedContainerColor = Color.White,
+                        contentColor = Color.White,
+                        focusedContentColor = Palette.Background,
+                    ),
+                ) {
+                    // Medium-weight titles and dimmed fixed-width numbers read crisper on a TV than regular text.
+                    val dim = LocalContentColor.current.copy(alpha = 0.55f)
+                    val numbers = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum", fontSize = 11.sp)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("${song.number}", style = numbers, color = dim, modifier = Modifier.width(20.dp))
+                        Text(song.title, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (isCurrent) {
+                            Text(
+                                stringResource(R.string.player_current),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                modifier = Modifier.background(Palette.Accent, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
+                            )
+                        }
+                        Text(clock(start), style = numbers, color = dim)
+                    }
+                }
             }
         }
     }

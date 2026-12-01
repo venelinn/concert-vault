@@ -33,6 +33,7 @@ import app.concertvault.tv.data.AudioMode
 import app.concertvault.tv.data.ConcertDetail
 import app.concertvault.tv.data.Home
 import app.concertvault.tv.data.SettingsRepository
+import app.concertvault.tv.data.Song
 import app.concertvault.tv.data.TvSettings
 import app.concertvault.tv.data.apiBase
 import app.concertvault.tv.player.PlayerScreen
@@ -44,7 +45,10 @@ import app.concertvault.tv.ui.HomeState
 import app.concertvault.tv.ui.LocalBackend
 import app.concertvault.tv.ui.OfflineScreen
 import app.concertvault.tv.ui.SamplesScreen
+import app.concertvault.tv.ui.SearchScreen
+import app.concertvault.tv.ui.SearchState
 import app.concertvault.tv.ui.SettingsScreen
+import app.concertvault.tv.ui.Intro
 import app.concertvault.tv.ui.imageLoaderFor
 import app.concertvault.tv.ui.theme.Palette
 import kotlinx.coroutines.launch
@@ -55,9 +59,10 @@ private sealed interface Screen {
     data class Offline(val address: String) : Screen
     data object Home : Screen
     data class Concert(val detail: ConcertDetail) : Screen
+    data object Search : Screen
     data object Settings : Screen
     data class Samples(val items: List<ConcertDetail>) : Screen
-    data class Player(val concert: ConcertDetail) : Screen
+    data class Player(val concert: ConcertDetail, val startAt: Song? = null) : Screen
 }
 
 /** Turns a failed call into the message shown to the owner. */
@@ -89,7 +94,10 @@ fun App(repo: SettingsRepository) {
     var backend by remember { mutableStateOf<Backend?>(null) }
     var home by remember { mutableStateOf<Home?>(null) }
     val homeState = remember { HomeState() }
+    val searchState = remember { SearchState() }
     var notice by remember { mutableStateOf<String?>(null) }
+    // The opening animation plays over the first screen while it loads.
+    var intro by remember { mutableStateOf(true) }
 
     fun root(screen: Screen) {
         stack.clear()
@@ -197,14 +205,20 @@ fun App(repo: SettingsRepository) {
                         state = homeState,
                         onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
                         onPlay = { push(Screen.Player(it)) },
+                        onSearch = { push(Screen.Search) },
                         onSettings = { push(Screen.Settings) },
                     )
                 }
             }
             is Screen.Concert -> ConcertScreen(
                 concert = current.detail,
-                onPlay = { push(Screen.Player(current.detail)) },
+                onPlay = { song -> push(Screen.Player(current.detail, song)) },
                 onToggleList = { inList -> call { it.setInMyList(current.detail.id, inList) } != null },
+            )
+            Screen.Search -> SearchScreen(
+                state = searchState,
+                onSearch = { q -> call { it.search(q) } },
+                onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
             )
             Screen.Settings -> SettingsScreen(
                 address = s?.address.orEmpty(),
@@ -232,7 +246,7 @@ fun App(repo: SettingsRepository) {
                 if (b == null || s == null) {
                     pop()
                 } else {
-                    PlayerScreen(api = b.api, concert = current.concert, audioMode = s.audioMode, onBack = { pop() })
+                    PlayerScreen(api = b.api, concert = current.concert, audioMode = s.audioMode, startAt = current.startAt, onBack = { pop() })
                 }
             }
         }
@@ -250,6 +264,8 @@ fun App(repo: SettingsRepository) {
             notice = null
         }
     }
+
+    if (intro) Intro(ready = current != Screen.Loading, onDone = { intro = false })
 
     // Back walks the history; going back to Home refreshes it (My list may have changed).
     if (stack.size > 1 && current !is Screen.Player) {

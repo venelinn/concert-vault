@@ -16,7 +16,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Glow
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
@@ -30,16 +33,24 @@ private val shape = RoundedCornerShape(8.dp)
 
 /** 2:3 poster with the artist and show under it; grows and gets a light ring when focused. */
 @Composable
-fun PosterCard(concert: ConcertSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PosterCard(
+    concert: ConcertSummary,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    width: Dp = 104.dp,
+    showCaption: Boolean = true,
+    onFocus: () -> Unit = {},
+) {
     val backend = LocalBackend.current
-    Column(modifier.width(104.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier.width(width), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Card(
             onClick = onClick,
-            modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
+            modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).onFocusChanged { if (it.isFocused) onFocus() },
+            glow = CardDefaults.glow(focusedGlow = Glow(elevationColor = parseColor(concert.color) ?: Palette.Accent, elevation = 12.dp)),
             shape = CardDefaults.shape(shape),
             scale = CardDefaults.scale(focusedScale = 1.1f),
             border = CardDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Palette.Text), shape = shape)),
-            colors = CardDefaults.colors(containerColor = Palette.SurfaceRaised),
+            colors = CardDefaults.colors(containerColor = parseColor(concert.color) ?: Palette.SurfaceRaised),
         ) {
             Box(Modifier.fillMaxSize()) {
                 if (concert.poster != null) {
@@ -78,6 +89,7 @@ fun PosterCard(concert: ConcertSummary, onClick: () -> Unit, modifier: Modifier 
                 }
             }
         }
+        if (!showCaption) return@Column
         Text(concert.artist ?: "", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             listOfNotNull(concert.date?.take(4), concert.show).joinToString(" · "),
