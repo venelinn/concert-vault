@@ -31,7 +31,7 @@
 
 ## Notes
 
-- Technology names (WebDAV, DS118, Chromecast, ffmpeg) appear only in Assumptions, as the owner's
+- Technology names (SMB, DS118, Chromecast, ffmpeg) appear only in Assumptions, as the owner's
   existing equipment and the expected route; requirements and success criteria stay technology-agnostic.
   The plan decides the file-sharing protocol.
 - No clarifications were needed: the owner fixed the split (Mac organizes and publishes, TV only fetches

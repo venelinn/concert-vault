@@ -64,10 +64,9 @@ Validation:
 
 | Field | Meaning |
 |---|---|
-| `route` | `nas` or `mac` (FR-016; default `nas` once the NAS is set up) |
-| `nasAddress` | e.g. `10.0.1.12` or `nas.local`, optional `:port` (default 5005) |
-| `nasUser`, `nasPassword` | the TV's NAS login (masked in the UI, never logged) |
-| `syncFolder` | share path of the sync folder, e.g. `ConcertVaultTV` |
+| `servers[]` | file servers: `id`, `name`, `host` (IP or name), `user`, `password` (masked, never logged) |
+| `syncShare` | the share holding the sync folder, e.g. `ConcertVaultTV` (found on one of the servers) |
+| `shareHosts` | remembered share → server id, from the last probe (research N2) |
 | `deviceId` | random id made once, names the viewing file |
 | existing spec 002 fields | Mac address, device token, audio mode |
 

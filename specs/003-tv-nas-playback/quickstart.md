@@ -2,38 +2,25 @@
 
 Validation guide for spec 003. Layout and formats: [contracts/nas-snapshot.md](./contracts/nas-snapshot.md).
 
-## 1. NAS setup (once, in DSM on the DS118)
+## 1. File shares (once)
 
-1. Package Center → install **WebDAV Server** → enable **HTTP** (port 5005).
-2. Control Panel → Shared Folder → create **`ConcertVaultTV`** (no Recycle Bin): the sync folder.
-   A separate share, because DSM can't give a user write access to a sub-folder of a share where
-   that user is read-only.
-3. Control Panel → User → create `concertvault-tv`:
-   - shared folders: `disk` (and any other media share) **Read only**, `ConcertVaultTV` **Read/Write**,
-     everything else **No access**; the owner's own account also gets Read/Write on `ConcertVaultTV`;
-   - applications: **WebDAV Server → Allow**, every other application **Deny** (the `users` group
-     allows most of them, and Deny beats Allow).
-4. On the Mac, mount the sync share once (Finder → ⌘K → `smb://nas.local/ConcertVaultTV`) and add it
-   to Login Items so it mounts after a restart.
-5. From the Mac: `curl -u concertvault-tv -I http://10.0.1.12:5005/disk/` → `200`/`207`, not `401`.
+**NAS (DSM on the DS118)**
+1. Control Panel → Shared Folder → create **`ConcertVaultTV`** (no Recycle Bin): the sync folder.
+2. Control Panel → User → `concertvault-tv`: shared folders `disk` (and other media shares) **Read only**,
+   `ConcertVaultTV` **Read/Write**, everything else **No access**; applications: **SMB → Allow**,
+   everything else **Deny**. The owner's own account also gets Read/Write on `ConcertVaultTV`.
+3. On the Mac, mount `smb://nas.local/ConcertVaultTV` once and add it to Login Items.
 
-## 2. Phase 0 spike (before building)
+**Mac (drives attached to the Mac, e.g. 8TB)**
+1. System Settings → Users & Groups → add a **Sharing Only** user for the TV.
+2. System Settings → General → Sharing → File Sharing on → add the drive's folder (e.g. `8TB`), give the
+   TV user Read Only; Options → SMB on for that user.
+3. `sharing -l` lists it (the Mac app maps the source to that share automatically).
 
-Run with a throwaway build that plays a hard-coded NAS URL with Basic auth:
+If a correct password suddenly gets refused, DSM may have blocked the account after failed logins:
+unblock it under Control Panel → Security (Account Protection, Auto Block).
 
-| Check | Expected |
-|---|---|
-| Ranged GET: `curl -u … -r 0-1023 -o /dev/null -w "%{http_code}" http://10.0.1.12:5005/disk/<file>` | `206` |
-| Play the heaviest M2TS (Blu-ray, PCM/TrueHD) on the TV | starts ≤ 5 s, no stalls for 10 min |
-| Seek forward/back 10× | each resumes ≤ 3 s |
-| `PUT` then `MOVE` a test file into `ConcertVaultTV` as the TV user | `201`/`204`; `disk` refuses `PUT` (`403`) |
-
-Record results in `phase0-results.md`. If ranges or Basic auth fail, stop and switch to research N1b.
-
-If the correct password suddenly gets `401`, DSM has probably blocked the account or the Mac after
-failed logins: unblock it under Control Panel → Security → Account → Account Protection and
-Protection → Auto Block, then test with a single request before running the script again.
-Writes refused by DSM come back as `500` (not `403`); any non-2xx on a write means "no write access".
+## 2. Phase 0 (done): see phase0-results.md (0a WebDAV, 0b SMB)
 
 ## 3. Mac: publish
 
@@ -46,12 +33,13 @@ Writes refused by DSM come back as `500` (not `403`); any non-2xx on a write mea
 
 ## 4. TV: connect and watch with the Mac off
 
-1. TV Settings → Connection → NAS: address `10.0.1.12`, user `concertvault-tv`, password, sync folder
-   `ConcertVaultTV` → **Test connection** passes → first sync completes.
+1. TV Settings → Connection → **Add server**: NAS `10.0.1.12`, user `concertvault-tv`; and the Mac
+   `10.0.1.111` with its sharing user → each **Test connection** passes; sync share `ConcertVaultTV`
+   → first sync completes; the share checklist shows `disk` on NAS, `8TB` on Mac.
 2. Shut the Mac down.
 3. Home and Concerts show the whole catalog; search works.
 4. Play a concert from `disk` → starts ≤ 5 s; seek, setlist, next/previous song work.
-5. A concert from the `8TB` source (until moved) shows "not on the NAS".
+5. A concert from the `8TB` share plays from the Mac's share (Mac on, Concert Vault not running).
 6. Pull the NAS network cable: browsing still works; Play says the NAS can't be reached.
 
 ## 5. Viewing data round trip

@@ -9,18 +9,18 @@
 The Mac keeps organizing the catalog. While "Publish to NAS" is on, an in-process loop writes a
 read-only snapshot (catalog JSON in the TV API's shapes, artwork, song previews, NAS locations of
 media) into a sync folder on the NAS share it already mounts, and merges per-TV viewing files back
-into the catalog. The TV app syncs that snapshot over WebDAV (Synology's official package), browses
-it locally and plays media straight from the NAS, so the Mac can be off. A `CatalogSource` switch keeps
+into the catalog. The TV app syncs that snapshot over SMB, browses it locally and plays media straight from
+the owner's file shares (the NAS, and the Mac's shared drive), so the Mac can be off. A `CatalogSource` switch keeps
 the spec 002 Mac route as a fallback, chosen in a new Connection section of TV Settings. Phase 0
-proves WebDAV streaming (range, auth, throughput) on the real NAS and TV first.
+proved streaming on the real NAS and TV first (Phase 0a WebDAV, then 0b SMB, which replaced it).
 
 ## Technical Context
 
 **Language/Version**: TypeScript 5.9 (strict) on Node ≥ 22.18 (Mac); Kotlin (as in `tv/`) for the TV app
 
 **Primary Dependencies**: Mac: existing Next.js app, built-in SQLite, system ffmpeg; **no new npm
-dependencies**. TV: existing Media3 (OkHttp data source), OkHttp, kotlinx.serialization, Coil 3,
-DataStore; **no new libraries** (WebDAV is plain HTTP verbs on OkHttp)
+dependencies**. TV: existing Media3, kotlinx.serialization, Coil 3, DataStore, plus **smbj** (SMB2/3
+client, research N1)
 
 **Storage**: Mac: existing SQLite plus two small tables (`viewing_removal`, `nas_device`) and two setting keys. NAS:
 sync folder of JSON and image files (copies only, never the live database; constitution Storage).
@@ -30,8 +30,8 @@ TV: snapshot files in app-private storage; connection settings in DataStore
 mapping, atomic publish order, merge rules incl. removals and watermarks); manual quickstart on the
 real NAS and TV; Gradle lint for the TV app
 
-**Target Platform**: macOS (publisher); Synology DS118, DSM 7, WebDAV Server package; Chromecast with
-Google TV (minSdk 28)
+**Target Platform**: macOS (publisher; File Sharing for drives on the Mac); Synology DS118, DSM 7 (SMB);
+Chromecast with Google TV (minSdk 28)
 
 **Project Type**: existing web app + TV client (same repository)
 
@@ -93,7 +93,7 @@ tests/unit/tvsync-*.test.ts
 tv/app/src/main/kotlin/app/concertvault/tv/
 ├── data/CatalogSource.kt          # interface (N7)
 ├── data/MacSource.kt              # wraps existing Api
-├── data/nas/NasClient.kt          # WebDAV over OkHttp (GET/PUT/MOVE, Basic auth)
+├── data/smb/                      # smbj: SmbShares (sessions), SmbDataSource (player), file reads/writes
 ├── data/nas/SnapshotStore.kt      # local copy, staging + switch (N4)
 ├── data/nas/NasSource.kt          # browse/search/home from the snapshot; viewing changes (N6)
 ├── data/nas/ViewingLog.kt         # local change list + upload
@@ -106,7 +106,7 @@ settings group; the TV app gets a data-source seam and a `data/nas` package. No 
 
 ## Phases
 
-- **Phase 0 (spike, on the real NAS and TV)**: enable WebDAV on the DS118, create the TV user, and play
+- **Phase 0 (done)**: 0a enabled WebDAV on the DS118, created the TV user, and played
   the heaviest files (Blu-ray M2TS, TrueHD, DTS) from `http://10.0.1.12:5005/disk/…` with a throwaway
   NAS URL in the existing player: confirm range seeking, Basic auth, `PUT`/`MOVE` in a test folder and
   sustained bitrate. Record results in `phase0-results.md`. If it fails, switch to N1b before Phase 1.
@@ -119,5 +119,6 @@ settings group; the TV app gets a data-source seam and a `data/nas` package. No 
 
 | Item | Why needed | Simpler alternative rejected because |
 |------|------------|-------------------------------------|
+| smbj (TV) | The TV reads shares on the NAS and the Mac over SMB (owner decision; research N1) | WebDAV: only the NAS serves it; streaming Mac-only concerts through the Mac app adds a second route |
 | In-process publish loop (`instrumentation.ts`, 60 s) | FR-002: the TV copy must follow every catalog change without the owner doing anything | Hooks in every edit path: many call sites, easy to miss one; a separate daemon breaks "one process" |
 | `viewing_removal` table | "Newest wins" (spec US3) needs the time of a removal, but removals delete rows today | Ignoring removal times: a stale TV change could re-add a removed My list entry |

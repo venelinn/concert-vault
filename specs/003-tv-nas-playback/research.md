@@ -3,45 +3,36 @@
 Decisions for spec 003. Each: **Decision**, **Rationale**, **Alternatives considered**. Facts checked
 on 2026-12-01 against the owner's setup: Synology DS118 at `10.0.1.12` (`nas.local`), DSM 7; the Mac
 mounts its `disk` share over SMB at `/Volumes/disk` (sources HD, DVDRips, Unplugged); the `8TB` source
-is a USB drive on the Mac. WebDAV is **not** enabled yet (ports 5005/5006 refuse connections).
+is a USB drive on the Mac, which the Mac can share over SMB (File Sharing).
 
-## N1 — How the TV reads files on the NAS
+## N1 — How the TV reads files: SMB (revised 2026-12-01)
 
-**Decision**: Synology's official **WebDAV Server** package, plain HTTP on port **5005** (HTTPS 5006
-optional), with a DSM user made for the TV. The TV uses HTTP with Basic auth: `GET` with `Range` to
-stream, `GET` for snapshot files, `PUT` + `MOVE` for its viewing file. Media and the sync folder are
-reached as `http://<nas>:5005/<share>/<path>`.
+**Decision**: **SMB2/3 with smbj** (`com.hierynomus:smbj` 0.15.0) for everything the TV reads or writes:
+the snapshot (sync folder), media, and its viewing file. A small Media3 data source
+(`tv/…/data/smb/SmbDataSource.kt`) reads `smb://host/share/path` with a 1 MB read-ahead and seeks by
+offset; sessions are kept per server and user and reconnect once after a dropped socket; a refused
+login is never retried (DSM locks accounts). WebDAV is removed.
 
-**Rationale**: the TV's player (Media3 + OkHttp data source, spec 002) already streams HTTP with range
-requests and custom headers, so no new library is needed. WebDAV is a Synology package, so nothing
-unofficial runs on the DS118 (spec assumption). HTTP on the home network matches spec 002's plain-HTTP
-TV API; HTTPS with the NAS's self-signed certificate would need trust handling on the TV for no gain
-inside the home.
+**Rationale**: the owner wants the TV to work like a network player: add shared folders, play. SMB is
+what the NAS and macOS File Sharing both serve, so the Mac's shared 8TB drive works the same way as
+the NAS with no Concert Vault server running. Proven on the Chromecast (phase0-results.md, Phase 0b).
 
-**Not confirmed by documentation** (Synology documents the ports, not range support or the auth
-scheme): range requests, Basic auth, `MOVE`, and throughput for the biggest Blu-ray files. These are
-proven on the real NAS and TV in Phase 0 (T-spike) before anything else is built, as spec 002 did.
-If range or Basic auth fails, fall back to N1b.
+**Alternatives considered**: WebDAV (Phase 0a: worked, but only the NAS serves it; the Mac's drive
+would still need the Mac app); jcifs-ng (last release 2023, partial SMB3); a native SMB library (none
+maintained for Android); streaming Mac-only concerts through the Mac app (a second route to break).
 
-**Alternatives considered**: SMB from the TV (needs an SMB client library such as smbj and a custom
-Media3 data source; more code, harder to debug); NFS (Android can't mount it); DLNA/UPnP Media Server
-(no stable paths, transcoding quirks); Synology Video Station/Photos APIs (proprietary, changes
-between DSM versions).
+## N2 — Where each file is, by share (revised 2026-12-01)
 
-**N1b (fallback only)**: SMB via smbj with a small custom data source.
+**Decision**: locations are **server-independent**: `"<share>/<path inside share>"`. The Mac finds the
+share for a source from (1) its SMB mounts (`mount`: `//user@host/share on /Volumes/x`) and (2) the
+folders it shares itself (`sharing -l`: name and path, e.g. the 8TB drive). A source in neither has no
+location. The TV finds which of its servers serves a share by asking each server for it (one
+tree-connect per share, remembered), so the owner only adds servers.
 
-## N2 — Where each file is on the NAS
+**Rationale**: zero mapping for the owner; one rule for NAS and Mac shares.
 
-**Decision**: The Mac maps a source folder to a NAS location from the **mount table**: for every
-`smbfs` mount (`//user@host/share on /Volumes/x`), a path under `/Volumes/x/…` becomes
-`<share>/…`. A source folder not under an SMB mount has no NAS location; its concerts are published
-as "not on the NAS". The mount table is read with `mount` (output parsed), once per publish.
-
-**Rationale**: zero setup for the owner's current sources (`/Volumes/disk/Music Video/HD` →
-`disk/Music Video/HD`). WebDAV exposes shared folders by the same names SMB uses.
-
-**Alternatives considered**: a per-source "NAS path" setting (extra setup, easy to get wrong; can be
-added later if a share is mounted under a different name); scanning the NAS from the TV (out of scope).
+**Alternatives considered**: a per-source "share path" setting on the Mac (manual, easy to get wrong);
+locations with host names (break when an address changes).
 
 ## N3 — Snapshot format
 
@@ -76,7 +67,7 @@ If anything fails, the previous complete copy stays in use.
 
 **Rationale**: simplest correct scheme with immutable names; no change log, no server.
 
-**Alternatives considered**: `ETag`/`If-Modified-Since` per file (WebDAV support unverified; not needed
+**Alternatives considered**: per-file change checks (not needed
 with immutable names); WorkManager background sync (the app only needs fresh data while open; YAGNI).
 
 ## N5 — When the Mac publishes
@@ -122,7 +113,7 @@ search, concert, My list, progress, image and media URLs). `MacSource` wraps the
 (spec 002, unchanged); `NasSource` serves the same results from the local snapshot and writes viewing
 changes as in N6. Home's Continue watching and My list shelves are computed on the TV from the snapshot
 plus that TV's unmerged changes, so they react at once. Images load from local files; media URLs point
-at WebDAV with a Basic auth header added by the player's data source.
+at `smb://<server>/<location>`, read by the SMB data source with that server's login.
 
 **Rationale**: screens stay as they are; the route is a setting (FR-016).
 
@@ -131,10 +122,11 @@ emulating the Mac API (needless moving part).
 
 ## N8 — Connection settings on the TV
 
-**Decision**: Settings gets a **Connection** section (FR-015, owner request): NAS address and user
-(edit), "Test connection" (fetches the manifest and makes one ranged request on a media file), last sync
-time and result, "Sync now", "Remove"; the Mac pairing with "Unpair"; and the route in use (NAS / Mac),
-switching at once. The NAS password is kept in the app's private DataStore, like the spec 002 device
+**Decision**: Settings → **Connection** is a list of **file servers** (FR-015, owner request): add,
+edit, remove, each with address, user, password and "Test connection" (one login, never retried).
+Below it, the shares the catalog needs, each with the server that serves it or "missing" (so the owner
+sees why a concert can't play), the sync folder (a share on one of the servers), last sync and "Sync
+now". The Mac pairing (spec 002) stays listed with "Unpair". Server passwords are kept in the app's private DataStore, like the spec 002 device
 token; it is shown masked and never logged.
 
 **Rationale**: one place to see why the TV can't play and to fix it without reinstalling.

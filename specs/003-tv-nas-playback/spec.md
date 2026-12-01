@@ -234,11 +234,12 @@ pairing) and check browsing and playback work with the NAS route switched off.
 ## Assumptions
 
 - The NAS is the owner's Synology DS118 on the home network. It shares files over the home network
-  in a way the TV's player can stream with seeking (the DS118's official WebDAV Server package is the
-  expected route; the plan decides). No software is installed on the NAS beyond Synology's own
-  packages, and Concert Vault does not run on the NAS.
-- The concerts on the USB drive attached to the Mac (the `8TB` source) will be moved by the owner to
-  the NAS; until then they show as "not on the NAS" on the TV (edge case above).
+  in a way the TV's player can stream with seeking (SMB, which the DS118 and macOS both serve; the plan
+  decides). No software is installed on the NAS beyond Synology's own packages, and Concert Vault
+  does not run on the NAS.
+- The concerts on the USB drive attached to the Mac (the `8TB` source) stay there; the Mac shares that
+  drive over SMB (File Sharing), and the TV plays them from that share when the Mac is on (revised
+  2026-12-01: the NAS has no room for them).
 - Sources the Mac reads from a mounted NAS share map to the same share on the NAS; the share name and
   path inside it are enough to find a file from the TV.
 - The owner creates a NAS user for the TV with read access to the media shares and write access to the

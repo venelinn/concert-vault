@@ -1,6 +1,6 @@
 # Contract: the NAS sync folder
 
-Written by the Mac app (publisher), read by TVs over WebDAV; TVs write only `viewing/<deviceId>.json`.
+Written by the Mac app (publisher), read by TVs over SMB; TVs write only `viewing/<deviceId>.json`.
 Format version **1**. All JSON is UTF-8; times are ISO 8601 UTC (`2026-12-01T20:15:00.000Z`).
 
 ## Layout
@@ -56,9 +56,9 @@ A reader that loaded the previous manifest can still finish downloading its file
   - `poster`, `backdrop`, `logo` are snapshot paths (`art/…`), not API paths. `backdrop` is the large
     (`-lg`) image for the concert page; cards use the same path with `-sm` (shipped too when it exists).
   - `available`: the last scan found the files and every playlist file is on the NAS.
-  - each `playlist[]` item has `location` instead of `url`: the file's place on the NAS as
-    `"<share>/<path inside share>"` (unencoded, `/`-separated), or `null` when its source isn't on the
-    NAS (the TV shows the concert as unavailable with "not on the NAS").
+  - each `playlist[]` item has `location` instead of `url`: the file's place as
+    `"<share>/<path inside share>"` (unencoded, `/`-separated) on an SMB share the Mac mounts or shares
+    itself, or `null` when its source is on neither (the TV shows the concert as unavailable).
   - each `playlist[]` item may have `previews`: `{ "<second>": "thumbs/<fileId>-<second>.jpg" }` for the
     preview seconds the TV asks for (`previewSecond`, spec 002); missing ones show no picture.
   - extra browse fields: `addedAt`, `sortDate`, `sortArtist`, `artistKey`, `genres` (string[]),
@@ -110,17 +110,18 @@ For each change with `at` > the device's `merged_through`, per concert and kind 
 
 Then set `nas_device.merged_through` to the newest `at` read from that file.
 
-## WebDAV usage (TV)
+## SMB usage (TV)
 
-Base: `http://<nasAddress>:5005/`; every path segment percent-encoded; header
-`Authorization: Basic …` on every request.
+Servers are the owner's file servers added on the TV (NAS, Mac); a share is found on whichever server
+serves it (research N2). Paths inside a share use `/` in locations and `\` on the wire.
 
-| Need | Request |
+| Need | SMB |
 |---|---|
-| Test connection | `GET <syncFolder>/manifest.json` + `GET` with `Range: bytes=0-1023` on one media file |
-| Sync | `GET` manifest, then `GET` each missing file |
-| Play | Media3 OkHttp data source on `<location>` with ranges |
-| Viewing file | `PUT` `.tmp`, `MOVE` to final name (`Destination`, `Overwrite: T`) |
+| Test connection | log in once (never retried) and open the share |
+| Sync | read `manifest.json`, then each missing file, from the sync folder's share |
+| Play | `SmbDataSource` on `smb://<server>/<location>`, reads at offsets (seeking) |
+| Viewing file | write `viewing/<deviceId>.json.tmp`, then rename over `viewing/<deviceId>.json` |
 
-Errors the Connection section shows: unreachable, 401 (wrong user or password), 403 (no access to
-share), 404 (no `manifest.json` in the folder: "publish from the Mac first"), unknown format.
+Errors the Connection section shows: unreachable, refused login (wrong user/password, or SMB not
+allowed for the user in DSM), share missing on every server, no `manifest.json` ("publish from the Mac
+first"), unknown format.
