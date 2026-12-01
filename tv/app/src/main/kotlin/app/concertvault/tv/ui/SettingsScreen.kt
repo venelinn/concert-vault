@@ -72,6 +72,7 @@ fun SettingsScreen(
     onUnpair: () -> Unit,
     onPlaybackTest: () -> Unit,
     onNasTest: () -> Unit,
+    onWatchNextTest: () -> Unit,
 ) {
     var section by rememberSaveable { mutableStateOf(Section.Connection) }
     val first = remember { FocusRequester() }
@@ -143,6 +144,7 @@ fun SettingsScreen(
                     Heading(stringResource(R.string.settings_tests))
                     SourceRow(null, stringResource(R.string.settings_playback_test), stringResource(R.string.settings_playback_test_hint), null, onPlaybackTest)
                     SourceRow(null, stringResource(R.string.nas_test_title), stringResource(R.string.settings_nas_test_hint), null, onNasTest)
+                    SourceRow(null, stringResource(R.string.watch_next_test_title), stringResource(R.string.watch_next_test_hint), null, onWatchNextTest)
                 }
             }
         }

@@ -14,6 +14,8 @@ import app.concertvault.tv.data.nas.NasSource
 import app.concertvault.tv.data.NasCheck
 import app.concertvault.tv.data.CatalogSource
 import java.io.File
+import android.net.Uri
+import app.concertvault.tv.data.WatchNext
 import app.concertvault.tv.data.smb.SmbLogin
 import app.concertvault.tv.data.smb.SmbShares
 import android.content.Context
@@ -396,6 +398,20 @@ fun App(repo: SettingsRepository) {
                 },
                 onPlaybackTest = { scope.launch { call { it.samples() }?.let { push(Screen.Samples(it.items)) } } },
                 onNasTest = { push(Screen.NasTest) },
+                // Spec 003 T046: can a directly installed app add to Google TV's Continue watching?
+                onWatchNextTest = {
+                    val c = (home?.shelves?.firstOrNull { it.items.isNotEmpty() }?.items?.firstOrNull())
+                    val ok = WatchNext.publish(
+                        context,
+                        concertId = c?.id ?: "watch-next-test",
+                        title = c?.let { listOfNotNull(it.artist, it.show).joinToString(" — ") } ?: "Concert Vault test",
+                        description = res.getString(R.string.watch_next_test_hint),
+                        posterUri = Uri.parse("android.resource://${context.packageName}/drawable/banner"),
+                        positionMs = 20 * 60_000L,
+                        durationMs = 90 * 60_000L,
+                    )
+                    notice = res.getString(if (ok) R.string.watch_next_test_ok else R.string.watch_next_test_failed)
+                },
             )
             is Screen.Server -> ServerScreen(
                 current = s?.shares?.server(current.id),

@@ -89,6 +89,10 @@
     <string name="settings_tests">Tests</string>
     <string name="settings_network_storage">Network storage</string>
     <string name="settings_servers">File servers</string>
+    <string name="watch_next_test_title">Google TV Continue watching test</string>
+    <string name="watch_next_test_hint">Adds one concert to the Continue watching row on the Google TV home screen.</string>
+    <string name="watch_next_test_ok">Added. Press Home and look for it in Continue watching.</string>
+    <string name="watch_next_test_failed">Google TV refused the entry (see the log).</string>
     <string name="picker_title">Choose the catalog folder</string>
     <string name="picker_choose_server">Choose a file server</string>
     <string name="picker_use">Use this folder</string>

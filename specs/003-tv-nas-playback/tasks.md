@@ -232,7 +232,7 @@ lint and the quickstart on the real NAS and TV.
 
 ## Phase 10: Google TV home "Continue watching" (owner request, research N12)
 
-- [ ] T046 Check on the Chromecast whether Google TV shows Watch Next entries from a directly installed
+- [ ] T046 (test built: Settings → Tests → Google TV Continue watching test; emulator can't show the row without a Google account) Check on the Chromecast whether Google TV shows Watch Next entries from a directly installed
   app (one hard-coded entry from a debug action); record the result in `phase0-results.md`; stop here
   if it doesn't
 - [ ] T047 Publish Watch Next entries in `tv/…/data/WatchNext.kt` (`androidx.tvprovider`
