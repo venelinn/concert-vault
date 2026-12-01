@@ -224,7 +224,12 @@ private fun RailCard(
                             Text(concert.artist ?: "", style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                         CardDetails(concert, size.open - 28.dp)
-                        CardButtons(concert, selected, inList)
+                        // The buttons show once OK is held; until then, a hint.
+                        if (selected != null) {
+                            CardButtons(concert, selected, inList)
+                        } else {
+                            Text(stringResource(R.string.card_hold_hint), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.55f), maxLines = 1)
+                        }
                     }
                 }
             }

@@ -64,8 +64,10 @@ val RailSlide = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffn
  * Rails stacked Netflix-TV style: the focused rail slides to the top, its focused card open at the
  * left edge. [header] (e.g. Home's hero, [headerHeight] tall) scrolls away above the first rail.
  * All rails are one focus target ([focus]) and keys move between rails and cards here, so nothing
- * re-lays out while moving. Down picks the open card's buttons first, then the next rail; Up from
- * the first rail calls [onExitTop] (return false to let focus move up on its own).
+ * re-lays out while moving. Up/Down always change rail; OK opens the concert; holding OK shows the
+ * open card's buttons (Play, My list, More info), picked with Left/Right and OK; the remote's play key
+ * plays the focused concert. Up from the first rail calls [onExitTop] (return false to let focus
+ * move up on its own).
  */
 @Composable
 fun RailStack(
@@ -85,6 +87,8 @@ fun RailStack(
     val density = LocalDensity.current
     /** The card button the remote has picked (0 Play, 1 My list, 2 More info), or null. */
     var selected by remember { mutableStateOf<Int?>(null) }
+    // OK is being held: its release must not also open the concert.
+    var held by remember { mutableStateOf(false) }
     // My list changes made here, shown before the page reloads.
     val listed = remember { mutableStateMapOf<String, Boolean>() }
     fun inList(c: ConcertSummary) = listed[c.id] ?: c.inMyList
@@ -120,19 +124,31 @@ fun RailStack(
         val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
         val arrow = e.key == Key.DirectionDown || e.key == Key.DirectionUp || e.key == Key.DirectionLeft || e.key == Key.DirectionRight
         // OK acts on release, like a button; the arrows act on press (and repeat while held).
+        val play = e.key == Key.MediaPlay || e.key == Key.MediaPlayPause
         if (e.type == KeyEventType.KeyUp) {
-            if (ok) run(concert, selected)
-            return ok || arrow
+            if (ok) {
+                if (held) held = false else run(concert, selected)
+            }
+            if (play) run(concert, 0)
+            return ok || arrow || play
         }
         if (e.type != KeyEventType.KeyDown) return false
         val sel = selected
         return when (e.key) {
-            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> true
+            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                // Held (the key repeats): show the card's buttons with Play picked.
+                if (e.nativeKeyEvent.repeatCount > 0 && sel == null && !held) {
+                    held = true
+                    selected = 0
+                }
+                true
+            }
+            Key.MediaPlay, Key.MediaPlayPause -> true
             Key.DirectionLeft -> { if (sel != null) selected = (sel - 1).coerceAtLeast(0) else step(rail, -1, shelf.items.size); true }
             Key.DirectionRight -> { if (sel != null) selected = (sel + 1).coerceAtMost(2) else step(rail, 1, shelf.items.size); true }
             Key.DirectionDown -> {
-                if (sel == null) selected = 0
-                else if (state.row < shelves.lastIndex) { selected = null; state.row++ }
+                selected = null
+                if (state.row < shelves.lastIndex) state.row++
                 true
             }
             Key.DirectionUp -> when {

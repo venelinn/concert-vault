@@ -265,6 +265,9 @@ play another to the end and confirm it shows as watched and is not in Continue w
   rows view: one line per concert (band, show, year, quality, on My list), with the focused concert's
   cover, band and show on the left, updated while scrolling. The page remembers the view and the
   focused row when returning from a concert.
+- **FR-028** *(added 2026-12-01)*: On the rails, Up and Down MUST always move to the previous/next row
+  in one press. OK opens the concert; holding OK shows the open card's Play, My list and More info
+  buttons (Left/Right to pick, OK to act); the remote's play key plays the focused concert.
 
 ### Key Entities
 
