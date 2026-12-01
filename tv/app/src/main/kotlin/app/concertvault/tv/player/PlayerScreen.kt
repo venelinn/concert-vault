@@ -125,6 +125,8 @@ fun PlayerScreen(
     headers: ((String) -> Map<String, String>) = api::authFor,
     /** SMB connections for smb:// files (spec 003). */
     smb: SmbShares? = null,
+    /** The saved name of a file server by its address, for the Info panel. */
+    serverName: (String) -> String? = { null },
     onProgress: (ProgressReport) -> Unit = {},
     onUnpaired: () -> Unit = {},
     onBack: () -> Unit,
@@ -134,6 +136,8 @@ fun PlayerScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var audioFormat by remember { mutableStateOf<String?>(null) }
     var audioPath by remember { mutableStateOf<String?>(null) }
+    var videoFormat by remember { mutableStateOf<String?>(null) }
+    var droppedFrames by remember { mutableStateOf(0) }
     val passthrough = stringResource(R.string.player_audio_passthrough)
     val decoded = stringResource(R.string.player_audio_decoded)
 
@@ -195,6 +199,19 @@ fun PlayerScreen(
         val analytics = object : AnalyticsListener {
             override fun onAudioInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
                 audioFormat = listOfNotNull(format.sampleMimeType?.substringAfter('/'), format.codecs, "${format.channelCount} ch").joinToString(" · ")
+            }
+
+            override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
+                val fps = if (format.frameRate > 0) "%.3f fps".format(format.frameRate) else null
+                videoFormat = listOfNotNull(format.sampleMimeType?.substringAfter('/'), format.codecs, "${format.width}×${format.height}", fps).joinToString(" · ")
+            }
+
+            override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+                videoFormat = listOfNotNull(videoFormat, decoderName).joinToString(" — ")
+            }
+
+            override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, count: Int, elapsedMs: Long) {
+                droppedFrames += count
             }
 
             override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
@@ -464,8 +481,16 @@ fun PlayerScreen(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (stats) {
-                    Text(concert.formatLabel, style = MaterialTheme.typography.labelMedium, color = Color.White)
+                    val small = MaterialTheme.typography.labelMedium
+                    Text(stringResource(R.string.player_source, sourceLabel(api.resolve(concert.playlist.getOrNull(fileIndex)?.url ?: ""), serverName)), style = small, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 520.dp))
+                    Text(concert.formatLabel, style = small, color = Color.White)
+                    videoFormat?.let { Text(stringResource(R.string.player_video_track, it), style = small, color = Color.White) }
                     audioFormat?.let { Text(stringResource(R.string.player_audio_track, listOfNotNull(it, audioPath).joinToString(" — ")), style = MaterialTheme.typography.labelMedium, color = Color.White) }
+                }
+                if (stats) {
+                    // Re-read with each position tick (every 250 ms).
+                    val buffered = position.let { player.totalBufferedDuration / 1000 }
+                    Text(stringResource(R.string.player_frames, droppedFrames, buffered), style = MaterialTheme.typography.labelMedium, color = Color.White)
                 }
                 error?.let { Text(stringResource(R.string.player_error, it), style = MaterialTheme.typography.labelMedium, color = Palette.Error) }
             }
@@ -659,5 +684,22 @@ private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, current: 
                 }
             }
         }
+    }
+}
+
+/**
+ * Where a file plays from: "NAS · disk/Music Video/…/Part 1.mkv" for a file server (its saved
+ * name, or its address), "Mac" for the paired Mac.
+ */
+@Composable
+private fun sourceLabel(url: String, serverName: (String) -> String?): String {
+    val uri = android.net.Uri.parse(url)
+    return when (uri.scheme?.lowercase()) {
+        "smb" -> {
+            val host = uri.host.orEmpty()
+            listOf(serverName(host) ?: host, uri.path.orEmpty().trimStart('/')).joinToString(" · ")
+        }
+        "file" -> stringResource(R.string.player_source_local)
+        else -> stringResource(R.string.player_source_mac)
     }
 }

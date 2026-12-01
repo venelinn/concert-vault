@@ -24,3 +24,9 @@ could hold it. Needs a constitution amendment: catalog data in a third party's s
 
 *Planned in spec 003 Phase 10 (research N12).* Watch Next API while Google supports it (until the second
 half of 2027); the Engage SDK only if the app is ever distributed through Google Play.
+
+## My list as a play queue
+
+*Added 2026-12-01.* The owner wants My list to line up concerts to play (spec 002 FR-023 adds the My list
+page). Later: "Play all" on the My list page that plays the list in order, one concert after another,
+and an option to drop a concert from the list once it's watched.

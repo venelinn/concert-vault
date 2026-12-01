@@ -144,7 +144,7 @@ fun ConcertScreen(
                             enabled = playable,
                             modifier = if (playable) Modifier.focusRequester(first) else Modifier,
                         )
-                        PillButton(stringResource(R.string.start_over), onClick = onStartOver, icon = Icons.Previous, enabled = playable)
+                        IconPillButton(Icons.Previous, stringResource(R.string.start_over), onClick = onStartOver, enabled = playable)
                     } else {
                         PillButton(
                             stringResource(R.string.play),
@@ -158,9 +158,9 @@ fun ConcertScreen(
                             PillButton(stringResource(R.string.mark_unwatched), onClick = onMarkUnwatched, icon = Icons.Check)
                         }
                     }
-                    PillButton(
+                    IconPillButton(
+                        if (inList) Icons.Check else Icons.Plus,
                         stringResource(if (inList) R.string.in_my_list else R.string.add_to_my_list),
-                        icon = if (inList) Icons.Check else Icons.Plus,
                         onClick = {
                             val next = !inList
                             inList = next

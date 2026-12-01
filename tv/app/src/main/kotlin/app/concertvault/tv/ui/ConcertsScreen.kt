@@ -66,7 +66,13 @@ fun ConcertsScreen(
     onHome: () -> Unit,
     onSearch: () -> Unit,
     onSettings: () -> Unit,
+    /** Concerts, or My list: the same page showing only the owner's list (no grouping or list chips). */
+    page: NavPage = NavPage.Concerts,
+    onConcerts: () -> Unit = {},
+    onMyList: () -> Unit = {},
 ) {
+    val myList = page == NavPage.MyList
+    if (myList && !state.filters.list) state.filters = state.filters.copy(list = true, group = false)
     val railsFocus = remember { FocusRequester() }
     val filterFocus = remember { FocusRequester() }
     val filters = state.filters
@@ -94,7 +100,7 @@ fun ConcertsScreen(
     }
 
     Column(Modifier.fillMaxSize().background(app.concertvault.tv.ui.theme.Palette.Background)) {
-        TopNav(NavPage.Concerts, onHome = onHome, onConcerts = {}, onSettings = onSettings, onSearch = onSearch)
+        TopNav(page, onHome = onHome, onConcerts = onConcerts, onMyList = onMyList, onSettings = onSettings, onSearch = onSearch)
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 48.dp, end = 48.dp, top = 10.dp, bottom = 10.dp)
                 .onFocusChanged { if (it.hasFocus) state.rails.row = -1 },
@@ -112,12 +118,14 @@ fun ConcertsScreen(
             FilterChip(sortLabel, selected = false, icon = Icons.Sort) {
                 set(filters.copy(sort = BrowseSort.entries[(filters.sort.ordinal + 1) % BrowseSort.entries.size]))
             }
-            // My list holds single concerts, so it isn't grouped (as on the web).
-            FilterChip(stringResource(R.string.group_by_band), selected = filters.group && !filters.list, icon = Icons.Stack, enabled = !filters.list) {
-                set(filters.copy(group = !filters.group))
-            }
-            FilterChip(stringResource(R.string.my_list_filter), selected = filters.list, icon = Icons.Check) {
-                set(filters.copy(list = !filters.list))
+            if (!myList) {
+                // My list holds single concerts, so it isn't grouped (as on the web).
+                FilterChip(stringResource(R.string.group_by_band), selected = filters.group && !filters.list, icon = Icons.Stack, enabled = !filters.list) {
+                    set(filters.copy(group = !filters.group))
+                }
+                FilterChip(stringResource(R.string.my_list_filter), selected = filters.list, icon = Icons.Check) {
+                    set(filters.copy(list = !filters.list))
+                }
             }
             Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(20.dp).background(Color.White.copy(alpha = 0.2f)))
             FilterChip(
@@ -143,7 +151,7 @@ fun ConcertsScreen(
         }
         if (data != null && shelves.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.concerts_empty), style = MaterialTheme.typography.bodyLarge, color = app.concertvault.tv.ui.theme.Palette.TextMuted)
+                Text(stringResource(if (myList && filters.genre == null) R.string.my_list_empty else R.string.concerts_empty), style = MaterialTheme.typography.bodyLarge, color = app.concertvault.tv.ui.theme.Palette.TextMuted)
             }
         } else {
             RailStack(

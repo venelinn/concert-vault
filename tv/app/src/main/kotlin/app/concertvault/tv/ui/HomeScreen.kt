@@ -111,6 +111,7 @@ fun HomeScreen(
     onToggleList: suspend (id: String, inList: Boolean) -> Boolean,
     onSearch: () -> Unit,
     onConcerts: () -> Unit,
+    onMyList: () -> Unit,
     onSettings: () -> Unit,
 ) {
     val backend = LocalBackend.current
@@ -141,7 +142,7 @@ fun HomeScreen(
         }
 
         Column(Modifier.fillMaxSize()) {
-            TopNav(NavPage.Home, onHome = {}, onConcerts = onConcerts, onSettings = onSettings, onSearch = onSearch)
+            TopNav(NavPage.Home, onHome = {}, onConcerts = onConcerts, onMyList = onMyList, onSettings = onSettings, onSearch = onSearch)
             RailStack(
                 shelves = home.shelves,
                 state = state,
@@ -208,11 +209,11 @@ private fun SpotlightInfo(s: Spotlight) {
     }
 }
 
-enum class NavPage { Home, Concerts }
+enum class NavPage { Home, Concerts, MyList }
 
-/** The web's header on TV: the brand, Home · Concerts in the middle, Search and Settings icons. */
+/** The web's header on TV: the brand, Home · Concerts · My list in the middle, Search and Settings icons. */
 @Composable
-fun TopNav(current: NavPage, onHome: () -> Unit, onConcerts: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit) {
+fun TopNav(current: NavPage, onHome: () -> Unit, onConcerts: () -> Unit, onMyList: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 18.dp)) {
         Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BrandMark(Modifier.size(22.dp))
@@ -227,6 +228,7 @@ fun TopNav(current: NavPage, onHome: () -> Unit, onConcerts: () -> Unit, onSetti
         Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             NavTab(stringResource(R.string.nav_home), selected = current == NavPage.Home, onClick = onHome)
             NavTab(stringResource(R.string.nav_concerts), selected = current == NavPage.Concerts, onClick = onConcerts)
+            NavTab(stringResource(R.string.nav_my_list), selected = current == NavPage.MyList, onClick = onMyList)
         }
         Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             NavIcon(Icons.Search, stringResource(R.string.search_title), onSearch)

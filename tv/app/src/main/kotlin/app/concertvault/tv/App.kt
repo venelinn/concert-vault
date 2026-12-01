@@ -64,6 +64,7 @@ import app.concertvault.tv.ui.ConnectScreen
 import app.concertvault.tv.ui.HomeScreen
 import app.concertvault.tv.ui.HomeState
 import app.concertvault.tv.ui.LocalBackend
+import app.concertvault.tv.ui.NavPage
 import app.concertvault.tv.ui.OfflineScreen
 import app.concertvault.tv.ui.NasTestScreen
 import app.concertvault.tv.ui.SamplesScreen
@@ -84,6 +85,7 @@ private sealed interface Screen {
     data class Concert(val detail: ConcertDetail) : Screen
     data object Search : Screen
     data object Concerts : Screen
+    data object MyList : Screen
     data object Settings : Screen
     data class Samples(val items: List<ConcertDetail>) : Screen
     /** [test]: a spec 003 SMB test: the file is on a share, no progress saved anywhere. */
@@ -128,6 +130,7 @@ fun App(repo: SettingsRepository) {
     val homeState = remember { HomeState() }
     val searchState = remember { SearchState() }
     val concertsState = remember { ConcertsState() }
+    val myListState = remember { ConcertsState() }
     var notice by remember { mutableStateOf<String?>(null) }
     // The opening animation plays over the first screen while it loads.
     var intro by remember { mutableStateOf(true) }
@@ -139,6 +142,8 @@ fun App(repo: SettingsRepository) {
     fun push(screen: Screen) = stack.add(screen)
     fun pop() {
         if (stack.size > 1) stack.removeAt(stack.lastIndex)
+        // Back on My list: reload it, the concert may have left the list.
+        if (stack.last() == Screen.MyList) myListState.loadedFor = null
     }
 
     /** Where a failed call leads: offline → keep the pairing and offer Retry; unpaired → pair again. */
@@ -340,6 +345,7 @@ fun App(repo: SettingsRepository) {
                         onToggleList = { id, inList -> call { it.setInMyList(id, inList) } != null },
                         onSearch = { push(Screen.Search) },
                         onConcerts = { push(Screen.Concerts) },
+                        onMyList = { myListState.loadedFor = null; push(Screen.MyList) },
                         onSettings = { push(Screen.Settings) },
                     )
                 }
@@ -367,8 +373,13 @@ fun App(repo: SettingsRepository) {
                 onSearch = { q -> call { it.search(q) } },
                 onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
             )
-            Screen.Concerts -> ConcertsScreen(
-                state = concertsState,
+            // My list reloads each time it's opened from the top bar or Back lands on it (see pop).
+            // Tabs over Home: switching tabs replaces the top screen, so Back always returns Home.
+            Screen.Concerts, Screen.MyList -> ConcertsScreen(
+                state = if (current == Screen.MyList) myListState else concertsState,
+                page = if (current == Screen.MyList) NavPage.MyList else NavPage.Concerts,
+                onConcerts = { stack[stack.lastIndex] = Screen.Concerts },
+                onMyList = { myListState.loadedFor = null; stack[stack.lastIndex] = Screen.MyList },
                 onLoad = { f -> call { it.browse(f) } },
                 onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
                 onPlayId = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Player(it, it.resumeAt())) } } },
@@ -483,6 +494,7 @@ fun App(repo: SettingsRepository) {
                         startAt = current.startAt,
                         headers = b.api::authFor,
                         smb = smbShares,
+                        serverName = { host -> s.shares.servers.firstOrNull { it.host.equals(host, ignoreCase = true) }?.name },
                         // Saved in the background; a failed report is simply replaced by the next one.
                         // A NAS test saves nothing, and its 401 is the NAS login, never this TV's pairing.
                         onProgress = { report -> if (!current.test) scope.launch { b.api.reportProgress(current.concert.id, report) } },

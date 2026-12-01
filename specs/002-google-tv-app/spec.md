@@ -244,6 +244,17 @@ play another to the end and confirm it shows as watched and is not in Continue w
   progress that are not watched, most recent first.
 - **FR-022**: The TV app's signing key and the Mac-side credentials MUST never be committed to the
   repository or included in exports.
+- **FR-023** *(added 2026-12-01)*: The TV app's top bar MUST offer **Home · Concerts · My list**. My list
+  is its own page: every concert on the list (newest added first by default, with the same sort and
+  genre chips as Concerts), reachable in one press from the top bar, so the owner can line up concerts
+  to watch and play them from there. It reloads whenever it is shown, so adds and removals made on a
+  concert page appear at once; when empty, it explains how to add concerts (the + button). The
+  concert page's My list and Start over controls are icon-only round buttons (with spoken labels),
+  keeping the button row short.
+- **FR-024** *(added 2026-12-01)*: The player's Info panel MUST show where the playing file comes from
+  (the file server's saved name and the file's share and path, or "Mac" for the paired Mac), plus
+  the video format and decoder, the audio path, dropped frames and buffered seconds, so playback
+  problems can be diagnosed from the couch.
 
 ### Key Entities
 

@@ -3,6 +3,7 @@ package app.concertvault.tv.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import app.concertvault.tv.data.PlayableFile
 import app.concertvault.tv.data.Song
@@ -94,6 +95,36 @@ fun PillButton(
         ) {
             icon?.let { androidx.tv.material3.Icon(it, contentDescription = null, modifier = Modifier.padding(0.dp).then(Modifier.heightIn(max = 15.dp).widthIn(max = 15.dp))) }
             Text(label, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** A round, icon-only button ([label] is read out by TalkBack), to keep the button row short. */
+@Composable
+fun IconPillButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    androidx.tv.material3.Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.size(36.dp),
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
+        colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
+            containerColor = Palette.Text.copy(alpha = 0.14f),
+            contentColor = Palette.Text,
+            focusedContainerColor = Palette.Text,
+            focusedContentColor = Palette.Background,
+            disabledContainerColor = Palette.Text.copy(alpha = 0.06f),
+            disabledContentColor = Palette.TextMuted,
+        ),
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            androidx.tv.material3.Icon(icon, contentDescription = label, modifier = Modifier.size(16.dp))
         }
     }
 }

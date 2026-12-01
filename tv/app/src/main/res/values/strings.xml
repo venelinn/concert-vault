@@ -43,7 +43,9 @@
     <string name="mark_unwatched">Mark unwatched</string>
     <string name="time_left">%1$s left</string>
     <string name="watched">Watched</string>
-    <string name="add_to_my_list">My list</string>
+    <string name="add_to_my_list">Add to My list</string>
+    <string name="nav_my_list">My list</string>
+    <string name="my_list_empty">Nothing in My list yet. Press + on a concert to add it here.</string>
     <string name="in_my_list">In My list</string>
     <string name="on_my_list">My list</string>
     <string name="songs_count">%1$d songs</string>
@@ -159,6 +161,11 @@
     <string name="player_next_song">Next song</string>
     <string name="player_pause">Pause</string>
     <string name="player_stats">Stats</string>
+    <string name="player_source">From: %1$s</string>
+    <string name="player_source_mac">Mac (Concert Vault)</string>
+    <string name="player_source_local">This TV</string>
+    <string name="player_video_track">Video: %1$s</string>
+    <string name="player_frames">Dropped frames: %1$d · Buffered: %2$d s</string>
     <string name="player_current">Now playing</string>
     <string name="setlist">Setlist</string>
     <string name="player_nothing">This concert has no playable files.</string>
