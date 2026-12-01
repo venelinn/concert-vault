@@ -1,10 +1,16 @@
 package app.concertvault.tv
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import app.concertvault.tv.ui.SyncShareScreen
+import app.concertvault.tv.ui.ServerScreen
+import app.concertvault.tv.data.smb.SmbTarget
+import app.concertvault.tv.data.smb.SmbSyncFiles
+import app.concertvault.tv.data.FileShares
 import app.concertvault.tv.data.nas.ViewingLog
 import app.concertvault.tv.data.nas.SyncResult
 import app.concertvault.tv.data.nas.SnapshotStore
 import app.concertvault.tv.data.nas.NasSource
-import app.concertvault.tv.data.NasConnection
 import app.concertvault.tv.data.NasCheck
 import app.concertvault.tv.data.CatalogSource
 import java.io.File
@@ -57,8 +63,6 @@ import app.concertvault.tv.ui.HomeScreen
 import app.concertvault.tv.ui.HomeState
 import app.concertvault.tv.ui.LocalBackend
 import app.concertvault.tv.ui.OfflineScreen
-import app.concertvault.tv.data.nas.NasClient
-import app.concertvault.tv.ui.NasConnectionScreen
 import app.concertvault.tv.ui.NasTestScreen
 import app.concertvault.tv.ui.SamplesScreen
 import app.concertvault.tv.ui.SearchScreen
@@ -83,7 +87,10 @@ private sealed interface Screen {
     /** [test]: a spec 003 SMB test: the file is on a share, no progress saved anywhere. */
     data class Player(val concert: ConcertDetail, val startAt: StartAt? = null, val test: Boolean = false) : Screen
     data object NasTest : Screen
-    data object NasConnection : Screen
+    /** Add ([id] null) or edit a file server. */
+    data class Server(val id: String?) : Screen
+    /** The share holding the catalog (sync folder). */
+    data object SyncShare : Screen
     /** The first download of the NAS copy. */
     data object Syncing : Screen
 }
@@ -191,57 +198,90 @@ fun App(repo: SettingsRepository) {
 
     fun refreshHome() = scope.launch { call { it.home() }?.let { home = it } }
 
-    // ---- NAS route (spec 003): the TV's copy of the NAS snapshot; media straight from the NAS.
+    // ---- File shares (spec 003): the TV's copy of the shared snapshot; media straight from SMB shares.
     val nasDir = remember { File(context.filesDir, "nas") }
     val snapshots = remember { SnapshotStore(nasDir) }
     val viewingLog = remember { ViewingLog(File(context.filesDir, "nas-viewing.json")) }
-    // SMB logins by server (spec 003): the saved NAS, plus any typed in the SMB test.
+    // SMB logins by server: the saved servers, plus any typed in the SMB test.
     val smbLogins = remember { mutableMapOf<String, SmbLogin>() }
     val smbShares = remember {
-        SmbShares { host -> smbLogins[host] ?: settings?.nas?.takeIf { it.address.substringBefore(':') == host }?.let { SmbLogin(it.user, it.password) } }
+        SmbShares { host -> smbLogins[host] ?: settings?.shares?.serverByHost(host)?.let { SmbLogin(it.user, it.password) } }
     }
     val shelfTitles = NasSource.ShelfTitles(stringResource(R.string.shelf_continue_watching), stringResource(R.string.shelf_my_list))
+    var syncing by remember { mutableStateOf(false) }
+
+    /** The server host that serves [share], from the remembered mapping. */
+    fun hostOf(fs: FileShares, share: String): String? = fs.server(fs.shareHosts[share])?.host
 
     /** Shows the copy we have as the catalog; false if there's none yet. */
-    suspend fun showNas(nas: NasConnection): Boolean {
+    suspend fun showShares(fs: FileShares): Boolean {
         val catalog = snapshots.catalog() ?: return false
-        // The paired Mac too, for concerts on drives attached to it (they play when the Mac is on).
-        val mac = settings?.takeIf { it.isConnected }?.let { m -> apiBase(m.address)?.let { Api(it, m.token) } }
-        val source = NasSource(catalog, snapshots, NasClient(nas), viewingLog, shelfTitles, mac)
+        val media = { location: String -> hostOf(fs, location.substringBefore('/'))?.let { SmbTarget.uri(it, location) } }
+        val source = NasSource(catalog, snapshots, media, viewingLog, shelfTitles)
         backend = Backend(source, imageLoaderFor(context, source))
         (source.home() as? ApiResult.Ok)?.let { home = it.value }
         return true
     }
 
-    /** Syncs with the NAS; a new copy replaces the catalog in place (the current screen stays). */
-    suspend fun syncNas(nas: NasConnection): SyncResult {
-        val result = snapshots.sync(NasClient(nas))
-        repo.setNasCheck(if (result is SyncResult.Failed) result.check else NasCheck.Ok)
-        snapshots.manifest()?.merged?.get(viewingLog.deviceId)?.let { viewingLog.dropThrough(it) }
-        if (result == SyncResult.Updated) showNas(nas)
-        return result
+    /**
+     * Syncs with the shares: finds the server of each share the catalog needs (one try per server,
+     * remembered), downloads what changed, sends this TV's viewing changes. A new copy replaces the
+     * catalog in place (the current screen stays).
+     */
+    suspend fun syncShares(start: FileShares): SyncResult {
+        syncing = true
+        try {
+            var fs = start
+            val needed = buildSet {
+                add(fs.syncShare.substringBefore('/'))
+                snapshots.catalog()?.concerts?.forEach { c -> c.playlist.forEach { f -> f.location?.substringBefore('/')?.let(::add) } }
+            }
+            val known = fs.shareHosts.filter { (share, id) -> share in needed && fs.server(id) != null }.toMutableMap()
+            withContext(Dispatchers.IO) {
+                for (share in needed - known.keys) {
+                    fs.servers.firstOrNull { smbShares.serves(it.host, share) }?.let { known[share] = it.id }
+                }
+            }
+            if (known != fs.shareHosts) {
+                repo.setShareHosts(known)
+                fs = fs.copy(shareHosts = known)
+            }
+            val host = hostOf(fs, fs.syncShare.substringBefore('/')) ?: run {
+                repo.setNasCheck(NasCheck.NoFolder)
+                return SyncResult.Failed(NasCheck.NoFolder)
+            }
+            val files = SmbSyncFiles(smbShares, host, fs.syncShare)
+            val result = snapshots.sync(files)
+            repo.setNasCheck(if (result is SyncResult.Failed) result.check else NasCheck.Ok)
+            snapshots.manifest()?.merged?.get(viewingLog.deviceId)?.let { viewingLog.dropThrough(it) }
+            viewingLog.payload(deviceName(context))?.let { files.write("viewing/${viewingLog.deviceId}.json", it.toByteArray()) }
+            // A new copy, or newly found shares (concerts that can play now): show it.
+            if (result == SyncResult.Updated || backend?.api is NasSource) showShares(fs)
+            return result
+        } finally {
+            syncing = false
+        }
     }
 
-    /** Opens the NAS route: the local copy at once (then a sync), or a first sync. False if neither works. */
-    suspend fun openNas(nas: NasConnection): Boolean {
-        if (showNas(nas)) {
+    /** Opens the shared catalog: the local copy at once (then a sync), or a first sync. False if neither works. */
+    suspend fun openShares(fs: FileShares): Boolean {
+        if (showShares(fs)) {
             root(Screen.Home)
-            scope.launch { syncNas(nas) }
+            scope.launch { syncShares(fs) }
             return true
         }
         root(Screen.Syncing)
-        val result = syncNas(nas)
-        if (result is SyncResult.Failed || !showNas(nas)) return false
+        val result = syncShares(fs)
+        if (result is SyncResult.Failed || !showShares(fs)) return false
         root(Screen.Home)
         return true
     }
 
-    // First launch: the NAS copy when a NAS is set up (spec 003), else the saved Mac pairing, else pair.
+    // First launch: the shared catalog when file shares are set up (spec 003), else the Mac pairing, else pair.
     LaunchedEffect(settings == null) {
         val s: TvSettings = settings ?: return@LaunchedEffect
         if (stack.lastOrNull() != Screen.Loading) return@LaunchedEffect
-        val nas = s.nas
-        if (nas != null && openNas(nas)) return@LaunchedEffect
+        if (s.shares.configured && openShares(s.shares)) return@LaunchedEffect
         if (!s.isConnected) {
             root(Screen.Connect())
             return@LaunchedEffect
@@ -250,13 +290,12 @@ fun App(repo: SettingsRepository) {
         if (result !is ApiResult.Ok) afterFailure(s.address, result)
     }
 
-    // While the NAS copy is in use: check the NAS every 15 minutes (spec 003 FR-011).
-    val usingNas = backend?.api is NasSource
-    LaunchedEffect(usingNas, settings?.nas) {
-        val nas = settings?.nas ?: return@LaunchedEffect
-        while (usingNas) {
+    // While the shared catalog is in use: sync every 15 minutes (spec 003 FR-011).
+    val usingShares = backend?.api is NasSource
+    LaunchedEffect(usingShares) {
+        while (usingShares) {
             delay(15 * 60 * 1000L)
-            syncNas(nas)
+            settings?.shares?.takeIf { it.configured }?.let { syncShares(it) }
         }
     }
 
@@ -322,41 +361,67 @@ fun App(repo: SettingsRepository) {
             Screen.Settings -> SettingsScreen(
                 macAddress = s?.address.orEmpty(),
                 macPaired = s?.isConnected == true,
-                nas = s?.nas,
+                shares = s?.shares ?: FileShares(),
+                neededShares = (backend?.api as? NasSource)?.neededShares().orEmpty(),
+                syncing = syncing,
                 audioMode = s?.audioMode ?: AudioMode.Auto,
                 onAudioMode = { mode -> scope.launch { repo.setAudioMode(mode) } },
-                onEditNas = { push(Screen.NasConnection) },
+                onAddServer = { push(Screen.Server(null)) },
+                onEditServer = { push(Screen.Server(it)) },
+                onEditSyncShare = { push(Screen.SyncShare) },
+                onSyncNow = {
+                    val fs = settings?.shares
+                    if (fs != null && fs.configured && !syncing) scope.launch {
+                        if (backend?.api is NasSource) syncShares(fs) else openShares(fs)
+                    }
+                },
                 onPairMac = { root(Screen.Connect()) },
                 onUnpair = {
                     scope.launch {
                         repo.forgetToken()
-                        backend = null
-                        home = null
-                        root(Screen.Connect())
+                        if (backend?.api !is NasSource) {
+                            backend = null
+                            home = null
+                            root(Screen.Connect())
+                        }
                     }
                 },
                 onPlaybackTest = { scope.launch { call { it.samples() }?.let { push(Screen.Samples(it.items)) } } },
                 onNasTest = { push(Screen.NasTest) },
             )
-            Screen.NasConnection -> NasConnectionScreen(
-                current = s?.nas,
-                onSave = { nas ->
-                    repo.saveNas(nas)
-                    NasClient(nas).check().also { repo.setNasCheck(it) }
-                },
-                onRemove = {
+            is Screen.Server -> ServerScreen(
+                current = s?.shares?.server(current.id),
+                onTest = { server -> withContext(Dispatchers.IO) { smbShares.test(server.host, SmbLogin(server.user, server.password)) } },
+                onSave = { server ->
                     scope.launch {
-                        repo.forgetNas()
-                        snapshots.clear()
-                        viewingLog.clear()
-                        val mac = settings
-                        if (mac != null && mac.isConnected) open(mac.address, mac.token) else root(Screen.Connect())
+                        repo.saveServer(server)
+                        smbShares.forget(server.host)
+                        pop()
                     }
                 },
-                // Saved and reachable: use the NAS copy from now on.
-                onDone = { nas -> scope.launch { if (!openNas(nas)) pop() } },
+                onRemove = { id ->
+                    scope.launch {
+                        val host = settings?.shares?.server(id)?.host
+                        repo.removeServer(id)
+                        host?.let { smbShares.forget(it) }
+                        if (settings?.shares?.servers?.isEmpty() == true) {
+                            snapshots.clear()
+                            viewingLog.clear()
+                        }
+                        pop()
+                    }
+                },
             )
-            Screen.NasTest -> NasTestScreen(nas = s?.nas, last = s?.smbTest.orEmpty(), onPlay = { t, path ->
+            Screen.SyncShare -> SyncShareScreen(
+                current = s?.shares?.syncShare.orEmpty(),
+                onSave = { share ->
+                    scope.launch {
+                        repo.setSyncShare(share)
+                        pop()
+                    }
+                },
+            )
+            Screen.NasTest -> NasTestScreen(server = s?.shares?.servers?.firstOrNull(), last = s?.smbTest.orEmpty(), onPlay = { t, path ->
                 smbLogins[t.host] = t.login
                 scope.launch { repo.saveSmbTest(t.host, t.login.user, t.login.password, path) }
                 push(Screen.Player(t.concert, test = true))

@@ -1,6 +1,12 @@
 package app.concertvault.tv.data.smb
 
 import android.net.Uri
+import app.concertvault.tv.data.NasCheck
+import com.hierynomus.msdtyp.AccessMask
+import com.hierynomus.mserref.NtStatus
+import com.hierynomus.mssmb2.SMB2CreateDisposition
+import com.hierynomus.mssmb2.SMB2ShareAccess
+import com.hierynomus.mssmb2.SMBApiException
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.SmbConfig
 import com.hierynomus.smbj.auth.AuthenticationContext
@@ -68,6 +74,93 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
     fun forget(host: String) {
         shares.keys.filter { it.substringAfter('@').startsWith("$host/") }.forEach { shares.remove(it) }
         sessions.keys.filter { it.endsWith("@$host") }.forEach { k -> sessions.remove(k)?.let { runCatching { it.close() } } }
+    }
+
+    /**
+     * One login on [host] with [login], opening [share] if given (the Test connection button). Never
+     * retried: DSM blocks accounts after repeated failed logins.
+     */
+    fun test(host: String, login: SmbLogin, share: String? = null): NasCheck = try {
+        client.connect(host).use { c ->
+            c.authenticate(AuthenticationContext(login.user, login.password.toCharArray(), login.domain)).use { session ->
+                if (share != null) session.connectShare(share).close()
+                NasCheck.Ok
+            }
+        }
+    } catch (e: SMBApiException) {
+        when (e.status) {
+            NtStatus.STATUS_LOGON_FAILURE, NtStatus.STATUS_ACCESS_DENIED, NtStatus.STATUS_ACCOUNT_DISABLED,
+            NtStatus.STATUS_PASSWORD_EXPIRED -> if (share != null && e.status == NtStatus.STATUS_ACCESS_DENIED) NasCheck.NoFolder else NasCheck.WrongLogin
+            NtStatus.STATUS_BAD_NETWORK_NAME -> NasCheck.NoFolder
+            else -> NasCheck.Failed
+        }
+    } catch (e: Exception) {
+        // The reason goes to the log (never the password): the screen can only say "can't reach".
+        android.util.Log.w("SmbShares", "test $host failed: ${e.javaClass.name}: ${e.message}", e)
+        when (rootCause(e)) {
+            is SMBApiException -> mapStatus((rootCause(e) as SMBApiException).status, share)
+            is java.net.UnknownHostException, is java.net.ConnectException, is java.net.SocketTimeoutException -> NasCheck.Unreachable
+            else -> NasCheck.Failed
+        }
+    }
+
+    private fun rootCause(e: Throwable): Throwable = generateSequence(e) { it.cause }.firstOrNull { it is SMBApiException } ?: generateSequence(e) { it.cause }.last()
+
+    private fun mapStatus(status: NtStatus, share: String?): NasCheck = when (status) {
+        NtStatus.STATUS_LOGON_FAILURE, NtStatus.STATUS_ACCOUNT_DISABLED, NtStatus.STATUS_PASSWORD_EXPIRED -> NasCheck.WrongLogin
+        NtStatus.STATUS_ACCESS_DENIED -> if (share != null) NasCheck.NoFolder else NasCheck.WrongLogin
+        NtStatus.STATUS_BAD_NETWORK_NAME -> NasCheck.NoFolder
+        else -> NasCheck.Failed
+    }
+
+    /** Whether [host] serves [share] for its login (used to find the server of each share). */
+    fun serves(host: String, share: String): Boolean = try {
+        share(host, share)
+        true
+    } catch (e: Exception) {
+        android.util.Log.w("SmbShares", "share $share on $host: ${e.javaClass.name}: ${e.message}")
+        false
+    }
+
+    private fun smbPath(path: String) = path.trim('/').replace('/', '\\')
+
+    /** A small file's text, or why not. */
+    fun readText(host: String, share: String, path: String): Pair<String?, NasCheck> = try {
+        share(host, share).openFile(smbPath(path), setOf(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null).use { f ->
+            f.inputStream.bufferedReader().readText() to NasCheck.Ok
+        }
+    } catch (e: SMBApiException) {
+        null to if (e.status == NtStatus.STATUS_OBJECT_NAME_NOT_FOUND || e.status == NtStatus.STATUS_OBJECT_PATH_NOT_FOUND) NasCheck.NoCatalog else NasCheck.NoFolder
+    } catch (_: Exception) {
+        forget(host)
+        null to NasCheck.Unreachable
+    }
+
+    /** Copies a file to [to] (through a temporary file); false on any failure. */
+    fun download(host: String, share: String, path: String, to: java.io.File): Boolean = try {
+        to.parentFile?.mkdirs()
+        val tmp = java.io.File(to.path + ".part")
+        share(host, share).openFile(smbPath(path), setOf(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null).use { f ->
+            f.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it, 1 shl 16) } }
+        }
+        tmp.renameTo(to)
+    } catch (_: Exception) {
+        false
+    }
+
+    /** Writes [bytes] to [path] via a temporary name, then renames it over the old file. */
+    fun write(host: String, share: String, path: String, bytes: ByteArray): Boolean = try {
+        val disk = share(host, share)
+        val target = smbPath(path)
+        val folder = target.substringBeforeLast('\\', "")
+        if (folder.isNotEmpty() && !disk.folderExists(folder)) disk.mkdir(folder)
+        disk.openFile("$target.tmp", setOf(AccessMask.GENERIC_WRITE, AccessMask.DELETE), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OVERWRITE_IF, null).use { f ->
+            f.outputStream.use { it.write(bytes) }
+            f.rename(target, true)
+        }
+        true
+    } catch (_: Exception) {
+        false
     }
 
     @Synchronized

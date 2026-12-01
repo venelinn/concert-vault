@@ -68,6 +68,15 @@ class ViewingLog(private val file: File) {
             ?: java.util.UUID.randomUUID().toString().also { id -> runCatching { idFile.parentFile?.mkdirs(); idFile.writeText(id) } }
     }
 
+    /** This TV's viewing file for the sync folder (contract "viewing file"), or null when there's nothing to send. */
+    @Synchronized fun payload(name: String): String? {
+        if (changes.isEmpty()) return null
+        return json.encodeToString(ViewingFile(1, deviceId, name.take(60), changes.toList()))
+    }
+
+    @Serializable
+    private data class ViewingFile(val format: Int, val deviceId: String, val name: String, val changes: List<Change>)
+
     /** Forgets every change (the NAS connection was removed). */
     @Synchronized fun clear() {
         changes.clear()

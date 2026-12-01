@@ -1,6 +1,8 @@
 package app.concertvault.tv.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,7 +42,7 @@ import app.concertvault.tv.BuildConfig
 import app.concertvault.tv.R
 import app.concertvault.tv.data.AudioMode
 import app.concertvault.tv.data.NasCheck
-import app.concertvault.tv.data.NasConnection
+import app.concertvault.tv.data.FileShares
 import app.concertvault.tv.ui.theme.Palette
 
 private enum class Section { Connection, Playback, Tests }
@@ -49,16 +51,23 @@ private val Ok = Color(0xFF3DD68C)
 
 /**
  * TV settings: sections on the left (focus picks one), its rows on the right. Connection lists the
- * NAS (spec 003) and the Mac (spec 002) with their status, like a media player's sources page.
+ * file servers, the catalog folder with Sync now and the shares the catalog needs (spec 003), and the
+ * Mac pairing (spec 002), like a media player's sources page.
  */
 @Composable
 fun SettingsScreen(
     macAddress: String,
     macPaired: Boolean,
-    nas: NasConnection?,
+    shares: FileShares,
+    /** Shares the catalog needs, and whether a server serves each. */
+    neededShares: List<Pair<String, Boolean>>,
+    syncing: Boolean,
     audioMode: AudioMode,
     onAudioMode: (AudioMode) -> Unit,
-    onEditNas: () -> Unit,
+    onAddServer: () -> Unit,
+    onEditServer: (id: String) -> Unit,
+    onEditSyncShare: () -> Unit,
+    onSyncNow: () -> Unit,
     onPairMac: () -> Unit,
     onUnpair: () -> Unit,
     onPlaybackTest: () -> Unit,
@@ -79,16 +88,40 @@ fun SettingsScreen(
             Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = Palette.TextMuted, modifier = Modifier.padding(start = 14.dp))
         }
         // The section's rows.
-        Column(Modifier.weight(1f).fillMaxHeight().padding(start = 24.dp, end = 56.dp, top = 58.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 56.dp, top = 58.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             when (section) {
                 Section.Connection -> {
-                    Heading(stringResource(R.string.settings_network_storage))
-                    if (nas != null) {
-                        SourceRow(Icons.Nas, stringResource(R.string.settings_nas), nas.address, nasStatus(nas), onEditNas)
-                    } else {
-                        SourceRow(Icons.Plus, stringResource(R.string.settings_add_nas), null, null, onEditNas)
+                    // File servers the TV reads over SMB (spec 003): the NAS, a Mac sharing a drive.
+                    Heading(stringResource(R.string.settings_servers))
+                    for (server in shares.servers) {
+                        val serves = shares.shareHosts.filterValues { it == server.id }.keys.sorted()
+                        SourceRow(Icons.Nas, server.name, server.host, serves.takeIf { it.isNotEmpty() }?.let { Status(it.joinToString(" · "), Ok) }) { onEditServer(server.id) }
                     }
-                    Spacer(Modifier.height(18.dp))
+                    SourceRow(Icons.Plus, stringResource(R.string.settings_add_server), null, null, onAddServer)
+                    Spacer(Modifier.height(14.dp))
+                    // The catalog the Mac publishes, and syncing it.
+                    Heading(stringResource(R.string.settings_catalog))
+                    SourceRow(
+                        Icons.Setlist,
+                        stringResource(R.string.settings_catalog_folder),
+                        shares.syncShare.ifBlank { stringResource(R.string.settings_not_set) },
+                        when {
+                            syncing -> Status(stringResource(R.string.settings_syncing), Ok)
+                            else -> syncStatus(shares)
+                        },
+                        onEditSyncShare,
+                    )
+                    Row(Modifier.padding(start = 52.dp, top = 4.dp)) {
+                        PillButton(stringResource(R.string.settings_sync_now), onClick = onSyncNow, enabled = shares.configured && !syncing)
+                    }
+                    if (neededShares.isNotEmpty()) {
+                        Spacer(Modifier.height(14.dp))
+                        Heading(stringResource(R.string.settings_shares))
+                        for ((share, found) in neededShares) {
+                            SourceRow(null, share, null, if (found) Status(shares.server(shares.shareHosts[share])?.name ?: "", Ok) else Status(stringResource(R.string.settings_share_missing), Palette.Error), null)
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
                     Heading(stringResource(R.string.settings_mac))
                     if (macPaired) {
                         SourceRow(Icons.Computer, stringResource(R.string.settings_mac), macAddress, Status(stringResource(R.string.settings_paired), Ok), null)
@@ -119,9 +152,9 @@ fun SettingsScreen(
 private data class Status(val text: String, val color: Color)
 
 @Composable
-private fun nasStatus(nas: NasConnection): Status? = when {
-    nas.error != null -> Status(stringResource(nasCheckMessage(nas.error)), Palette.Error)
-    nas.checkedAt != null -> Status(ago(nas.checkedAt), Ok)
+private fun syncStatus(shares: FileShares): Status? = when {
+    shares.error != null -> Status(stringResource(nasCheckMessage(shares.error)), Palette.Error)
+    shares.checkedAt != null -> Status(ago(shares.checkedAt), Ok)
     else -> null
 }
 

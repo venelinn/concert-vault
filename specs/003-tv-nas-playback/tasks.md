@@ -215,15 +215,15 @@ lint and the quickstart on the real NAS and TV.
 
 - [X] T039 SMB playback on the TV: smbj, `tv/…/data/smb/SmbDataSource.kt`, `SmbShares.kt`,
   `SchemeDataSource.kt`; SMB playback test (phase0-results.md Phase 0b)
-- [ ] T040 Mac: locations from SMB mounts **and** the Mac's own shared folders (`sharing -l`) in
+- [X] T040 Mac: locations from SMB mounts **and** the Mac's own shared folders (`sharing -l`) in
   `src/lib/tvsync/nas-paths.ts` (+ tests in `tests/unit/tvsync-nas-paths.test.ts`)
-- [ ] T041 TV: servers list in `tv/…/data/Settings.kt` (data-model.md Connection settings `servers[]`,
+- [X] T041 TV: servers list in `tv/…/data/Settings.kt` (data-model.md Connection settings `servers[]`,
   `syncShare`, `shareHosts`), migrating the saved NAS connection
-- [ ] T042 TV: SMB file reads/writes (`SmbShares.readFile`, `writeFile`, `rename`) and share → server
+- [X] T042 TV: SMB file reads/writes (`SmbShares.readFile`, `writeFile`, `rename`) and share → server
   probing; `SnapshotStore.sync` and `ViewingLog` upload over SMB
-- [ ] T043 TV: `NasSource` plays `smb://<server>/<location>`; remove the Mac fallback and WebDAV
+- [X] T043 TV: `NasSource` plays `smb://<server>/<location>`; remove the Mac fallback and WebDAV
   (`NasClient`, Basic auth headers, `authFor`)
-- [ ] T044 TV: Connection = servers (add/edit/remove, test), share checklist, sync share, Sync now
+- [X] T044 TV: Connection = servers (add/edit/remove, test), share checklist, sync share, Sync now
   (`tv/…/ui/SettingsScreen.kt`, `tv/…/ui/ServerScreen.kt`)
 - [ ] T045 Docs: quickstart SMB setup (DSM SMB allow, Mac File Sharing user), README; owner turns off
   WebDAV in DSM after T042 ships

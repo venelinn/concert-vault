@@ -36,6 +36,8 @@ export type ConcertNas = Omit<ConcertDetail, "playlist"> & {
   /** When the Mac last recorded progress / added it to My list, for ordering those shelves on the TV. */
   progressAt: string | null
   listedAt: string | null
+  /** The last scan found the files: a concert not on the NAS can still play through the Mac. */
+  present: boolean
 }
 
 export type NasCatalog = {
@@ -120,6 +122,7 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
       artistKey: row.artist_key,
       genres: row.genre ? [row.genre] : [],
       // Not the Mac's search_text: that one includes the owner's notes, which never leave the Mac.
+      present: row.status === "present",
       progressAt: row.progress_at,
       listedAt: row.listed_at,
       searchText: normalizeText([detail.artist, detail.title, detail.venue, detail.city, detail.date].filter(Boolean).join(" ")),

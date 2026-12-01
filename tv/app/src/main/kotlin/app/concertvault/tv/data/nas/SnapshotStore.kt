@@ -13,6 +13,12 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
+/** Where a sync reads the snapshot from (the sync folder's share). */
+interface SyncFiles {
+    suspend fun text(path: String): Pair<String?, NasCheck>
+    suspend fun download(path: String, to: File): Boolean
+}
+
 /** The result of a sync: a new copy, nothing new, or why it failed (the previous copy stays). */
 sealed interface SyncResult {
     data object Updated : SyncResult
@@ -43,8 +49,8 @@ class SnapshotStore(private val dir: File) {
     }
 
     /** Fetches the NAS manifest and downloads what changed (4 files at a time). Never two at once. */
-    suspend fun sync(client: NasClient): SyncResult = lock.withLock {
-        val (text, check) = client.syncText("manifest.json")
+    suspend fun sync(client: SyncFiles): SyncResult = lock.withLock {
+        val (text, check) = client.text("manifest.json")
         if (text == null) return SyncResult.Failed(check)
         val manifest = runCatching { json.decodeFromString<Manifest>(text) }.getOrNull() ?: return SyncResult.Failed(NasCheck.BadFormat)
         if (manifest.format != SNAPSHOT_FORMAT) return SyncResult.Failed(NasCheck.BadFormat)

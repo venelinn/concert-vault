@@ -150,3 +150,9 @@ the catalog is parsed once on sync into memory; browse/search run in memory. Med
 from the NAS (one hop instead of NAS → Mac → TV).
 
 **Rationale**: SC-002/SC-004; the DS118 serves plain file reads, which it is good at.
+
+## N11 — Later: cloud folders for the catalog (owner idea, not planned)
+
+The TV reads the snapshot through a small `SyncFiles` interface (`text`, `download`, `write`), so a cloud
+folder (Google Drive, Dropbox) could hold the catalog later without touching the rest. It would need a
+constitution amendment first: catalog data in a third party's storage is outside Principle I today.

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { nasLocation, parseMounts } from "../../src/lib/tvsync/nas-paths.ts"
+import { nasLocation, parseMounts, parseSharePoints } from "../../src/lib/tvsync/nas-paths.ts"
 
 const OUTPUT = `/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)
 //venelinn@nas._smb._tcp.local/disk on /Volumes/disk (smbfs, nodev, nosuid, mounted by venelin)
@@ -36,4 +36,37 @@ test("the deepest mount point wins", () => {
   ]
   assert.equal(nasLocation("/Volumes/a/b/c.mkv", mounts), "inner/c.mkv")
   assert.equal(nasLocation("/Volumes/a/c.mkv", mounts), "outer/c.mkv")
+})
+
+const SHARING = `			List of Share Points
+name:		8TB
+path:		/Volumes/8TB
+	smb:	{
+    		name:	8TB
+    		shared:	1
+    		guest access:	0
+    		read-only:	1
+	}
+
+name:		Old
+path:		/Users/me/Old
+	smb:	{
+    		name:	Old
+    		shared:	0
+	}
+
+name:		Venelin's Public Folder
+path:		/Users/venelin/Public
+	smb:	{
+    		name:	Venelin's Public Folder
+    		shared:	1
+	}`
+
+test("the Mac's own shared folders count as shares; unshared ones don't", () => {
+  const shares = parseSharePoints(SHARING)
+  assert.deepEqual(shares, [
+    { share: "8TB", mountPoint: "/Volumes/8TB" },
+    { share: "Venelin's Public Folder", mountPoint: "/Users/venelin/Public" },
+  ])
+  assert.equal(nasLocation("/Volumes/8TB/HD Videos/HD Ext/x.mkv", shares), "8TB/HD Videos/HD Ext/x.mkv")
 })

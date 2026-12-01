@@ -1,5 +1,6 @@
-// Where a file on the Mac sits on the NAS (spec 003, research N2): sources the Mac reads from a
-// mounted SMB share map to "<share>/<path inside the share>", which the TV opens over WebDAV.
+// Where a file is on the home file shares (spec 003, research N2): sources the Mac reads from a mounted
+// SMB share (the NAS), or keeps in a folder it shares itself (File Sharing, e.g. the 8TB drive), map to
+// "<share>/<path inside the share>". The TV finds the server that serves each share and reads it over SMB.
 
 import { execFile } from "node:child_process"
 import path from "node:path"
@@ -31,14 +32,34 @@ export function parseMounts(output: string): SmbMount[] {
   return mounts
 }
 
-/** The Mac's current SMB mounts. */
-export async function readMounts(): Promise<SmbMount[]> {
-  try {
-    const { stdout } = await run("/sbin/mount", [], { timeout: 5000 })
-    return parseMounts(stdout)
-  } catch {
-    return []
+/**
+ * The folders this Mac shares over SMB, from `sharing -l` ("name: …", "path: …", then an "smb: {…}"
+ * block with "shared: 1"). Folders not shared over SMB are left out.
+ */
+export function parseSharePoints(output: string): SmbMount[] {
+  const shares: SmbMount[] = []
+  for (const block of output.split(/\n(?=name:)/)) {
+    const path_ = /^path:\s+(.+)$/m.exec(block)?.[1]?.trim()
+    const smb = /smb:\s*\{([\s\S]*?)\}/.exec(block)?.[1]
+    if (!path_ || !smb || !/shared:\s*1/.test(smb)) continue
+    const name = /name:\s+(.+)$/m.exec(smb)?.[1]?.trim()
+    if (name) shares.push({ share: name, mountPoint: path_ })
   }
+  return shares
+}
+
+async function lines(cmd: string, args: string[]): Promise<string> {
+  try {
+    return (await run(cmd, args, { timeout: 5000 })).stdout
+  } catch {
+    return ""
+  }
+}
+
+/** The Mac's SMB mounts and its own shared folders: everything a TV can reach by share name. */
+export async function readMounts(): Promise<SmbMount[]> {
+  const [mounts, shares] = await Promise.all([lines("/sbin/mount", []), lines("/usr/sbin/sharing", ["-l"])])
+  return [...parseMounts(mounts), ...parseSharePoints(shares)]
 }
 
 /**

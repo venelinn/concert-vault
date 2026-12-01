@@ -17,7 +17,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.concertvault.tv.R
 import app.concertvault.tv.data.ConcertDetail
-import app.concertvault.tv.data.NasConnection
+import app.concertvault.tv.data.SmbServer
 import app.concertvault.tv.data.PlayableFile
 import app.concertvault.tv.data.smb.SmbLogin
 import app.concertvault.tv.data.smb.SmbTarget
@@ -36,11 +36,11 @@ data class SmbTest(val concert: ConcertDetail, val host: String, val login: SmbL
  * another server is typed here and kept in memory for this test only.
  */
 @Composable
-fun NasTestScreen(nas: NasConnection?, last: List<String>, onPlay: (SmbTest, path: String) -> Unit) {
-    // The last login typed here (saved on this TV), else the saved NAS.
-    var host by remember { mutableStateOf(last.getOrNull(0) ?: nas?.address?.substringBefore(':') ?: "10.0.1.12") }
-    var user by remember { mutableStateOf(last.getOrNull(1) ?: nas?.user ?: "") }
-    var password by remember { mutableStateOf(last.getOrNull(2) ?: nas?.password ?: "") }
+fun NasTestScreen(server: SmbServer?, last: List<String>, onPlay: (SmbTest, path: String) -> Unit) {
+    // The last login typed here (saved on this TV), else the first file server.
+    var host by remember { mutableStateOf(last.getOrNull(0) ?: server?.host ?: "10.0.1.12") }
+    var user by remember { mutableStateOf(last.getOrNull(1) ?: server?.user ?: "") }
+    var password by remember { mutableStateOf(last.getOrNull(2) ?: server?.password ?: "") }
     var path by remember { mutableStateOf(last.getOrNull(3) ?: TEST_PATH) }
 
     fun play() {
