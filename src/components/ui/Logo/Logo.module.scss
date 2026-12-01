@@ -2,7 +2,6 @@
 
 .logo {
   --_mark-size: 1.875rem;
-  --_spin: 0deg;
 
   display: inline-flex;
   align-items: center;
@@ -13,38 +12,53 @@
     inline-size: var(--_mark-size);
     block-size: var(--_mark-size);
     flex-shrink: 0;
-    rotate: var(--_spin);
+  }
+
+  &__bar {
+    --_level: 1;
+
+    fill: var(--on-surface);
+    transform-box: fill-box;
+    transform-origin: center;
+    scale: 1 var(--_level);
 
     @media (prefers-reduced-motion: no-preference) {
-      transition: rotate 900ms var(--ease-out);
+      transition: scale 420ms var(--ease-out);
+    }
+
+    &--peak {
+      fill: var(--primary);
     }
   }
 
-  // Hovering the link it sits in gives the record a half turn.
-  :is(a:hover, a:focus-visible) > & {
-    --_spin: 180deg;
-  }
+  // Hovering the link it sits in makes the waveform jump to new levels, bar by bar.
+  :is(a:hover, a:focus-visible) > & &__bar {
+    &:nth-child(1),
+    &:nth-child(7) {
+      --_level: 1.7;
+    }
 
-  &__rim {
-    fill: var(--on-surface);
-  }
+    &:nth-child(2),
+    &:nth-child(6) {
+      --_level: 0.6;
+    }
 
-  &__disc {
-    fill: var(--background);
-  }
+    &:nth-child(3),
+    &:nth-child(5) {
+      --_level: 1.25;
+    }
 
-  &__groove {
-    fill: none;
-    stroke: var(--outline);
-    stroke-width: 2;
-  }
+    &:nth-child(4) {
+      --_level: 0.7;
+    }
 
-  &__label {
-    fill: var(--primary);
-  }
-
-  &__play {
-    fill: var(--background);
+    @media (prefers-reduced-motion: no-preference) {
+      @for $i from 2 through 7 {
+        &:nth-child(#{$i}) {
+          transition-delay: #{($i - 1) * 30}ms;
+        }
+      }
+    }
   }
 
   &__text {
@@ -60,14 +74,9 @@
   }
 
   @media (forced-colors: active) {
-    &__rim,
-    &__label {
+    &__bar,
+    &__bar--peak {
       fill: CanvasText;
-    }
-
-    &__disc,
-    &__play {
-      fill: Canvas;
     }
   }
 }
