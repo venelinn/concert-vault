@@ -94,8 +94,11 @@ TV and check nothing is asked again.
 1. **Given** a fresh install, **When** the owner enters the NAS address and user, **Then** the TV checks
    the details, syncs the catalog and opens Home, or explains what is wrong (address unreachable,
    wrong password, no catalog found in the sync folder).
-2. **Given** the TV is set up, **When** the owner opens Settings on the TV, **Then** they can see the
-   NAS address, when the catalog last synced, sync now, and remove the NAS connection.
+2. **Given** the TV is set up, **When** the owner opens Settings → Connection on the TV, **Then** they
+   can see and edit the NAS address and user, test the connection, see when the catalog last synced,
+   sync now, remove the NAS connection, and see or unpair the Mac route.
+3. **Given** both routes are set up, **When** the owner switches the route in Connection settings,
+   **Then** the app uses the chosen route at once.
 
 ---
 
@@ -112,6 +115,8 @@ pairing) and check browsing and playback work with the NAS route switched off.
 
 1. **Given** a TV paired with the Mac and no NAS set up, **When** the owner uses it, **Then** it behaves
    exactly as in spec 002.
+2. **Given** both routes are set up, **When** the owner picks "Mac" in Connection settings, **Then**
+   browsing and playback go through the Mac as in spec 002.
 
 ---
 
@@ -180,11 +185,14 @@ pairing) and check browsing and playback work with the NAS route switched off.
 - **FR-014**: The TV MUST record My list, progress and watched changes locally at once, and write them
   to its own viewing file in the sync folder; if the NAS is unreachable, it MUST keep them and write
   them when the NAS is back.
-- **FR-015**: The TV's Settings MUST show the NAS address, last sync time and result, a "Sync now"
-  action, and a way to remove the NAS connection (which deletes the local copy and the stored login).
-- **FR-016**: A TV MAY be set up for the NAS route, the Mac route (spec 002), or both; when both are set
-  up, the NAS route is used for browsing and playing, and the Mac route only when the owner turns the
-  NAS route off.
+- **FR-015**: The TV's Settings MUST have a **Connection** section that shows both routes and lets the
+  owner manage them without reinstalling: for the NAS route, the address and user (editable), "Test
+  connection", last sync time and result, "Sync now", and "Remove" (which deletes the local copy and the
+  stored login); for the Mac route (spec 002), the paired Mac's address and "Unpair"; and which route is
+  in use.
+- **FR-016**: A TV MAY be set up for the NAS route, the Mac route (spec 002), or both. When both are set
+  up, the owner picks the route in Connection settings (NAS by default); the choice takes effect at once,
+  without restarting the app.
 
 **Scope**
 
@@ -200,7 +208,8 @@ pairing) and check browsing and playback work with the NAS route switched off.
   NAS".
 - **Viewing file**: one per TV, in the sync folder; that TV's My list, progress and watched changes,
   each with the time it was made.
-- **NAS connection (TV)**: the NAS address and login stored on one TV, plus its last sync time and result.
+- **Connection settings (TV)**: the NAS address and login, last sync time and result, the Mac pairing
+  (spec 002), and which route is in use; stored on that TV only.
 - **Publish status (Mac)**: sync folder, on/off, last publish time, result and error.
 
 ## Success Criteria *(mandatory)*

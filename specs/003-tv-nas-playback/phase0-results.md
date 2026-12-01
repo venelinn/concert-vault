@@ -1,0 +1,29 @@
+# Phase 0 results: WebDAV on the DS118
+
+Run 2026-12-01 from the Mac (wired) against `http://10.0.1.12:5005` as `concertvault-tv`
+(script: quickstart §2). Test file: the largest remux on `disk`, 22.45 GB MKV (AVC, DTS-HD MA 5.1).
+
+| Check | Result | Verdict |
+|---|---|---|
+| Login methods offered | `Basic` only | OK: OkHttp/Media3 send Basic headers (research N1) |
+| Login + PROPFIND `disk/` | 207 | OK |
+| Wrong password | 401 | OK |
+| Range at start / 11 GB / last 1 KB | 206, 1024 B each | OK: seeking works across > 4 GB offsets |
+| Seek latency (5 random 1 MB ranges) | first byte 18–28 ms | OK (target: seek ≤ 3 s) |
+| Throughput (200 MB) | 110 MB/s | OK: ~18× a Blu-ray remux's ~6 MB/s (Mac wired; TV over its own link TBD) |
+| PUT / MOVE (overwrite) / GET / DELETE in `ConcertVaultTV` | 201 / 201 / content back / 204 | OK: viewing file write scheme works (contract) |
+| PUT to `disk/` | **500**, no file created (checked over SMB) | OK as a refusal, but DSM answers 500, not 403: the TV must treat any non-2xx on write as "no write access" |
+
+## Lessons
+
+- **Lockouts**: repeated failed logins (an early script bug sent empty passwords) made DSM refuse even
+  the correct password until the account was unblocked under Control Panel → Security (Account
+  Protection / Auto Block). The TV app MUST NOT retry failed logins in a loop: after a 401 it stops
+  and shows "wrong user or password" in Connection settings (N8). Quickstart notes how to unblock.
+- Commands run from Claude Code with `!` can't read typed input; password checks run in Terminal.app.
+
+## Still to do in Phase 0
+
+- [ ] Play the 22 GB remux on the Chromecast from the NAS URL with Basic auth (throwaway build):
+  start ≤ 5 s, 10 min without stalls, 10 seeks ≤ 3 s each; DTS-HD MA via the FFmpeg decoder path.
+- [ ] Repeat with an M2TS Blu-ray folder (PCM/TrueHD) if one is on the NAS.
