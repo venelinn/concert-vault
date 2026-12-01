@@ -156,3 +156,18 @@ from the NAS (one hop instead of NAS → Mac → TV).
 The TV reads the snapshot through a small `SyncFiles` interface (`text`, `download`, `write`), so a cloud
 folder (Google Drive, Dropbox) could hold the catalog later without touching the rest. It would need a
 constitution amendment first: catalog data in a third party's storage is outside Principle I today.
+
+## N12 — Google TV home "Continue watching" row (owner request 2026-12-01)
+
+**Decision**: publish in-progress concerts with the **Watch Next API** (`androidx.tvprovider`,
+`WatchNextProgram`, type CONTINUE): poster, title, position, duration and an intent that opens the concert
+and resumes. Add or update on pause/stop, remove when watched or "Start over"; on launch, re-publish from
+the current viewing data. Test first whether Google TV on the owner's Chromecast shows entries from a
+directly installed app.
+
+**Rationale**: Watch Next is open to any app; the newer **Engage SDK** needs enrollment with Google and is
+aimed at Play-distributed apps (the TV app is installed directly). Google states the Watch Next path
+("continue watching 1.0") loses support in the second half of 2027, so this is a convenience while it
+lasts, not something the app depends on.
+
+**Alternatives considered**: Engage SDK (gated enrollment; revisit if the app is ever distributed via Play).
