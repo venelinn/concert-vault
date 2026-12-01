@@ -255,6 +255,16 @@ play another to the end and confirm it shows as watched and is not in Continue w
   (the file server's saved name and the file's share and path, or "Mac" for the paired Mac), plus
   the video format and decoder, the audio path, dropped frames and buffered seconds, so playback
   problems can be diagnosed from the couch.
+- **FR-025** *(added 2026-12-01)*: Pausing MUST show the controls with the concert's details over a
+  dimmed picture: band logo, show, date and place, quality, length, picture and sound format, and the
+  plot; playing again hides them.
+- **FR-026** *(added 2026-12-01)*: Back in the player MUST be contextual: it closes the last thing opened
+  (a seek in progress, the setlist, the Info panel, then the controls) and leaves the player only when
+  nothing is open.
+- **FR-027** *(added 2026-12-01)*: The Concerts and My list pages MUST offer a list view next to the
+  rows view: one line per concert (band, show, year, quality, on My list), with the focused concert's
+  cover, band and show on the left, updated while scrolling. The page remembers the view and the
+  focused row when returning from a concert.
 
 ### Key Entities
 

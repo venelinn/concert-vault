@@ -95,6 +95,8 @@ import app.concertvault.tv.data.clock
 import app.concertvault.tv.data.songAt
 import app.concertvault.tv.data.songsOf
 import app.concertvault.tv.ui.BandTitle
+import app.concertvault.tv.ui.Chip
+import app.concertvault.tv.ui.durationLabel
 import app.concertvault.tv.ui.SongPreview
 import app.concertvault.tv.data.PlayableFile
 import app.concertvault.tv.ui.Icons
@@ -185,6 +187,8 @@ fun PlayerScreen(
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
+                // Paused (by any key, the remote's or the on-screen one): show the controls with the concert's details.
+                if (!isPlaying && player.playbackState == Player.STATE_READY && !player.playWhenReady) controls = true
                 if (!isPlaying && player.playbackState == Player.STATE_READY) report()
             }
 
@@ -301,11 +305,12 @@ fun PlayerScreen(
             if (scrubTick == tick) commitScrub()
         }
     }
-    /** Back: cancel a seek, close the setlist, hide the controls, then leave. */
+    /** Back undoes the last thing opened: a seek, the setlist, the Info panel, the controls; then leaves. */
     fun back() {
         when {
             scrubTarget != null -> scrubTarget = null
             setlistOpen -> setlistOpen = false
+            stats -> stats = false
             controls -> controls = false
             else -> onBack()
         }
@@ -379,7 +384,11 @@ fun PlayerScreen(
         AnimatedVisibility(controls || setlistOpen, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.35f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
-                Column(Modifier.align(Alignment.TopStart).padding(start = 40.dp, top = 28.dp).width(460.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Paused: dim the picture from the left so the details read.
+                AnimatedVisibility(!playing, enter = fadeIn(), exit = fadeOut()) {
+                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.75f), 0.55f to Color.Black.copy(alpha = 0.25f), 1f to Color.Transparent)))
+                }
+                Column(Modifier.align(Alignment.TopStart).padding(start = 40.dp, top = 28.dp).width(520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     BandTitle(concert.artist, concert.logo, maxWidth = 300.dp, maxHeight = 90.dp)
                     concert.show?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     current?.let {
@@ -390,6 +399,18 @@ fun PlayerScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    }
+                    // Paused: when and where, the picture and sound, and the plot.
+                    AnimatedVisibility(!playing && !setlistOpen, enter = fadeIn(), exit = fadeOut()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                            if (concert.metaLine.isNotBlank()) Text(concert.metaLine, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                concert.quality?.let { Chip(it, strong = true) }
+                                durationLabel(concert.durationSeconds)?.let { Chip(it) }
+                                if (concert.formatLabel.isNotBlank()) Text(concert.formatLabel, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            concert.plot?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), maxLines = 4, overflow = TextOverflow.Ellipsis) }
+                        }
                     }
                 }
                 if (!setlistOpen) {

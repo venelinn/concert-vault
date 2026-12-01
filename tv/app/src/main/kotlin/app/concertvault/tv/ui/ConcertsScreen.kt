@@ -50,6 +50,10 @@ class ConcertsState {
     var data by mutableStateOf<Browse?>(null)
     /** The filters [data] was loaded for. */
     var loadedFor: BrowseFilters? = null
+    /** List view (rows with the cover on the left) instead of rails. */
+    var listView by mutableStateOf(false)
+    var listFocusId by mutableStateOf<String?>(null)
+    val list = androidx.compose.foundation.lazy.LazyListState()
 }
 
 /**
@@ -115,6 +119,11 @@ fun ConcertsScreen(
                     BrowseSort.Artist -> R.string.sort_artist
                 },
             )
+            FilterChip(
+                stringResource(if (state.listView) R.string.view_rails else R.string.view_list),
+                selected = false,
+                icon = if (state.listView) Icons.Rails else Icons.ListView,
+            ) { state.listView = !state.listView }
             FilterChip(sortLabel, selected = false, icon = Icons.Sort) {
                 set(filters.copy(sort = BrowseSort.entries[(filters.sort.ordinal + 1) % BrowseSort.entries.size]))
             }
@@ -153,6 +162,18 @@ fun ConcertsScreen(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(stringResource(if (myList && filters.genre == null) R.string.my_list_empty else R.string.concerts_empty), style = MaterialTheme.typography.bodyLarge, color = app.concertvault.tv.ui.theme.Palette.TextMuted)
             }
+        } else if (state.listView && data != null) {
+            ConcertList(
+                items = remember(data) { data.rails.flatMap { it.items }.distinctBy { it.id } },
+                listState = state.list,
+                focusedId = state.listFocusId,
+                onFocused = { state.listFocusId = it },
+                focus = railsFocus,
+                onOpen = onOpen,
+                onExitTop = { runCatching { filterFocus.requestFocus() } },
+                // Remembered like a rail, so Back from a concert lands on its row again.
+                modifier = Modifier.onFocusChanged { if (it.hasFocus) state.rails.row = 0 },
+            )
         } else {
             RailStack(
                 shelves = shelves,
