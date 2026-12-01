@@ -27,6 +27,7 @@ fun SettingsScreen(
     audioMode: AudioMode,
     onAudioMode: (AudioMode) -> Unit,
     onPlaybackTest: () -> Unit,
+    onNasTest: () -> Unit,
     onUnpair: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
@@ -51,6 +52,10 @@ fun SettingsScreen(
 
         Section(stringResource(R.string.settings_playback_test), stringResource(R.string.settings_playback_test_hint)) {
             PillButton(stringResource(R.string.settings_playback_test), onClick = onPlaybackTest)
+        }
+
+        Section(stringResource(R.string.nas_test_title), stringResource(R.string.settings_nas_test_hint)) {
+            PillButton(stringResource(R.string.nas_test_title), onClick = onNasTest)
         }
 
         Section(stringResource(R.string.settings_unpair), stringResource(R.string.settings_unpair_hint)) {

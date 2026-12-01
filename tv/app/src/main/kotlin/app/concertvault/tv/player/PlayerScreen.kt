@@ -120,6 +120,8 @@ fun PlayerScreen(
     concert: ConcertDetail,
     audioMode: AudioMode,
     startAt: StartAt? = null,
+    /** Request headers for the media; the Mac's device token unless a test plays from elsewhere (the NAS). */
+    headers: Map<String, String> = api.authHeader,
     onProgress: (ProgressReport) -> Unit = {},
     onUnpaired: () -> Unit = {},
     onBack: () -> Unit,
@@ -133,7 +135,7 @@ fun PlayerScreen(
     val decoded = stringResource(R.string.player_audio_decoded)
 
     val player = remember {
-        buildPlayer(context, api.authHeader, audioMode).apply {
+        buildPlayer(context, headers, audioMode).apply {
             setMediaItems(concert.playlist.map { MediaItem.Builder().setMediaId(it.id).setUri(api.resolve(it.url)).build() })
             if (startAt != null) seekTo(startAt.fileIndex, (startAt.seconds * 1000).toLong())
             prepare()

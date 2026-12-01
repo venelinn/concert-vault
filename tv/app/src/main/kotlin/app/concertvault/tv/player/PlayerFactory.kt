@@ -2,6 +2,7 @@ package app.concertvault.tv.player
 
 import android.content.Context
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -36,4 +37,13 @@ fun buildPlayer(context: Context, authHeader: Map<String, String>, audioMode: Au
     return ExoPlayer.Builder(context, renderers)
         .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
         .build()
+        .apply {
+            // No subtitles: the player has no subtitle view, and Media3 1.9.0 crashes (NPE in
+            // SampleQueue.commitSample) when an unselected track of an MKV is selected again after its
+            // queue was reset; Blu-ray remuxes carry ~20 PGS tracks (spec 003 phase0-results.md).
+            // Fixed upstream in 1.11, which our FFmpeg decoder doesn't support yet.
+            trackSelectionParameters = trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .build()
+        }
 }

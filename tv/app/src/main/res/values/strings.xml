@@ -77,6 +77,13 @@
     <string name="settings_connected_to">Connected to %1$s</string>
     <string name="settings_unpair">Unpair this TV</string>
     <string name="settings_unpair_hint">This TV forgets its pairing. You\'ll need a new code from the Mac to connect again.</string>
+    <string name="nas_test_title">NAS playback test</string>
+    <string name="nas_test_hint">Plays one file straight from the NAS over WebDAV (spec 003, Phase 0). The password is used for this test only and isn\'t saved.</string>
+    <string name="nas_test_address">NAS address and port</string>
+    <string name="nas_test_user">NAS user</string>
+    <string name="nas_test_password">Password</string>
+    <string name="nas_test_path">File on the NAS</string>
+    <string name="settings_nas_test_hint">Play a file straight from the NAS, without the Mac (spec 003 test).</string>
     <string name="settings_playback_test">Playback test</string>
     <string name="settings_playback_test_hint">One concert per kind of file, to check sound and picture (development builds of Concert Vault only).</string>
 

@@ -47,6 +47,7 @@ import app.concertvault.tv.ui.HomeScreen
 import app.concertvault.tv.ui.HomeState
 import app.concertvault.tv.ui.LocalBackend
 import app.concertvault.tv.ui.OfflineScreen
+import app.concertvault.tv.ui.NasTestScreen
 import app.concertvault.tv.ui.SamplesScreen
 import app.concertvault.tv.ui.SearchScreen
 import app.concertvault.tv.ui.SearchState
@@ -67,7 +68,9 @@ private sealed interface Screen {
     data object Concerts : Screen
     data object Settings : Screen
     data class Samples(val items: List<ConcertDetail>) : Screen
-    data class Player(val concert: ConcertDetail, val startAt: StartAt? = null) : Screen
+    /** [nasHeaders]: a spec 003 NAS test: media from the NAS with these headers, no progress to the Mac. */
+    data class Player(val concert: ConcertDetail, val startAt: StartAt? = null, val nasHeaders: Map<String, String>? = null) : Screen
+    data object NasTest : Screen
 }
 
 /** Turns a failed call into the message shown to the owner. */
@@ -248,6 +251,7 @@ fun App(repo: SettingsRepository) {
                 audioMode = s?.audioMode ?: AudioMode.Auto,
                 onAudioMode = { mode -> scope.launch { repo.setAudioMode(mode) } },
                 onPlaybackTest = { scope.launch { call { it.samples() }?.let { push(Screen.Samples(it.items)) } } },
+                onNasTest = { push(Screen.NasTest) },
                 onUnpair = {
                     scope.launch {
                         repo.forgetToken()
@@ -257,6 +261,7 @@ fun App(repo: SettingsRepository) {
                     }
                 },
             )
+            Screen.NasTest -> NasTestScreen(onPlay = { t -> push(Screen.Player(t.concert, nasHeaders = t.headers)) })
             is Screen.Samples -> SamplesScreen(
                 samples = current.items,
                 audioMode = s?.audioMode ?: AudioMode.Auto,
@@ -274,9 +279,11 @@ fun App(repo: SettingsRepository) {
                         concert = current.concert,
                         audioMode = s.audioMode,
                         startAt = current.startAt,
+                        headers = current.nasHeaders ?: b.api.authHeader,
                         // Saved in the background; a failed report is simply replaced by the next one.
-                        onProgress = { report -> scope.launch { b.api.reportProgress(current.concert.id, report) } },
-                        onUnpaired = { scope.launch { afterFailure(s.address, ApiResult.Unauthorized) } },
+                        // A NAS test saves nothing, and its 401 is the NAS login, never this TV's pairing.
+                        onProgress = { report -> if (current.nasHeaders == null) scope.launch { b.api.reportProgress(current.concert.id, report) } },
+                        onUnpaired = { if (current.nasHeaders == null) scope.launch { afterFailure(s.address, ApiResult.Unauthorized) } },
                         onBack = {
                             pop()
                             // Back on the concert's page: reload it once the last report is in, so Resume is current.
