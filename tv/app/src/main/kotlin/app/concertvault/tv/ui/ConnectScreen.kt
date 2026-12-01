@@ -28,21 +28,21 @@ import app.concertvault.tv.ui.theme.Palette
 import kotlinx.coroutines.launch
 
 /**
- * Mac address + access code. In Phase 0 the code is the dev token (research T15); with pairing
- * (US1-B) it becomes the 6-digit pairing code. [onConnect] returns an error message or null.
+ * Pairing (research T2): the Mac's address + the 6-digit code from Settings → TV. [onConnect]
+ * returns an error message or null. [initialError] explains why we're here (e.g. unpaired).
  */
 @Composable
-fun ConnectScreen(initialAddress: String, onConnect: suspend (address: String, token: String) -> String?) {
+fun ConnectScreen(initialAddress: String, initialError: String? = null, onConnect: suspend (address: String, code: String) -> String?) {
     var address by remember { mutableStateOf(initialAddress) }
     var token by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf(initialError) }
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
 
     val submit: () -> Unit = {
-        if (!busy && address.isNotBlank() && token.isNotBlank()) {
+        if (!busy && address.isNotBlank() && token.length == 6) {
             busy = true
             error = null
             scope.launch {
@@ -65,14 +65,14 @@ fun ConnectScreen(initialAddress: String, onConnect: suspend (address: String, t
                 modifier = Modifier.focusRequester(first),
             )
             TvTextField(
-                label = stringResource(R.string.connect_token_label),
+                label = stringResource(R.string.connect_code_label),
                 value = token,
-                onValueChange = { token = it },
-                keyboardType = KeyboardType.Password,
-                secret = true,
+                onValueChange = { token = it.filter(Char::isDigit).take(6) },
+                placeholder = stringResource(R.string.connect_code_hint),
+                keyboardType = KeyboardType.NumberPassword,
                 onDone = submit,
             )
-            Button(onClick = submit, enabled = !busy && address.isNotBlank() && token.isNotBlank()) {
+            Button(onClick = submit, enabled = !busy && address.isNotBlank() && token.length == 6) {
                 Text(stringResource(if (busy) R.string.connect_checking else R.string.connect_button))
             }
             error?.let { Text(it, color = Palette.Error, style = MaterialTheme.typography.bodyLarge) }

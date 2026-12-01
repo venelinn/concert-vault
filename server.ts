@@ -17,6 +17,9 @@ import { allowRequest, isLoopback, normalizePath } from "./src/lib/tv/access.ts"
 const dev = process.env.NODE_ENV !== "production"
 const port = Number(process.env.PORT ?? 3000)
 process.env.NEXT_TELEMETRY_DISABLED = "1"
+// Tells Settings → TV that this process listens on the network, and on which port (plain `next dev`
+// doesn't set it, so the page can say TVs can't connect).
+process.env.CONCERT_VAULT_LAN_PORT = String(port)
 
 /** The TV access setting, re-read at most every 2 s (a SQLite read per request is cheap, but needless). */
 let cached = { value: false, at: 0 }
@@ -49,10 +52,15 @@ const server = createServer((req, res) => {
   void handle(req, res)
 })
 
-// WebSocket upgrades (dev hot reload, which Next.js attaches to this server itself) are local-only.
-// Prepended so a LAN socket is closed before any other listener sees it.
-server.prependListener("upgrade", (req, socket) => {
-  if (!isLoopback(req.socket.remoteAddress)) socket.destroy()
+// WebSocket upgrades (dev hot reload) are local-only. Next.js doesn't see this server's upgrades on
+// its own; without handing them over, the browser's hot-reload socket fails and the page reloads in a loop.
+const upgrade = app.getUpgradeHandler()
+server.on("upgrade", (req, socket, head) => {
+  if (!isLoopback(req.socket.remoteAddress)) {
+    socket.destroy()
+    return
+  }
+  void upgrade(req, socket, head)
 })
 
 server.listen(port, "0.0.0.0", () => {

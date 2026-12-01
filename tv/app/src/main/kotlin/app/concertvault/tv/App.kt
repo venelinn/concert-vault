@@ -1,103 +1,261 @@
 package app.concertvault.tv
 
+import android.content.Context
 import android.content.res.Resources
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import app.concertvault.tv.data.API_VERSION
 import app.concertvault.tv.data.Api
 import app.concertvault.tv.data.ApiResult
 import app.concertvault.tv.data.AudioMode
 import app.concertvault.tv.data.ConcertDetail
+import app.concertvault.tv.data.Home
 import app.concertvault.tv.data.SettingsRepository
 import app.concertvault.tv.data.TvSettings
 import app.concertvault.tv.data.apiBase
 import app.concertvault.tv.player.PlayerScreen
+import app.concertvault.tv.ui.Backend
+import app.concertvault.tv.ui.ConcertScreen
 import app.concertvault.tv.ui.ConnectScreen
+import app.concertvault.tv.ui.HomeScreen
+import app.concertvault.tv.ui.HomeState
+import app.concertvault.tv.ui.LocalBackend
+import app.concertvault.tv.ui.OfflineScreen
 import app.concertvault.tv.ui.SamplesScreen
+import app.concertvault.tv.ui.SettingsScreen
+import app.concertvault.tv.ui.imageLoaderFor
+import app.concertvault.tv.ui.theme.Palette
 import kotlinx.coroutines.launch
 
 private sealed interface Screen {
     data object Loading : Screen
-    data object Connect : Screen
-    data object Samples : Screen
+    data class Connect(val error: String? = null) : Screen
+    data class Offline(val address: String) : Screen
+    data object Home : Screen
+    data class Concert(val detail: ConcertDetail) : Screen
+    data object Settings : Screen
+    data class Samples(val items: List<ConcertDetail>) : Screen
     data class Player(val concert: ConcertDetail) : Screen
 }
 
-/** Turns a failed call into the message shown on the Connect screen. */
+/** Turns a failed call into the message shown to the owner. */
 private fun message(res: Resources, address: String, result: ApiResult<*>): String? = when (result) {
     is ApiResult.Ok -> null
     ApiResult.Unreachable -> res.getString(R.string.error_unreachable, address)
     ApiResult.NotConcertVault -> res.getString(R.string.error_not_concert_vault)
     is ApiResult.VersionMismatch -> res.getString(R.string.error_version, API_VERSION, result.server)
     ApiResult.Unauthorized -> res.getString(R.string.error_unauthorized)
+    ApiResult.CodeInvalid -> res.getString(R.string.error_code_invalid)
+    ApiResult.TooManyAttempts -> res.getString(R.string.error_too_many_attempts)
     is ApiResult.Failed -> res.getString(R.string.error_generic, result.reason)
+}
+
+/** The name shown in Settings → TV on the Mac: the TV's own name ("Living room TV"), else its model. */
+private fun deviceName(context: Context): String {
+    val named = runCatching { Settings.Global.getString(context.contentResolver, "device_name") }.getOrNull()
+    return (named?.takeIf { it.isNotBlank() } ?: Build.MODEL ?: "Google TV").trim().take(60)
 }
 
 @Composable
 fun App(repo: SettingsRepository) {
     val res = LocalResources.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by repo.settings.collectAsState(initial = null)
-    var screen by remember { mutableStateOf<Screen>(Screen.Loading) }
-    var api by remember { mutableStateOf<Api?>(null) }
-    var samples by remember { mutableStateOf<List<ConcertDetail>>(emptyList()) }
+    // Screen history: Back pops it. Root screens (pairing, offline, home) replace it.
+    val stack = remember { mutableStateListOf<Screen>(Screen.Loading) }
+    var backend by remember { mutableStateOf<Backend?>(null) }
+    var home by remember { mutableStateOf<Home?>(null) }
+    val homeState = remember { HomeState() }
+    var notice by remember { mutableStateOf<String?>(null) }
 
-    /** Connects and loads the sample list; returns an error message or null. */
-    suspend fun connect(address: String, token: String): String? {
+    fun root(screen: Screen) {
+        stack.clear()
+        stack.add(screen)
+    }
+    fun push(screen: Screen) = stack.add(screen)
+    fun pop() {
+        if (stack.size > 1) stack.removeAt(stack.lastIndex)
+    }
+
+    /** Where a failed call leads: offline → keep the pairing and offer Retry; unpaired → pair again. */
+    suspend fun afterFailure(address: String, result: ApiResult<*>) {
+        when (result) {
+            ApiResult.Unreachable -> root(Screen.Offline(address))
+            ApiResult.Unauthorized -> {
+                repo.forgetToken()
+                backend = null
+                root(Screen.Connect(res.getString(R.string.error_unauthorized)))
+            }
+            else -> root(Screen.Connect(message(res, address, result)))
+        }
+    }
+
+    /** Opens the catalog with a saved token. */
+    suspend fun open(address: String, token: String): ApiResult<*> {
+        val base = apiBase(address) ?: return ApiResult.NotConcertVault
+        val api = Api(base, token)
+        val info = api.checkInfo()
+        if (info !is ApiResult.Ok) return info
+        val loaded = api.home()
+        if (loaded is ApiResult.Ok) {
+            backend = Backend(api, imageLoaderFor(context, api))
+            home = loaded.value
+            root(Screen.Home)
+        }
+        return loaded
+    }
+
+    /** Pairs with the code from Settings → TV, then opens the catalog. Returns an error message or null. */
+    suspend fun pairAndOpen(address: String, code: String): String? {
         val base = apiBase(address) ?: return res.getString(R.string.error_not_concert_vault)
-        val candidate = Api(base, token)
-        val info = candidate.checkInfo()
+        val unpaired = Api(base, null)
+        val info = unpaired.checkInfo()
         if (info !is ApiResult.Ok) return message(res, address, info)
-        val loaded = candidate.samples()
-        if (loaded !is ApiResult.Ok) return message(res, address, loaded)
-        repo.saveConnection(address, token)
-        api = candidate
-        samples = loaded.value.items
-        screen = Screen.Samples
-        return null
+        val paired = unpaired.pair(code, deviceName(context))
+        if (paired !is ApiResult.Ok) return message(res, address, paired)
+        repo.saveConnection(address, paired.value.token)
+        val opened = open(address, paired.value.token)
+        return if (opened is ApiResult.Ok) null else message(res, address, opened)
     }
 
-    // First launch: reconnect with what was saved, or ask.
-    LaunchedEffect(settings == null) {
-        val s: TvSettings = settings ?: return@LaunchedEffect
-        if (screen != Screen.Loading) return@LaunchedEffect
-        screen = if (s.isConnected && connect(s.address, s.token) == null) Screen.Samples else Screen.Connect
-    }
-
-    val s = settings
-    when (val current = screen) {
-        Screen.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.loading)) }
-        Screen.Connect -> ConnectScreen(initialAddress = s?.address ?: "", onConnect = ::connect)
-        Screen.Samples -> SamplesScreen(
-            samples = samples,
-            audioMode = s?.audioMode ?: AudioMode.Auto,
-            onAudioMode = { mode -> scope.launch { repo.setAudioMode(mode) } },
-            onPlay = { screen = Screen.Player(it) },
-            onChangeAddress = { screen = Screen.Connect },
-        )
-        is Screen.Player -> {
-            val a = api
-            if (a == null || s == null) {
-                screen = Screen.Connect
-            } else {
-                PlayerScreen(api = a, concert = current.concert, audioMode = s.audioMode, onBack = { screen = Screen.Samples })
+    /** Runs a call; any failure other than "it just didn't work" (offline, unpaired) leaves for the right root screen. */
+    suspend fun <T> call(block: suspend (Api) -> ApiResult<T>): T? {
+        val b = backend ?: return null
+        return when (val r = block(b.api)) {
+            is ApiResult.Ok -> r.value
+            ApiResult.Unreachable, ApiResult.Unauthorized -> {
+                afterFailure(settings?.address.orEmpty(), r)
+                null
+            }
+            else -> {
+                notice = message(res, settings?.address.orEmpty(), r)
+                null
             }
         }
     }
 
-    if (screen == Screen.Connect && api != null) BackHandler { screen = Screen.Samples }
+    fun refreshHome() = scope.launch { call { it.home() }?.let { home = it } }
+
+    // First launch: reopen with the saved pairing, or ask to pair.
+    LaunchedEffect(settings == null) {
+        val s: TvSettings = settings ?: return@LaunchedEffect
+        if (stack.lastOrNull() != Screen.Loading) return@LaunchedEffect
+        if (!s.isConnected) {
+            root(Screen.Connect())
+            return@LaunchedEffect
+        }
+        val result = open(s.address, s.token)
+        if (result !is ApiResult.Ok) afterFailure(s.address, result)
+    }
+
+    val s = settings
+    val current = stack.last()
+    val content: @Composable () -> Unit = {
+        when (current) {
+            Screen.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.loading)) }
+            is Screen.Connect -> key(current) {
+                ConnectScreen(initialAddress = s?.address ?: "", initialError = current.error, onConnect = ::pairAndOpen)
+            }
+            is Screen.Offline -> OfflineScreen(
+                message = res.getString(R.string.error_unreachable, current.address),
+                onRetry = {
+                    val result = open(current.address, s?.token.orEmpty())
+                    if (result !is ApiResult.Ok) afterFailure(current.address, result)
+                },
+                onChangeAddress = { root(Screen.Connect()) },
+            )
+            Screen.Home -> {
+                val h = home
+                if (h == null || h.shelves.isEmpty() && h.featured == null) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.home_empty)) }
+                } else {
+                    HomeScreen(
+                        home = h,
+                        state = homeState,
+                        onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
+                        onPlay = { push(Screen.Player(it)) },
+                        onSettings = { push(Screen.Settings) },
+                    )
+                }
+            }
+            is Screen.Concert -> ConcertScreen(
+                concert = current.detail,
+                onPlay = { push(Screen.Player(current.detail)) },
+                onToggleList = { inList -> call { it.setInMyList(current.detail.id, inList) } != null },
+            )
+            Screen.Settings -> SettingsScreen(
+                address = s?.address.orEmpty(),
+                audioMode = s?.audioMode ?: AudioMode.Auto,
+                onAudioMode = { mode -> scope.launch { repo.setAudioMode(mode) } },
+                onPlaybackTest = { scope.launch { call { it.samples() }?.let { push(Screen.Samples(it.items)) } } },
+                onUnpair = {
+                    scope.launch {
+                        repo.forgetToken()
+                        backend = null
+                        home = null
+                        root(Screen.Connect())
+                    }
+                },
+            )
+            is Screen.Samples -> SamplesScreen(
+                samples = current.items,
+                audioMode = s?.audioMode ?: AudioMode.Auto,
+                onAudioMode = { mode -> scope.launch { repo.setAudioMode(mode) } },
+                onPlay = { push(Screen.Player(it)) },
+                onChangeAddress = { root(Screen.Connect()) },
+            )
+            is Screen.Player -> {
+                val b = backend
+                if (b == null || s == null) {
+                    pop()
+                } else {
+                    PlayerScreen(api = b.api, concert = current.concert, audioMode = s.audioMode, onBack = { pop() })
+                }
+            }
+        }
+    }
+
+    val b = backend
+    if (b != null) CompositionLocalProvider(LocalBackend provides b) { content() } else content()
+
+    notice?.let {
+        Box(Modifier.fillMaxSize().padding(48.dp), contentAlignment = Alignment.BottomCenter) {
+            Text(it, color = Palette.Error)
+        }
+        LaunchedEffect(it) {
+            kotlinx.coroutines.delay(5000)
+            notice = null
+        }
+    }
+
+    // Back walks the history; going back to Home refreshes it (My list may have changed).
+    if (stack.size > 1 && current !is Screen.Player) {
+        BackHandler {
+            pop()
+            if (stack.last() == Screen.Home) refreshHome()
+        }
+    }
 }

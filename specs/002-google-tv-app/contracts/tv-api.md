@@ -115,8 +115,8 @@ Streams the file unchanged (research T3).
 
 `size` ∈ `sm`, `lg`. Same bytes and caching as the web app's `/art/[id]/[size]`. `404` if unknown.
 
-### Dev only (Phase 0, removed when pairing ships)
+### Dev only (playback test, removed when the TV browse screens ship in US3)
 
-`GET /dev/samples` with `Authorization: Bearer $CONCERT_VAULT_TV_DEV_TOKEN`, only when
-`NODE_ENV !== "production"`: `200 { "items": ConcertDetail[] }` — one concert per
+`GET /dev/samples` with a paired device's token, only when `NODE_ENV !== "production"`
+(the Phase 0 dev token is gone since pairing shipped): `200 { "items": ConcertDetail[] }` — one concert per
 container × video codec × audio codec combination present in the library.

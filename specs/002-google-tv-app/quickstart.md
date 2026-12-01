@@ -16,7 +16,7 @@
 
 ## Phase 0 — playback test (SC-002)
 
-1. On the Mac: `CONCERT_VAULT_TV_DEV_TOKEN=<any long string> pnpm dev:tv`. Allow incoming connections
+1. On the Mac: `pnpm dev:tv`, then Settings → TV: turn on access and show a pairing code (the dev token is gone since US1-B). Allow incoming connections
    if macOS asks.
 2. From another machine (or `curl` with the Mac's LAN IP — not `localhost`):
    - `GET /` → `404` (web UI is not on the LAN).

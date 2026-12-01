@@ -105,14 +105,14 @@ watch list (plan.md delivery order).
 
 **Independent test**: quickstart.md → "Pairing and access".
 
-- [ ] T038 [US1] Add `paired_device` (data-model.md `paired_device.id`, `.name`, `.token_hash`, `.paired_at`, `.last_seen_at`) to `src/lib/db/schema.ts` and `db/postgres/schema.sql`; keep it out of `EXPORTED_TABLES` (FR-022)
-- [ ] T039 [US1] `src/lib/tv/auth.ts`: in-memory pairing code per data-model.md "Pairing code" (`code`, `expiresAt`, `attempts`), `pair(code, name)` → token (32 bytes base64url, store SHA-256), `verify(token)` with `timingSafeEqual`, `last_seen_at` throttled to 1/min, `removeDevice`, `listDevices` (research T2)
-- [ ] T040 [P] [US1] `tests/unit/tv-auth.test.ts`: expiry, single use, 5-attempt lockout (423), revoked token rejected, token never stored in clear, `paired_device` absent from backup export
-- [ ] T041 [US1] `POST /api/tv/v1/pair` in `src/app/api/tv/v1/pair/route.ts` (400/409/423 per contracts/tv-api.md); switch `requireDevice` in `src/app/api/tv/v1/_lib/respond.ts` to `verify`; delete `src/app/api/tv/v1/dev/samples/route.ts` and the dev-token path
-- [ ] T042 [P] [US1] `src/lib/tv/addresses.ts`: non-internal IPv4 addresses + port for display (research T14)
-- [ ] T043 [US1] Server actions `src/actions/tv.ts`: toggle `tv_access`, generate code, remove device
-- [ ] T044 [US1] Settings → TV page `src/app/settings/tv/page.tsx` (access toggle, addresses to type, code with countdown, devices table with remove) using `SettingsGroup`/`SettingsRow`; add "TV" to `SettingsNav`; copy in `messages/en.json` (load `frontend-rules` + modern-web-guidance first)
-- [ ] T045 [US1] TV: pairing flow in `tv/…/ui/ConnectScreen.kt` (address + 6-digit code + device name → store token), "Not paired" / "Can't reach the Mac" states with Retry and Change address (spec edge cases), 401 anywhere → back to Connect
+- [X] T038 [US1] Add `paired_device` (data-model.md `paired_device.id`, `.name`, `.token_hash`, `.paired_at`, `.last_seen_at`) to `src/lib/db/schema.ts` and `db/postgres/schema.sql`; keep it out of `EXPORTED_TABLES` (FR-022)
+- [X] T039 [US1] `src/lib/tv/auth.ts`: in-memory pairing code per data-model.md "Pairing code" (`code`, `expiresAt`, `attempts`), `pair(code, name)` → token (32 bytes base64url, store SHA-256), `verify(token)` with `timingSafeEqual`, `last_seen_at` throttled to 1/min, `removeDevice`, `listDevices` (research T2)
+- [X] T040 [P] [US1] `tests/unit/tv-auth.test.ts`: expiry, single use, 5-attempt lockout (423), revoked token rejected, token never stored in clear, `paired_device` absent from backup export
+- [X] T041 [US1] `POST /api/tv/v1/pair` in `src/app/api/tv/v1/pair/route.ts` (400/409/423 per contracts/tv-api.md); switch `requireDevice` in `src/app/api/tv/v1/_lib/respond.ts` to `verify`; delete `src/app/api/tv/v1/dev/samples/route.ts` and the dev-token path — *dev token removed; `dev/samples` kept (dev only, paired devices only) until US3 replaces the playback-test screen*
+- [X] T042 [P] [US1] `src/lib/tv/addresses.ts`: non-internal IPv4 addresses + port for display (research T14)
+- [X] T043 [US1] Server actions `src/actions/tv.ts`: toggle `tv_access`, generate code, remove device
+- [X] T044 [US1] Settings → TV page `src/app/settings/tv/page.tsx` (access toggle, addresses to type, code with countdown, devices table with remove) using `SettingsGroup`/`SettingsRow`; add "TV" to `SettingsNav`; copy in `messages/en.json` (load `frontend-rules` + modern-web-guidance first)
+- [ ] T045 [US1] TV: pairing flow in `tv/…/ui/ConnectScreen.kt` (address + 6-digit code + device name → store token), "Not paired" / "Can't reach the Mac" states with Retry and Change address (spec edge cases), 401 anywhere → back to Connect — *done except: a 401 during playback still shows the player error instead of returning to Connect (do with US3 screens)*
 
 **Checkpoint**: pair the Chromecast in under a minute; remove it → it must pair again.
 
@@ -124,13 +124,13 @@ watch list (plan.md delivery order).
 
 **Independent test**: quickstart.md → "TV app".
 
-- [ ] T046 [US3] `GET /api/tv/v1/home` in `src/app/api/tv/v1/home/route.ts`: featured + shelves from `src/lib/shelves/home.ts` with titles rendered from `messages/en.json` via next-intl (research T9), My list first, ≤ 24 items
-- [ ] T047 [P] [US3] `GET /api/tv/v1/concerts/[id]` in `src/app/api/tv/v1/concerts/[id]/route.ts` (detail + `tvPlaylist` + `inMyList`)
-- [ ] T048 [P] [US3] `PUT|DELETE /api/tv/v1/watchlist/[concertId]` in `src/app/api/tv/v1/watchlist/[concertId]/route.ts` using `src/lib/db/watchlist.ts`
-- [ ] T049 [US3] TV theme in `tv/…/ui/theme/` from `src/styles/tokens.scss` colors (dark), focus scale/glow
-- [ ] T050 [US3] `tv/…/ui/HomeScreen.kt`: immersive featured backdrop + `LazyColumn` of `LazyRow` poster cards (2:3), Coil with auth header, focus restore on Back
-- [ ] T051 [US3] `tv/…/ui/ConcertScreen.kt`: backdrop, artist/title/date/venue/city/duration/quality/plot, Play, My list toggle, unavailable state with Play disabled
-- [ ] T052 [P] [US3] `tv/…/ui/SettingsScreen.kt`: Mac address, audio mode, unpair; reachable from Home
+- [X] T046 [US3] `GET /api/tv/v1/home` in `src/app/api/tv/v1/home/route.ts`: featured + shelves from `src/lib/shelves/home.ts` with titles rendered from `messages/en.json` via next-intl (research T9), My list first, ≤ 24 items
+- [X] T047 [P] [US3] `GET /api/tv/v1/concerts/[id]` in `src/app/api/tv/v1/concerts/[id]/route.ts` (detail + `tvPlaylist` + `inMyList`)
+- [X] T048 [P] [US3] `PUT|DELETE /api/tv/v1/watchlist/[concertId]` in `src/app/api/tv/v1/watchlist/[concertId]/route.ts` using `src/lib/db/watchlist.ts`
+- [X] T049 [US3] TV theme in `tv/…/ui/theme/` from `src/styles/tokens.scss` colors (dark), focus scale/glow — *Phase 0 Palette kept (same tokens); focus = scale 1.1 + light ring on cards*
+- [X] T050 [US3] `tv/…/ui/HomeScreen.kt`: immersive featured backdrop + `LazyColumn` of `LazyRow` poster cards (2:3), Coil with auth header, focus restore on Back
+- [X] T051 [US3] `tv/…/ui/ConcertScreen.kt`: backdrop, artist/title/date/venue/city/duration/quality/plot, Play, My list toggle, unavailable state with Play disabled
+- [X] T052 [P] [US3] `tv/…/ui/SettingsScreen.kt`: Mac address, audio mode, unpair; reachable from Home
 
 **Checkpoint**: browse, open, add to My list on TV → visible on the Mac after reload (SC-005).
 

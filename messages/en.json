@@ -209,7 +209,8 @@
     "nothingToPlay": "This concert has no files to play.",
     "noArtworkRole": "Pick where to use it: poster, backdrop or both.",
     "bandSearchFailed": "Couldn't reach MusicBrainz or TheAudioDB. Check your internet connection and try again in a minute.",
-    "fanartKeyInvalid": "fanart.tv didn't accept that key. Copy your personal API key from your fanart.tv profile."
+    "fanartKeyInvalid": "fanart.tv didn't accept that key. Copy your personal API key from your fanart.tv profile.",
+    "deviceNotFound": "That TV isn't paired any more."
   },
   "Concert": {
     "back": "Back to catalog",
@@ -729,19 +730,22 @@
       "stats": "Stats",
       "online": "Covers & band info",
       "backup": "Backup & export",
-      "publish": "Publish to the web"
+      "publish": "Publish to the web",
+      "tv": "TV"
     },
     "hint": {
       "sources": "Folders Concert Vault reads",
       "stats": "What's in the library",
       "online": "Official covers, photos and bios",
       "backup": "Download or restore your catalog",
-      "publish": "A read-only copy online"
+      "publish": "A read-only copy online",
+      "tv": "Watch on your Google TV"
     },
     "lead": {
       "online": "Concert Vault works fully offline. Turn this on to look up official covers, band photos, bios and genres when you ask for them.",
       "backup": "Keep a copy of your catalog (sources, details, notes and duplicate choices) or move it to another database.",
-      "publish": "Builds a password-protected, read-only copy of your catalog (covers, band info and notes, with no folder paths, drive names or file details) and puts it on your Netlify site. Your Mac stays the only source."
+      "publish": "Builds a password-protected, read-only copy of your catalog (covers, band info and notes, with no folder paths, drive names or file details) and puts it on your Netlify site. Your Mac stays the only source.",
+      "tv": "Play your concerts on a Google TV at home with the Concert Vault TV app. Files stream from this Mac as they are. Nothing leaves your home network, and only TVs you pair can connect."
     }
   },
   "BandArt": {
@@ -776,5 +780,33 @@
   },
   "MyList": {
     "label": "My list"
+  },
+  "TvSettings": {
+    "title": "TV access",
+    "description": "Let paired TVs on your home network browse the catalog and play concerts.",
+    "accessLabel": "Allow TVs on my home network",
+    "accessDescription": "While this is off, other devices get nothing from this Mac. Paired TVs can only read the catalog, play files, and change My list and what you've watched.",
+    "notReachableLabel": "TVs can't connect right now",
+    "notReachable": "This window runs Concert Vault for this Mac only. Start it with “pnpm start” (or “pnpm dev:tv” while developing) so TVs can reach it.",
+    "addressLabel": "Address to type on the TV",
+    "addressHint": "Enter this in the TV app's “Mac address” field. If it changes after a restart, give this Mac a fixed address in your router.",
+    "noAddress": "This Mac isn't on a network right now.",
+    "pairLabel": "Pair a TV",
+    "pairHint": "Show a code, then type it in the TV app. It works once and lasts 5 minutes.",
+    "pairNeedsAccess": "Turn on TV access first.",
+    "showCode": "Show pairing code",
+    "cancelCode": "Cancel code",
+    "codeLabel": "Pairing code {code}",
+    "expiresIn": "Expires in {time}",
+    "codeExpired": "That code expired. Show a new one.",
+    "paired": "{name} is paired.",
+    "devicesTitle": "Paired TVs",
+    "devicesDescription": "Remove a TV to stop it connecting. It will need a new code to pair again.",
+    "noDevices": "No TVs paired yet.",
+    "pairedOn": "Paired {date}",
+    "lastSeen": "last used {when}",
+    "neverSeen": "not used yet",
+    "remove": "Remove",
+    "removeNamed": "Remove {name}"
   }
 }

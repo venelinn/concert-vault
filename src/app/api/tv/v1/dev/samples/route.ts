@@ -4,8 +4,8 @@ import { apiError, apiJson, requireDevice } from "../../_lib/respond"
 
 export const dynamic = "force-dynamic"
 
-// Phase 0 playback test only (research T15): one concert per container × codec combination.
-// Development only; removed when pairing ships (tasks T041).
+// Playback test (research T15): one concert per container × codec combination. Development only, and
+// paired devices only. Kept until the TV app's browse screens (US3) replace the test screen.
 export async function GET(request: Request) {
   if (process.env.NODE_ENV === "production") return apiError("notFound")
   const denied = requireDevice(request)

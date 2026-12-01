@@ -5,18 +5,24 @@
 
     <!-- Connect -->
     <string name="connect_title">Connect to Concert Vault</string>
-    <string name="connect_intro">Enter the address shown on your Mac under Settings → TV.</string>
+    <string name="connect_intro">On your Mac, open Concert Vault → Settings → TV, turn on TV access and choose Show pairing code. Then enter the address and code shown there.</string>
     <string name="connect_address_label">Mac address</string>
     <string name="connect_address_hint">192.168.1.20:3000</string>
-    <string name="connect_token_label">Access code</string>
+    <string name="connect_code_label">Pairing code</string>
+    <string name="connect_code_hint">6 digits</string>
     <string name="connect_button">Connect</string>
     <string name="connect_checking">Connecting…</string>
     <string name="error_unreachable">Can\'t reach Concert Vault at %1$s. Check that the Mac is on, Concert Vault is running and TV access is turned on.</string>
-    <string name="error_not_concert_vault">That address isn\'t Concert Vault.</string>
+    <string name="error_not_concert_vault">Couldn\'t find Concert Vault at that address. Check the address, and that TV access is on in Settings → TV on the Mac.</string>
     <string name="error_version">This TV app and Concert Vault on the Mac don\'t match (TV app: API version %1$d; Mac: API version %2$d). Update the older one.</string>
-    <string name="error_unauthorized">The access code was not accepted.</string>
+    <string name="error_unauthorized">This TV isn\'t paired any more. Show a new pairing code on the Mac to pair it again.</string>
+    <string name="error_code_invalid">That code didn\'t work. Check it, or show a new one on the Mac (codes last 5 minutes and work once).</string>
+    <string name="error_too_many_attempts">Too many wrong tries. Show a new pairing code on the Mac.</string>
+    <string name="error_code_format">Enter the 6-digit code shown on the Mac.</string>
     <string name="error_generic">Something went wrong: %1$s</string>
     <string name="change_address">Change address</string>
+    <string name="retry">Try again</string>
+    <string name="offline_title">Can\'t reach your Mac</string>
 
     <!-- Playback test (Phase 0) -->
     <string name="samples_title">Playback test</string>
@@ -27,6 +33,23 @@
     <string name="audio_mode_label">Audio output</string>
     <string name="audio_mode_auto">Automatic (pass through to receiver when possible)</string>
     <string name="audio_mode_decode">Always decode on TV</string>
+
+    <!-- Home and concert pages -->
+    <string name="play">Play</string>
+    <string name="more_info">More info</string>
+    <string name="add_to_my_list">+ My list</string>
+    <string name="in_my_list">✓ In My list</string>
+    <string name="my_list_failed">Couldn\'t update My list. Check that the Mac is on and try again.</string>
+    <string name="concert_unavailable">This concert\'s files aren\'t available right now. Is the drive connected to the Mac?</string>
+    <string name="home_empty">Your catalog is empty. Add a source in Concert Vault on the Mac.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_connected_to">Connected to %1$s</string>
+    <string name="settings_unpair">Unpair this TV</string>
+    <string name="settings_unpair_hint">This TV forgets its pairing. You\'ll need a new code from the Mac to connect again.</string>
+    <string name="settings_playback_test">Playback test</string>
+    <string name="settings_playback_test_hint">One concert per kind of file, to check sound and picture (development builds of Concert Vault only).</string>
 
     <!-- Player -->
     <string name="player_error">Can\'t play this file: %1$s</string>

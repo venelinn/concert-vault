@@ -39,3 +39,16 @@ test("path tricks resolve before the check", () => {
   assert.equal(normalizePath("http://evil/api/tv/v1/info"), null)
   assert.equal(normalizePath(undefined), null)
 })
+
+test("addresses to type on the TV: external IPv4 only, with the port", async () => {
+  const { lanAddresses } = await import("../../src/lib/tv/addresses.ts")
+  const ifaces = {
+    lo0: [{ address: "127.0.0.1", family: "IPv4", internal: true }],
+    en0: [
+      { address: "10.0.1.111", family: "IPv4", internal: false },
+      { address: "fe80::1", family: "IPv6", internal: false },
+    ],
+    en5: [{ address: "169.254.3.4", family: "IPv4", internal: false }],
+  } as unknown as Parameters<typeof lanAddresses>[1]
+  assert.deepEqual(lanAddresses(3000, ifaces), ["10.0.1.111:3000"])
+})

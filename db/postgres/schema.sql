@@ -165,6 +165,14 @@ CREATE TABLE IF NOT EXISTS watchlist_entry (
 );
 CREATE INDEX IF NOT EXISTS watchlist_entry_added_at ON watchlist_entry (added_at);
 
+CREATE TABLE IF NOT EXISTS paired_device (
+  id uuid PRIMARY KEY,
+  name text NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 60),
+  token_hash text NOT NULL UNIQUE,
+  paired_at timestamptz NOT NULL,
+  last_seen_at timestamptz
+);
+
 CREATE TABLE IF NOT EXISTS duplicate_dismissal (
   id uuid PRIMARY KEY,
   dup_key text NOT NULL,

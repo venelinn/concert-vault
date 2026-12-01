@@ -228,6 +228,17 @@ export const TABLES: Table[] = [
     indexes: [{ name: "watchlist_entry_added_at", columns: "added_at" }],
   },
   {
+    // TVs allowed to use the TV API (spec 002, data-model.md paired_device). Never exported (FR-022).
+    name: "paired_device",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "name", type: "text", check: "length(trim(name)) BETWEEN 1 AND 60" },
+      { name: "token_hash", type: "text", unique: true },
+      { name: "paired_at", type: "timestamp" },
+      { name: "last_seen_at", type: "timestamp", nullable: true },
+    ],
+  },
+  {
     name: "duplicate_dismissal",
     columns: [
       { name: "id", type: "uuid", primaryKey: true },

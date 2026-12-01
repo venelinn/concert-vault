@@ -5,8 +5,14 @@ import { getConcert, listMediaFiles } from "../db/concerts.ts"
 import type { Db } from "../db/connection.ts"
 import { catalogItemsByIds } from "../db/queries.ts"
 import { getSource, isOnline } from "../db/sources.ts"
+import { listIdSet } from "../db/watchlist.ts"
 import { tvPlaylist } from "./playlist.ts"
 import { toDetail, toSummary, type ConcertDetail, type ConcertSummary, type ViewingData } from "./present.ts"
+
+/** The owner's viewing data for marking concerts (My list now; progress with US5). */
+export function viewingData(db: Db): ViewingData {
+  return { inMyList: listIdSet(db) }
+}
 
 export function loadSummaries(db: Db, ids: string[], viewing?: ViewingData): ConcertSummary[] {
   const items = catalogItemsByIds(db, ids)

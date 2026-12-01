@@ -2,6 +2,7 @@
 // Privacy (FR-010, constitution I): nothing here may carry file paths, source ids/names or notes —
 // every output field is listed explicitly, never spread from a row.
 
+import { stripArtistPrefix } from "../slug.ts"
 import type { ArtworkView } from "../artwork/repo.ts"
 import type { MediaFileRow } from "../db/concerts.ts"
 import type { CatalogItem } from "../db/queries.ts"
@@ -59,7 +60,8 @@ export function toSummary(item: CatalogItem, poster: ArtworkView | null | undefi
   return {
     id: item.id,
     artist: item.artist,
-    title: item.title,
+    // As on the web: "David Gilmour: Live at …" → "Live at …" (the artist is shown beside it).
+    title: stripArtistPrefix(item.title, item.artist),
     date: item.date,
     venue: item.venue,
     city: item.city,
