@@ -232,31 +232,37 @@ fun App(repo: SettingsRepository) {
         syncing = true
         try {
             var fs = start
-            val needed = buildSet {
-                add(fs.syncShare.substringBefore('/'))
-                snapshots.catalog()?.concerts?.forEach { c -> c.playlist.forEach { f -> f.location?.substringBefore('/')?.let(::add) } }
-            }
-            val known = fs.shareHosts.filter { (share, id) -> share in needed && fs.server(id) != null }.toMutableMap()
-            withContext(Dispatchers.IO) {
-                for (share in needed - known.keys) {
-                    fs.servers.firstOrNull { smbShares.serves(it.host, share) }?.let { known[share] = it.id }
+            /** Finds the server of each share the catalog needs that has none yet (one try per server). */
+            suspend fun mapShares() {
+                val needed = buildSet {
+                    add(fs.syncShare.substringBefore('/'))
+                    snapshots.catalog()?.concerts?.forEach { c -> c.playlist.forEach { f -> f.location?.substringBefore('/')?.let(::add) } }
+                }
+                val known = fs.shareHosts.filter { (share, id) -> share in needed && fs.server(id) != null }.toMutableMap()
+                withContext(Dispatchers.IO) {
+                    for (share in needed - known.keys) {
+                        fs.servers.firstOrNull { smbShares.serves(it.host, share) }?.let { known[share] = it.id }
+                    }
+                }
+                if (known != fs.shareHosts) {
+                    repo.setShareHosts(known)
+                    fs = fs.copy(shareHosts = known)
                 }
             }
-            if (known != fs.shareHosts) {
-                repo.setShareHosts(known)
-                fs = fs.copy(shareHosts = known)
-            }
+            mapShares()
             val host = hostOf(fs, fs.syncShare.substringBefore('/')) ?: run {
                 repo.setNasCheck(NasCheck.NoFolder)
                 return SyncResult.Failed(NasCheck.NoFolder)
             }
             val files = SmbSyncFiles(smbShares, host, fs.syncShare)
             val result = snapshots.sync(files)
+            // A new catalog may need shares the old one didn't (e.g. a drive the Mac now shares).
+            if (result == SyncResult.Updated) mapShares()
             repo.setNasCheck(if (result is SyncResult.Failed) result.check else NasCheck.Ok)
             snapshots.manifest()?.merged?.get(viewingLog.deviceId)?.let { viewingLog.dropThrough(it) }
             viewingLog.payload(deviceName(context))?.let { files.write("viewing/${viewingLog.deviceId}.json", it.toByteArray()) }
             // A new copy, or newly found shares (concerts that can play now): show it.
-            if (result == SyncResult.Updated || backend?.api is NasSource) showShares(fs)
+            if (result == SyncResult.Updated || result == SyncResult.UpToDate) showShares(fs)
             return result
         } finally {
             syncing = false
@@ -271,8 +277,10 @@ fun App(repo: SettingsRepository) {
             return true
         }
         root(Screen.Syncing)
+        // syncShares shows the new copy itself, with the shares it just found (don't show it again
+        // with [fs], which predates them).
         val result = syncShares(fs)
-        if (result is SyncResult.Failed || !showShares(fs)) return false
+        if (result is SyncResult.Failed || backend?.api !is NasSource) return false
         root(Screen.Home)
         return true
     }
