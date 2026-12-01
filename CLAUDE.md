@@ -5,7 +5,8 @@ Local-only Next.js catalog of the owner's downloaded concerts. Governance:
 research R1–R15, data-model, contracts, tasks); `specs/002-google-tv-app/` (watch list,
 TV API for paired LAN devices via `server.ts`, Kotlin Google TV app under `tv/`; research T1–T16);
 active: `specs/003-tv-nas-playback/` (Mac publishes a read-only snapshot to the NAS, TV syncs it over
-WebDAV and plays from the NAS with the Mac off; research N1–N10, contract `contracts/nas-snapshot.md`).
+SMB and plays from the owner's file shares with the Mac off; research N1–N13, contract
+`contracts/nas-snapshot.md`). Later ideas: `specs/ROADMAP.md`.
 
 ## Before any UI work (components, pages, SCSS)
 
