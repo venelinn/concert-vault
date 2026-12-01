@@ -481,7 +481,12 @@ fun App(repo: SettingsRepository) {
                         onBack = {
                             pop()
                             // Back on the concert's page: reload it once the last report is in, so Resume is current.
+                            // Back on Home (played from a card): reload it, so Continue watching shows this concert.
                             val top = stack.last()
+                            if (top == Screen.Home) scope.launch {
+                                delay(700)
+                                refreshHome()
+                            }
                             if (top is Screen.Concert) {
                                 scope.launch {
                                     delay(700)
