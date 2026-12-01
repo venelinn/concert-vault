@@ -43,6 +43,10 @@ object Icons {
         moveTo(5f, 13f); lineTo(19f, 13f); lineTo(19f, 19.5f); lineTo(5f, 19.5f); close()
         moveTo(8.5f, 7.75f); lineTo(8.6f, 7.75f); moveTo(8.5f, 16.25f); lineTo(8.6f, 16.25f)
     }
+    /** A folder. */
+    val Folder = icon("folder", filled = false) {
+        moveTo(3.5f, 6.5f); lineTo(9.5f, 6.5f); lineTo(11.5f, 8.5f); lineTo(20.5f, 8.5f); lineTo(20.5f, 18.5f); lineTo(3.5f, 18.5f); close()
+    }
     /** A computer screen on a stand: the Mac. */
     val Computer = icon("computer", filled = false) {
         moveTo(3.5f, 5f); lineTo(20.5f, 5f); lineTo(20.5f, 15.5f); lineTo(3.5f, 15.5f); close()

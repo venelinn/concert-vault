@@ -78,17 +78,3 @@ fun ServerScreen(
         }
     }
 }
-
-/** The shared folder holding the catalog the Mac publishes (spec 003). */
-@Composable
-fun SyncShareScreen(current: String, onSave: (String) -> Unit) {
-    var share by remember { mutableStateOf(current.ifBlank { "ConcertVaultTV" }) }
-    val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-    Column(Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 48.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(stringResource(R.string.settings_catalog_folder), style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(R.string.sync_share_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted, modifier = Modifier.width(720.dp))
-        TvTextField(stringResource(R.string.nas_sync_folder), share, { share = it }, placeholder = "ConcertVaultTV", modifier = Modifier.focusRequester(first))
-        PillButton(stringResource(R.string.server_save), onClick = { onSave(share) }, primary = true, enabled = share.isNotBlank())
-    }
-}

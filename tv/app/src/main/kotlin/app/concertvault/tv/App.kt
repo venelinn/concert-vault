@@ -2,7 +2,7 @@ package app.concertvault.tv
 
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
-import app.concertvault.tv.ui.SyncShareScreen
+import app.concertvault.tv.ui.FolderPicker
 import app.concertvault.tv.ui.ServerScreen
 import app.concertvault.tv.data.smb.SmbTarget
 import app.concertvault.tv.data.smb.SmbSyncFiles
@@ -412,14 +412,19 @@ fun App(repo: SettingsRepository) {
                     }
                 },
             )
-            Screen.SyncShare -> SyncShareScreen(
-                current = s?.shares?.syncShare.orEmpty(),
-                onSave = { share ->
+            Screen.SyncShare -> FolderPicker(
+                servers = s?.shares?.servers.orEmpty(),
+                listShares = { server -> withContext(Dispatchers.IO) { runCatching { smbShares.listShares(server.host) } } },
+                listFolders = { server, share, path -> withContext(Dispatchers.IO) { runCatching { smbShares.listFolders(server.host, share, path) } } },
+                // The picked folder is the catalog folder, and that server serves its share.
+                onPick = { server, folder ->
                     scope.launch {
-                        repo.setSyncShare(share)
+                        repo.setSyncShare(folder)
+                        repo.setShareHosts((settings?.shares?.shareHosts.orEmpty()) + (folder.substringBefore('/') to server.id))
                         pop()
                     }
                 },
+                onBack = { pop() },
             )
             Screen.NasTest -> NasTestScreen(server = s?.shares?.servers?.firstOrNull(), last = s?.smbTest.orEmpty(), onPlay = { t, path ->
                 smbLogins[t.host] = t.login

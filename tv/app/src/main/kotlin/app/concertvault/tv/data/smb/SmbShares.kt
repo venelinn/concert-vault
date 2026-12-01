@@ -8,6 +8,8 @@ import com.hierynomus.mssmb2.SMB2CreateDisposition
 import com.hierynomus.mssmb2.SMB2ShareAccess
 import com.hierynomus.mssmb2.SMBApiException
 import com.hierynomus.smbj.SMBClient
+import com.rapid7.client.dcerpc.mssrvs.ServerService
+import com.rapid7.client.dcerpc.transport.SMBTransportFactories
 import com.hierynomus.smbj.SmbConfig
 import com.hierynomus.smbj.auth.AuthenticationContext
 import com.hierynomus.smbj.session.Session
@@ -112,6 +114,27 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
         NtStatus.STATUS_BAD_NETWORK_NAME -> NasCheck.NoFolder
         else -> NasCheck.Failed
     }
+
+    /** The disk shares [host] offers this login (no admin "$" shares), for the folder picker. */
+    fun listShares(host: String): List<String> {
+        val login = logins(host) ?: throw IOException("No login for $host")
+        return client.connect(host).use { c ->
+            c.authenticate(AuthenticationContext(login.user, login.password.toCharArray(), login.domain)).use { session ->
+                ServerService(SMBTransportFactories.SRVSVC.getTransport(session)).shares1
+                    .filter { (it.type and 0xFF) == 0 && !it.netName.endsWith("$") }
+                    .map { it.netName }
+                    .sortedBy { it.lowercase() }
+            }
+        }
+    }
+
+    /** Folders inside [path] of [share] (system folders like "@eaDir" and "#recycle" left out). */
+    fun listFolders(host: String, share: String, path: String): List<String> =
+        share(host, share).list(smbPath(path))
+            .filter { it.fileAttributes and 0x10L != 0L }
+            .map { it.fileName }
+            .filter { it != "." && it != ".." && !it.startsWith("@") && !it.startsWith("#") && !it.startsWith(".") }
+            .sortedBy { it.lowercase() }
 
     /** Whether [host] serves [share] for its login (used to find the server of each share). */
     fun serves(host: String, share: String): Boolean = try {

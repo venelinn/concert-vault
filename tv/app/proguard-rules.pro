@@ -13,3 +13,9 @@
 -dontwarn javax.security.auth.**
 -dontwarn com.hierynomus.**
 -dontwarn net.engio.mbassy.**
+-keep class com.rapid7.client.dcerpc.** { *; }
+-dontwarn com.rapid7.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn com.google.j2objc.annotations.**
+-dontwarn org.checkerframework.**
+-dontwarn javax.annotation.**

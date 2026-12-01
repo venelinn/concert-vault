@@ -89,6 +89,11 @@
     <string name="settings_tests">Tests</string>
     <string name="settings_network_storage">Network storage</string>
     <string name="settings_servers">File servers</string>
+    <string name="picker_title">Choose the catalog folder</string>
+    <string name="picker_choose_server">Choose a file server</string>
+    <string name="picker_use">Use this folder</string>
+    <string name="picker_error">Couldn\'t open this. Check the server\'s login under File servers.</string>
+    <string name="picker_empty">No folders here.</string>
     <string name="settings_add_server">Add a file server</string>
     <string name="settings_catalog">Catalog</string>
     <string name="settings_catalog_folder">Catalog folder</string>
