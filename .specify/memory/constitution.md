@@ -1,19 +1,3 @@
-<!--
-Sync Impact Report
-- Version change: 3.0.0 → 3.1.0 (MINOR: new exception and materially expanded guidance; nothing
-  existing is removed or contradicted)
-- Modified principles:
-  - I. Private by Default: adds the paired-devices exception (off by default, one-time-code pairing,
-    revocable, read-only except viewing data, no paths/source names, local network only)
-  - II. Offline-First: paired devices need only the local network
-  - III. Simplicity / YAGNI: the Android TV client is the one justified second codebase
-- Modified sections: Technology Constraints (Runtime listens on the LAN when access is on; new
-  Clients and Owner viewing data lines)
-- Removed sections: none
-- Templates: no changes required (plan template's Constitution Check reads principles at runtime)
-- Follow-up: spec 002 (specs/002-google-tv-app) FR-004–FR-013, FR-022; plan's Constitution Check.
--->
-
 # Concert Vault Constitution
 
 ## Core Principles
@@ -42,6 +26,17 @@ Concert Vault is a single-user catalog of the owner's downloaded concerts.
   the owner's viewing data (watch list, playback progress, watched marks). Nothing served to them
   MAY include local folder paths or source/drive names, and nothing is sent to third parties.
   Access from outside the local network is not allowed.
+- **Home-NAS exception**: the owner MAY have the Mac app publish a read-only snapshot of the catalog
+  (database copy, artwork, song previews) to a folder on the owner's own NAS on the home network,
+  and paired TV devices MAY sync that snapshot, keep it as a local read-only copy and read media
+  directly from the NAS (for example over WebDAV or SMB). Because nothing leaves the home network,
+  the snapshot and the TV MAY reference media by its location on the NAS; the snapshot MUST NOT
+  contain API keys, pairing tokens or folder paths on the Mac itself. Paired TVs MAY write only the
+  owner's viewing data (watch list, playback progress, watched marks), as per-device files in the
+  sync folder, which the Mac app merges. NAS credentials stay on the owner's devices and are never
+  committed or exported. Nothing is sent to third parties, and access from outside the home network
+  is not allowed. The Mac app remains the only place the catalog is edited and its source of truth;
+  catalog changes are never read back from the NAS copy.
 
 Rationale: the catalog reflects a personal collection. Keeping it private is the product's
 baseline promise, not an add-on feature.
@@ -54,7 +49,8 @@ baseline promise, not an add-on feature.
   are bundled or self-hosted.
 - Online-only features MAY exist only if they are optional (Principle I). Their failure MUST
   degrade gracefully and never block a core feature.
-- Paired devices (Principle I) need only the local network, never an internet connection.
+- Paired devices (Principle I) need only the local network, never an internet connection. Using
+  the home-NAS snapshot, a paired TV needs only the home network and the NAS, not the Mac.
 
 Rationale: the media lives on local disk, so the catalog should be at least as available as
 the files it describes.
@@ -111,18 +107,21 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
 - **Styling**: SCSS modules, following the owner's frontend rules (`frontend-rules` skill).
 - **Runtime**: the app runs on the owner's machine (for example `next start` on localhost). When
   the owner turns on paired-device access (Principle I), it also listens on the local network,
-  answering paired devices only. The only hosted form is the owner-published, password-protected,
+  answering paired devices only, and MAY publish the home-NAS snapshot (Principle I). A paired TV
+  MAY run while the Mac app is off, from that snapshot. The only hosted form is the owner-published, password-protected,
   read-only static snapshot (Principle I); the hosted copy never syncs, edits or contacts external
   services.
 - **Clients**: a native Android TV client lives in this repository under `tv/` and is installed
-  directly on the owner's devices (no app store). It keeps no catalog copy of its own; the local
-  catalog stays the only source of truth. Its signing key and device credentials are never
+  directly on the owner's devices (no app store). It keeps no catalog copy of its own, except the
+  read-only home-NAS snapshot (Principle I); the Mac's local catalog stays the only source of truth. Its signing key and device credentials are never
   committed or exported.
 - **Owner viewing data** (watch list, playback progress, watched marks) MAY change while the app
   runs in production mode; it lives in the local store and is included in the export
   (Principle IV), but never in the published snapshot.
-- **Storage**: a local, embedded, file-based store (for example SQLite). Using a hosted
-  database or cloud storage violates Principles I and II.
+- **Storage**: a local, embedded, file-based store (for example SQLite) on the Mac. Using a hosted
+  database or cloud storage violates Principles I and II. The owner's NAS on the home network holds
+  copies only (the snapshot, backups), never the live database: SQLite is not opened over a network
+  share.
 - **Dependencies**: no dependency may phone home or require a network connection at runtime.
 - **External metadata services** (TMDb, MusicBrainz/Cover Art Archive, TheAudioDB, Wikipedia) may
   be used only under Principle I: opt-in, owner-triggered, minimal queries (artist, title, year).
@@ -153,4 +152,4 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
   design, and `/speckit-analyze` flags violations. Exceptions MUST be written down with a
   justification and never introduced silently.
 
-**Version**: 3.1.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-11-30
+**Version**: 3.2.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-01
