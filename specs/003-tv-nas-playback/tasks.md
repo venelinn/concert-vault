@@ -70,19 +70,19 @@ lint and the quickstart on the real NAS and TV.
 
 ### TV
 
-- [ ] T011 `CatalogSource` interface in `tv/…/data/CatalogSource.kt` with the calls screens use today
+- [X] T011 `CatalogSource` interface in `tv/…/data/CatalogSource.kt` with the calls screens use today
   (home, browse, search, concert, setInMyList, reportProgress, clearProgress, markWatched, image URL,
   media URL + headers, preview URL) and `MacSource` in `tv/…/data/MacSource.kt` wrapping the existing
   `Api` unchanged (research N7)
-- [ ] T012 Switch screens and `tv/…/App.kt` from `backend.api` to `CatalogSource` (images in
+- [X] T012 Switch screens and `tv/…/App.kt` from `backend.api` to `CatalogSource` (done by making `Api` implement it: screens and player unchanged) (images in
   `ui/Rail.kt`, `ui/PosterCard.kt`, `ui/ConcertScreen.kt`, `ui/Bits.kt`, `ui/HomeScreen.kt`; media in
   `player/PlayerScreen.kt`); behaviour with the Mac identical to today
-- [ ] T013 Snapshot store and sync in `tv/…/data/nas/SnapshotStore.kt`: GET `manifest.json` via
+- [X] T013 Snapshot store and sync in `tv/…/data/nas/SnapshotStore.kt`: GET `manifest.json` via
   `NasClient`, download missing files into `files/nas/staging/`, switch to `current/` in one rename,
   delete unlisted files, keep the previous copy on any failure, ignore unknown `format`
   (research N4, data-model.md "Local snapshot"); add `get(path)` (file download) to
   `tv/…/data/nas/NasClient.kt`
-- [ ] T014 Snapshot models in `tv/…/data/nas/SnapshotModels.kt` (`Manifest`, `NasCatalog`,
+- [X] T014 Snapshot models in `tv/…/data/nas/SnapshotModels.kt` (`Manifest`, `NasCatalog`,
   `ConcertNas` with `PlayableFile.location`, `previews`) matching contracts/nas-snapshot.md
 
 **Checkpoint**: "Update TV copy" on the Mac (after T018) produces a snapshot; the TV can sync it.
@@ -94,15 +94,15 @@ lint and the quickstart on the real NAS and TV.
 **Goal**: browse and play from the TV's copy and the NAS with the Mac off.
 **Independent test**: quickstart §4 (sync once, shut the Mac down, browse, play, seek, resume).
 
-- [ ] T015 [US1] `NasSource` in `tv/…/data/nas/NasSource.kt`: home (featured, Continue watching and
+- [X] T015 [US1] `NasSource` in `tv/…/data/nas/NasSource.kt`: home (featured, Continue watching and
   My list computed from the catalog, the published shelves), Concerts browse (genre, sort, My list,
   group per `artistKey`, same as `src/lib/tv/browse.ts` `railsOf`), search (normalized words against
   `searchText`, contract "TV-side behaviour"), concert detail, image URIs from local files, media URL
   `NasClient.url(location)` + Basic header; `location == null` → unavailable "not on the NAS"
-- [ ] T016 [US1] Pick the source in `tv/…/App.kt`: NAS when a NAS connection is saved and a snapshot is
+- [X] T016 [US1] Pick the source in `tv/…/App.kt`: NAS when a NAS connection is saved and a snapshot is
   synced (route setting comes in US5), start sync on launch, Home from the local copy within 3 s
   (SC-004); show "Syncing…" only on the very first sync
-- [ ] T017 [US1] Player from the NAS in `tv/…/player/PlayerScreen.kt`: progress saved locally through
+- [X] T017 [US1] Player from the NAS in `tv/…/player/PlayerScreen.kt`: progress saved locally through
   `NasSource` (no Mac calls); errors "Can't reach the NAS" vs file errors; never treat a NAS 401 as
   Mac unpairing (as in T002)
 
@@ -132,7 +132,7 @@ lint and the quickstart on the real NAS and TV.
   component under `src/components/NasPublish/`): sync folder, Publish switch, last publish time,
   concerts/files, error, "Update TV copy" (FR-001, FR-002, FR-008); copy in `messages/en.json`;
   frontend-rules apply
-- [ ] T023 [US2] TV periodic sync in `tv/…/data/nas/SnapshotStore.kt` + `tv/…/App.kt`: check every
+- [X] T023 [US2] TV periodic sync in `tv/…/data/nas/SnapshotStore.kt` + `tv/…/App.kt`: check every
   15 min while the app is open and on "Sync now"; switch the catalog in place without leaving the
   current screen (FR-011)
 

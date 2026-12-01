@@ -45,15 +45,15 @@ fun apiBase(address: String): HttpUrl? {
     return url.newBuilder().port(port).encodedPath("/api/tv/v1/").build()
 }
 
-class Api(val base: HttpUrl, private val token: String?) {
+class Api(val base: HttpUrl, private val token: String?) : CatalogSource {
 
-    val authHeader: Map<String, String> get() = token?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()
+    override val authHeader: Map<String, String> get() = token?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()
 
     /** Absolute URL for a path the API returned ("media/<id>", "art/<id>/sm?v=…"). */
     /** A setlist preview frame of [fileId] at [second] (GET /thumbs). */
-    fun thumbUrl(fileId: String, second: Int): String = resolve("thumbs/$fileId?t=$second")
+    override fun thumbUrl(fileId: String, second: Int): String = resolve("thumbs/$fileId?t=$second")
 
-    fun resolve(path: String): String = base.resolve(path)?.toString() ?: (base.toString() + path)
+    override fun resolve(path: String): String = base.resolve(path)?.toString() ?: (base.toString() + path)
 
     private suspend fun get(path: String): ApiResult<String> = send(path, null)
 
@@ -116,14 +116,14 @@ class Api(val base: HttpUrl, private val token: String?) {
     suspend fun pair(code: String, deviceName: String): ApiResult<PairResponse> =
         decode(send("pair", json.encodeToString(PairRequest(code, deviceName))))
 
-    suspend fun home(): ApiResult<Home> = decode(get("home"))
+    override suspend fun home(): ApiResult<Home> = decode(get("home"))
 
     /** The web catalog's search (grouping off); [query] is matched like the web search box. */
-    suspend fun search(query: String): ApiResult<CatalogPage> =
+    override suspend fun search(query: String): ApiResult<CatalogPage> =
         decode(get("catalog?q=" + java.net.URLEncoder.encode(query, "UTF-8")))
 
     /** The Concerts tab: the filtered catalog as rails (one per band when [group]). */
-    suspend fun browse(filters: BrowseFilters): ApiResult<Browse> {
+    override suspend fun browse(filters: BrowseFilters): ApiResult<Browse> {
         val q = buildList {
             filters.genre?.let { add("genre=" + java.net.URLEncoder.encode(it, "UTF-8")) }
             add("sort=${filters.sort.sort}")
@@ -134,10 +134,10 @@ class Api(val base: HttpUrl, private val token: String?) {
         return decode(get("browse?" + q.joinToString("&")))
     }
 
-    suspend fun concert(id: String): ApiResult<ConcertDetail> = decode(get("concerts/$id"))
+    override suspend fun concert(id: String): ApiResult<ConcertDetail> = decode(get("concerts/$id"))
 
     /** Adds to / removes from My list (idempotent on the Mac). */
-    suspend fun setInMyList(id: String, inList: Boolean): ApiResult<Unit> =
+    override suspend fun setInMyList(id: String, inList: Boolean): ApiResult<Unit> =
         when (val r = send("watchlist/$id", null, if (inList) "PUT" else "DELETE")) {
             is ApiResult.Ok -> ApiResult.Ok(Unit)
             is ApiResult.Unreachable -> r
@@ -150,11 +150,11 @@ class Api(val base: HttpUrl, private val token: String?) {
         }
 
     /** Where playback is; the Mac applies the 90% watched rule. Failures are ignored by callers (next report retries). */
-    suspend fun reportProgress(concertId: String, report: ProgressReport): ApiResult<Unit> =
+    override suspend fun reportProgress(concertId: String, report: ProgressReport): ApiResult<Unit> =
         unit(send("progress/$concertId", json.encodeToString(report), "PUT"))
 
     /** "Start over" / "Mark unwatched". */
-    suspend fun clearProgress(concertId: String): ApiResult<Unit> = unit(send("progress/$concertId", null, "DELETE"))
+    override suspend fun clearProgress(concertId: String): ApiResult<Unit> = unit(send("progress/$concertId", null, "DELETE"))
 
     private fun unit(r: ApiResult<String>): ApiResult<Unit> = when (r) {
         is ApiResult.Ok -> ApiResult.Ok(Unit)
@@ -168,5 +168,5 @@ class Api(val base: HttpUrl, private val token: String?) {
     }
 
     /** Phase 0 playback test (research T15). */
-    suspend fun samples(): ApiResult<Samples> = decode(get("dev/samples"))
+    override suspend fun samples(): ApiResult<Samples> = decode(get("dev/samples"))
 }

@@ -131,6 +131,8 @@ fun nasCheckMessage(check: NasCheck): Int = when (check) {
     NasCheck.Unreachable -> R.string.nas_check_unreachable
     NasCheck.WrongLogin -> R.string.nas_check_login
     NasCheck.NoFolder -> R.string.nas_check_folder
+    NasCheck.NoCatalog -> R.string.nas_check_no_catalog
+    NasCheck.BadFormat -> R.string.nas_check_format
     NasCheck.Failed -> R.string.nas_check_failed
 }
 

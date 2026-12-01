@@ -25,6 +25,46 @@ class NasClient(private val nas: NasConnection) {
     /** Absolute URL of "<share>/<path>" (each segment percent-encoded). */
     fun url(path: String): String = base + path.trim('/').split('/').joinToString("/") { Uri.encode(it) }
 
+    /** A file in the sync folder ("manifest.json", "art/x.webp"). */
+    fun syncUrl(path: String): String = url("${nas.syncFolder.trim('/')}/$path")
+
+    /** The text of a file in the sync folder, or why not (404 → [NasCheck.NoCatalog]). */
+    suspend fun syncText(path: String): Pair<String?, NasCheck> = withContext(Dispatchers.IO) {
+        try {
+            httpClient.newCall(Request.Builder().url(syncUrl(path)).apply { authHeader.forEach { (k, v) -> header(k, v) } }.build()).execute().use { r ->
+                when (r.code) {
+                    200 -> (r.body?.string()) to NasCheck.Ok
+                    401 -> null to NasCheck.WrongLogin
+                    403 -> null to NasCheck.NoFolder
+                    404 -> null to NasCheck.NoCatalog
+                    else -> null to NasCheck.Failed
+                }
+            }
+        } catch (_: IOException) {
+            null to NasCheck.Unreachable
+        } catch (_: IllegalArgumentException) {
+            null to NasCheck.Unreachable
+        }
+    }
+
+    /** Downloads a file in the sync folder to [to] (via a temporary file); false on any failure. */
+    suspend fun download(path: String, to: java.io.File): Boolean = withContext(Dispatchers.IO) {
+        try {
+            httpClient.newCall(Request.Builder().url(syncUrl(path)).apply { authHeader.forEach { (k, v) -> header(k, v) } }.build()).execute().use { r ->
+                val body = r.body
+                if (r.code != 200 || body == null) return@withContext false
+                to.parentFile?.mkdirs()
+                val tmp = java.io.File(to.path + ".part")
+                tmp.outputStream().use { out -> body.byteStream().copyTo(out) }
+                tmp.renameTo(to)
+            }
+        } catch (_: IOException) {
+            false
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+    }
+
     /**
      * One request (never retried: DSM blocks accounts after repeated failed logins, phase0-results.md):
      * can this login see the sync folder?

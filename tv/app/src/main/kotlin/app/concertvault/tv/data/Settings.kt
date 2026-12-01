@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /** The result of checking the NAS connection (spec 003 N8). */
-enum class NasCheck { Ok, Unreachable, WrongLogin, NoFolder, Failed }
+enum class NasCheck { Ok, Unreachable, WrongLogin, NoFolder, NoCatalog, BadFormat, Failed }
 
 /** How multichannel audio reaches the speakers (research T5). */
 enum class AudioMode { Auto, DecodeOnTv }

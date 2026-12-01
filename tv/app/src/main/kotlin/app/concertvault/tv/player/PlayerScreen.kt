@@ -82,7 +82,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.concertvault.tv.R
-import app.concertvault.tv.data.Api
+import app.concertvault.tv.data.CatalogSource
 import app.concertvault.tv.data.AudioMode
 import app.concertvault.tv.data.ConcertDetail
 import app.concertvault.tv.data.ProgressReport
@@ -116,7 +116,7 @@ private const val SEEK_STEP_MS = 10_000L
 @OptIn(UnstableApi::class)
 @Composable
 fun PlayerScreen(
-    api: Api,
+    api: CatalogSource,
     concert: ConcertDetail,
     audioMode: AudioMode,
     startAt: StartAt? = null,

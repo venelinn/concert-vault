@@ -62,6 +62,7 @@ A reader that loaded the previous manifest can still finish downloading its file
   - each `playlist[]` item may have `previews`: `{ "<second>": "thumbs/<fileId>-<second>.jpg" }` for the
     preview seconds the TV asks for (`previewSecond`, spec 002); missing ones show no picture.
   - extra browse fields: `addedAt`, `sortDate`, `sortArtist`, `artistKey`, `genres` (string[]),
+    `progressAt` and `listedAt` (when the Mac last saved progress / added to My list: shelf order),
     `searchText` (artist, show, venue, city and date, normalized like the Mac's search: NFD, marks
     removed, lower case, single spaces; never the Mac's `search_text`, which includes notes).
 - MUST NOT contain: Mac folder paths (any source path, `/Volumes/`), source or drive names, notes,

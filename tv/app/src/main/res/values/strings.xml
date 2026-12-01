@@ -100,6 +100,13 @@
     <string name="nas_check_unreachable">Can\'t reach the NAS</string>
     <string name="nas_check_login">Wrong user or password</string>
     <string name="nas_check_folder">No access to the sync folder</string>
+    <string name="nas_check_no_catalog">Nothing published yet: turn on Publish to NAS on the Mac</string>
+    <string name="nas_check_format">Update the TV app: the Mac published a newer format</string>
+    <string name="nas_syncing">Getting the catalog from the NAS…</string>
+    <string name="shelf_continue_watching">Continue watching</string>
+    <string name="shelf_my_list">My list</string>
+    <string name="nas_not_on_nas">Not on the NAS yet</string>
+    <string name="nas_no_samples">The playback test needs the Mac.</string>
     <string name="nas_check_failed">The NAS refused the request</string>
     <string name="just_now">Just now</string>
     <string name="minutes_ago">%1$d min ago</string>

@@ -1,0 +1,105 @@
+package app.concertvault.tv.data.nas
+
+import java.io.File
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/**
+ * This TV's viewing changes while it uses the NAS copy (spec 003 research N6, contract "viewing
+ * file"): My list, progress, watched and "Start over", each with the time it was made. Kept on the TV
+ * at once (files/nas/viewing.json); uploaded to the sync folder and merged by the Mac (US3).
+ */
+class ViewingLog(private val file: File) {
+
+    @Serializable
+    data class Change(
+        val concertId: String,
+        val kind: String,
+        val at: String,
+        val inList: Boolean? = null,
+        val fileId: String? = null,
+        val position: Double? = null,
+        val played: Double? = null,
+        val duration: Double? = null,
+        val watched: Boolean? = null,
+    )
+
+    data class ListState(val inList: Boolean, val at: String)
+
+    data class ProgressState(
+        val fileId: String?,
+        val position: Double,
+        val played: Double,
+        val duration: Double?,
+        val watched: Boolean,
+        val cleared: Boolean,
+        val at: String,
+    )
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private val changes: MutableList<Change> =
+        runCatching { json.decodeFromString<List<Change>>(file.readText()).toMutableList() }.getOrElse { mutableListOf() }
+
+    @Synchronized fun all(): List<Change> = changes.toList()
+
+    @Synchronized fun listChange(id: String): ListState? =
+        changes.lastOrNull { it.concertId == id && it.kind == "list" }?.let { ListState(it.inList == true, it.at) }
+
+    @Synchronized fun progressChange(id: String): ProgressState? {
+        val last = changes.lastOrNull { it.concertId == id && it.kind in PROGRESS_KINDS } ?: return null
+        if (last.kind == "clear") return ProgressState(null, 0.0, 0.0, null, watched = false, cleared = true, at = last.at)
+        val p = changes.lastOrNull { it.concertId == id && it.kind == "progress" }
+        return ProgressState(p?.fileId, p?.position ?: 0.0, p?.played ?: 0.0, p?.duration, last.watched == true || p?.watched == true, cleared = false, at = last.at)
+    }
+
+    fun setInList(id: String, inList: Boolean) = add(Change(id, "list", now(), inList = inList))
+
+    fun setProgress(id: String, fileId: String?, position: Double, played: Double, duration: Double?, watched: Boolean) =
+        add(Change(id, "progress", now(), fileId = fileId, position = position, played = played, duration = duration, watched = watched))
+
+    fun clearProgress(id: String) = add(Change(id, "clear", now()))
+
+    /** This TV's id in the sync folder (`viewing/<deviceId>.json`), made once. */
+    val deviceId: String = File(file.path + ".id").let { idFile ->
+        runCatching { idFile.readText().trim() }.getOrNull()?.takeIf { Regex("[A-Za-z0-9-]{8,64}").matches(it) }
+            ?: java.util.UUID.randomUUID().toString().also { id -> runCatching { idFile.parentFile?.mkdirs(); idFile.writeText(id) } }
+    }
+
+    /** Forgets every change (the NAS connection was removed). */
+    @Synchronized fun clear() {
+        changes.clear()
+        file.delete()
+    }
+
+    /** Drops changes the Mac has merged (the manifest's watermark for this TV). */
+    @Synchronized fun dropThrough(watermark: String) {
+        if (changes.removeAll { it.at <= watermark }) save()
+    }
+
+    @Synchronized private fun add(change: Change) {
+        // Progress reports come every few seconds: keep only the newest for a concert.
+        if (change.kind == "progress") changes.removeAll { it.concertId == change.concertId && it.kind == "progress" }
+        changes.add(change)
+        save()
+    }
+
+    private fun save() {
+        runCatching {
+            file.parentFile?.mkdirs()
+            val tmp = File(file.path + ".tmp")
+            tmp.writeText(json.encodeToString(changes.toList()))
+            tmp.renameTo(file)
+        }
+    }
+
+    // Same shape as the Mac's times ("2026-12-01T17:26:46.521Z"), so they compare as strings.
+    private fun now(): String = STAMP.format(Instant.now())
+
+    private companion object {
+        val PROGRESS_KINDS = setOf("progress", "watched", "clear")
+        val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC)
+    }
+}

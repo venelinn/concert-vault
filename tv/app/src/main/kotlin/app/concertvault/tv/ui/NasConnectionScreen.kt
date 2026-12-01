@@ -35,7 +35,7 @@ fun NasConnectionScreen(
     current: NasConnection?,
     onSave: suspend (NasConnection) -> NasCheck,
     onRemove: () -> Unit,
-    onDone: () -> Unit,
+    onDone: (NasConnection) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var address by remember { mutableStateOf(current?.address ?: "10.0.1.12") }
@@ -54,10 +54,11 @@ fun NasConnectionScreen(
         checking = true
         result = null
         scope.launch {
-            val check = onSave(NasConnection(address.trim(), user.trim(), password, folder.trim().trim('/')))
+            val nas = NasConnection(address.trim(), user.trim(), password, folder.trim().trim('/'))
+            val check = onSave(nas)
             checking = false
             result = check
-            if (check == NasCheck.Ok) onDone()
+            if (check == NasCheck.Ok) onDone(nas)
         }
     }
 

@@ -1,5 +1,13 @@
 package app.concertvault.tv
 
+import app.concertvault.tv.data.nas.ViewingLog
+import app.concertvault.tv.data.nas.SyncResult
+import app.concertvault.tv.data.nas.SnapshotStore
+import app.concertvault.tv.data.nas.NasSource
+import app.concertvault.tv.data.NasConnection
+import app.concertvault.tv.data.NasCheck
+import app.concertvault.tv.data.CatalogSource
+import java.io.File
 import android.content.Context
 import android.content.res.Resources
 import android.os.Build
@@ -74,6 +82,8 @@ private sealed interface Screen {
     data class Player(val concert: ConcertDetail, val startAt: StartAt? = null, val nasHeaders: Map<String, String>? = null) : Screen
     data object NasTest : Screen
     data object NasConnection : Screen
+    /** The first download of the NAS copy. */
+    data object Syncing : Screen
 }
 
 /** Turns a failed call into the message shown to the owner. */
@@ -162,7 +172,7 @@ fun App(repo: SettingsRepository) {
     }
 
     /** Runs a call; any failure other than "it just didn't work" (offline, unpaired) leaves for the right root screen. */
-    suspend fun <T> call(block: suspend (Api) -> ApiResult<T>): T? {
+    suspend fun <T> call(block: suspend (CatalogSource) -> ApiResult<T>): T? {
         val b = backend ?: return null
         return when (val r = block(b.api)) {
             is ApiResult.Ok -> r.value
@@ -179,10 +189,50 @@ fun App(repo: SettingsRepository) {
 
     fun refreshHome() = scope.launch { call { it.home() }?.let { home = it } }
 
-    // First launch: reopen with the saved pairing, or ask to pair.
+    // ---- NAS route (spec 003): the TV's copy of the NAS snapshot; media straight from the NAS.
+    val nasDir = remember { File(context.filesDir, "nas") }
+    val snapshots = remember { SnapshotStore(nasDir) }
+    val viewingLog = remember { ViewingLog(File(context.filesDir, "nas-viewing.json")) }
+    val shelfTitles = NasSource.ShelfTitles(stringResource(R.string.shelf_continue_watching), stringResource(R.string.shelf_my_list))
+
+    /** Shows the copy we have as the catalog; false if there's none yet. */
+    suspend fun showNas(nas: NasConnection): Boolean {
+        val catalog = snapshots.catalog() ?: return false
+        val source = NasSource(catalog, snapshots, NasClient(nas), viewingLog, shelfTitles)
+        backend = Backend(source, imageLoaderFor(context, source))
+        (source.home() as? ApiResult.Ok)?.let { home = it.value }
+        return true
+    }
+
+    /** Syncs with the NAS; a new copy replaces the catalog in place (the current screen stays). */
+    suspend fun syncNas(nas: NasConnection): SyncResult {
+        val result = snapshots.sync(NasClient(nas))
+        repo.setNasCheck(if (result is SyncResult.Failed) result.check else NasCheck.Ok)
+        snapshots.manifest()?.merged?.get(viewingLog.deviceId)?.let { viewingLog.dropThrough(it) }
+        if (result == SyncResult.Updated) showNas(nas)
+        return result
+    }
+
+    /** Opens the NAS route: the local copy at once (then a sync), or a first sync. False if neither works. */
+    suspend fun openNas(nas: NasConnection): Boolean {
+        if (showNas(nas)) {
+            root(Screen.Home)
+            scope.launch { syncNas(nas) }
+            return true
+        }
+        root(Screen.Syncing)
+        val result = syncNas(nas)
+        if (result is SyncResult.Failed || !showNas(nas)) return false
+        root(Screen.Home)
+        return true
+    }
+
+    // First launch: the NAS copy when a NAS is set up (spec 003), else the saved Mac pairing, else pair.
     LaunchedEffect(settings == null) {
         val s: TvSettings = settings ?: return@LaunchedEffect
         if (stack.lastOrNull() != Screen.Loading) return@LaunchedEffect
+        val nas = s.nas
+        if (nas != null && openNas(nas)) return@LaunchedEffect
         if (!s.isConnected) {
             root(Screen.Connect())
             return@LaunchedEffect
@@ -191,11 +241,22 @@ fun App(repo: SettingsRepository) {
         if (result !is ApiResult.Ok) afterFailure(s.address, result)
     }
 
+    // While the NAS copy is in use: check the NAS every 15 minutes (spec 003 FR-011).
+    val usingNas = backend?.api is NasSource
+    LaunchedEffect(usingNas, settings?.nas) {
+        val nas = settings?.nas ?: return@LaunchedEffect
+        while (usingNas) {
+            delay(15 * 60 * 1000L)
+            syncNas(nas)
+        }
+    }
+
     val s = settings
     val current = stack.last()
     val content: @Composable () -> Unit = {
         when (current) {
             Screen.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.loading)) }
+            Screen.Syncing -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.nas_syncing)) }
             is Screen.Connect -> key(current) {
                 ConnectScreen(initialAddress = s?.address ?: "", initialError = current.error, onConnect = ::pairAndOpen)
             }
@@ -277,10 +338,14 @@ fun App(repo: SettingsRepository) {
                 onRemove = {
                     scope.launch {
                         repo.forgetNas()
-                        pop()
+                        snapshots.clear()
+                        viewingLog.clear()
+                        val mac = settings
+                        if (mac != null && mac.isConnected) open(mac.address, mac.token) else root(Screen.Connect())
                     }
                 },
-                onDone = { pop() },
+                // Saved and reachable: use the NAS copy from now on.
+                onDone = { nas -> scope.launch { if (!openNas(nas)) pop() } },
             )
             Screen.NasTest -> NasTestScreen(nas = s?.nas, onPlay = { t -> push(Screen.Player(t.concert, nasHeaders = t.headers)) })
             is Screen.Samples -> SamplesScreen(
@@ -304,7 +369,7 @@ fun App(repo: SettingsRepository) {
                         // Saved in the background; a failed report is simply replaced by the next one.
                         // A NAS test saves nothing, and its 401 is the NAS login, never this TV's pairing.
                         onProgress = { report -> if (current.nasHeaders == null) scope.launch { b.api.reportProgress(current.concert.id, report) } },
-                        onUnpaired = { if (current.nasHeaders == null) scope.launch { afterFailure(s.address, ApiResult.Unauthorized) } },
+                        onUnpaired = { if (current.nasHeaders == null && b.api is Api) scope.launch { afterFailure(s.address, ApiResult.Unauthorized) } },
                         onBack = {
                             pop()
                             // Back on the concert's page: reload it once the last report is in, so Resume is current.
