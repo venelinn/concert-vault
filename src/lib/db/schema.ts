@@ -34,7 +34,7 @@ export const TABLES: Table[] = [
   {
     name: "setting",
     columns: [
-      { name: "key", type: "text", primaryKey: true, check: "key IN ('online_artwork', 'default_view', 'tmdb_api_key', 'fetch_concert_covers', 'fanart_api_key', 'tv_access')" },
+      { name: "key", type: "text", primaryKey: true, check: "key IN ('online_artwork', 'default_view', 'tmdb_api_key', 'fetch_concert_covers', 'fanart_api_key', 'tv_access', 'nas_publish', 'nas_sync_folder')" },
       { name: "value", type: "json" },
       { name: "updated_at", type: "timestamp" },
     ],
@@ -357,7 +357,7 @@ export function columnDdl(table: string, column: string): string {
  * these are rebuilt (copy → drop → rename) when the stored definition lacks the marker.
  */
 export const REBUILT_TABLES: { table: string; marker: string }[] = [
-  { table: "setting", marker: "tv_access" },
+  { table: "setting", marker: "nas_sync_folder" },
   { table: "sidecar_file", marker: "'chapters'" },
 ]
 

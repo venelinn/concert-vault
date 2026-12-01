@@ -210,7 +210,10 @@
     "noArtworkRole": "Pick where to use it: poster, backdrop or both.",
     "bandSearchFailed": "Couldn't reach MusicBrainz or TheAudioDB. Check your internet connection and try again in a minute.",
     "fanartKeyInvalid": "fanart.tv didn't accept that key. Copy your personal API key from your fanart.tv profile.",
-    "deviceNotFound": "That TV isn't paired any more."
+    "deviceNotFound": "That TV isn't paired any more.",
+    "syncFolderUnwritable": "This folder doesn't exist or this Mac can't write to it.",
+    "syncFolderNotShared": "Pick a folder inside a share the TVs can reach (a mounted NAS share or a folder this Mac shares).",
+    "publishFailed": "Publishing the TV catalog failed."
   },
   "Concert": {
     "back": "Back to catalog",
@@ -815,5 +818,21 @@
     "watched": "Watched",
     "progress": "{percent}% watched",
     "failed": "Couldn't save that. Please try again."
+  },
+  "TvCatalog": {
+    "title": "TV catalog",
+    "description": "TVs can browse and play without this Mac: it publishes a read-only copy of the catalog to a shared folder (for example on the NAS), and TVs sync it from there.",
+    "folderLabel": "Shared folder",
+    "folderHint": "A folder inside a share the TVs can reach, for example {examples}.",
+    "folderHintNone": "Mount the share on this Mac first (Finder → Go → Connect to Server).",
+    "save": "Save",
+    "publishLabel": "Publish to the shared folder",
+    "publishDescription": "Updated within a minute after anything TVs see changes. No notes, folder paths or keys are included.",
+    "statusLabel": "Last update",
+    "update": "Update TV copy",
+    "publishing": "Publishing…",
+    "published": "{when} · {concerts} concerts · {files} files",
+    "notYet": "Not published yet.",
+    "off": "Publishing is off."
   }
 }

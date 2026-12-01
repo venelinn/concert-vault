@@ -109,3 +109,12 @@ test("published from a real catalog: no Mac path, source name or notes; NAS loca
   assert.equal(local.playlist[0].location, null)
   assert.equal(local.available, false)
 })
+
+test("the TV catalog settings can be saved (schema allows the keys)", async () => {
+  const { saveSetting, getSettings } = await import("../../src/lib/db/settings.ts")
+  const db = openDatabase(path.join(tmp("cv-db-"), "t.db"))
+  saveSetting(db, "nas_sync_folder", "/Volumes/ConcertVaultTV")
+  saveSetting(db, "nas_publish", true)
+  assert.equal(getSettings(db).nas_sync_folder, "/Volumes/ConcertVaultTV")
+  assert.equal(getSettings(db).nas_publish, true)
+})

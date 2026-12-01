@@ -115,7 +115,7 @@ lint and the quickstart on the real NAS and TV.
 **Goal**: publishing follows catalog changes; the TV picks them up.
 **Independent test**: quickstart §3 (Update TV copy; a fix appears on the TV within a minute).
 
-- [ ] T018 [US2] Publish loop in `src/lib/tvsync/loop.ts` started from `instrumentation.ts` (Node
+- [X] T018 [US2] Publish loop in `src/lib/tvsync/loop.ts` started from `instrumentation.ts` (Node
   runtime only, once per process via `globalThis`): every 60 s while `nas_publish` is on, build the
   catalog, publish when its hash or file list changed, keep the in-memory status (data-model.md
   "Publish status"); `publishNow()` for the button; never two runs at once (research N5)
@@ -125,10 +125,10 @@ lint and the quickstart on the real NAS and TV.
 - [ ] T020 [P] [US2] Tests for `preview-second.ts` in `tests/unit/tvsync-preview-second.test.ts`
   against the TV's rule (`tv/…/data/Setlist.kt` `previewSecond`): ≤ 15 s into the song, never past
   its end
-- [ ] T021 [US2] Server actions in `src/actions/tvsync.ts` (save sync folder, publish on/off,
+- [X] T021 [US2] Server actions in `src/actions/tvsync.ts` (save sync folder, publish on/off,
   "Update TV copy", read status); folder must be inside an SMB mount (`nas-paths.ts`), else a clear
   error
-- [ ] T022 [US2] "NAS" group in Settings → TV (`src/app/settings/tv/page.tsx` + a small client
+- [X] T022 [US2] "NAS" group in Settings → TV (`src/app/settings/tv/page.tsx` + a small client
   component under `src/components/NasPublish/`): sync folder, Publish switch, last publish time,
   concerts/files, error, "Update TV copy" (FR-001, FR-002, FR-008); copy in `messages/en.json`;
   frontend-rules apply
