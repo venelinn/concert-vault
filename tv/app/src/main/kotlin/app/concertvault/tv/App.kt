@@ -351,6 +351,15 @@ fun App(repo: SettingsRepository) {
                     backend?.api?.let { api -> scope.launch { api.clearProgress(current.detail.id) } }
                     push(Screen.Player(current.detail, null))
                 },
+                onMarkUnwatched = {
+                    val top = current
+                    scope.launch {
+                        call { it.clearProgress(top.detail.id) }
+                        // Show the page without the mark, and Home without it in Watched.
+                        call { it.concert(top.detail.id) }?.let { fresh -> if (stack.last() == top) stack[stack.lastIndex] = Screen.Concert(fresh) }
+                        refreshHome()
+                    }
+                },
                 onToggleList = { inList -> call { it.setInMyList(current.detail.id, inList) } != null },
             )
             Screen.Search -> SearchScreen(

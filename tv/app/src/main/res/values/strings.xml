@@ -40,6 +40,7 @@
     <string name="resume">Resume</string>
     <string name="resume_at">Resume · %1$s</string>
     <string name="start_over">Start over</string>
+    <string name="mark_unwatched">Mark unwatched</string>
     <string name="time_left">%1$s left</string>
     <string name="watched">Watched</string>
     <string name="add_to_my_list">My list</string>

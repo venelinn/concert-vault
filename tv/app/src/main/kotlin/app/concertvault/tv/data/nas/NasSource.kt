@@ -164,9 +164,8 @@ class NasSource(
     override suspend fun reportProgress(concertId: String, report: ProgressReport): ApiResult<Unit> {
         val c = byId[concertId] ?: return ApiResult.Failed("notFound")
         val duration = report.durationSeconds ?: c.durationSeconds
-        val reached = duration != null && duration > 0 && report.playedSeconds >= WATCHED_SHARE * duration
-        // A watched concert stays watched when played again (until "Start over"), as on the Mac.
-        val watched = reached || (progressOf(c)?.watched == true)
+        // Watched at 90%; playing a watched concert again starts a new viewing (as on the Mac).
+        val watched = duration != null && duration > 0 && report.playedSeconds >= WATCHED_SHARE * duration
         viewing.setProgress(concertId, report.fileId, report.positionSeconds, report.playedSeconds, duration, watched)
         return ApiResult.Ok(Unit)
     }

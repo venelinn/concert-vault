@@ -43,8 +43,9 @@ function inProgress(row: Pick<ProgressRow, "played_seconds" | "duration_seconds"
 }
 
 /**
- * Records where playback is. Reaching 90% marks the concert watched; a watched concert stays watched
- * when played again (until "Mark unwatched"). Returns null for an unknown concert or a bad report.
+ * Records where playback is. Reaching 90% marks the concert watched. Playing a watched concert again
+ * starts a new viewing (owner decision 2026-12-01): below 90% it is in progress again and back in
+ * Continue watching, until it reaches 90% again. Returns null for an unknown concert or a bad report.
  */
 export function reportProgress(db: Db, concertId: string, report: ProgressReport, now = new Date().toISOString()): { watched: boolean } | null {
   if (!finite(report.positionSeconds) || !finite(report.playedSeconds)) return null
@@ -55,8 +56,9 @@ export function reportProgress(db: Db, concertId: string, report: ProgressReport
   const before = getProgress(db, concertId)
   const duration = report.durationSeconds ?? before?.duration_seconds ?? null
   const nowWatched = reachedEnd(report.playedSeconds, duration)
-  const watched = nowWatched || Boolean(before?.watched)
-  const watchedAt = before?.watched ? before.watched_at : nowWatched ? now : null
+  const watched = nowWatched
+  // Keep when it was first finished while it stays finished; a new viewing clears it.
+  const watchedAt = watched ? (before?.watched ? before.watched_at : now) : null
   stmt(
     db,
     `INSERT INTO playback_progress (concert_id, media_file_id, position_seconds, played_seconds, duration_seconds, watched, watched_at, updated_at)

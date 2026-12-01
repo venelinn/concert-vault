@@ -95,8 +95,9 @@ export function applyChange(db: Db, c: ViewingChange): boolean {
   const played = num(c.played)
   if (position === null || played === null) return false
   const file = c.fileId ? stmt(db, "SELECT id FROM media_file WHERE id = ? AND concert_id = ?").get(c.fileId, c.concertId) : undefined
-  const watched = c.watched === true || row?.watched === 1
-  const watchedAt = watched ? (row?.watched_at ?? c.at) : null
+  // The TV applies the same rule as the Mac: below 90% a replay is a new viewing.
+  const watched = c.watched === true
+  const watchedAt = watched ? (row?.watched === 1 ? (row.watched_at ?? c.at) : c.at) : null
   stmt(
     db,
     `INSERT INTO playback_progress (concert_id, media_file_id, position_seconds, played_seconds, duration_seconds, watched, watched_at, updated_at)

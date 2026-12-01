@@ -33,15 +33,18 @@ test("progress is resumable between 30 s and 90%, and listed newest first", () =
   assert.deepEqual(resumeFor(db, a.id), { fileId: a.file, positionSeconds: 300 })
 })
 
-test("reaching 90% marks watched and leaves Continue watching; replaying keeps the mark until cleared", () => {
+test("reaching 90% marks watched and leaves Continue watching; playing again starts a new viewing", () => {
   const { db, a } = seed()
   assert.deepEqual(reportProgress(db, a.id, { fileId: a.file, positionSeconds: 899, playedSeconds: 899, durationSeconds: 1000 }, at(1)), { watched: false })
   assert.deepEqual(reportProgress(db, a.id, { fileId: a.file, positionSeconds: 900, playedSeconds: 900, durationSeconds: 1000 }, at(2)), { watched: true })
   assert.equal(getProgress(db, a.id)?.watched_at, at(2))
   assert.deepEqual(continueWatchingIds(db), [])
-  assert.deepEqual(reportProgress(db, a.id, { fileId: a.file, positionSeconds: 60, playedSeconds: 60, durationSeconds: 1000 }, at(3)), { watched: true })
+  assert.deepEqual(reportProgress(db, a.id, { fileId: a.file, positionSeconds: 950, playedSeconds: 950, durationSeconds: 1000 }, at(3)), { watched: true })
   assert.equal(getProgress(db, a.id)?.watched_at, at(2)) // first time it was finished
-  assert.deepEqual(continueWatchingIds(db), []) // watched concerts aren't listed
+  // Played again from the start: in progress again, back in Continue watching.
+  assert.deepEqual(reportProgress(db, a.id, { fileId: a.file, positionSeconds: 60, playedSeconds: 60, durationSeconds: 1000 }, at(4)), { watched: false })
+  assert.equal(getProgress(db, a.id)?.watched_at, null)
+  assert.deepEqual(continueWatchingIds(db), [a.id])
   clearProgress(db, a.id)
   assert.equal(getProgress(db, a.id), undefined)
 })

@@ -77,6 +77,8 @@ fun ConcertScreen(
     concert: ConcertDetail,
     onPlay: (StartAt?) -> Unit,
     onStartOver: () -> Unit,
+    /** Clears the watched mark (and progress) without playing. */
+    onMarkUnwatched: () -> Unit,
     onToggleList: suspend (inList: Boolean) -> Boolean,
 ) {
     val backend = LocalBackend.current
@@ -152,6 +154,9 @@ fun ConcertScreen(
                             enabled = playable,
                             modifier = if (playable) Modifier.focusRequester(first) else Modifier,
                         )
+                        if (concert.progress?.watched == true) {
+                            PillButton(stringResource(R.string.mark_unwatched), onClick = onMarkUnwatched, icon = Icons.Check)
+                        }
                     }
                     PillButton(
                         stringResource(if (inList) R.string.in_my_list else R.string.add_to_my_list),
