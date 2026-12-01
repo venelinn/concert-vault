@@ -15,7 +15,7 @@ export type ExportedTable = (typeof EXPORTED_TABLES)[number]
 export const OPTIONAL_TABLES: readonly ExportedTable[] = ["watchlist_entry", "playback_progress"]
 
 /** Settings that never leave the machine. */
-export const SECRET_SETTINGS = ["tmdb_api_key", "fanart_api_key", "tv_access"]
+export const SECRET_SETTINGS = ["tmdb_api_key", "fanart_api_key", "tv_access", "nas_publish", "nas_sync_folder"]
 
 export type BackupRow = Record<string, string | number | boolean | null | object>
 export type BackupFile = {

@@ -9,8 +9,8 @@ Format version **1**. All JSON is UTF-8; times are ISO 8601 UTC (`2026-12-01T20:
 <sync folder>/                     e.g. its own share "ConcertVaultTV" (TV user: read/write here, read-only on media shares)
 ├── manifest.json                  replaced last, by rename (atomic for readers)
 ├── catalog-<sha256-16>.json       immutable
-├── art/<artworkId>-<version>-<sm|lg>.jpg       immutable
-├── thumbs/<fileId>-<second>.jpg                immutable
+├── art/<artworkId>-<version>-<sm|lg>.webp      immutable (the Mac's cached artwork files)
+├── thumbs/<fileId>-<second>.jpg                immutable (song previews)
 └── viewing/<deviceId>.json        one per TV, written only by that TV
 ```
 
@@ -27,7 +27,7 @@ A reader that loaded the previous manifest can still finish downloading its file
   "catalog": "catalog-3f9a0c1e2b4d5a6f.json",
   "files": [
     { "path": "catalog-3f9a0c1e2b4d5a6f.json", "size": 1534221 },
-    { "path": "art/9c1d…-1733080000-sm.jpg", "size": 48211 }
+    { "path": "art/9c1d…-1x2y3z-sm.webp", "size": 48211 }
   ],
   "merged": { "a1b2c3d4-…": "2026-12-01T20:10:41.120Z" }
 }
@@ -53,14 +53,17 @@ A reader that loaded the previous manifest can still finish downloading its file
   which the TV computes itself from `concerts` and its unmerged changes.
 - `ConcertNas` = spec 002 `ConcertDetail` (contracts/tv-api.md of spec 002, including `inMyList` and
   `progress` as merged on the Mac) with these differences:
-  - `poster`, `backdrop`, `logo` are snapshot paths (`art/…`), not API paths.
+  - `poster`, `backdrop`, `logo` are snapshot paths (`art/…`), not API paths. `backdrop` is the large
+    (`-lg`) image for the concert page; cards use the same path with `-sm` (shipped too when it exists).
+  - `available`: the last scan found the files and every playlist file is on the NAS.
   - each `playlist[]` item has `location` instead of `url`: the file's place on the NAS as
     `"<share>/<path inside share>"` (unencoded, `/`-separated), or `null` when its source isn't on the
     NAS (the TV shows the concert as unavailable with "not on the NAS").
   - each `playlist[]` item may have `previews`: `{ "<second>": "thumbs/<fileId>-<second>.jpg" }` for the
     preview seconds the TV asks for (`previewSecond`, spec 002); missing ones show no picture.
   - extra browse fields: `addedAt`, `sortDate`, `sortArtist`, `artistKey`, `genres` (string[]),
-    `searchText` (the Mac's normalized search text: NFD, marks removed, lower case, single spaces).
+    `searchText` (artist, show, venue, city and date, normalized like the Mac's search: NFD, marks
+    removed, lower case, single spaces; never the Mac's `search_text`, which includes notes).
 - MUST NOT contain: Mac folder paths (any source path, `/Volumes/`), source or drive names, notes,
   API keys, pairing tokens, device credentials (SC-007; enforced by `src/lib/tvsync/scan.ts`).
 

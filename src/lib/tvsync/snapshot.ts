@@ -1,0 +1,139 @@
+// Builds the TV snapshot's catalog (spec 003, contracts/nas-snapshot.md): every concert in the TV API's
+// shapes (spec 002 present.ts), with NAS locations instead of Mac URLs, snapshot paths for artwork,
+// and the fields the TV needs to sort, filter, group and search on its own.
+
+import { readFileSync } from "node:fs"
+import path from "node:path"
+import { existingCachePath } from "../artwork/process.ts"
+import { getArtwork } from "../artwork/repo.ts"
+import { ensureDerivedUpToDate, listMediaFiles } from "../db/concerts.ts"
+import type { Db } from "../db/connection.ts"
+import { catalogQuery } from "../db/queries.ts"
+import { normalizeText } from "../search/normalize.ts"
+import { DEFAULT_STATE } from "../search/url-state.ts"
+import { featuredConcertId, homeShelves } from "../shelves/home.ts"
+import { loadDetail, viewingData } from "../tv/catalog.ts"
+import type { ConcertDetail, PlayableFile } from "../tv/present.ts"
+import { nasLocation, type SmbMount } from "./nas-paths.ts"
+
+/** Snapshot format version (contract `manifest.format`). */
+export const SNAPSHOT_FORMAT = 1
+
+export type NasPlayableFile = Omit<PlayableFile, "url"> & {
+  /** "<share>/<path>" on the NAS, or null when the file isn't on the NAS. */
+  location: string | null
+  previews: Record<string, string>
+}
+
+export type ConcertNas = Omit<ConcertDetail, "playlist"> & {
+  playlist: NasPlayableFile[]
+  addedAt: string
+  sortDate: string | null
+  sortArtist: string | null
+  artistKey: string | null
+  genres: string[]
+  searchText: string
+}
+
+export type NasCatalog = {
+  featuredId: string | null
+  genres: { genre: string; count: number }[]
+  shelves: { id: string; title: string; ids: string[] }[]
+  concerts: ConcertNas[]
+}
+
+/** A catalog plus the files it references: snapshot path → absolute source path on the Mac. */
+export type BuiltCatalog = { catalog: NasCatalog; files: Map<string, string> }
+
+// Shelves the TV computes itself from its own viewing data (contract).
+const TV_SHELVES = new Set(["continue", "my-list"])
+
+/** Home shelf titles from the web app's messages, so they are defined once (spec 002 research T9). */
+function shelfTitle(titleKey: string, values: Record<string, string | number> | undefined): string {
+  let titles: Record<string, string> = {}
+  try {
+    titles = JSON.parse(readFileSync(path.join(process.cwd(), "messages/en.json"), "utf8")).Home.shelves
+  } catch {
+    // Fall back to the key.
+  }
+  return (titles[titleKey] ?? titleKey).replace(/\{(\w+)\}/g, (_, k: string) => String(values?.[k] ?? ""))
+}
+
+// "art/<id>/<size>?v=<version>" (spec 002 artUrl) → snapshot path and source file.
+const ART_URL = /^art\/([0-9a-f-]{36})\/(sm|lg)\?v=([0-9a-z]+)$/
+
+function snapshotArt(db: Db, url: string | null, files: Map<string, string>): string | null {
+  const m = url ? ART_URL.exec(url) : null
+  if (!m) return null
+  const [, id, size, version] = m
+  const row = getArtwork(db, id)
+  const source = row ? existingCachePath(row.cache_key, size as "sm" | "lg") : null
+  if (!source) return null
+  const name = `art/${id}-${version}-${size}${path.extname(source) || ".webp"}`
+  files.set(name, source)
+  return name
+}
+
+type Row = { id: string; status: string; added_at: string; sort_date: string | null; sort_artist: string | null; artist_key: string | null; source_path: string; genre: string | null }
+
+/** The catalog JSON and its files, from the live database (read-only). */
+export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCatalog> {
+  ensureDerivedUpToDate(db)
+  const files = new Map<string, string>()
+  const viewing = viewingData(db)
+  const rows = db
+    .prepare(
+      `SELECT c.id, c.status, c.added_at, c.sort_date, c.sort_artist, c.artist_key, s.path AS source_path, l.genre
+       FROM concert c JOIN source s ON s.id = c.source_id LEFT JOIN artist_lookup l ON l.artist_key = c.artist_key
+       ORDER BY (c.sort_date IS NULL), c.sort_date DESC, c.sort_artist, c.id`,
+    )
+    .all() as Row[]
+
+  const concerts: ConcertNas[] = []
+  for (const row of rows) {
+    const detail = await loadDetail(db, row.id, viewing)
+    if (!detail) continue
+    const relPaths = new Map(listMediaFiles(db, row.id).map((f) => [f.id, f.rel_path]))
+    // The Mac's "media/<id>" url is replaced by the file's place on the NAS.
+    const playlist = detail.playlist.map((file): NasPlayableFile => {
+      const rel = relPaths.get(file.id)
+      const { id, durationSeconds, container, videoCodec, audioCodec, audioChannels, title, chapters } = file
+      return { id, durationSeconds, container, videoCodec, audioCodec, audioChannels, title, chapters, location: rel ? nasLocation(path.join(row.source_path, rel), mounts) : null, previews: {} }
+    })
+    const onNas = playlist.length > 0 && playlist.every((f) => f.location !== null)
+    concerts.push({
+      ...detail,
+      // Playable from the NAS when the last scan found the files and every one of them is on the NAS
+      // (not whether the Mac has the share mounted right now).
+      available: row.status === "present" && onNas,
+      poster: snapshotArt(db, detail.poster, files),
+      backdrop: snapshotArt(db, detail.backdrop, files),
+      logo: snapshotArt(db, detail.logo, files),
+      playlist,
+      addedAt: row.added_at,
+      sortDate: row.sort_date,
+      sortArtist: row.sort_artist,
+      artistKey: row.artist_key,
+      genres: row.genre ? [row.genre] : [],
+      // Not the Mac's search_text: that one includes the owner's notes, which never leave the Mac.
+      searchText: normalizeText([detail.artist, detail.title, detail.venue, detail.city, detail.date].filter(Boolean).join(" ")),
+    })
+  }
+
+  // Cards use the small backdrop (spec 002); the concert page the large one: ship both.
+  for (const c of concerts) {
+    const small = c.backdrop?.replace(/-lg(\.\w+)$/, "-sm$1")
+    if (small && small !== c.backdrop) {
+      const m = /^art\/([0-9a-f-]{36})-/.exec(small)
+      const row = m ? getArtwork(db, m[1]) : undefined
+      const source = row ? existingCachePath(row.cache_key, "sm") : null
+      if (source) files.set(small, source)
+    }
+  }
+
+  const shelves = homeShelves(db)
+    .filter((s) => !TV_SHELVES.has(s.id))
+    .map((s) => ({ id: s.id, title: shelfTitle(s.titleKey, s.titleValues), ids: s.items.map((i) => i.id) }))
+  const genres = catalogQuery(db, { ...DEFAULT_STATE, group: false }, 1).genres
+  return { catalog: { featuredId: featuredConcertId(db), genres, shelves, concerts }, files }
+}

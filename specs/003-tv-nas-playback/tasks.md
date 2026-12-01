@@ -38,33 +38,33 @@ lint and the quickstart on the real NAS and TV.
 
 ### Mac
 
-- [ ] T004 [P] NAS location mapping in `src/lib/tvsync/nas-paths.ts`: parse `mount` output for `smbfs`
+- [X] T004 [P] NAS location mapping in `src/lib/tvsync/nas-paths.ts`: parse `mount` output for `smbfs`
   mounts and map an absolute Mac path to `"<share>/<path>"` or `null` (research N2); function
   `nasLocation(path, mounts)` plus `readMounts()` (runs `/sbin/mount`)
-- [ ] T005 [P] Tests in `tests/unit/tvsync-nas-paths.test.ts`: `//user@nas._smb._tcp.local/disk on
+- [X] T005 [P] Tests in `tests/unit/tvsync-nas-paths.test.ts`: `//user@nas._smb._tcp.local/disk on
   /Volumes/disk (smbfs…)` maps `/Volumes/disk/Music Video/HD/x.mkv` → `disk/Music Video/HD/x.mkv`;
   local disks (`hfs`, `apfs`) → `null`; mount points with spaces; longest mount point wins
-- [ ] T006 Snapshot builder in `src/lib/tvsync/snapshot.ts`: `buildCatalog(db, mounts)` returning the
+- [X] T006 Snapshot builder in `src/lib/tvsync/snapshot.ts`: `buildCatalog(db, mounts)` returning the
   catalog JSON of contracts/nas-snapshot.md (concerts as spec 002 `ConcertDetail` via
   `src/lib/tv/catalog.ts` `loadDetail`, `playlist[].location` instead of `url`, `poster`/`backdrop`/
   `logo` as `art/<id>-<version>-<size>.jpg`, browse fields `addedAt`, `sortDate`, `sortArtist`,
   `artistKey`, `genres`, `searchText`; `genres`, `featuredId`, web home shelves except continue and
   my-list from `src/lib/shelves/home.ts`), plus the list of art and preview files it references with
   their source paths in the data directory
-- [ ] T007 Forbidden-content scan in `src/lib/tvsync/scan.ts`: `findLeaks(json, sources)` returns any
+- [X] T007 Forbidden-content scan in `src/lib/tvsync/scan.ts`: `findLeaks(json, sources)` returns any
   string containing a source path, `/Volumes/`, a source name, or a key named like a secret
   (`token`, `apiKey`, `password`, `notes`) (SC-007, contract "MUST NOT contain")
-- [ ] T008 Publisher in `src/lib/tvsync/publish.ts`: `publish(db, folder)` writes missing `art/`,
+- [X] T008 Publisher in `src/lib/tvsync/publish.ts`: `publish(db, folder)` writes missing `art/`,
   `thumbs/` and `catalog-<sha256-16>.json` files, then `manifest.json.tmp` → rename `manifest.json`,
   then deletes files referenced by neither the new nor the previous manifest (contract "Publish
   order"); refuses to publish when `findLeaks` finds anything; writes only inside `folder` (FR-006,
   FR-007); returns `{ version, concerts, files }`
-- [ ] T009 [P] Tests in `tests/unit/tvsync-publish.test.ts` (temp folders, fixture DB as in
+- [X] T009 [P] Tests in `tests/unit/tvsync-publish.test.ts` (temp folders, fixture DB as in
   `tests/unit/tv-present.test.ts`): manifest written last and lists every file; second publish with no
   change writes nothing new; old files pruned only after the manifest switch; nothing written outside
   the folder; catalog never contains the source path, source name or notes; a concert on a non-SMB
   source has `location: null`
-- [ ] T010 Settings keys `nas_publish` and `nas_sync_folder` (data-model.md Settings) in
+- [X] T010 Settings keys `nas_publish` and `nas_sync_folder` (data-model.md Settings) in
   `src/lib/db/settings.ts`, excluded from export and the published web snapshot like other local-only
   settings (check `src/lib/backup/export.ts`, `src/lib/publish/sanitize.ts`)
 
