@@ -3,7 +3,7 @@
 -- both declare the same tables and columns with matching portable types.
 
 CREATE TABLE IF NOT EXISTS setting (
-  key text PRIMARY KEY CHECK (key IN ('online_artwork', 'default_view', 'tmdb_api_key', 'fetch_concert_covers', 'fanart_api_key')),
+  key text PRIMARY KEY CHECK (key IN ('online_artwork', 'default_view', 'tmdb_api_key', 'fetch_concert_covers', 'fanart_api_key', 'tv_access')),
   value jsonb NOT NULL,
   updated_at timestamptz NOT NULL
 );
@@ -158,6 +158,12 @@ CREATE TABLE IF NOT EXISTS sidecar_file (
   written_at timestamptz NOT NULL,
   UNIQUE (source_id, rel_path)
 );
+
+CREATE TABLE IF NOT EXISTS watchlist_entry (
+  concert_id uuid PRIMARY KEY REFERENCES concert(id) ON DELETE CASCADE,
+  added_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS watchlist_entry_added_at ON watchlist_entry (added_at);
 
 CREATE TABLE IF NOT EXISTS duplicate_dismissal (
   id uuid PRIMARY KEY,

@@ -34,7 +34,7 @@ export const TABLES: Table[] = [
   {
     name: "setting",
     columns: [
-      { name: "key", type: "text", primaryKey: true, check: "key IN ('online_artwork', 'default_view', 'tmdb_api_key', 'fetch_concert_covers', 'fanart_api_key')" },
+      { name: "key", type: "text", primaryKey: true, check: "key IN ('online_artwork', 'default_view', 'tmdb_api_key', 'fetch_concert_covers', 'fanart_api_key', 'tv_access')" },
       { name: "value", type: "json" },
       { name: "updated_at", type: "timestamp" },
     ],
@@ -219,6 +219,15 @@ export const TABLES: Table[] = [
     uniques: [["source_id", "rel_path"]],
   },
   {
+    // My list (spec 002, data-model.md watchlist_entry): one row per concert; order added_at DESC.
+    name: "watchlist_entry",
+    columns: [
+      { name: "concert_id", type: "uuid", primaryKey: true, references: { table: "concert", column: "id", onDelete: "CASCADE" } },
+      { name: "added_at", type: "timestamp" },
+    ],
+    indexes: [{ name: "watchlist_entry_added_at", columns: "added_at" }],
+  },
+  {
     name: "duplicate_dismissal",
     columns: [
       { name: "id", type: "uuid", primaryKey: true },
@@ -322,7 +331,7 @@ export function columnDdl(table: string, column: string): string {
  * these are rebuilt (copy → drop → rename) when the stored definition lacks the marker.
  */
 export const REBUILT_TABLES: { table: string; marker: string }[] = [
-  { table: "setting", marker: "fanart_api_key" },
+  { table: "setting", marker: "tv_access" },
   { table: "sidecar_file", marker: "'chapters'" },
 ]
 

@@ -11,9 +11,11 @@ export type Settings = {
   fetch_concert_covers: boolean
   /** The owner's fanart.tv personal API key. Stored locally only; never exported. */
   fanart_api_key: string
+  /** Paired TVs may use the TV API over the local network (spec 002 FR-006). Off by default; never exported. */
+  tv_access: boolean
 }
 
-export const DEFAULT_SETTINGS: Settings = { online_artwork: false, default_view: "grid", tmdb_api_key: "", fetch_concert_covers: true, fanart_api_key: "" }
+export const DEFAULT_SETTINGS: Settings = { online_artwork: false, default_view: "grid", tmdb_api_key: "", fetch_concert_covers: true, fanart_api_key: "", tv_access: false }
 
 const VALIDATORS: { [K in keyof Settings]: (v: unknown) => v is Settings[K] } = {
   online_artwork: (v): v is boolean => typeof v === "boolean",
@@ -21,6 +23,7 @@ const VALIDATORS: { [K in keyof Settings]: (v: unknown) => v is Settings[K] } = 
   tmdb_api_key: (v): v is string => typeof v === "string" && v.length <= 200 && /^[\w.-]*$/.test(v),
   fetch_concert_covers: (v): v is boolean => typeof v === "boolean",
   fanart_api_key: (v): v is string => typeof v === "string" && /^[0-9a-f]{0,64}$/i.test(v),
+  tv_access: (v): v is boolean => typeof v === "boolean",
 }
 
 export function isSettingKey(key: string): key is keyof Settings {

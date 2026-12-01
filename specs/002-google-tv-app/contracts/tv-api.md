@@ -1,0 +1,122 @@
+# Contract: TV API v1
+
+Served by Concert Vault on the Mac at `http://<mac-address>:<port>/api/tv/v1`. From other devices it
+answers only while **TV access** is on (research T1); otherwise every LAN request gets `404`.
+
+## Conventions
+
+- **Auth**: every endpoint except `info` and `pair` requires `Authorization: Bearer <token>`.
+  Missing/invalid/revoked → `401 { "error": "unauthorized" }`.
+- **JSON**: UTF-8, camelCase. Errors: `{ "error": "<code>" }`.
+- **Never present** in any response: absolute or relative file paths, source names, source ids,
+  notes, API keys (FR-010).
+- **Artwork URLs** are relative to the API base: `art/<artworkId>/<sm|lg>`.
+- **Version**: a breaking change means `/api/tv/v2`; additive fields don't.
+
+## Types
+
+```ts
+type ConcertSummary = {
+  id: string
+  artist: string | null
+  title: string | null        // matched title, if any
+  date: string | null         // ISO partial: "1994", "1994-11", "1994-11-18"
+  venue: string | null
+  city: string | null
+  mediaType: "audio" | "video"
+  available: boolean          // false when the concert's files are missing / source offline
+  quality: "4K" | "HD" | "SD" | null
+  durationSeconds: number | null
+  poster: string | null       // "art/<id>/sm?v=<version>"
+  backdrop: string | null     // "art/<id>/lg?v=…" — only on concert details / featured; rows use posters
+  inMyList: boolean
+  progress: { playedSeconds: number; durationSeconds: number | null; watched: boolean } | null
+}
+
+type Shelf = { id: string; title: string; items: ConcertSummary[] }  // title already in English
+
+type PlayableFile = {
+  id: string
+  url: string                 // "media/<fileId>"
+  durationSeconds: number | null
+  container: string           // "MKV", "MP4", "M2TS", …
+  videoCodec: string | null
+  audioCodec: string | null
+  audioChannels: number | null
+}
+
+type ConcertDetail = ConcertSummary & {
+  plot: string | null
+  formatLabel: string         // e.g. "MKV · H.264 · DTS 5.1"
+  playlist: PlayableFile[]    // research T4: natural order, or the Blu-ray main feature
+  resume: { fileId: string; positionSeconds: number } | null
+}
+```
+
+## Endpoints
+
+### `GET /info` — no auth
+
+`200 { "app": "concert-vault", "api": 1 }`
+
+### `POST /pair` — no auth
+
+Request `{ "code": "123456", "deviceName": "Chromecast living room" }`
+
+- `200 { "deviceId": "<uuid>", "token": "<base64url>" }` — the code is consumed.
+- `400 { "error": "invalidRequest" }` — missing fields / name not 1–60 chars.
+- `409 { "error": "codeInvalid" }` — wrong, expired or used code (one attempt counted).
+- `423 { "error": "tooManyAttempts" }` — code invalidated after 5 wrong attempts; generate a new one.
+
+### `GET /home`
+
+`200 { "featured": ConcertDetail | null, "shelves": Shelf[] }` — shelves in order: Continue watching,
+My list, then the web home's shelves; empty shelves omitted. ≤ 24 items per shelf.
+
+### `GET /catalog?q=&sort=&dir=&list=1&page=`
+
+Same meaning as the web catalog URL state (contracts/url-state.md of spec 001 + `list`); grouping is
+always off.
+`200 { "items": ConcertSummary[], "total": number, "page": number, "pageCount": number }`
+
+### `GET /concerts/:id`
+
+`200 ConcertDetail` · `404 { "error": "notFound" }`
+
+### `PUT /watchlist/:concertId` · `DELETE /watchlist/:concertId`
+
+Idempotent. `204` · `404 { "error": "notFound" }` (unknown concert).
+
+### `PUT /progress/:concertId`
+
+Request `{ "fileId": "<uuid>", "positionSeconds": 812.4, "playedSeconds": 812.4, "durationSeconds": 7260 }`
+`200 { "watched": boolean }` — the server applies the 90% rule (data-model.md).
+`400 { "error": "invalidRequest" }` · `404 { "error": "notFound" }`
+
+### `DELETE /progress/:concertId`
+
+"Start over" / "Mark unwatched": clears progress and watched. `204`.
+
+### `POST /progress/:concertId/watched`
+
+"Mark watched" without playing. `204`.
+
+### `GET|HEAD /media/:fileId`
+
+Streams the file unchanged (research T3).
+
+- No `Range` → `200`, full body, `Accept-Ranges: bytes`, `Content-Length`.
+- `Range: bytes=a-b` / `bytes=a-` / `bytes=-n` → `206` with `Content-Range: bytes a-b/size`.
+- Unsatisfiable range → `416` with `Content-Range: bytes */size`.
+- File missing / source offline → `404 { "error": "unavailable" }`.
+- Keeps the Mac awake while streaming (research T10).
+
+### `GET /art/:artworkId/:size`
+
+`size` ∈ `sm`, `lg`. Same bytes and caching as the web app's `/art/[id]/[size]`. `404` if unknown.
+
+### Dev only (Phase 0, removed when pairing ships)
+
+`GET /dev/samples` with `Authorization: Bearer $CONCERT_VAULT_TV_DEV_TOKEN`, only when
+`NODE_ENV !== "production"`: `200 { "items": ConcertDetail[] }` — one concert per
+container × video codec × audio codec combination present in the library.

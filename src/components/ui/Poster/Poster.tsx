@@ -28,6 +28,8 @@ type PosterProps = {
   stackCount?: number
   stackLabel?: string
   caption?: ReactNode
+  /** A control over the poster's corner (e.g. My list). Rendered beside the link, never inside it. */
+  action?: ReactNode
   loading?: "lazy" | "eager"
   fetchPriority?: "high" | "low"
   id?: string
@@ -47,6 +49,7 @@ export function Poster({
   stackCount,
   stackLabel,
   caption,
+  action,
   loading = "lazy",
   fetchPriority,
   id,
@@ -127,6 +130,7 @@ export function Poster({
           )}
         </span>
       </Link>
+      {action && <div className={styles.poster__action}>{action}</div>}
       {caption && <div className={styles.poster__caption}>{caption}</div>}
     </div>
   )

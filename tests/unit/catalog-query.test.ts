@@ -8,6 +8,7 @@ import { insertConcert } from "../../src/lib/db/concerts.ts"
 import { insertSource } from "../../src/lib/db/sources.ts"
 import { catalogQuery } from "../../src/lib/db/queries.ts"
 import { listBands } from "../../src/lib/db/bands.ts"
+import { addToList } from "../../src/lib/db/watchlist.ts"
 import { parseCatalogState, serializeCatalogState } from "../../src/lib/search/url-state.ts"
 
 function seed() {
@@ -61,7 +62,7 @@ test("bands group concerts by artist", () => {
 
 test("URL state omits defaults and ignores junk", () => {
   assert.equal(serializeCatalogState(parseCatalogState({ sort: "artist", dir: "asc", q: " ghost " })), "q=ghost&sort=artist")
-  assert.deepEqual(parseCatalogState({ sort: "drop table", media: "x", page: "-3", dups: "all", missing: "x" }), { q: "", sort: "date", dir: "desc", genre: null, media: null, page: 1, group: true, dups: null, view: "grid", missing: null })
+  assert.deepEqual(parseCatalogState({ sort: "drop table", media: "x", page: "-3", dups: "all", missing: "x" }), { q: "", sort: "date", dir: "desc", genre: null, media: null, page: 1, group: true, dups: null, view: "grid", missing: null, list: false })
 })
 
 test("grouped mode: one card per band with a count; ungrouped lists every concert", () => {
@@ -75,4 +76,19 @@ test("grouped mode: one card per band with a count; ungrouped lists every concer
   const flat = catalogQuery(db, parseCatalogState({ group: "0" }))
   assert.equal(flat.total, 4)
   assert.equal(flat.items[0].groupCount, undefined)
+})
+
+test("My list filter combines with search and sort, is never grouped, and round-trips in the URL", () => {
+  const db = seed()
+  const all = catalogQuery(db, flat({}))
+  const byName = (artist: string, date: string) => all.items.find((i) => i.artist === artist && i.date === date)!.id
+  addToList(db, byName("Ghost", "2024"))
+  addToList(db, byName("Ghost", "2019"))
+  addToList(db, byName("Adele", "2021"))
+  const list = catalogQuery(db, parseCatalogState({ list: "1" })) // grouping left at its default (on)
+  assert.equal(list.total, 3)
+  assert.deepEqual(names(list), ["Ghost 2024", "Adele 2021", "Ghost 2019"])
+  assert.deepEqual(names(catalogQuery(db, parseCatalogState({ list: "1", q: "ghost", sort: "date", dir: "asc" }))), ["Ghost 2019", "Ghost 2024"])
+  assert.equal(serializeCatalogState(parseCatalogState({ list: "1", q: "x" })), "q=x&list=1")
+  assert.equal(parseCatalogState({ list: "yes" }).list, false)
 })

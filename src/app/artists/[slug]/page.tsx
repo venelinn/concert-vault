@@ -35,5 +35,5 @@ function mergeAction(band: BandSummary) {
 }
 
 export default async function BandPage({ params }: BandPageProps) {
-  return <BandView slug={(await params).slug} actions={EDITING_ENABLED ? mergeAction : undefined} />
+  return <BandView slug={(await params).slug} actions={EDITING_ENABLED ? mergeAction : undefined} myList />
 }

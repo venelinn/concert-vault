@@ -1,10 +1,17 @@
 <!--
 Sync Impact Report
-- Version change: 2.0.0 → 3.0.0 (MAJOR: Principle I redefined; technology constraint changed)
-- Modified principles: I. Private by Default (adds an owner-triggered, opt-in exception for publishing a
-  password-protected, read-only snapshot to a static host)
-- Modified sections: Technology Constraints (Runtime: public hosting allowed only for that snapshot)
-- Follow-up: spec 001 FR-058–FR-062 (User Story 8), research R19, tasks T110–T117.
+- Version change: 3.0.0 → 3.1.0 (MINOR: new exception and materially expanded guidance; nothing
+  existing is removed or contradicted)
+- Modified principles:
+  - I. Private by Default: adds the paired-devices exception (off by default, one-time-code pairing,
+    revocable, read-only except viewing data, no paths/source names, local network only)
+  - II. Offline-First: paired devices need only the local network
+  - III. Simplicity / YAGNI: the Android TV client is the one justified second codebase
+- Modified sections: Technology Constraints (Runtime listens on the LAN when access is on; new
+  Clients and Owner viewing data lines)
+- Removed sections: none
+- Templates: no changes required (plan template's Constitution Check reads principles at runtime)
+- Follow-up: spec 002 (specs/002-google-tv-app) FR-004–FR-013, FR-022; plan's Constitution Check.
 -->
 
 # Concert Vault Constitution
@@ -27,6 +34,14 @@ Concert Vault is a single-user catalog of the owner's downloaded concerts.
   password-protected, and MUST NOT include local folder paths, source/drive names or anything the
   owner has not opted into. The local catalog remains the only source of truth; nothing is read
   back from the published copy.
+- **Paired-devices exception**: the owner MAY turn on access for their own paired devices on the
+  local network (for example the Google TV app). This access MUST be off by default and turned on
+  explicitly. A device MUST be paired with a one-time code before it can read anything; requests
+  without a valid pairing MUST be refused, and the owner MUST be able to revoke any device at once.
+  Paired devices MAY read the catalog and artwork and stream media read-only, and MAY change only
+  the owner's viewing data (watch list, playback progress, watched marks). Nothing served to them
+  MAY include local folder paths or source/drive names, and nothing is sent to third parties.
+  Access from outside the local network is not allowed.
 
 Rationale: the catalog reflects a personal collection. Keeping it private is the product's
 baseline promise, not an add-on feature.
@@ -39,6 +54,7 @@ baseline promise, not an add-on feature.
   are bundled or self-hosted.
 - Online-only features MAY exist only if they are optional (Principle I). Their failure MUST
   degrade gracefully and never block a core feature.
+- Paired devices (Principle I) need only the local network, never an internet connection.
 
 Rationale: the media lives on local disk, so the catalog should be at least as available as
 the files it describes.
@@ -52,6 +68,9 @@ the files it describes.
   justification.
 - Prefer platform and framework built-ins over libraries, and one process over several.
   There is no separate backend service unless a plan proves that Next.js alone cannot do it.
+- The Android TV client (spec 002) is the one justified second codebase: playing the library on
+  a TV needs a native player. It MUST stay a thin client of the local catalog, and any further
+  client MUST be justified the same way.
 
 Rationale: this is a personal tool maintained by one person. Every moving part is a long-term
 maintenance cost with no team to share it.
@@ -90,9 +109,18 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
 
 - **Framework**: Next.js (App Router) with TypeScript in strict mode.
 - **Styling**: SCSS modules, following the owner's frontend rules (`frontend-rules` skill).
-- **Runtime**: the app runs on the owner's machine (for example `next start` on localhost). The
-  only hosted form is the owner-published, password-protected, read-only static snapshot
-  (Principle I); the hosted copy never syncs, edits or contacts external services.
+- **Runtime**: the app runs on the owner's machine (for example `next start` on localhost). When
+  the owner turns on paired-device access (Principle I), it also listens on the local network,
+  answering paired devices only. The only hosted form is the owner-published, password-protected,
+  read-only static snapshot (Principle I); the hosted copy never syncs, edits or contacts external
+  services.
+- **Clients**: a native Android TV client lives in this repository under `tv/` and is installed
+  directly on the owner's devices (no app store). It keeps no catalog copy of its own; the local
+  catalog stays the only source of truth. Its signing key and device credentials are never
+  committed or exported.
+- **Owner viewing data** (watch list, playback progress, watched marks) MAY change while the app
+  runs in production mode; it lives in the local store and is included in the export
+  (Principle IV), but never in the published snapshot.
 - **Storage**: a local, embedded, file-based store (for example SQLite). Using a hosted
   database or cloud storage violates Principles I and II.
 - **Dependencies**: no dependency may phone home or require a network connection at runtime.
@@ -125,4 +153,4 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
   design, and `/speckit-analyze` flags violations. Exceptions MUST be written down with a
   justification and never introduced silently.
 
-**Version**: 3.0.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-11-29
+**Version**: 3.1.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-11-30

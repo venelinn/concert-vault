@@ -83,7 +83,11 @@
       "setlist": "Concerts without a setlist",
       "files": "Concerts whose files are missing",
       "incomplete": "Concerts with missing details"
-    }
+    },
+    "myListEmpty": "Your list is empty",
+    "myListEmptyDescription": "Add concerts with the My list button on a concert or poster, and they'll wait for you here.",
+    "browseAll": "Browse all concerts",
+    "myListFilter": "My list"
   },
   "Pagination": {
     "label": "Pages",
@@ -344,6 +348,7 @@
     "details": "View details",
     "band": "More from the band",
     "shelves": {
+      "myList": "My list",
       "recent": "Recently added",
       "bands": "Bands",
       "atmos": "Dolby Atmos",
@@ -768,5 +773,8 @@
     "otherFile": "Choose another",
     "useImage": "Use image",
     "added": "Now in use."
+  },
+  "MyList": {
+    "label": "My list"
   }
 }

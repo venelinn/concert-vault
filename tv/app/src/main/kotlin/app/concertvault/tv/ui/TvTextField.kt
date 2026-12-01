@@ -1,0 +1,154 @@
+package app.concertvault.tv.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import app.concertvault.tv.ui.theme.Palette
+
+/**
+ * A text field for the remote. Google TV opens the keyboard as soon as a text field is focused, so
+ * moving through a form with the D-pad would fall into the keyboard. Instead the field is a
+ * focusable box showing its value; OK opens the keyboard, and Done / Back close it and give focus
+ * back to the box.
+ */
+@Composable
+fun TvTextField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    keyboardType: KeyboardType = KeyboardType.Text,
+    secret: Boolean = false,
+    width: Dp = 640.dp,
+    onDone: (() -> Unit)? = null,
+) {
+    var editing by remember { mutableStateOf(false) }
+    var returnFocus by remember { mutableStateOf(false) }
+    var hadFocus by remember { mutableStateOf(false) }
+    val box = remember { FocusRequester() }
+    val input = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val shape = RoundedCornerShape(8.dp)
+    val textStyle = MaterialTheme.typography.titleLarge
+
+    fun finish(submit: Boolean) {
+        keyboard?.hide()
+        hadFocus = false
+        editing = false
+        returnFocus = true
+        if (submit) onDone?.invoke()
+    }
+
+    LaunchedEffect(editing, returnFocus) {
+        if (editing) {
+            input.requestFocus()
+            keyboard?.show()
+        } else if (returnFocus) {
+            returnFocus = false
+            box.requestFocus()
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = Palette.TextMuted)
+        if (editing) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = textStyle.copy(color = Palette.Text),
+                cursorBrush = SolidColor(Palette.Accent),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next),
+                keyboardActions = KeyboardActions(onDone = { finish(submit = true) }, onNext = { finish(submit = false) }),
+                modifier = Modifier
+                    .width(width)
+                    .focusRequester(input)
+                    // The first callback (before requestFocus lands) reports "not focused"; only a
+                    // loss after the field actually had focus means the user moved away.
+                    .onFocusChanged {
+                        if (it.isFocused) {
+                            hadFocus = true
+                        } else if (hadFocus && editing && !returnFocus) {
+                            hadFocus = false
+                            editing = false
+                        }
+                    }
+                    .onPreviewKeyEvent {
+                        if (it.key == Key.Back && it.type == KeyEventType.KeyUp) {
+                            finish(submit = false)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    .border(2.dp, Palette.Accent, shape)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+        } else {
+            Surface(
+                onClick = { editing = true },
+                modifier = modifier.width(width).focusRequester(box),
+                shape = ClickableSurfaceDefaults.shape(shape),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                colors = ClickableSurfaceDefaults.colors(
+                    containerColor = Palette.Background,
+                    focusedContainerColor = Palette.Surface,
+                    contentColor = Palette.Text,
+                    focusedContentColor = Palette.Text,
+                ),
+                border = ClickableSurfaceDefaults.border(
+                    border = Border(BorderStroke(2.dp, Palette.SurfaceRaised), shape = shape),
+                    focusedBorder = Border(BorderStroke(2.dp, Palette.Accent), shape = shape),
+                ),
+            ) {
+                val shown = when {
+                    value.isEmpty() -> placeholder
+                    secret -> PasswordVisualTransformation().filter(androidx.compose.ui.text.AnnotatedString(value)).text.text
+                    else -> value
+                }
+                Text(
+                    shown,
+                    style = textStyle,
+                    color = if (value.isEmpty()) Palette.TextMuted else Palette.Text,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            }
+        }
+    }
+}

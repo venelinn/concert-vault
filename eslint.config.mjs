@@ -12,7 +12,7 @@ const config = [
     },
   },
   {
-    ignores: [".next/**", "node_modules/**", "data/**", "fixtures/**", "publish/**", ".specify/**", ".claude/**", "next-env.d.ts"],
+    ignores: [".next/**", "node_modules/**", "tv/**", "data/**", "fixtures/**", "publish/**", ".specify/**", ".claude/**", "next-env.d.ts"],
   },
 ]
 
