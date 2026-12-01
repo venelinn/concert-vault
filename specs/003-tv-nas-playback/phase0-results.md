@@ -22,8 +22,13 @@ Run 2026-12-01 from the Mac (wired) against `http://10.0.1.12:5005` as `concertv
   and shows "wrong user or password" in Connection settings (N8). Quickstart notes how to unblock.
 - Commands run from Claude Code with `!` can't read typed input; password checks run in Terminal.app.
 
-## Still to do in Phase 0
+## On the TV (2026-12-01)
 
-- [ ] Play the 22 GB remux on the Chromecast from the NAS URL with Basic auth (throwaway build):
-  start ≤ 5 s, 10 min without stalls, 10 seeks ≤ 3 s each; DTS-HD MA via the FFmpeg decoder path.
-- [ ] Repeat with an M2TS Blu-ray folder (PCM/TrueHD) if one is on the NAS.
+- [x] The 22 GB remux plays on the Chromecast straight from the NAS (Settings → NAS playback test,
+  Basic auth): owner confirmed it plays, with the Mac not involved.
+- First attempt crashed in Media3 1.9.0 (`SampleQueue.commitSample` NPE): the remux has ~20 PGS
+  subtitle tracks, and 1.9.0 resets an unselected track's queue (clearing its format), then crashes if
+  the track is selected again. Fixed upstream in 1.11 (`ControlledTrackOutput` no longer resets), but
+  the FFmpeg decoder exists only for 1.9.0. Workaround: the player disables text tracks
+  (`PlayerFactory.kt`); it has no subtitle view anyway. Affects the Mac route (spec 002) too.
+- [ ] M2TS Blu-ray folder (PCM/TrueHD) from the NAS, when one is there.

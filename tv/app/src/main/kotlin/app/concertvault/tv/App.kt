@@ -47,6 +47,8 @@ import app.concertvault.tv.ui.HomeScreen
 import app.concertvault.tv.ui.HomeState
 import app.concertvault.tv.ui.LocalBackend
 import app.concertvault.tv.ui.OfflineScreen
+import app.concertvault.tv.data.nas.NasClient
+import app.concertvault.tv.ui.NasConnectionScreen
 import app.concertvault.tv.ui.NasTestScreen
 import app.concertvault.tv.ui.SamplesScreen
 import app.concertvault.tv.ui.SearchScreen
@@ -71,6 +73,7 @@ private sealed interface Screen {
     /** [nasHeaders]: a spec 003 NAS test: media from the NAS with these headers, no progress to the Mac. */
     data class Player(val concert: ConcertDetail, val startAt: StartAt? = null, val nasHeaders: Map<String, String>? = null) : Screen
     data object NasTest : Screen
+    data object NasConnection : Screen
 }
 
 /** Turns a failed call into the message shown to the owner. */
@@ -247,11 +250,13 @@ fun App(repo: SettingsRepository) {
                 onSettings = { push(Screen.Settings) },
             )
             Screen.Settings -> SettingsScreen(
-                address = s?.address.orEmpty(),
+                macAddress = s?.address.orEmpty(),
+                macPaired = s?.isConnected == true,
+                nas = s?.nas,
                 audioMode = s?.audioMode ?: AudioMode.Auto,
                 onAudioMode = { mode -> scope.launch { repo.setAudioMode(mode) } },
-                onPlaybackTest = { scope.launch { call { it.samples() }?.let { push(Screen.Samples(it.items)) } } },
-                onNasTest = { push(Screen.NasTest) },
+                onEditNas = { push(Screen.NasConnection) },
+                onPairMac = { root(Screen.Connect()) },
                 onUnpair = {
                     scope.launch {
                         repo.forgetToken()
@@ -260,8 +265,24 @@ fun App(repo: SettingsRepository) {
                         root(Screen.Connect())
                     }
                 },
+                onPlaybackTest = { scope.launch { call { it.samples() }?.let { push(Screen.Samples(it.items)) } } },
+                onNasTest = { push(Screen.NasTest) },
             )
-            Screen.NasTest -> NasTestScreen(onPlay = { t -> push(Screen.Player(t.concert, nasHeaders = t.headers)) })
+            Screen.NasConnection -> NasConnectionScreen(
+                current = s?.nas,
+                onSave = { nas ->
+                    repo.saveNas(nas)
+                    NasClient(nas).check().also { repo.setNasCheck(it) }
+                },
+                onRemove = {
+                    scope.launch {
+                        repo.forgetNas()
+                        pop()
+                    }
+                },
+                onDone = { pop() },
+            )
+            Screen.NasTest -> NasTestScreen(nas = s?.nas, onPlay = { t -> push(Screen.Player(t.concert, nasHeaders = t.headers)) })
             is Screen.Samples -> SamplesScreen(
                 samples = current.items,
                 audioMode = s?.audioMode ?: AudioMode.Auto,

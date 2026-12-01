@@ -37,6 +37,17 @@ object Icons {
         moveTo(4f, 7f); lineTo(20f, 7f); moveTo(4f, 12f); lineTo(20f, 12f); moveTo(4f, 17f); lineTo(20f, 17f)
         moveTo(9f, 5f); lineTo(9f, 9f); moveTo(15f, 10f); lineTo(15f, 14f); moveTo(7f, 15f); lineTo(7f, 19f)
     }
+    /** A NAS: two stacked drive bays with status lights. */
+    val Nas = icon("nas", filled = false) {
+        moveTo(5f, 4.5f); lineTo(19f, 4.5f); lineTo(19f, 11f); lineTo(5f, 11f); close()
+        moveTo(5f, 13f); lineTo(19f, 13f); lineTo(19f, 19.5f); lineTo(5f, 19.5f); close()
+        moveTo(8.5f, 7.75f); lineTo(8.6f, 7.75f); moveTo(8.5f, 16.25f); lineTo(8.6f, 16.25f)
+    }
+    /** A computer screen on a stand: the Mac. */
+    val Computer = icon("computer", filled = false) {
+        moveTo(3.5f, 5f); lineTo(20.5f, 5f); lineTo(20.5f, 15.5f); lineTo(3.5f, 15.5f); close()
+        moveTo(12f, 15.5f); lineTo(12f, 19f); moveTo(8f, 19.5f); lineTo(16f, 19.5f)
+    }
     /** Up and down arrows: sort order. */
     val Sort = icon("sort", filled = false) {
         moveTo(8f, 19f); lineTo(8f, 5f); moveTo(4.5f, 8.5f); lineTo(8f, 5f); lineTo(11.5f, 8.5f)
