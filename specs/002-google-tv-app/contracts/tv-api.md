@@ -83,6 +83,13 @@ Same meaning as the web catalog URL state (contracts/url-state.md of spec 001 + 
 always off.
 `200 { "items": ConcertSummary[], "total": number, "page": number, "pageCount": number }`
 
+### `GET /browse?genre=&sort=&dir=&list=1&group=0`
+
+The TV's Concerts tab: the whole filtered catalog (same filters and sort as the web catalog URL
+state) as rails. Grouped (default; never with `list=1`): one rail per band in order of the band's
+first concert, `title` = the band's name. `group=0`: untitled rows of 7 in sort order.
+`200 { "genres": { "genre": string, "count": number }[], "total": number, "rails": Shelf[] }`
+
 ### `GET /concerts/:id`
 
 `200 ConcertDetail` · `404 { "error": "notFound" }`

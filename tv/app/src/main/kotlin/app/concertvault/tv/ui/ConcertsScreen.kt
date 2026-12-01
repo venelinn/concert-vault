@@ -1,111 +1,198 @@
 package app.concertvault.tv.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.concertvault.tv.R
-import app.concertvault.tv.data.CatalogPage
-import app.concertvault.tv.data.ConcertSummary
-import app.concertvault.tv.ui.theme.Palette
+import app.concertvault.tv.data.Browse
+import app.concertvault.tv.data.BrowseFilters
+import app.concertvault.tv.data.BrowseSort
 
-/** Kept by the caller, so Back from a concert returns to the same place in the grid. */
+/** Kept by the caller, so Back from a concert returns to the same filters and card. */
 class ConcertsState {
-    val items = mutableStateListOf<ConcertSummary>()
-    var total by mutableIntStateOf(0)
-    var loaded by mutableIntStateOf(0)
-    var pageCount by mutableIntStateOf(1)
-    var loading by mutableStateOf(false)
-    val grid = LazyGridState()
-    var lastFocus: String? = null
+    val rails = RailsState()
+    var filters by mutableStateOf(BrowseFilters())
+    var data by mutableStateOf<Browse?>(null)
+    /** The filters [data] was loaded for. */
+    var loadedFor: BrowseFilters? = null
 }
 
-/** Every concert, like the web's Concerts page; more pages load as focus nears the end. */
+/**
+ * Every concert, like the web's Concerts page: sort, group by band, My list and genre chips on top,
+ * then the same rails as Home: one per band when grouped, rows of seven otherwise.
+ */
 @Composable
 fun ConcertsScreen(
     state: ConcertsState,
-    onPage: suspend (page: Int) -> CatalogPage?,
+    onLoad: suspend (BrowseFilters) -> Browse?,
     onOpen: (id: String) -> Unit,
+    onPlayId: (id: String) -> Unit,
+    onToggleList: suspend (id: String, inList: Boolean) -> Boolean,
+    onHome: () -> Unit,
+    onSearch: () -> Unit,
+    onSettings: () -> Unit,
 ) {
-    val first = remember { FocusRequester() }
-    val restore = remember { FocusRequester() }
-    val restoreKey = state.lastFocus
+    val railsFocus = remember { FocusRequester() }
+    val filterFocus = remember { FocusRequester() }
+    val filters = state.filters
 
-    suspend fun loadMore() {
-        if (state.loading || state.loaded >= state.pageCount) return
-        state.loading = true
-        onPage(state.loaded + 1)?.let { page ->
-            val known = state.items.mapTo(HashSet()) { it.id }
-            state.items.addAll(page.items.filter { it.id !in known })
-            state.total = page.total
-            state.pageCount = page.pageCount
-            state.loaded = page.page
+    LaunchedEffect(filters) {
+        if (state.loadedFor == filters) return@LaunchedEffect
+        val first = state.loadedFor == null
+        onLoad(filters)?.let {
+            state.data = it
+            state.loadedFor = filters
+            if (!first) state.rails.reset()
         }
-        state.loading = false
     }
-
     LaunchedEffect(Unit) {
-        if (state.items.isEmpty()) loadMore()
-        runCatching { if (restoreKey != null) restore.requestFocus() else first.requestFocus() }
-    }
-    LaunchedEffect(state.grid) {
-        snapshotFlow { state.grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
-            .collect { last -> if (last >= state.items.size - 14) loadMore() }
+        runCatching { if (state.rails.row >= 0) railsFocus.requestFocus() else filterFocus.requestFocus() }
     }
 
-    Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
-            Text(stringResource(R.string.nav_concerts), style = MaterialTheme.typography.headlineMedium)
-            if (state.total > 0) {
-                Text(pluralStringResource(R.plurals.search_count, state.total, state.total), style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted)
+    val data = state.data
+    // Grouped rails are bands: "Def Leppard · 3".
+    val shelves = remember(data, filters.group) {
+        data?.rails.orEmpty().map { if (filters.group && !filters.list && it.title.isNotEmpty()) it.copy(title = "${it.title} · ${it.items.size}") else it }
+    }
+    fun set(next: BrowseFilters) {
+        state.filters = next
+    }
+
+    Column(Modifier.fillMaxSize().background(app.concertvault.tv.ui.theme.Palette.Background)) {
+        TopNav(NavPage.Concerts, onHome = onHome, onConcerts = {}, onSettings = onSettings, onSearch = onSearch)
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 48.dp, end = 48.dp, top = 10.dp, bottom = 10.dp)
+                .onFocusChanged { if (it.hasFocus) state.rails.row = -1 },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val sortLabel = stringResource(
+                when (filters.sort) {
+                    BrowseSort.Newest -> R.string.sort_newest
+                    BrowseSort.Oldest -> R.string.sort_oldest
+                    BrowseSort.Added -> R.string.sort_added
+                    BrowseSort.Artist -> R.string.sort_artist
+                },
+            )
+            FilterChip(sortLabel, selected = false, icon = Icons.Sort) {
+                set(filters.copy(sort = BrowseSort.entries[(filters.sort.ordinal + 1) % BrowseSort.entries.size]))
+            }
+            // My list holds single concerts, so it isn't grouped (as on the web).
+            FilterChip(stringResource(R.string.group_by_band), selected = filters.group && !filters.list, icon = Icons.Stack, enabled = !filters.list) {
+                set(filters.copy(group = !filters.group))
+            }
+            FilterChip(stringResource(R.string.my_list_filter), selected = filters.list, icon = Icons.Check) {
+                set(filters.copy(list = !filters.list))
+            }
+            Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(20.dp).background(Color.White.copy(alpha = 0.2f)))
+            FilterChip(
+                stringResource(R.string.all_genres),
+                selected = filters.genre == null,
+                modifier = if (filters.genre == null) Modifier.focusRequester(filterFocus) else Modifier,
+            ) { set(filters.copy(genre = null)) }
+            data?.genres.orEmpty().forEach { g ->
+                val on = filters.genre.equals(g.genre, ignoreCase = true)
+                FilterChip(g.genre, selected = on, modifier = if (on) Modifier.focusRequester(filterFocus) else Modifier) {
+                    set(filters.copy(genre = if (on) null else g.genre))
+                }
             }
         }
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(7),
-            state = state.grid,
-            contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp),
-            horizontalArrangement = Arrangement.spacedBy(22.dp),
-            verticalArrangement = Arrangement.spacedBy(26.dp),
-        ) {
-            items(state.items, key = { it.id }) { concert ->
-                val isFirst = concert.id == state.items.firstOrNull()?.id
-                PosterCard(
-                    concert = concert,
-                    onClick = {
-                        state.lastFocus = concert.id
-                        onOpen(concert.id)
-                    },
-                    modifier = when {
-                        concert.id == restoreKey -> Modifier.focusRequester(restore)
-                        isFirst && restoreKey == null -> Modifier.focusRequester(first)
-                        else -> Modifier
-                    },
-                )
+        // How many match, small, under the chips and over the first rail's title.
+        if (data != null) {
+            Text(
+                pluralStringResource(R.plurals.search_count, data.total, data.total),
+                style = MaterialTheme.typography.labelSmall,
+                color = app.concertvault.tv.ui.theme.Palette.TextMuted,
+                modifier = Modifier.align(Alignment.End).padding(end = 48.dp).height(0.dp).wrapContentHeight(Alignment.Top, unbounded = true),
+            )
+        }
+        if (data != null && shelves.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.concerts_empty), style = MaterialTheme.typography.bodyLarge, color = app.concertvault.tv.ui.theme.Palette.TextMuted)
             }
+        } else {
+            RailStack(
+                shelves = shelves,
+                state = state.rails,
+                focus = railsFocus,
+                onOpen = onOpen,
+                onPlayId = onPlayId,
+                onToggleList = onToggleList,
+                onExitTop = { runCatching { filterFocus.requestFocus() }.isSuccess },
+                size = RailSize.Compact,
+            )
+        }
+    }
+}
+
+/** A filter pill: white when focused, tinted when [selected]. */
+@Composable
+private fun FilterChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val p = app.concertvault.tv.ui.theme.Palette
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (selected) p.Text.copy(alpha = 0.22f) else p.Text.copy(alpha = 0.07f),
+            focusedContainerColor = p.Text,
+            contentColor = if (selected) p.Text else p.TextMuted,
+            focusedContentColor = p.Background,
+            disabledContainerColor = p.Text.copy(alpha = 0.04f),
+            disabledContentColor = p.TextMuted.copy(alpha = 0.5f),
+        ),
+    ) {
+        Row(
+            Modifier.padding(PaddingValues(horizontal = 12.dp, vertical = 6.dp)),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(13.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1)
         }
     }
 }

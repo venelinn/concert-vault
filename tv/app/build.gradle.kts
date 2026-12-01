@@ -44,7 +44,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 shrinks and optimizes; Compose is much faster this way than in a debug build.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
@@ -76,6 +79,8 @@ dependencies {
 
     implementation(libs.okhttp)
     implementation(libs.coil.compose)
+    // Installs the libraries' baseline profiles (Compose ships them), so their code is compiled ahead of time.
+    implementation(libs.profileinstaller)
     implementation(libs.coil.network.okhttp)
     implementation(libs.serialization.json)
     implementation(libs.datastore.preferences)

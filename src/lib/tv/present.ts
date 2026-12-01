@@ -82,8 +82,10 @@ export function toSummary(item: CatalogItem, art: SummaryArt = {}, viewing: View
     quality: resolutionTier(item.quality?.resolution) ?? null,
     durationSeconds: item.durationSeconds,
     poster: artUrl(art.poster, "sm"),
-    backdrop: artUrl(art.backdrop, "lg"),
-    logo: artUrl(art.logo, "lg"),
+    // Cards are at most ~700 px wide on a 1080p TV: the 1280 px backdrop and 400 px logo are plenty
+    // (the full-screen backdrop of a concert page is ConcertDetail's, below).
+    backdrop: artUrl(art.backdrop, "sm"),
+    logo: artUrl(art.logo, "sm"),
     color: art.poster?.dominantColor ?? null,
     inMyList: viewing.inMyList?.has(item.id) ?? false,
     progress: viewing.progress?.get(item.id) ?? null,
@@ -158,6 +160,8 @@ export function toDetail(input: {
   const summary = toSummary(input.item, { poster: input.poster, backdrop: input.backdrop, logo: input.logo }, input.viewing)
   return {
     ...summary,
+    backdrop: artUrl(input.backdrop, "lg"),
+    logo: artUrl(input.logo, "lg"),
     available: input.available,
     plot: input.plot,
     formatLabel: formatLabel(input.item.format, playlist[0]),

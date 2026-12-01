@@ -22,8 +22,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -75,13 +73,7 @@ import app.concertvault.tv.ui.theme.Palette
 import coil3.compose.AsyncImage
 
 /** Where Home was, kept by the caller so Back returns to the same card. */
-class HomeState {
-    /** The focused rail, or -1 while the featured buttons have focus. */
-    var row by mutableIntStateOf(-1)
-    val rails = mutableMapOf<String, RailState>()
-    /** How far the page has slid up, in px (the focused rail sits under the nav). */
-    val y = Animatable(0f)
-}
+typealias HomeState = RailsState
 
 /** The featured concert at the top of Home. */
 private data class Spotlight(
@@ -108,9 +100,6 @@ private fun ConcertDetail.spotlight() = leftOf(progress, durationSeconds).let { 
 
 private val HeroHeight = 290.dp
 
-/** Pages and rails slide with a critically damped spring: no bounce, and holding a key stays smooth. */
-private val slide = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 420f)
-
 @Composable
 fun HomeScreen(
     home: Home,
@@ -126,77 +115,11 @@ fun HomeScreen(
 ) {
     val backend = LocalBackend.current
     val featured = home.featured
-    val shelves = home.shelves
-    val scope = rememberCoroutineScope()
     val railsFocus = remember { FocusRequester() }
     val play = remember { FocusRequester() }
-    val density = LocalDensity.current
-    /** The card button the remote has picked (0 Play, 1 My list, 2 More info), or null. */
-    var selected by remember { mutableStateOf<Int?>(null) }
-    // My list changes made here, shown before Home reloads.
-    val listed = remember { mutableStateMapOf<String, Boolean>() }
-    fun inList(c: ConcertSummary) = listed[c.id] ?: c.inMyList
-    fun railOf(shelf: Shelf) = state.rails.getOrPut(shelf.id) { RailState() }.also {
-        if (it.index > shelf.items.lastIndex) it.index = shelf.items.lastIndex.coerceAtLeast(0)
-    }
-
-    if (state.row > shelves.lastIndex) state.row = shelves.lastIndex
-    if (featured == null && state.row < 0 && shelves.isNotEmpty()) state.row = 0
-    val heroHeight = if (featured != null) HeroHeight else 0.dp
-    val target = with(density) { if (state.row < 0) 0f else (heroHeight + RailPitch * state.row).toPx() }
-    LaunchedEffect(target) { state.y.animateTo(target, slide) }
+    if (featured == null && state.row < 0 && home.shelves.isNotEmpty()) state.row = 0
     LaunchedEffect(Unit) {
         runCatching { if (state.row >= 0) railsFocus.requestFocus() else play.requestFocus() }
-    }
-
-    fun current(): Pair<Shelf, RailState>? = shelves.getOrNull(state.row)?.let { it to railOf(it) }
-    fun step(rail: RailState, by: Int, size: Int) {
-        val next = (rail.index + by).coerceIn(0, size - 1)
-        if (next == rail.index) return
-        rail.index = next
-        scope.launch { rail.scroll.animateTo(next.toFloat(), slide) }
-    }
-    fun run(concert: ConcertSummary, button: Int?) {
-        when (button) {
-            0 -> if (concert.available) onPlayId(concert.id)
-            1 -> {
-                val next = !inList(concert)
-                listed[concert.id] = next
-                scope.launch { if (!onToggleList(concert.id, next)) listed[concert.id] = !next }
-            }
-            else -> onOpen(concert.id)
-        }
-    }
-    fun onKey(e: KeyEvent): Boolean {
-        val (shelf, rail) = current() ?: return false
-        val concert = shelf.items.getOrNull(rail.index) ?: return false
-        val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
-        val arrow = e.key == Key.DirectionDown || e.key == Key.DirectionUp || e.key == Key.DirectionLeft || e.key == Key.DirectionRight
-        // OK acts on release, like a button; the arrows act on press (and repeat while held).
-        if (e.type == KeyEventType.KeyUp) {
-            if (ok) run(concert, selected)
-            return ok || arrow
-        }
-        if (e.type != KeyEventType.KeyDown) return false
-        val sel = selected
-        return when (e.key) {
-            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> true
-            Key.DirectionLeft -> { if (sel != null) selected = (sel - 1).coerceAtLeast(0) else step(rail, -1, shelf.items.size); true }
-            Key.DirectionRight -> { if (sel != null) selected = (sel + 1).coerceAtMost(2) else step(rail, 1, shelf.items.size); true }
-            // Down picks the card's buttons first, then moves on to the next rail.
-            Key.DirectionDown -> {
-                if (sel == null) selected = 0
-                else if (state.row < shelves.lastIndex) { selected = null; state.row++ }
-                true
-            }
-            Key.DirectionUp -> when {
-                sel != null -> { selected = null; true }
-                state.row > 0 -> { state.row--; true }
-                featured != null -> { state.row = -1; runCatching { play.requestFocus() }; true }
-                else -> false
-            }
-            else -> false
-        }
     }
 
     Box(Modifier.fillMaxSize().background(Palette.Background)) {
@@ -218,57 +141,36 @@ fun HomeScreen(
         }
 
         Column(Modifier.fillMaxSize()) {
-            TopNav(onConcerts = onConcerts, onSettings = onSettings, onSearch = onSearch)
-            // The page slides as one layer (no re-layout): the focused rail ends up under the nav.
-            Box(Modifier.fillMaxSize().padding(top = 10.dp).clipToBounds()) {
-                Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).graphicsLayer { translationY = -state.y.value }) {
-                    if (featured != null) {
-                        Box(Modifier.fillMaxWidth().requiredHeight(HeroHeight).graphicsLayer { alpha = heroAlpha }) {
-                            Column(Modifier.padding(start = 48.dp, bottom = 28.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Bottom)) {
-                                SpotlightInfo(featured.spotlight())
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    PillButton(
-                                        stringResource(R.string.play),
-                                        onClick = { onPlay(featured) },
-                                        icon = Icons.Play,
-                                        primary = true,
-                                        enabled = featured.available,
-                                        modifier = Modifier.focusRequester(play).onFocusChanged { if (it.hasFocus) state.row = -1 },
-                                    )
-                                    PillButton(
-                                        stringResource(R.string.more_info),
-                                        onClick = { onOpen(featured.id) },
-                                        modifier = Modifier.onFocusChanged { if (it.hasFocus) state.row = -1 },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    // All rails are one focus target; Home moves between rails and cards itself.
-                    Column(
-                        Modifier.fillMaxWidth()
-                            .focusRequester(railsFocus)
-                            .onFocusChanged {
-                                if (it.isFocused && state.row < 0) state.row = 0
-                                if (!it.isFocused) selected = null
-                            }
-                            .onPreviewKeyEvent(::onKey)
-                            .focusable(),
-                    ) {
-                        shelves.forEachIndexed { r, shelf ->
-                            // Rails far from focus keep their space but aren't composed.
-                            val near = r in (state.row - 1)..(state.row + 2)
-                            val gone by animateFloatAsState(if (r < state.row) 0f else 1f, tween(300), label = "rail")
-                            Box(Modifier.fillMaxWidth().requiredHeight(RailPitch).graphicsLayer { alpha = gone }) {
-                                if (near) {
-                                    Rail(
-                                        shelf = shelf,
-                                        rail = railOf(shelf),
-                                        active = r == state.row,
-                                        selected = if (r == state.row) selected else null,
-                                        inList = ::inList,
-                                    )
-                                }
+            TopNav(NavPage.Home, onHome = {}, onConcerts = onConcerts, onSettings = onSettings, onSearch = onSearch)
+            RailStack(
+                shelves = home.shelves,
+                state = state,
+                focus = railsFocus,
+                onOpen = onOpen,
+                onPlayId = onPlayId,
+                onToggleList = onToggleList,
+                onExitTop = { featured != null && runCatching { play.requestFocus() }.isSuccess },
+                modifier = Modifier.padding(top = 10.dp),
+                headerHeight = if (featured != null) HeroHeight else 0.dp,
+            ) {
+                if (featured != null) {
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = heroAlpha }) {
+                        Column(Modifier.padding(start = 48.dp, bottom = 28.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Bottom)) {
+                            SpotlightInfo(featured.spotlight())
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                PillButton(
+                                    stringResource(R.string.play),
+                                    onClick = { onPlay(featured) },
+                                    icon = Icons.Play,
+                                    primary = true,
+                                    enabled = featured.available,
+                                    modifier = Modifier.focusRequester(play).onFocusChanged { if (it.hasFocus) state.row = -1 },
+                                )
+                                PillButton(
+                                    stringResource(R.string.more_info),
+                                    onClick = { onOpen(featured.id) },
+                                    modifier = Modifier.onFocusChanged { if (it.hasFocus) state.row = -1 },
+                                )
                             }
                         }
                     }
@@ -306,12 +208,11 @@ private fun SpotlightInfo(s: Spotlight) {
     }
 }
 
-/**
- * The web's header on TV: the brand on the left, Home · Concerts · Settings in the middle, a
- * search pill on the right. Home is the current page.
- */
+enum class NavPage { Home, Concerts }
+
+/** The web's header on TV: the brand, Home · Concerts in the middle, Search and Settings icons. */
 @Composable
-private fun TopNav(onConcerts: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit) {
+fun TopNav(current: NavPage, onHome: () -> Unit, onConcerts: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 18.dp)) {
         Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BrandMark(Modifier.size(22.dp))
@@ -324,8 +225,8 @@ private fun TopNav(onConcerts: () -> Unit, onSettings: () -> Unit, onSearch: () 
             )
         }
         Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            NavTab(stringResource(R.string.nav_home), selected = true) {}
-            NavTab(stringResource(R.string.nav_concerts), onClick = onConcerts)
+            NavTab(stringResource(R.string.nav_home), selected = current == NavPage.Home, onClick = onHome)
+            NavTab(stringResource(R.string.nav_concerts), selected = current == NavPage.Concerts, onClick = onConcerts)
         }
         Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             NavIcon(Icons.Search, stringResource(R.string.search_title), onSearch)
@@ -368,17 +269,10 @@ private fun NavTab(label: String, selected: Boolean = false, onClick: () -> Unit
     }
 }
 
-/** The app's mark, small: a ring with a red disc and a play triangle (as in the web header). */
+/** The app's mark, small: the waveform (design/brand/mark.svg). */
 @Composable
 private fun BrandMark(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val r = size.minDimension / 2
-        drawCircle(Color.White, radius = r - 1.dp.toPx(), style = Stroke(1.6.dp.toPx()))
-        drawCircle(Palette.Accent, radius = r * 0.5f)
-        val c = center
-        val t = r * 0.22f
-        drawPath(Path().apply { moveTo(c.x - t * 0.7f, c.y - t); lineTo(c.x + t, c.y); lineTo(c.x - t * 0.7f, c.y + t); close() }, Color.White)
-    }
+    Canvas(modifier) { drawWaveform(1f) }
 }
 
 /** "2 h 05 min" / "47 min"; null when unknown. */

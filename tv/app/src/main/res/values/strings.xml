@@ -53,6 +53,14 @@
     <!-- Search -->
     <string name="nav_home">Home</string>
     <string name="nav_concerts">Concerts</string>
+    <string name="sort_newest">Newest</string>
+    <string name="sort_oldest">Oldest</string>
+    <string name="sort_added">Recently added</string>
+    <string name="sort_artist">Artist A–Z</string>
+    <string name="group_by_band">Group by band</string>
+    <string name="my_list_filter">My list</string>
+    <string name="all_genres">All genres</string>
+    <string name="concerts_empty">No concerts match these filters.</string>
     <string name="featured_tonight">Featured tonight</string>
     <string name="search_title">Search</string>
     <string name="search_label">Search your concerts</string>

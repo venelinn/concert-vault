@@ -134,6 +134,18 @@ data class Shelf(val id: String, val title: String, val items: List<ConcertSumma
 data class CatalogPage(val items: List<ConcertSummary> = emptyList(), val total: Int = 0, val page: Int = 1, val pageCount: Int = 1)
 
 @Serializable
+data class GenreCount(val genre: String, val count: Int)
+
+@Serializable
+data class Browse(val genres: List<GenreCount> = emptyList(), val total: Int = 0, val rails: List<Shelf> = emptyList())
+
+/** The web catalog's sort choices the TV offers, cycled by one button. */
+enum class BrowseSort(val sort: String, val dir: String) { Newest("date", "desc"), Oldest("date", "asc"), Added("added", "desc"), Artist("artist", "asc") }
+
+/** The Concerts tab's filters (the web catalog's URL state, as far as the TV uses it). */
+data class BrowseFilters(val genre: String? = null, val sort: BrowseSort = BrowseSort.Newest, val group: Boolean = true, val list: Boolean = false)
+
+@Serializable
 data class Home(val featured: ConcertDetail? = null, val shelves: List<Shelf> = emptyList())
 
 @Serializable

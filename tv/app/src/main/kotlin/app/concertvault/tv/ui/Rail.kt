@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,6 +42,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
@@ -54,14 +57,20 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** A Home rail: 2:3 posters, and the focused one opened into a 16:9 card of the same height. */
-val RailHeight = 200.dp
-val RailPosterWidth = 133.dp
-val RailOpenWidth = 356.dp
-val RailGap = 14.dp
-/** Title above the rail; one rail's full height, title to next title. */
-val RailTitleHeight = 24.dp
-val RailPitch = RailTitleHeight + 8.dp + RailHeight + 30.dp
+/**
+ * A rail's measures: 2:3 posters [height] tall, the focused one opened to 16:9 at the same height.
+ * [pitch] is one rail's full height, title to next title.
+ */
+data class RailSize(val height: Dp, val poster: Dp, val open: Dp, val gap: Dp, val title: Dp, val titleGap: Dp, val after: Dp, val logo: Dp) {
+    val pitch get() = title + titleGap + height + after
+
+    companion object {
+        /** Home: big cards, one rail at a time (Netflix TV). */
+        val Large = RailSize(height = 200.dp, poster = 133.dp, open = 356.dp, gap = 14.dp, title = 24.dp, titleGap = 8.dp, after = 30.dp, logo = 44.dp)
+        /** Concerts: denser, so a page shows more rails. */
+        val Compact = RailSize(height = 150.dp, poster = 100.dp, open = 267.dp, gap = 10.dp, title = 20.dp, titleGap = 6.dp, after = 16.dp, logo = 30.dp)
+    }
+}
 private val CardShape = RoundedCornerShape(8.dp)
 
 /** Where a rail is: the focused card, and [scroll] following it (a float, so cards slide). */
@@ -85,14 +94,21 @@ fun Rail(
     selected: Int?,
     inList: (ConcertSummary) -> Boolean,
     modifier: Modifier = Modifier,
+    size: RailSize = RailSize.Large,
 ) {
     val density = LocalDensity.current
     val open = animateFloatAsState(if (active) 1f else 0f, tween(320), label = "open")
-    val geo = remember(density) {
-        with(density) { RailGeometry(RailPosterWidth.toPx(), RailOpenWidth.toPx(), RailGap.toPx(), RailHeight.roundToPx()) }
+    val geo = remember(density, size) {
+        with(density) { RailGeometry(size.poster.toPx(), size.open.toPx(), size.gap.toPx(), size.height.roundToPx()) }
     }
     // Only the cards on screen are composed; this changes once per step, not per frame.
     val first by remember(rail) { derivedStateOf { floor(rail.scroll.value).toInt() } }
+    // Wide faces (backdrop, logo, details, buttons) are built ahead, around where the rail last came
+    // to rest, never in the frame a slide starts: a key press then only moves layers.
+    var settled by remember(rail) { mutableIntStateOf(rail.index) }
+    LaunchedEffect(rail) {
+        snapshotFlow { rail.scroll.isRunning to rail.index }.collect { (running, index) -> if (!running) settled = index }
+    }
 
     Column(modifier) {
         Text(
@@ -100,9 +116,9 @@ fun Rail(
             style = MaterialTheme.typography.titleMedium,
             color = Palette.Text,
             maxLines = 1,
-            modifier = Modifier.height(RailTitleHeight).padding(start = 48.dp),
+            modifier = Modifier.height(size.title).padding(start = 48.dp),
         )
-        Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(RailHeight).padding(start = 48.dp)) {
+        Box(Modifier.padding(top = size.titleGap).fillMaxWidth().height(size.height).padding(start = 48.dp)) {
             val from = (first - 1).coerceAtLeast(0)
             val to = (first + 7).coerceAtMost(shelf.items.lastIndex)
             for (i in from..to) {
@@ -116,9 +132,10 @@ fun Rail(
                         geo = geo,
                         focused = active && i == rail.index,
                         // The wide picture is loaded for the open card and its neighbours only.
-                        wide = abs(i - rail.index) <= 1,
+                        wide = abs(i - settled) <= 2 || abs(i - rail.index) <= 1,
                         selected = if (active && i == rail.index) selected else null,
                         inList = inList(concert),
+                        size = size,
                     )
                 }
             }
@@ -144,9 +161,10 @@ private fun RailCard(
     wide: Boolean,
     selected: Int?,
     inList: Boolean,
+    size: RailSize,
 ) {
     val backend = LocalBackend.current
-    val wideWidth = RailOpenWidth
+    val wideWidth = size.open
     Box(
         Modifier
             // Position, width and fade are read here, in the layout and draw passes, never in
@@ -169,7 +187,8 @@ private fun RailCard(
         // The card's content is always laid out at the open size, so a changing width never
         // re-measures it; the card's clip shows as much as the current width allows.
         Box(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).requiredWidth(wideWidth).fillMaxHeight()) {
-            Box(Modifier.width(RailPosterWidth).fillMaxHeight()) {
+            // Hidden once the wide face fully covers it, so the GPU doesn't paint it underneath.
+            Box(Modifier.width(size.poster).fillMaxHeight().graphicsLayer { alpha = if (wide && geo.openness(i, rail.scroll.value, open.value) >= 1f) 0f else 1f }) {
                 if (concert.poster != null) {
                     AsyncImage(
                         model = backend.api.resolve(concert.poster),
@@ -193,19 +212,19 @@ private fun RailCard(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.65f to Color.Black.copy(alpha = 0.2f), 1f to Color.Transparent)))
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
+                    // One shade (not two stacked) keeps the text readable: fewer full-card fills per frame.
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.15f to Color.Transparent, 0.55f to Color.Black.copy(alpha = 0.45f), 1f to Color.Black.copy(alpha = 0.9f))))
                     Column(
                         Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         if (concert.logo != null) {
-                            BandTitle(concert.artist, concert.logo, maxWidth = 160.dp, maxHeight = 44.dp)
+                            BandTitle(concert.artist, concert.logo, maxWidth = 160.dp, maxHeight = size.logo)
                         } else {
                             Text(concert.artist ?: "", style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
-                        CardDetails(concert)
-                        if (focused) CardButtons(concert, selected, inList)
+                        CardDetails(concert, size.open - 28.dp)
+                        CardButtons(concert, selected, inList)
                     }
                 }
             }
@@ -258,9 +277,9 @@ private fun CardButtons(concert: ConcertSummary, selected: Int?, inList: Boolean
 
 /** Inside the open card, under the logo: the show, then year · length, quality and time left. */
 @Composable
-private fun CardDetails(c: ConcertSummary) {
+private fun CardDetails(c: ConcertSummary, width: Dp) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        c.show?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(RailOpenWidth - 28.dp)) }
+        c.show?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(width)) }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             val meta = listOfNotNull(c.date?.take(4), durationLabel(c.durationSeconds))
             if (meta.isNotEmpty()) Text(meta.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.75f))

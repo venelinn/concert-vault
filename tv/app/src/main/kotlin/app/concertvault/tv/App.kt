@@ -235,8 +235,13 @@ fun App(repo: SettingsRepository) {
             )
             Screen.Concerts -> ConcertsScreen(
                 state = concertsState,
-                onPage = { page -> call { it.catalog(page) } },
+                onLoad = { f -> call { it.browse(f) } },
                 onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
+                onPlayId = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Player(it, it.resumeAt())) } } },
+                onToggleList = { id, inList -> call { it.setInMyList(id, inList) } != null },
+                onHome = { pop() },
+                onSearch = { push(Screen.Search) },
+                onSettings = { push(Screen.Settings) },
             )
             Screen.Settings -> SettingsScreen(
                 address = s?.address.orEmpty(),

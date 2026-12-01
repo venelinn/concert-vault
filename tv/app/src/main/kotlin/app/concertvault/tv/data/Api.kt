@@ -122,8 +122,17 @@ class Api(val base: HttpUrl, private val token: String?) {
     suspend fun search(query: String): ApiResult<CatalogPage> =
         decode(get("catalog?q=" + java.net.URLEncoder.encode(query, "UTF-8")))
 
-    /** One page of the whole catalog, in the web's default order. */
-    suspend fun catalog(page: Int): ApiResult<CatalogPage> = decode(get("catalog?page=$page"))
+    /** The Concerts tab: the filtered catalog as rails (one per band when [group]). */
+    suspend fun browse(filters: BrowseFilters): ApiResult<Browse> {
+        val q = buildList {
+            filters.genre?.let { add("genre=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            add("sort=${filters.sort.sort}")
+            add("dir=${filters.sort.dir}")
+            if (filters.list) add("list=1")
+            if (!filters.group) add("group=0")
+        }
+        return decode(get("browse?" + q.joinToString("&")))
+    }
 
     suspend fun concert(id: String): ApiResult<ConcertDetail> = decode(get("concerts/$id"))
 

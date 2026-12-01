@@ -7,7 +7,7 @@ import { openDatabase } from "../../src/lib/db/connection.ts"
 import { insertConcert, replaceMediaFiles, setNotes } from "../../src/lib/db/concerts.ts"
 import { insertSource } from "../../src/lib/db/sources.ts"
 import { loadDetail, loadSummaries, sampleConcertIds } from "../../src/lib/tv/catalog.ts"
-import { formatLabel } from "../../src/lib/tv/present.ts"
+import { formatLabel, toDetail, toSummary } from "../../src/lib/tv/present.ts"
 
 const SOURCE_PATH = "/Volumes/Secret Drive/Concerts"
 const SOURCE_NAME = "Secret Drive"
@@ -78,4 +78,17 @@ test("named chapters become the file's songs; generic ones are left out", async 
     { start: 600, title: "Mary on a Cross" },
   ])
   assert.deepEqual(detail?.playlist[1].chapters, [])
+})
+
+test("cards get small artwork; a concert's detail keeps the large backdrop and logo", async () => {
+  const { db, id } = seed()
+  const [item] = (await import("../../src/lib/db/queries.ts")).catalogItemsByIds(db, [id])
+  const view = (vid: string) => ({ id: vid, version: "1", placeholder: "", dominantColor: "#000000", origin: "user", role: "backdrop" }) as never
+  const art = { poster: view("p"), backdrop: view("b"), logo: view("l") }
+  const summary = toSummary(item, art)
+  assert.equal(summary.backdrop, "art/b/sm?v=1")
+  assert.equal(summary.logo, "art/l/sm?v=1")
+  const detail = toDetail({ item, plot: null, available: true, ...art, playlist: [] })
+  assert.equal(detail.backdrop, "art/b/lg?v=1")
+  assert.equal(detail.logo, "art/l/lg?v=1")
 })

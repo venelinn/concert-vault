@@ -37,6 +37,16 @@ object Icons {
         moveTo(4f, 7f); lineTo(20f, 7f); moveTo(4f, 12f); lineTo(20f, 12f); moveTo(4f, 17f); lineTo(20f, 17f)
         moveTo(9f, 5f); lineTo(9f, 9f); moveTo(15f, 10f); lineTo(15f, 14f); moveTo(7f, 15f); lineTo(7f, 19f)
     }
+    /** Up and down arrows: sort order. */
+    val Sort = icon("sort", filled = false) {
+        moveTo(8f, 19f); lineTo(8f, 5f); moveTo(4.5f, 8.5f); lineTo(8f, 5f); lineTo(11.5f, 8.5f)
+        moveTo(16f, 5f); lineTo(16f, 19f); moveTo(12.5f, 15.5f); lineTo(16f, 19f); lineTo(19.5f, 15.5f)
+    }
+    /** Stacked cards: group by band. */
+    val Stack = icon("stack", filled = false) {
+        moveTo(5f, 9f); lineTo(19f, 9f); lineTo(19f, 19f); lineTo(5f, 19f); close()
+        moveTo(7f, 6f); lineTo(17f, 6f); moveTo(9f, 3.5f); lineTo(15f, 3.5f)
+    }
     /** A list with a note: the setlist. */
     val Setlist = icon("setlist", filled = false) {
         moveTo(4f, 6f); lineTo(14f, 6f); moveTo(4f, 11f); lineTo(14f, 11f); moveTo(4f, 16f); lineTo(10f, 16f)
