@@ -15,7 +15,8 @@ import { getSettings } from "./src/lib/db/settings.ts"
 import { allowRequest, isLoopback, normalizePath } from "./src/lib/tv/access.ts"
 
 const dev = process.env.NODE_ENV !== "production"
-const port = Number(process.env.PORT ?? 3000)
+// 3031, not Next's 3000: other projects on this Mac use 3000.
+const port = Number(process.env.PORT ?? 3031)
 process.env.NEXT_TELEMETRY_DISABLED = "1"
 // Tells Settings → TV that this process listens on the network, and on which port (plain `next dev`
 // doesn't set it, so the page can say TVs can't connect).

@@ -35,13 +35,13 @@ val httpClient: OkHttpClient = OkHttpClient.Builder()
     .readTimeout(30, TimeUnit.SECONDS)
     .build()
 
-/** "192.168.1.20" or "192.168.1.20:3000" or "http://mac.local:3000" → API base URL; null if invalid. */
+/** "192.168.1.20" or "192.168.1.20:3031" or "http://mac.local:3031" → API base URL; null if invalid. */
 fun apiBase(address: String): HttpUrl? {
     val trimmed = address.trim().removeSuffix("/")
     if (trimmed.isEmpty()) return null
     val withScheme = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed else "http://$trimmed"
     val url = withScheme.toHttpUrlOrNull() ?: return null
-    val port = if (Regex(""":\d+$""").containsMatchIn(trimmed.substringAfter("://"))) url.port else 3000
+    val port = if (Regex(""":\d+$""").containsMatchIn(trimmed.substringAfter("://"))) url.port else 3031
     return url.newBuilder().port(port).encodedPath("/api/tv/v1/").build()
 }
 

@@ -13,7 +13,7 @@ read, never changed (see `.specify/memory/constitution.md`).
 
 ```bash
 pnpm install
-pnpm build && pnpm start      # http://localhost:3000  (or `pnpm dev` while developing)
+pnpm build && pnpm start      # http://localhost:3031  (or `pnpm dev` while developing)
 ```
 
 Add your folders under **Sources**, press **Sync**, and the catalog fills in. Everything stays on

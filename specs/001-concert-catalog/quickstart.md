@@ -44,7 +44,7 @@ Expected totals: 11 concerts and 3 duplicate groups (Radiohead, Sigur Rós, Phis
 
 ### Sources and sync (US1)
 
-1. **First source**: run `pnpm dev` and open `http://localhost:3000`. You are sent to Sources.
+1. **First source**: run `pnpm dev` and open `http://localhost:3031`. You are sent to Sources.
    Add `fixtures/source-a` and sync. → 6 concerts, each showing the source "source-a". The summary
    shows 6 added and 0 skipped.
 2. **Second source and overlap (1.7)**: add `fixtures/source-b`, then try adding

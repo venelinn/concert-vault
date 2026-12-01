@@ -7,7 +7,7 @@
     <string name="connect_title">Connect to Concert Vault</string>
     <string name="connect_intro">On your Mac, open Concert Vault → Settings → TV, turn on TV access and choose Show pairing code. Then enter the address and code shown there.</string>
     <string name="connect_address_label">Mac address</string>
-    <string name="connect_address_hint">192.168.1.20:3000</string>
+    <string name="connect_address_hint">192.168.1.20:3031</string>
     <string name="connect_code_label">Pairing code</string>
     <string name="connect_code_hint">6 digits</string>
     <string name="connect_button">Connect</string>

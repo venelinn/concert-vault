@@ -13,7 +13,7 @@ import styles from "./TvSettings.module.scss"
 
 type TvSettingsProps = {
   access: boolean
-  /** "10.0.1.111:3000" — what to type on the TV. */
+  /** "10.0.1.111:3031" — what to type on the TV. */
   addresses: string[]
   /** False under plain `next dev`, which only listens on this Mac. */
   reachable: boolean
