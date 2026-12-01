@@ -8,6 +8,9 @@ interface CatalogSource {
     /** Headers the player sends with media requests. */
     val authHeader: Map<String, String>
 
+    /** The login for one URL (NAS or Mac): the NAS copy plays files from both. */
+    fun authFor(url: String): Map<String, String> = authHeader
+
     /** Absolute URL (or file URI) for a path the source returned: artwork, media. */
     fun resolve(path: String): String
 

@@ -13,7 +13,7 @@ fun imageLoaderFor(context: Context, api: CatalogSource): ImageLoader {
     val client = httpClient.newBuilder()
         .addInterceptor { chain ->
             val builder = chain.request().newBuilder()
-            api.authHeader.forEach { (k, v) -> builder.header(k, v) }
+            api.authFor(chain.request().url.toString()).forEach { (k, v) -> builder.header(k, v) }
             chain.proceed(builder.build())
         }
         .build()

@@ -77,7 +77,11 @@
     <string name="settings_connected_to">Connected to %1$s</string>
     <string name="settings_unpair">Unpair this TV</string>
     <string name="settings_unpair_hint">This TV forgets its pairing. You\'ll need a new code from the Mac to connect again.</string>
-    <string name="nas_test_title">NAS playback test</string>
+    <string name="nas_test_title">SMB playback test</string>
+    <string name="smb_test_title">SMB playback test</string>
+    <string name="smb_test_hint">Plays one file straight from a shared folder over SMB: the NAS, or a folder the Mac shares. The login is used for this test only unless it\'s the saved NAS.</string>
+    <string name="smb_test_server">Server (IP or name)</string>
+    <string name="smb_test_path">Shared folder and file</string>
     <string name="nas_test_hint">Plays one file straight from the NAS over WebDAV with the login saved under Connection (spec 003 test).</string>
     <string name="nas_test_no_nas">Add the NAS under Settings → Connection first.</string>
     <string name="settings_connection">Connection</string>
@@ -105,7 +109,7 @@
     <string name="nas_syncing">Getting the catalog from the NAS…</string>
     <string name="shelf_continue_watching">Continue watching</string>
     <string name="shelf_my_list">My list</string>
-    <string name="nas_not_on_nas">Not on the NAS yet</string>
+    <string name="nas_not_on_nas">This concert is on a drive attached to the Mac, not on the NAS, so it can\'t play from here yet.</string>
     <string name="nas_no_samples">The playback test needs the Mac.</string>
     <string name="nas_check_failed">The NAS refused the request</string>
     <string name="just_now">Just now</string>
@@ -116,7 +120,7 @@
     <string name="nas_test_user">NAS user</string>
     <string name="nas_test_password">Password</string>
     <string name="nas_test_path">File on the NAS</string>
-    <string name="settings_nas_test_hint">Play a file straight from the NAS, without the Mac (spec 003 test).</string>
+    <string name="settings_nas_test_hint">Play a file straight from a shared folder over SMB (spec 003 test).</string>
     <string name="settings_playback_test">Playback test</string>
     <string name="settings_playback_test_hint">One concert per kind of file, to check sound and picture (development builds of Concert Vault only).</string>
 

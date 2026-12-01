@@ -32,3 +32,20 @@ Run 2026-12-01 from the Mac (wired) against `http://10.0.1.12:5005` as `concertv
   the FFmpeg decoder exists only for 1.9.0. Workaround: the player disables text tracks
   (`PlayerFactory.kt`); it has no subtitle view anyway. Affects the Mac route (spec 002) too.
 - [ ] M2TS Blu-ray folder (PCM/TrueHD) from the NAS, when one is there.
+
+## Phase 0b: SMB instead of WebDAV (2026-12-01)
+
+The owner wants the TV app to work on its own like a network player (connect shared folders, play),
+including the Mac's shared 8TB drive, so SMB replaces WebDAV (research N1, owner decision).
+
+- Library: smbj 0.15.0 (SMB2/3, maintained; jcifs-ng last released 2023). No ready Media3 SMB data
+  source was found, so `tv/…/data/smb/SmbDataSource.kt` reads with a 1 MB read-ahead and seeks by offset.
+- [x] The 22 GB remux plays on the Chromecast straight from `smb://10.0.1.12/disk/…`, twice in a row.
+- Bugs found and fixed on the way: `smb://` URLs were resolved against the Mac's API base ("Malformed
+  URL"); a kept session went stale between plays ("Broken pipe": now reconnects once, never re-tries a
+  refused login); sessions are keyed per server and user.
+- DSM: the TV user needs **SMB: Allow** (it was denied for WebDAV-only); `STATUS_ACCESS_DENIED` at
+  login means that, or a wrong password.
+- APK grows to ~18 MB (smbj + Bouncy Castle, kept whole for R8).
+- [ ] Sound check (DTS-HD MA) via Stats while playing over SMB.
+- [ ] A file from the Mac's shared 8TB drive (macOS File Sharing, sharing-only user).

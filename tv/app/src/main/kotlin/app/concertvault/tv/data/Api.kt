@@ -53,7 +53,10 @@ class Api(val base: HttpUrl, private val token: String?) : CatalogSource {
     /** A setlist preview frame of [fileId] at [second] (GET /thumbs). */
     override fun thumbUrl(fileId: String, second: Int): String = resolve("thumbs/$fileId?t=$second")
 
-    override fun resolve(path: String): String = base.resolve(path)?.toString() ?: (base.toString() + path)
+    override fun resolve(path: String): String =
+        // Absolute addresses (http, smb, file) pass through; API paths resolve against the Mac.
+        if (Regex("^[a-z][a-z0-9+.-]*://", RegexOption.IGNORE_CASE).containsMatchIn(path)) path
+        else base.resolve(path)?.toString() ?: (base.toString() + path)
 
     private suspend fun get(path: String): ApiResult<String> = send(path, null)
 

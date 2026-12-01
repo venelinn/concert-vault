@@ -8,6 +8,8 @@ import app.concertvault.tv.data.NasConnection
 import app.concertvault.tv.data.NasCheck
 import app.concertvault.tv.data.CatalogSource
 import java.io.File
+import app.concertvault.tv.data.smb.SmbLogin
+import app.concertvault.tv.data.smb.SmbShares
 import android.content.Context
 import android.content.res.Resources
 import android.os.Build
@@ -78,8 +80,8 @@ private sealed interface Screen {
     data object Concerts : Screen
     data object Settings : Screen
     data class Samples(val items: List<ConcertDetail>) : Screen
-    /** [nasHeaders]: a spec 003 NAS test: media from the NAS with these headers, no progress to the Mac. */
-    data class Player(val concert: ConcertDetail, val startAt: StartAt? = null, val nasHeaders: Map<String, String>? = null) : Screen
+    /** [test]: a spec 003 SMB test: the file is on a share, no progress saved anywhere. */
+    data class Player(val concert: ConcertDetail, val startAt: StartAt? = null, val test: Boolean = false) : Screen
     data object NasTest : Screen
     data object NasConnection : Screen
     /** The first download of the NAS copy. */
@@ -193,12 +195,19 @@ fun App(repo: SettingsRepository) {
     val nasDir = remember { File(context.filesDir, "nas") }
     val snapshots = remember { SnapshotStore(nasDir) }
     val viewingLog = remember { ViewingLog(File(context.filesDir, "nas-viewing.json")) }
+    // SMB logins by server (spec 003): the saved NAS, plus any typed in the SMB test.
+    val smbLogins = remember { mutableMapOf<String, SmbLogin>() }
+    val smbShares = remember {
+        SmbShares { host -> smbLogins[host] ?: settings?.nas?.takeIf { it.address.substringBefore(':') == host }?.let { SmbLogin(it.user, it.password) } }
+    }
     val shelfTitles = NasSource.ShelfTitles(stringResource(R.string.shelf_continue_watching), stringResource(R.string.shelf_my_list))
 
     /** Shows the copy we have as the catalog; false if there's none yet. */
     suspend fun showNas(nas: NasConnection): Boolean {
         val catalog = snapshots.catalog() ?: return false
-        val source = NasSource(catalog, snapshots, NasClient(nas), viewingLog, shelfTitles)
+        // The paired Mac too, for concerts on drives attached to it (they play when the Mac is on).
+        val mac = settings?.takeIf { it.isConnected }?.let { m -> apiBase(m.address)?.let { Api(it, m.token) } }
+        val source = NasSource(catalog, snapshots, NasClient(nas), viewingLog, shelfTitles, mac)
         backend = Backend(source, imageLoaderFor(context, source))
         (source.home() as? ApiResult.Ok)?.let { home = it.value }
         return true
@@ -347,7 +356,11 @@ fun App(repo: SettingsRepository) {
                 // Saved and reachable: use the NAS copy from now on.
                 onDone = { nas -> scope.launch { if (!openNas(nas)) pop() } },
             )
-            Screen.NasTest -> NasTestScreen(nas = s?.nas, onPlay = { t -> push(Screen.Player(t.concert, nasHeaders = t.headers)) })
+            Screen.NasTest -> NasTestScreen(nas = s?.nas, last = s?.smbTest.orEmpty(), onPlay = { t, path ->
+                smbLogins[t.host] = t.login
+                scope.launch { repo.saveSmbTest(t.host, t.login.user, t.login.password, path) }
+                push(Screen.Player(t.concert, test = true))
+            })
             is Screen.Samples -> SamplesScreen(
                 samples = current.items,
                 audioMode = s?.audioMode ?: AudioMode.Auto,
@@ -365,11 +378,12 @@ fun App(repo: SettingsRepository) {
                         concert = current.concert,
                         audioMode = s.audioMode,
                         startAt = current.startAt,
-                        headers = current.nasHeaders ?: b.api.authHeader,
+                        headers = b.api::authFor,
+                        smb = smbShares,
                         // Saved in the background; a failed report is simply replaced by the next one.
                         // A NAS test saves nothing, and its 401 is the NAS login, never this TV's pairing.
-                        onProgress = { report -> if (current.nasHeaders == null) scope.launch { b.api.reportProgress(current.concert.id, report) } },
-                        onUnpaired = { if (current.nasHeaders == null && b.api is Api) scope.launch { afterFailure(s.address, ApiResult.Unauthorized) } },
+                        onProgress = { report -> if (!current.test) scope.launch { b.api.reportProgress(current.concert.id, report) } },
+                        onUnpaired = { if (!current.test && b.api is Api) scope.launch { afterFailure(s.address, ApiResult.Unauthorized) } },
                         onBack = {
                             pop()
                             // Back on the concert's page: reload it once the last report is in, so Resume is current.

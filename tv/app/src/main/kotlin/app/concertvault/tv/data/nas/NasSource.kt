@@ -1,6 +1,7 @@
 package app.concertvault.tv.data.nas
 
 import android.net.Uri
+import app.concertvault.tv.data.Api
 import app.concertvault.tv.data.ApiResult
 import app.concertvault.tv.data.Browse
 import app.concertvault.tv.data.BrowseFilters
@@ -35,6 +36,8 @@ class NasSource(
     private val client: NasClient,
     private val viewing: ViewingLog,
     private val titles: ShelfTitles,
+    /** The paired Mac, if any: concerts not on the NAS (a drive on the Mac) stream through it. */
+    private val mac: Api? = null,
 ) : CatalogSource {
 
     /** The two shelves the TV builds itself, in the app's language. */
@@ -44,12 +47,26 @@ class NasSource(
 
     override val authHeader: Map<String, String> get() = client.authHeader
 
+    override fun authFor(url: String): Map<String, String> = when {
+        client.owns(url) -> client.authHeader
+        mac != null -> mac.authHeader
+        else -> emptyMap()
+    }
+
+    private fun onNas(c: ConcertNas) = c.playlist.isNotEmpty() && c.playlist.all { it.location != null }
+
+    /** On the NAS, or found at the last scan and playable through the paired Mac (when it's on). */
+    private fun playable(c: ConcertNas) = c.available || (mac != null && c.present && c.playlist.isNotEmpty())
+
     override fun resolve(path: String): String =
-        if (path.startsWith("http://") || path.startsWith("https://")) path else Uri.fromFile(store.file(path)).toString()
+        if (Regex("^[a-z][a-z0-9+.-]*://", RegexOption.IGNORE_CASE).containsMatchIn(path)) path else Uri.fromFile(store.file(path)).toString()
 
     override fun thumbUrl(fileId: String, second: Int): String {
-        val file = catalog.concerts.firstNotNullOfOrNull { c -> c.playlist.firstOrNull { it.id == fileId } }
-        return file?.previews?.get(second.toString())?.let { resolve(it) } ?: ""
+        val concert = catalog.concerts.firstOrNull { c -> c.playlist.any { it.id == fileId } }
+        val file = concert?.playlist?.firstOrNull { it.id == fileId }
+        file?.previews?.get(second.toString())?.let { return resolve(it) }
+        // Not in the snapshot: the Mac makes previews on demand, when it's on.
+        return mac?.thumbUrl(fileId, second) ?: ""
     }
 
     // ---- Viewing data: the snapshot's (merged on the Mac) with this TV's newer changes on top.
@@ -83,19 +100,20 @@ class NasSource(
 
     private fun summary(c: ConcertNas) = ConcertSummary(
         id = c.id, artist = c.artist, title = c.title, date = c.date, venue = c.venue, city = c.city,
-        mediaType = c.mediaType, available = c.available, quality = c.quality, durationSeconds = c.durationSeconds,
+        mediaType = c.mediaType, available = playable(c), quality = c.quality, durationSeconds = c.durationSeconds,
         poster = c.poster, backdrop = small(c.backdrop), logo = c.logo, color = c.color,
         inMyList = inList(c), progress = progressOf(c),
     )
 
     private fun detail(c: ConcertNas) = ConcertDetail(
         id = c.id, artist = c.artist, title = c.title, date = c.date, venue = c.venue, city = c.city,
-        mediaType = c.mediaType, available = c.available, quality = c.quality, durationSeconds = c.durationSeconds,
+        mediaType = c.mediaType, available = playable(c), quality = c.quality, durationSeconds = c.durationSeconds,
         poster = c.poster, backdrop = c.backdrop, logo = c.logo, color = c.color,
         inMyList = inList(c), progress = progressOf(c), plot = c.plot, formatLabel = c.formatLabel,
         playlist = c.playlist.map { f ->
             PlayableFile(
-                id = f.id, url = f.location?.let { client.url(it) } ?: "", durationSeconds = f.durationSeconds,
+                // From the NAS when the whole concert is there, else through the Mac (spec 002 media route).
+                id = f.id, url = if (onNas(c)) client.url(f.location!!) else mac?.resolve("media/${f.id}") ?: "", durationSeconds = f.durationSeconds,
                 container = f.container, videoCodec = f.videoCodec, audioCodec = f.audioCodec,
                 audioChannels = f.audioChannels, title = f.title, chapters = f.chapters,
             )

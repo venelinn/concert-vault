@@ -28,7 +28,7 @@ data class NasConnection(
 )
 
 /** What the app remembers between launches: the Mac's address, the access token, audio mode, the NAS. */
-data class TvSettings(val address: String, val token: String, val audioMode: AudioMode, val nas: NasConnection? = null) {
+data class TvSettings(val address: String, val token: String, val audioMode: AudioMode, val nas: NasConnection? = null, val smbTest: List<String> = emptyList()) {
     val isConnected get() = address.isNotBlank() && token.isNotBlank()
 }
 
@@ -44,6 +44,8 @@ private val NAS_PASSWORD = stringPreferencesKey("nas_password")
 private val NAS_FOLDER = stringPreferencesKey("nas_folder")
 private val NAS_CHECKED_AT = longPreferencesKey("nas_checked_at")
 private val NAS_ERROR = stringPreferencesKey("nas_error")
+// The SMB playback test's last server and login (owner-typed, this TV only).
+private val SMB_TEST = stringPreferencesKey("smb_test")
 
 class SettingsRepository(private val context: Context) {
     val settings: Flow<TvSettings> = context.store.data.map { p ->
@@ -61,6 +63,7 @@ class SettingsRepository(private val context: Context) {
                     error = p[NAS_ERROR]?.let { e -> runCatching { NasCheck.valueOf(e) }.getOrNull() },
                 )
             },
+            smbTest = p[SMB_TEST]?.split('\u0000') ?: emptyList(),
         )
     }
 
@@ -92,6 +95,11 @@ class SettingsRepository(private val context: Context) {
             it[NAS_CHECKED_AT] = at
             if (result == NasCheck.Ok) it.remove(NAS_ERROR) else it[NAS_ERROR] = result.name
         }
+    }
+
+    /** Remembers the SMB test's server, user, password and path. */
+    suspend fun saveSmbTest(host: String, user: String, password: String, path: String) {
+        context.store.edit { it[SMB_TEST] = listOf(host, user, password, path).joinToString("\u0000") }
     }
 
     suspend fun forgetNas() {

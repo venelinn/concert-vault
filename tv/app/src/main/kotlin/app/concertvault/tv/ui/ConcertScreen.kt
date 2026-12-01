@@ -170,7 +170,9 @@ fun ConcertScreen(
                         modifier = if (playable) Modifier else Modifier.focusRequester(first),
                     )
                 }
-                if (!concert.available) Text(stringResource(R.string.concert_unavailable), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
+                // From the NAS copy, an unavailable concert is one whose files aren't on the NAS (spec 003).
+                val fromNas = LocalBackend.current.api is app.concertvault.tv.data.nas.NasSource
+                if (!concert.available) Text(stringResource(if (fromNas) R.string.nas_not_on_nas else R.string.concert_unavailable), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
                 if (listError) Text(stringResource(R.string.my_list_failed), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
             }
 

@@ -66,6 +66,7 @@ data class ConcertNas(
     val searchText: String = "",
     val progressAt: String? = null,
     val listedAt: String? = null,
+    val present: Boolean = false,
 )
 
 @Serializable

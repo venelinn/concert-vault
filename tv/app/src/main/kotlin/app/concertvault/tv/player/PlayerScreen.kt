@@ -83,6 +83,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.concertvault.tv.R
 import app.concertvault.tv.data.CatalogSource
+import app.concertvault.tv.data.smb.SmbShares
 import app.concertvault.tv.data.AudioMode
 import app.concertvault.tv.data.ConcertDetail
 import app.concertvault.tv.data.ProgressReport
@@ -120,8 +121,10 @@ fun PlayerScreen(
     concert: ConcertDetail,
     audioMode: AudioMode,
     startAt: StartAt? = null,
-    /** Request headers for the media; the Mac's device token unless a test plays from elsewhere (the NAS). */
-    headers: Map<String, String> = api.authHeader,
+    /** Request headers for a media URL: the source's login for that host, unless a test overrides them. */
+    headers: ((String) -> Map<String, String>) = api::authFor,
+    /** SMB connections for smb:// files (spec 003). */
+    smb: SmbShares? = null,
     onProgress: (ProgressReport) -> Unit = {},
     onUnpaired: () -> Unit = {},
     onBack: () -> Unit,
@@ -135,7 +138,7 @@ fun PlayerScreen(
     val decoded = stringResource(R.string.player_audio_decoded)
 
     val player = remember {
-        buildPlayer(context, headers, audioMode).apply {
+        buildPlayer(context, headers, audioMode, smb).apply {
             setMediaItems(concert.playlist.map { MediaItem.Builder().setMediaId(it.id).setUri(api.resolve(it.url)).build() })
             if (startAt != null) seekTo(startAt.fileIndex, (startAt.seconds * 1000).toLong())
             prepare()

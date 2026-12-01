@@ -22,6 +22,9 @@ class NasClient(private val nas: NasConnection) {
     val authHeader: Map<String, String> =
         mapOf("Authorization" to "Basic " + Base64.encodeToString("${nas.user}:${nas.password}".toByteArray(), Base64.NO_WRAP))
 
+    /** Whether [url] is on this NAS. */
+    fun owns(url: String): Boolean = url.startsWith(base)
+
     /** Absolute URL of "<share>/<path>" (each segment percent-encoded). */
     fun url(path: String): String = base + path.trim('/').split('/').joinToString("/") { Uri.encode(it) }
 

@@ -10,6 +10,9 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.concertvault.tv.data.AudioMode
 import app.concertvault.tv.data.httpClient
+import app.concertvault.tv.data.smb.SchemeDataSource
+import app.concertvault.tv.data.smb.SmbDataSource
+import app.concertvault.tv.data.smb.SmbShares
 
 /**
  * ExoPlayer for files streamed from the Mac (research T3, T5, T6).
@@ -22,7 +25,7 @@ import app.concertvault.tv.data.httpClient
  *   passthrough but play it badly).
  */
 @OptIn(UnstableApi::class)
-fun buildPlayer(context: Context, authHeader: Map<String, String>, audioMode: AudioMode): ExoPlayer {
+fun buildPlayer(context: Context, auth: (url: String) -> Map<String, String>, audioMode: AudioMode, smb: SmbShares? = null): ExoPlayer {
     val renderers = DefaultRenderersFactory(context)
         .setExtensionRendererMode(
             when (audioMode) {
@@ -32,7 +35,19 @@ fun buildPlayer(context: Context, authHeader: Map<String, String>, audioMode: Au
         )
         .setEnableDecoderFallback(true)
 
-    val dataSource = OkHttpDataSource.Factory(httpClient).setDefaultRequestProperties(authHeader)
+    // Each request carries the login of the host it goes to: a NAS copy plays files from the NAS and,
+    // for drives on the Mac, from the Mac (spec 003).
+    val client = httpClient.newBuilder()
+        .addInterceptor { chain ->
+            val request = chain.request()
+            val builder = request.newBuilder()
+            auth(request.url.toString()).forEach { (k, v) -> builder.header(k, v) }
+            chain.proceed(builder.build())
+        }
+        .build()
+    val http = OkHttpDataSource.Factory(client)
+    // smb:// files straight from file shares (spec 003); everything else over HTTP.
+    val dataSource = if (smb != null) SchemeDataSource.Factory(http, SmbDataSource.Factory(smb)) else http
 
     return ExoPlayer.Builder(context, renderers)
         .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
