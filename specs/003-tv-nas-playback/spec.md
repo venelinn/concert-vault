@@ -120,6 +120,33 @@ pairing) and check browsing and playback work with the NAS route switched off.
 
 ---
 
+### User Story 6 - Play from shared folders without a catalog (Priority: P2)
+
+The TV app works on its own, like a network player: the owner adds file servers and picks the folders
+that hold concerts; the TV finds the concerts in them and reads each one's `.nfo`, poster, backdrop, logo
+and setlist file (Kodi/Jellyfin sidecars, as the Mac's "Save to folder" writes them), then browses and
+plays them. No catalog folder is needed. When a catalog folder is also set, its richer catalog is used.
+
+**Why this priority**: the owner wants the app to work without the Mac's catalog (owner requirement
+2026-12-01); the catalog stays the better route, this is the independent fallback.
+
+**Independent Test**: on a TV with no catalog folder set, add the NAS, pick `disk/Music Video/HD` as a
+concert folder; the concerts in it appear with names, posters and setlists from their sidecars and play.
+
+**Acceptance Scenarios**:
+
+1. **Given** no catalog folder and a concert folder picked, **When** the TV scans it, **Then** each
+   concert (a folder with video files, or a video file with its own `<name>.nfo`) appears once, named from
+   its `.nfo` (artist, title, year), else from the folder or file name.
+2. **Given** a concert with `poster.jpg`, `fanart.jpg`, `clearlogo.png` and `.chapters.txt`, **Then** the
+   TV shows them like the catalog's artwork and setlist; without them, a plain title card.
+3. **Given** the folder changes (a concert added), **When** the owner presses Rescan (or at the next
+   automatic rescan), **Then** the new concert appears and removed ones disappear.
+4. **Given** both a catalog folder and concert folders, **Then** the catalog is used and the folders are
+   ignored (one list, no duplicates).
+
+---
+
 ### Edge Cases
 
 - **Concert not on the NAS** (for example still on a drive attached to the Mac): the TV shows it as
@@ -193,6 +220,22 @@ pairing) and check browsing and playback work with the NAS route switched off.
 - **FR-016**: A TV MAY be set up for the NAS route, the Mac route (spec 002), or both. When both are set
   up, the owner picks the route in Connection settings (NAS by default); the choice takes effect at once,
   without restarting the app.
+
+**Folders without a catalog (US6)**
+
+- **FR-019**: The owner MUST be able to pick concert folders on any file server (folder picker), and
+  remove them; with no catalog folder set, the TV builds its list from them.
+- **FR-020**: The TV MUST find concerts in picked folders using the Mac scanner's main rules (a folder of
+  video files is one concert, disc sub-folders such as `BDMV`/`VIDEO_TS` belong to their parent, a lone
+  video file with its own `.nfo` is one concert; extras and samples are skipped) and read Kodi `<movie>` /
+  `<musicvideo>` `.nfo` files, `poster.jpg`, `fanart.jpg`, `clearlogo.png` (and their `<name>-…` forms) and
+  `.chapters.txt` setlists.
+- **FR-021**: The TV MUST keep the result as a local index (fast start, works when a server is off) and
+  rescan on demand and at most once a day automatically; it MUST NOT write to the picked folders.
+- **FR-022**: Browsing (Home, Concerts, search) and playback MUST work from the folder index with the same
+  screens; features that need the Mac's catalog (song previews, band bios, quality badges beyond the
+  file name) MAY be missing.
+- **FR-023**: Without a catalog folder, My list and progress stay on the TV.
 
 **Scope**
 

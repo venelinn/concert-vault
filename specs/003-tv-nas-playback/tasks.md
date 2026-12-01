@@ -243,6 +243,22 @@ lint and the quickstart on the real NAS and TV.
 
 ---
 
+## Phase 11: User Story 6 — play from shared folders without a catalog (P2, research N13)
+
+- [ ] T049 [US6] Concert folders in `tv/…/data/Settings.kt` (server id + path per folder) and a "Concert
+  folders" section in Connection with add (folder picker) and remove
+- [ ] T050 [US6] Folder scanner in `tv/…/data/folders/FolderScanner.kt`: walk picked folders over SMB, group
+  files into concerts (video folders, disc sub-folders, lone files with own `.nfo`, skip extras/samples)
+- [ ] T051 [P] [US6] Sidecar readers in `tv/…/data/folders/Sidecars.kt`: Kodi `.nfo` (`<movie>`,
+  `<musicvideo>`: title, artist/set, year/premiered, plot, genre), OGM `.chapters.txt`
+- [ ] T052 [US6] Folder index in `tv/…/data/folders/FolderIndex.kt`: build a `NasCatalog` (posters and
+  backdrops downloaded and scaled once into the local store), keep it as JSON, rescan only changed folders
+- [ ] T053 [US6] App: with no catalog folder, use the folder index through `NasSource`; "Rescan" in
+  Connection; daily automatic rescan; viewing data local only
+- [ ] T054 [US6] Quickstart §7: test with "Save to folder" on one source, then a TV with only that folder
+
+---
+
 ## Dependencies & execution order
 
 - Phase 1 done. Phase 2 blocks everything: Mac T004–T010 and TV T011–T014 can proceed in parallel

@@ -171,3 +171,23 @@ aimed at Play-distributed apps (the TV app is installed directly). Google states
 lasts, not something the app depends on.
 
 **Alternatives considered**: Engage SDK (gated enrollment; revisit if the app is ever distributed via Play).
+
+## N13 — Folders without a catalog (US6, owner requirement 2026-12-01)
+
+**Decision**: a **folder index** on the TV, built by scanning the concert folders the owner picks over
+SMB: concerts found with the Mac scanner's main rules (`src/lib/scan`), metadata from Kodi sidecars in
+the same formats the Mac's "Save to folder" writes (`movie.nfo` / `<stem>.nfo`, `poster.jpg`,
+`fanart.jpg`, `clearlogo.png`, `<stem>.chapters.txt` in OGM format), kept as a local JSON index with
+thumbnails cached on the TV, rescanned on demand and daily. It feeds `NasSource` through the same
+`NasCatalog` shape, so screens and playback don't change. A catalog folder, when set, wins.
+
+**Rationale**: the app must work without the Mac (owner requirement); Kodi sidecars are the portable
+format the Mac already writes, and other tools (Kodi, Jellyfin, tinyMediaManager) read and write it too.
+Reusing `NasCatalog` keeps one browse/play path.
+
+**Limits**: no song previews (ffmpeg), no band logos/bios beyond `clearlogo.png`, quality from file names
+and container only, no Mac fixes not yet saved to folders. First scan of a few hundred concerts over SMB
+takes minutes on a Chromecast; later scans read only changed folders (modified time).
+
+**Alternatives considered**: no fallback (catalog only: rejected, owner requirement); reading
+directory names only (no artwork or setlists).

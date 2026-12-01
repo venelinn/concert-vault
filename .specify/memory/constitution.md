@@ -37,7 +37,10 @@ Concert Vault is a single-user catalog of the owner's downloaded concerts.
   files in the sync folder, which the Mac app merges. File-share logins stay on the owner's devices
   and are never committed or exported. Nothing is sent to third parties, and access from outside the
   home network is not allowed. The Mac app remains the only place the catalog is edited and its
-  source of truth; catalog changes are never read back from the shared copy.
+  source of truth; catalog changes are never read back from the shared copy. A TV MAY also work
+  without the shared snapshot: it MAY build a local read-only index from the owner's shared folders
+  and the Kodi-style sidecars in them (`.nfo`, posters, chapter files), and MUST NOT write to those
+  folders.
 
 Rationale: the catalog reflects a personal collection. Keeping it private is the product's
 baseline promise, not an add-on feature.
@@ -114,7 +117,7 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
   services.
 - **Clients**: a native Android TV client lives in this repository under `tv/` and is installed
   directly on the owner's devices (no app store). It keeps no catalog copy of its own, except the
-  read-only shared snapshot (Principle I); the Mac's local catalog stays the only source of truth. Its signing key and device credentials are never
+  read-only shared snapshot or a read-only index of the owner's shared folders (Principle I); the Mac's local catalog stays the only source of truth. Its signing key and device credentials are never
   committed or exported.
 - **Owner viewing data** (watch list, playback progress, watched marks) MAY change while the app
   runs in production mode; it lives in the local store and is included in the export
@@ -153,4 +156,4 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
   design, and `/speckit-analyze` flags violations. Exceptions MUST be written down with a
   justification and never introduced silently.
 
-**Version**: 3.3.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-01
+**Version**: 3.4.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-01
