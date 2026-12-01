@@ -119,10 +119,10 @@ lint and the quickstart on the real NAS and TV.
   runtime only, once per process via `globalThis`): every 60 s while `nas_publish` is on, build the
   catalog, publish when its hash or file list changed, keep the in-memory status (data-model.md
   "Publish status"); `publishNow()` for the button; never two runs at once (research N5)
-- [ ] T019 [US2] Song previews for the snapshot in `src/lib/tvsync/loop.ts`: queue missing
+- [X] T019 [US2] Song previews for the snapshot in `src/lib/tvsync/loop.ts`: queue missing
   `thumbs/<fileId>-<second>.jpg` (seconds from the same rule as the TV's `previewSecond`, ported to
   `src/lib/tvsync/preview-second.ts`) through `src/lib/tv/thumbs.ts`, at most 100 per run
-- [ ] T020 [P] [US2] Tests for `preview-second.ts` in `tests/unit/tvsync-preview-second.test.ts`
+- [X] T020 [P] [US2] Tests for `preview-second.ts` in `tests/unit/tvsync-preview-second.test.ts`
   against the TV's rule (`tv/…/data/Setlist.kt` `previewSecond`): ≤ 15 s into the song, never past
   its end
 - [X] T021 [US2] Server actions in `src/actions/tvsync.ts` (save sync folder, publish on/off,

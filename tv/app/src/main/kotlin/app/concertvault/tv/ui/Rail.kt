@@ -251,7 +251,7 @@ private fun RailCard(
         } else if (progress != null && (progress.durationSeconds ?: 0.0) > 0) {
             val share = (progress.playedSeconds / (progress.durationSeconds ?: 1.0)).toFloat().coerceIn(0f, 1f)
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).background(Palette.Background.copy(alpha = 0.6f))) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(share).background(Palette.Accent))
+                Box(Modifier.fillMaxHeight().fillMaxWidth(share).background(Palette.Progress))
             }
         }
     }

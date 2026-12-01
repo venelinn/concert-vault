@@ -125,7 +125,7 @@ fun ConcertScreen(
                 if (resume != null && total != null && played != null && total > 0) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(160.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Palette.Text.copy(alpha = 0.25f))) {
-                            Box(Modifier.fillMaxHeight().fillMaxWidth((played / total).toFloat().coerceIn(0f, 1f)).background(Palette.Accent))
+                            Box(Modifier.fillMaxHeight().fillMaxWidth((played / total).toFloat().coerceIn(0f, 1f)).background(Palette.Progress))
                         }
                         durationLabel(total - played)?.let { Text(stringResource(R.string.time_left, it), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted) }
                     }

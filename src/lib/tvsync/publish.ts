@@ -10,7 +10,7 @@ import { listSources } from "../db/sources.ts"
 import { normalizeText } from "../search/normalize.ts"
 import type { SmbMount } from "./nas-paths.ts"
 import { findLeaks } from "./scan.ts"
-import { buildCatalog, SNAPSHOT_FORMAT, type NasCatalog } from "./snapshot.ts"
+import { buildCatalog, SNAPSHOT_FORMAT, type MissingPreview, type NasCatalog } from "./snapshot.ts"
 
 export type Manifest = {
   format: number
@@ -125,13 +125,18 @@ export async function writeSnapshot(
 }
 
 /** Builds the snapshot from the database and publishes it into [folder] (refused if anything leaks). */
-export async function publish(db: Db, folder: string, mounts: SmbMount[], merged: Record<string, string> = {}): Promise<PublishResult> {
-  const { catalog, files } = await buildCatalog(db, mounts)
+export async function publish(
+  db: Db,
+  folder: string,
+  mounts: SmbMount[],
+  merged: Record<string, string> = {},
+): Promise<PublishResult & { missingPreviews: MissingPreview[] }> {
+  const { catalog, files, missingPreviews } = await buildCatalog(db, mounts)
   const leaks = findLeaks(catalog, listSources(db))
   // Notes never leave the Mac: refuse if any note's text turns up anywhere, even normalized.
   const text = normalizeText(JSON.stringify(catalog))
   const notes = (db.prepare("SELECT id, notes FROM concert WHERE length(trim(notes)) >= 8").all() as { id: string; notes: string }[])
   for (const n of notes) if (text.includes(normalizeText(n.notes))) leaks.push({ at: `concert ${n.id}`, reason: "notes" })
   if (leaks.length > 0) throw new PublishError(`snapshot not published: ${leaks.length} forbidden value(s), first at ${leaks[0].at} (${leaks[0].reason})`)
-  return writeSnapshot(folder, catalog, files, merged)
+  return { ...(await writeSnapshot(folder, catalog, files, merged)), missingPreviews }
 }

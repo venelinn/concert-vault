@@ -562,21 +562,21 @@ private fun SeekBar(
         ) {
             if (duration <= 0) return@Canvas
             val gap = if (edges.size > 2) 3.dp.toPx() else 0f
-            val base = if (focused) 4.dp.toPx() else 3.dp.toPx()
+            val base = if (focused) 3.dp.toPx() else 2.dp.toPx()
             val playedX = size.width * fraction
             for (i in 0 until edges.size - 1) {
                 val x0 = size.width * edges[i] / duration
                 val x1 = size.width * edges[i + 1] / duration - gap
                 if (x1 <= x0) continue
                 val current = playedX >= x0 && playedX < x1 + gap
-                val h = if (focused && current) base * 1.8f else base
+                val h = if (focused && current) base * 1.6f else base
                 val top = (size.height - h) / 2
                 val radius = CornerRadius(h / 2)
-                drawRoundRect(Color.White.copy(alpha = 0.28f), Offset(x0, top), Size(x1 - x0, h), radius)
+                drawRoundRect(Color.White.copy(alpha = 0.3f), Offset(x0, top), Size(x1 - x0, h), radius)
                 val filled = (playedX.coerceIn(x0, x1) - x0)
-                if (filled > 0) drawRoundRect(Palette.Accent, Offset(x0, top), Size(filled, h), radius)
+                if (filled > 0) drawRoundRect(Palette.Progress, Offset(x0, top), Size(filled, h), radius)
             }
-            if (focused) drawCircle(Palette.Accent, radius = 8.dp.toPx(), center = Offset(playedX, size.height / 2))
+            if (focused) drawCircle(Palette.Progress, radius = 6.dp.toPx(), center = Offset(playedX, size.height / 2))
         }
     }
 }
@@ -618,7 +618,7 @@ private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, current: 
             .width(420.dp)
             .padding(vertical = 16.dp, horizontal = 16.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(Palette.Background.copy(alpha = 0.95f))
+            .background(Color.Black.copy(alpha = 0.62f))
             .padding(vertical = 12.dp),
     ) {
         Text(stringResource(R.string.setlist), style = MaterialTheme.typography.titleMedium, color = Palette.TextMuted, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
@@ -632,10 +632,11 @@ private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, current: 
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = if (isCurrent) Color.White.copy(alpha = 0.12f) else Color.Transparent,
-                        focusedContainerColor = Color.White,
+                        // Focus is a slightly lighter row, not a white one; the playing song a fainter one.
+                        containerColor = if (isCurrent) Color.White.copy(alpha = 0.07f) else Color.Transparent,
+                        focusedContainerColor = Color.White.copy(alpha = 0.16f),
                         contentColor = Color.White,
-                        focusedContentColor = Palette.Background,
+                        focusedContentColor = Color.White,
                     ),
                 ) {
                     // Medium-weight titles and dimmed fixed-width numbers read crisper on a TV than regular text.
@@ -650,7 +651,7 @@ private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, current: 
                                 stringResource(R.string.player_current),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White,
-                                modifier = Modifier.background(Palette.Accent, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
+                                modifier = Modifier.background(Palette.Progress, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
                             )
                         }
                         Text(clock(start), style = numbers, color = dim)

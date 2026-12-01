@@ -199,7 +199,7 @@ private fun SpotlightInfo(s: Spotlight) {
         if (s.left != null && s.share != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(140.dp).height(3.dp).background(Palette.Text.copy(alpha = 0.25f), RoundedCornerShape(2.dp))) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(s.share).background(Palette.Accent, RoundedCornerShape(2.dp)))
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(s.share).background(Palette.Progress, RoundedCornerShape(2.dp)))
                 }
                 durationLabel(s.left)?.let { Text(stringResource(R.string.time_left, it), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted) }
             }

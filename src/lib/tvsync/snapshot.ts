@@ -2,7 +2,7 @@
 // shapes (spec 002 present.ts), with NAS locations instead of Mac URLs, snapshot paths for artwork,
 // and the fields the TV needs to sort, filter, group and search on its own.
 
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { existingCachePath } from "../artwork/process.ts"
 import { getArtwork } from "../artwork/repo.ts"
@@ -14,7 +14,9 @@ import { DEFAULT_STATE } from "../search/url-state.ts"
 import { featuredConcertId, homeShelves } from "../shelves/home.ts"
 import { loadDetail, viewingData } from "../tv/catalog.ts"
 import type { ConcertDetail, PlayableFile } from "../tv/present.ts"
+import { thumbPath } from "../tv/thumbs.ts"
 import { nasLocation, type SmbMount } from "./nas-paths.ts"
+import { previewsFor } from "./preview-second.ts"
 
 /** Snapshot format version (contract `manifest.format`). */
 export const SNAPSHOT_FORMAT = 1
@@ -47,8 +49,14 @@ export type NasCatalog = {
   concerts: ConcertNas[]
 }
 
-/** A catalog plus the files it references: snapshot path → absolute source path on the Mac. */
-export type BuiltCatalog = { catalog: NasCatalog; files: Map<string, string> }
+/** A song preview the snapshot wants but the Mac hasn't made yet (Mac-only: never published). */
+export type MissingPreview = { videoPath: string; fileId: string; second: number }
+
+/**
+ * A catalog plus the files it references (snapshot path → absolute source path on the Mac), and the
+ * song previews still to make.
+ */
+export type BuiltCatalog = { catalog: NasCatalog; files: Map<string, string>; missingPreviews: MissingPreview[] }
 
 // Shelves the TV computes itself from its own viewing data (contract).
 const TV_SHELVES = new Set(["continue", "my-list"])
@@ -85,6 +93,7 @@ type Row = { id: string; status: string; progress_at: string | null; listed_at: 
 export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCatalog> {
   ensureDerivedUpToDate(db)
   const files = new Map<string, string>()
+  const missingPreviews: MissingPreview[] = []
   const viewing = viewingData(db)
   const rows = db
     .prepare(
@@ -106,6 +115,19 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
       const { id, durationSeconds, container, videoCodec, audioCodec, audioChannels, title, chapters } = file
       return { id, durationSeconds, container, videoCodec, audioCodec, audioChannels, title, chapters, location: rel ? nasLocation(path.join(row.source_path, rel), mounts) : null, previews: {} }
     })
+    // Song previews: the ones already made go in; the rest are made in the background (loop.ts).
+    for (const { fileId, second } of previewsFor(playlist)) {
+      const made = thumbPath(fileId, second)
+      const file = playlist.find((f) => f.id === fileId)
+      if (!file) continue
+      if (existsSync(made)) {
+        const name = `thumbs/${fileId}-${second}.jpg`
+        file.previews[String(second)] = name
+        files.set(name, made)
+      } else if (row.status === "present" && relPaths.get(fileId)) {
+        missingPreviews.push({ videoPath: path.join(row.source_path, relPaths.get(fileId)!), fileId, second })
+      }
+    }
     const onNas = playlist.length > 0 && playlist.every((f) => f.location !== null)
     concerts.push({
       ...detail,
@@ -144,5 +166,5 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
     .filter((s) => !TV_SHELVES.has(s.id))
     .map((s) => ({ id: s.id, title: shelfTitle(s.titleKey, s.titleValues), ids: s.items.map((i) => i.id) }))
   const genres = catalogQuery(db, { ...DEFAULT_STATE, group: false }, 1).genres
-  return { catalog: { featuredId: featuredConcertId(db), genres, shelves, concerts }, files }
+  return { catalog: { featuredId: featuredConcertId(db), genres, shelves, concerts }, files, missingPreviews }
 }

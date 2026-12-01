@@ -9,9 +9,13 @@ import type { Db } from "../db/connection.ts"
 import { getSettings } from "../db/settings.ts"
 import { mergeViewing } from "./merge.ts"
 import { readMounts, type SmbMount } from "./nas-paths.ts"
-import { publish, type PublishResult } from "./publish.ts"
+import { chapterThumb } from "../tv/thumbs.ts"
+import { publish } from "./publish.ts"
+import type { MissingPreview } from "./snapshot.ts"
 
 export const PUBLISH_EVERY_MS = 60_000
+/** Song previews made per run, in the background; the next run publishes them. */
+export const PREVIEWS_PER_RUN = 100
 
 export type PublishStatus = {
   state: "off" | "idle" | "publishing" | "error"
@@ -25,7 +29,15 @@ export type PublishStatus = {
   detail: string | null
 }
 
-type LoopState = { status: PublishStatus; running: Promise<PublishStatus> | null; timer: ReturnType<typeof setInterval> | null }
+type LoopState = {
+  status: PublishStatus
+  running: Promise<PublishStatus> | null
+  timer: ReturnType<typeof setInterval> | null
+  /** Making song previews (never two batches at once). */
+  previewing: boolean
+  /** Previews ffmpeg couldn't make (drive not mounted, no frame there): not retried until restart. */
+  failedPreviews: Set<string>
+}
 
 const holder = globalThis as typeof globalThis & { __cvPublishLoop?: LoopState }
 
@@ -34,7 +46,11 @@ function state(): LoopState {
     status: { state: "off", lastAt: null, version: null, concerts: 0, files: 0, error: null, detail: null },
     running: null,
     timer: null,
+    previewing: false,
+    failedPreviews: new Set(),
   }
+  // A loop started by older code (dev reload) lacks the newer fields.
+  holder.__cvPublishLoop.failedPreviews ??= new Set()
   return holder.__cvPublishLoop
 }
 
@@ -79,7 +95,8 @@ export function publishNow(getDb: () => Db): Promise<PublishStatus> {
       }
       // TVs' My list and progress first, so the snapshot (and its watermarks) carries them.
       const { merged } = await mergeViewing(db, settings.nas_sync_folder)
-      const result: PublishResult = await publish(db, settings.nas_sync_folder, mounts, merged)
+      const result = await publish(db, settings.nas_sync_folder, mounts, merged)
+      makePreviews(result.missingPreviews)
       s.status = { state: "idle", lastAt: new Date().toISOString(), version: result.version, concerts: result.concerts, files: result.files, error: null, detail: null }
     } catch (e) {
       s.status = { ...s.status, state: "error", error: "publishFailed", detail: e instanceof Error ? e.message : String(e) }
@@ -89,6 +106,22 @@ export function publishNow(getDb: () => Db): Promise<PublishStatus> {
     s.running = null
   })
   return s.running
+}
+
+/** Makes up to PREVIEWS_PER_RUN missing song previews in the background (one ffmpeg at a time). */
+function makePreviews(missing: MissingPreview[]): void {
+  const s = state()
+  if (s.previewing) return
+  const batch = missing.filter((p) => !s.failedPreviews.has(`${p.fileId}-${p.second}`)).slice(0, PREVIEWS_PER_RUN)
+  if (batch.length === 0) return
+  s.previewing = true
+  void (async () => {
+    for (const p of batch) {
+      if ((await chapterThumb(p.videoPath, p.fileId, p.second)) === null) s.failedPreviews.add(`${p.fileId}-${p.second}`)
+    }
+  })().finally(() => {
+    s.previewing = false
+  })
 }
 
 /** Starts the 60-second loop once per process (and publishes right away). */

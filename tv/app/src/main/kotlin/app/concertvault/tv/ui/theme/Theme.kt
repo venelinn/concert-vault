@@ -23,6 +23,8 @@ object Palette {
     val Text = Color(0xFFF5F5F7)
     val TextMuted = Color(0xFFA1A1AA)
     val Accent = Color(0xFFE5484D)
+    /** Progress bars: a full, YouTube-like red (the accent reads pale as a thin line). */
+    val Progress = Color(0xFFFF0000)
     val Error = Color(0xFFFF8A80)
 }
 
