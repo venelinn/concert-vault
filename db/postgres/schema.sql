@@ -177,6 +177,19 @@ CREATE TABLE IF NOT EXISTS playback_progress (
 );
 CREATE INDEX IF NOT EXISTS playback_progress_updated_at ON playback_progress (updated_at);
 
+CREATE TABLE IF NOT EXISTS viewing_removal (
+  concert_id uuid PRIMARY KEY REFERENCES concert (id) ON DELETE CASCADE,
+  list_removed_at timestamptz,
+  progress_removed_at timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS nas_device (
+  id text PRIMARY KEY CHECK (length(id) BETWEEN 8 AND 64),
+  name text NOT NULL,
+  merged_through timestamptz,
+  last_change_at timestamptz
+);
+
 CREATE TABLE IF NOT EXISTS paired_device (
   id uuid PRIMARY KEY,
   name text NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 60),

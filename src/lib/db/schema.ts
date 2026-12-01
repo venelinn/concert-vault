@@ -243,6 +243,26 @@ export const TABLES: Table[] = [
     indexes: [{ name: "playback_progress_updated_at", columns: "updated_at" }],
   },
   {
+    // When the owner last removed a concert from My list / cleared its progress (spec 003 data-model.md
+    // viewing_removal), so an older change from a TV can't bring it back (newest wins). Not exported.
+    name: "viewing_removal",
+    columns: [
+      { name: "concert_id", type: "uuid", primaryKey: true, references: { table: "concert", column: "id", onDelete: "CASCADE" } },
+      { name: "list_removed_at", type: "timestamp", nullable: true },
+      { name: "progress_removed_at", type: "timestamp", nullable: true },
+    ],
+  },
+  {
+    // TVs whose viewing files the Mac merges (spec 003 data-model.md nas_device). Not exported.
+    name: "nas_device",
+    columns: [
+      { name: "id", type: "text", primaryKey: true, check: "length(id) BETWEEN 8 AND 64" },
+      { name: "name", type: "text" },
+      { name: "merged_through", type: "timestamp", nullable: true },
+      { name: "last_change_at", type: "timestamp", nullable: true },
+    ],
+  },
+  {
     // TVs allowed to use the TV API (spec 002, data-model.md paired_device). Never exported (FR-022).
     name: "paired_device",
     columns: [

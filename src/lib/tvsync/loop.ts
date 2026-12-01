@@ -1,5 +1,5 @@
-// Keeps the TV snapshot current (spec 003 research N5): every 60 s while "Publish to the NAS" is on, it
-// rebuilds the catalog and publishes only when something the TVs see changed (unchanged snapshots write
+// Keeps the TV snapshot current (spec 003 research N5, N6): every 60 s while "Publish to the NAS" is on,
+// it merges the TVs' viewing files, rebuilds the catalog and publishes only when something the TVs see changed (unchanged snapshots write
 // nothing). "Update TV copy" runs the same step at once. Runs inside the app (started from
 // instrumentation.ts), one run at a time, sharing state through globalThis so dev reloads keep one loop.
 
@@ -7,6 +7,7 @@ import { access, constants, stat } from "node:fs/promises"
 import path from "node:path"
 import type { Db } from "../db/connection.ts"
 import { getSettings } from "../db/settings.ts"
+import { mergeViewing } from "./merge.ts"
 import { readMounts, type SmbMount } from "./nas-paths.ts"
 import { publish, type PublishResult } from "./publish.ts"
 
@@ -76,7 +77,9 @@ export function publishNow(getDb: () => Db): Promise<PublishStatus> {
         s.status = { ...s.status, state: "error", error: problem, detail: settings.nas_sync_folder }
         return publishStatus()
       }
-      const result: PublishResult = await publish(db, settings.nas_sync_folder, mounts)
+      // TVs' My list and progress first, so the snapshot (and its watermarks) carries them.
+      const { merged } = await mergeViewing(db, settings.nas_sync_folder)
+      const result: PublishResult = await publish(db, settings.nas_sync_folder, mounts, merged)
       s.status = { state: "idle", lastAt: new Date().toISOString(), version: result.version, concerts: result.concerts, files: result.files, error: null, detail: null }
     } catch (e) {
       s.status = { ...s.status, state: "error", error: "publishFailed", detail: e instanceof Error ? e.message : String(e) }

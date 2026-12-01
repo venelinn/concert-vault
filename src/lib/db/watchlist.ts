@@ -3,6 +3,7 @@
 
 import { nowIso, type Db } from "./connection.ts"
 import { stmt } from "./statements.ts"
+import { recordRemoval } from "./viewing-removal.ts"
 
 /** Adds the concert to My list. Already there: no-op, keeps the original `added_at`. Returns false for an unknown concert. */
 export function addToList(db: Db, concertId: string, at = nowIso()): boolean {
@@ -12,9 +13,10 @@ export function addToList(db: Db, concertId: string, at = nowIso()): boolean {
   return true
 }
 
-/** Removes the concert from My list. Not there: no-op. */
-export function removeFromList(db: Db, concertId: string): void {
+/** Removes the concert from My list (and remembers when, for merging TV changes). Not there: no-op. */
+export function removeFromList(db: Db, concertId: string, at = nowIso()): void {
   stmt(db, "DELETE FROM watchlist_entry WHERE concert_id = ?").run(concertId)
+  recordRemoval(db, concertId, "list", at)
 }
 
 export function isInList(db: Db, concertId: string): boolean {

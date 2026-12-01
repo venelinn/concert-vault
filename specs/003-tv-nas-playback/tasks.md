@@ -145,23 +145,23 @@ lint and the quickstart on the real NAS and TV.
 **Goal**: viewing changes made on the TV with the Mac off end up in the catalog.
 **Independent test**: quickstart §5.
 
-- [ ] T024 [US3] Tables `viewing_removal` and `nas_device` (data-model.md `viewing_removal.concert_id`,
-  `.kind`, `.removed_at`; `nas_device.id`, `.name`, `.merged_through`, `.last_change_at`) in
+- [X] T024 [US3] Tables `viewing_removal` (one row per concert: `list_removed_at`, `progress_removed_at`) and `nas_device` (data-model.md `viewing_removal.concert_id`,
+  `.kind`, `.removed_at`, stored as two columns; `nas_device.id`, `.name`, `.merged_through`, `.last_change_at`) in
   `src/lib/db/schema.ts`; record removals in `removeFromList` (`src/lib/db/watchlist.ts`) and
   `clearProgress` (`src/lib/db/progress.ts`)
-- [ ] T025 [US3] Merge in `src/lib/tvsync/merge.ts`: read `viewing/*.json` (contract "viewing file"),
+- [X] T025 [US3] Merge in `src/lib/tvsync/merge.ts`: read `viewing/*.json` (contract "viewing file"),
   apply changes newer than `nas_device.merged_through`, newest wins against current values and
   `viewing_removal`, skip unknown concerts/kinds/malformed files, update `nas_device`; run at the start
   of every loop tick (T018); put `merged` watermarks in the manifest (T008)
-- [ ] T026 [P] [US3] Tests in `tests/unit/tvsync-merge.test.ts`: add/remove/progress/watched/clear;
+- [X] T026 [P] [US3] Tests in `tests/unit/tvsync-merge.test.ts`: add/remove/progress/watched/clear;
   a TV change older than a Mac removal is ignored; a newer one wins; watermark makes a second merge a
   no-op; two devices; malformed file skipped; the 20-mixed-changes case of SC-006
-- [ ] T027 [US3] Viewing log on the TV in `tv/…/data/nas/ViewingLog.kt`: append changes locally at
+- [X] T027 [US3] Viewing log on the TV in `tv/…/data/nas/ViewingLog.kt`: append changes locally at
   once, upload `viewing/<deviceId>.json` (PUT `.tmp`, MOVE `Overwrite: T`), retry on the next sync
   when the NAS is unreachable, drop changes at or before `manifest.merged[deviceId]`; add `put`/`move`
   to `NasClient`; `deviceId` made once in `tv/…/data/Settings.kt` (data-model.md Connection settings
   `deviceId`)
-- [ ] T028 [US3] `NasSource` applies the TV's unmerged changes over the catalog (My list, Continue
+- [X] T028 [US3] `NasSource` applies the TV's unmerged changes over the catalog (My list, Continue
   watching, resume position, watched) so they show at once
 
 **Checkpoint**: one shared viewing history across Mac and TVs.

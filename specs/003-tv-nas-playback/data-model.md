@@ -9,12 +9,12 @@ progress/watched mark, the Mac records when, so a TV change made earlier can't b
 
 | Column | Type | Rules |
 |---|---|---|
-| `concert_id` | uuid | references `concert.id`, `ON DELETE CASCADE` |
-| `kind` | text | `list` or `progress` (watched marks live in `playback_progress`, so `progress` covers them) |
-| `removed_at` | timestamp | time of the removal |
+| `concert_id` | uuid | primary key; references `concert.id`, `ON DELETE CASCADE` |
+| `list_removed_at` | timestamp, nullable | last removal from My list |
+| `progress_removed_at` | timestamp, nullable | last "Start over" / cleared progress (watched marks included) |
 
-Primary key (`concert_id`, `kind`); a newer removal replaces the older one; a later add or progress
-update leaves the row (comparison is by time). Not exported, not published (bookkeeping only).
+One row per concert (the schema has no composite keys); a newer removal replaces the older time; a
+later add or progress update leaves the row (comparison is by time). Not exported, not published.
 
 ### `nas_device` (new)
 

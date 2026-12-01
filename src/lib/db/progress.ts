@@ -3,6 +3,7 @@
 
 import type { Db } from "./connection.ts"
 import { stmt } from "./statements.ts"
+import { recordRemoval } from "./viewing-removal.ts"
 
 /** Played share at which a concert counts as watched (FR-020). */
 export const WATCHED_SHARE = 0.9
@@ -68,8 +69,9 @@ export function reportProgress(db: Db, concertId: string, report: ProgressReport
 }
 
 /** "Start over" / "Mark unwatched": forgets position and the watched mark. */
-export function clearProgress(db: Db, concertId: string): void {
+export function clearProgress(db: Db, concertId: string, at = new Date().toISOString()): void {
   stmt(db, "DELETE FROM playback_progress WHERE concert_id = ?").run(concertId)
+  recordRemoval(db, concertId, "progress", at)
 }
 
 /** "Mark watched" without playing. Returns false for an unknown concert. */
