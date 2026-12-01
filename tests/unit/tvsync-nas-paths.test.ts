@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { nasLocation, parseMounts, parseSharePoints } from "../../src/lib/tvsync/nas-paths.ts"
+import { nasLocation, parseLocalVolumes, parseMounts, parseSharePoints } from "../../src/lib/tvsync/nas-paths.ts"
 
 const OUTPUT = `/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)
 //venelinn@nas._smb._tcp.local/disk on /Volumes/disk (smbfs, nodev, nosuid, mounted by venelin)
@@ -69,4 +69,10 @@ test("the Mac's own shared folders count as shares; unshared ones don't", () => 
     { share: "Venelin's Public Folder", mountPoint: "/Users/venelin/Public" },
   ])
   assert.equal(nasLocation("/Volumes/8TB/HD Videos/HD Ext/x.mkv", shares), "8TB/HD Videos/HD Ext/x.mkv")
+})
+
+test("the Mac's own disks under /Volumes are shares named after the volume; network mounts are not", () => {
+  const volumes = parseLocalVolumes(OUTPUT)
+  assert.deepEqual(volumes, [{ share: "8TB", mountPoint: "/Volumes/8TB" }])
+  assert.equal(nasLocation("/Volumes/8TB/HD Videos/HD Ext/x.mkv", volumes), "8TB/HD Videos/HD Ext/x.mkv")
 })

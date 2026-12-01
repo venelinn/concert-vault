@@ -56,10 +56,24 @@ async function lines(cmd: string, args: string[]): Promise<string> {
   }
 }
 
-/** The Mac's SMB mounts and its own shared folders: everything a TV can reach by share name. */
+/**
+ * The Mac's own disks under /Volumes as shares named after the volume: with File Sharing on, an admin
+ * user reaches every disk over SMB by its name (smb://mac/8TB) even when it isn't a listed share
+ * point. Network mounts are left out (they are the NAS's shares, above).
+ */
+export function parseLocalVolumes(output: string): SmbMount[] {
+  const volumes: SmbMount[] = []
+  for (const line of output.split("\n")) {
+    const m = /^\/dev\/\S+ on (\/Volumes\/([^/]+?)) \((?!smbfs|afpfs|nfs|webdav)([^,)]+)/.exec(line.trim())
+    if (m && !/^com\.apple\./.test(m[2])) volumes.push({ share: m[2], mountPoint: m[1] })
+  }
+  return volumes
+}
+
+/** Everything a TV can reach by share name: SMB mounts (NAS), shared folders, the Mac's own disks. */
 export async function readMounts(): Promise<SmbMount[]> {
   const [mounts, shares] = await Promise.all([lines("/sbin/mount", []), lines("/usr/sbin/sharing", ["-l"])])
-  return [...parseMounts(mounts), ...parseSharePoints(shares)]
+  return [...parseMounts(mounts), ...parseSharePoints(shares), ...parseLocalVolumes(mounts)]
 }
 
 /**
