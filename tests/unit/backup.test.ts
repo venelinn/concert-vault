@@ -8,6 +8,8 @@ import { importCatalog } from "../../src/lib/backup/import.ts"
 import { openDatabase } from "../../src/lib/db/connection.ts"
 import { insertConcert, replaceMediaFiles, setNotes, setOverrides } from "../../src/lib/db/concerts.ts"
 import { insertSource } from "../../src/lib/db/sources.ts"
+import { addToList, listIds } from "../../src/lib/db/watchlist.ts"
+import { getProgress, reportProgress } from "../../src/lib/db/progress.ts"
 
 const fresh = () => openDatabase(path.join(mkdtempSync(path.join(tmpdir(), "cv-bk-")), "t.db"))
 
@@ -93,3 +95,29 @@ test("rejects malformed JSON and non-backups", () => {
   const r2 = ok(db, JSON.stringify({ hello: 1 }))
   assert.ok(!r2.ok && r2.problems[0].code === "notBackup")
 })
+
+test("My list and progress round-trip; a backup made before they existed imports with neither", () => {
+  const a = seed()
+  const [concert] = listIdsOfConcerts(a)
+  addToList(a, concert, "2026-11-01T00:00:00.000Z")
+  const file = (a.prepare("SELECT id FROM media_file WHERE concert_id = ?").get(concert) as { id: string }).id
+  reportProgress(a, concert, { fileId: file, positionSeconds: 40, playedSeconds: 40, durationSeconds: 61.5 }, "2026-11-02T00:00:00.000Z")
+  const json = exportCatalogJson(a, NOW)
+  const b = fresh()
+  assert.ok(ok(b, json).ok)
+  assert.deepEqual(listIds(b), [concert])
+  assert.equal(getProgress(b, concert)?.position_seconds, 40)
+  assert.equal(exportCatalogJson(b, NOW), json)
+
+  const old = JSON.parse(json) as { tables: Record<string, unknown> }
+  delete old.tables.watchlist_entry
+  delete old.tables.playback_progress
+  const c = fresh()
+  const result = ok(c, JSON.stringify(old))
+  assert.ok(result.ok && result.imported)
+  assert.deepEqual(listIds(c), [])
+})
+
+function listIdsOfConcerts(db: ReturnType<typeof fresh>): string[] {
+  return (db.prepare("SELECT id FROM concert ORDER BY id").all() as { id: string }[]).map((r) => r.id)
+}

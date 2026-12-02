@@ -1,0 +1,99 @@
+package app.concertvault.tv.ui
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.dp
+
+/** The few icons the app needs, drawn on a 24×24 grid (no icon library). Tinted by the caller. */
+object Icons {
+    private fun icon(name: String, filled: Boolean = true, block: PathBuilder.() -> Unit): ImageVector =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+            if (filled) {
+                path(fill = SolidColor(Color.White), pathBuilder = block)
+            } else {
+                path(stroke = SolidColor(Color.White), strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round, pathBuilder = block)
+            }
+        }.build()
+
+    val Play = icon("play") { moveTo(7f, 4.5f); lineTo(19.5f, 12f); lineTo(7f, 19.5f); close() }
+    val Pause = icon("pause") {
+        moveTo(6.5f, 4.5f); lineTo(10f, 4.5f); lineTo(10f, 19.5f); lineTo(6.5f, 19.5f); close()
+        moveTo(14f, 4.5f); lineTo(17.5f, 4.5f); lineTo(17.5f, 19.5f); lineTo(14f, 19.5f); close()
+    }
+    val Plus = icon("plus", filled = false) { moveTo(12f, 5f); lineTo(12f, 19f); moveTo(5f, 12f); lineTo(19f, 12f) }
+    val Check = icon("check", filled = false) { moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 6.5f) }
+    val Search = icon("search", filled = false) {
+        moveTo(10.5f, 4f)
+        arcTo(6.5f, 6.5f, 0f, true, true, 10.49f, 4f)
+        moveTo(15.2f, 15.2f); lineTo(20f, 20f)
+    }
+    /** Three sliders ("tune"). */
+    val Settings = icon("settings", filled = false) {
+        moveTo(4f, 7f); lineTo(20f, 7f); moveTo(4f, 12f); lineTo(20f, 12f); moveTo(4f, 17f); lineTo(20f, 17f)
+        moveTo(9f, 5f); lineTo(9f, 9f); moveTo(15f, 10f); lineTo(15f, 14f); moveTo(7f, 15f); lineTo(7f, 19f)
+    }
+    /** A NAS: two stacked drive bays with status lights. */
+    val Nas = icon("nas", filled = false) {
+        moveTo(5f, 4.5f); lineTo(19f, 4.5f); lineTo(19f, 11f); lineTo(5f, 11f); close()
+        moveTo(5f, 13f); lineTo(19f, 13f); lineTo(19f, 19.5f); lineTo(5f, 19.5f); close()
+        moveTo(8.5f, 7.75f); lineTo(8.6f, 7.75f); moveTo(8.5f, 16.25f); lineTo(8.6f, 16.25f)
+    }
+    /** A folder. */
+    val Folder = icon("folder", filled = false) {
+        moveTo(3.5f, 6.5f); lineTo(9.5f, 6.5f); lineTo(11.5f, 8.5f); lineTo(20.5f, 8.5f); lineTo(20.5f, 18.5f); lineTo(3.5f, 18.5f); close()
+    }
+    /** A computer screen on a stand: the Mac. */
+    val Computer = icon("computer", filled = false) {
+        moveTo(3.5f, 5f); lineTo(20.5f, 5f); lineTo(20.5f, 15.5f); lineTo(3.5f, 15.5f); close()
+        moveTo(12f, 15.5f); lineTo(12f, 19f); moveTo(8f, 19.5f); lineTo(16f, 19.5f)
+    }
+    /** Up and down arrows: sort order. */
+    val Sort = icon("sort", filled = false) {
+        moveTo(8f, 19f); lineTo(8f, 5f); moveTo(4.5f, 8.5f); lineTo(8f, 5f); lineTo(11.5f, 8.5f)
+        moveTo(16f, 5f); lineTo(16f, 19f); moveTo(12.5f, 15.5f); lineTo(16f, 19f); lineTo(19.5f, 15.5f)
+    }
+    /** Stacked cards: group by band. */
+    val Stack = icon("stack", filled = false) {
+        moveTo(5f, 9f); lineTo(19f, 9f); lineTo(19f, 19f); lineTo(5f, 19f); close()
+        moveTo(7f, 6f); lineTo(17f, 6f); moveTo(9f, 3.5f); lineTo(15f, 3.5f)
+    }
+    /** A list with a note: the setlist. */
+    val Setlist = icon("setlist", filled = false) {
+        moveTo(4f, 6f); lineTo(14f, 6f); moveTo(4f, 11f); lineTo(14f, 11f); moveTo(4f, 16f); lineTo(10f, 16f)
+        moveTo(18f, 5f); lineTo(18f, 16f)
+        moveTo(18f, 16f); arcTo(2f, 2f, 0f, true, true, 17.99f, 16f)
+    }
+    val Next = icon("next") {
+        moveTo(5.5f, 5f); lineTo(14.5f, 12f); lineTo(5.5f, 19f); close()
+        moveTo(16f, 5f); lineTo(18.5f, 5f); lineTo(18.5f, 19f); lineTo(16f, 19f); close()
+    }
+    /** A circled "i": stream details (Stats). */
+    val Info = icon("info", filled = false) {
+        moveTo(12f, 3.5f)
+        arcTo(8.5f, 8.5f, 0f, true, true, 11.99f, 3.5f)
+        moveTo(12f, 11f); lineTo(12f, 16.5f); moveTo(12f, 7.6f); lineTo(12f, 7.7f)
+    }
+    /** Rows with bullets: the list view. */
+    val ListView = icon("list-view", filled = false) {
+        moveTo(9f, 6f); lineTo(20f, 6f); moveTo(9f, 12f); lineTo(20f, 12f); moveTo(9f, 18f); lineTo(20f, 18f)
+        moveTo(4.5f, 6f); lineTo(5f, 6f); moveTo(4.5f, 12f); lineTo(5f, 12f); moveTo(4.5f, 18f); lineTo(5f, 18f)
+    }
+    /** Stacked rows of cards: the rails view. */
+    val Rails = icon("rails", filled = false) {
+        moveTo(4f, 5f); lineTo(9f, 5f); lineTo(9f, 10f); lineTo(4f, 10f); close()
+        moveTo(11f, 5f); lineTo(16f, 5f); lineTo(16f, 10f); lineTo(11f, 10f); close()
+        moveTo(4f, 14f); lineTo(9f, 14f); lineTo(9f, 19f); lineTo(4f, 19f); close()
+        moveTo(11f, 14f); lineTo(16f, 14f); lineTo(16f, 19f); lineTo(11f, 19f); close()
+        moveTo(18.5f, 5f); lineTo(20f, 5f); moveTo(18.5f, 14f); lineTo(20f, 14f)
+    }
+    val ChevronRight = icon("chevron-right", filled = false) { moveTo(9.5f, 6f); lineTo(15.5f, 12f); lineTo(9.5f, 18f) }
+    val Previous = icon("previous") {
+        moveTo(18.5f, 5f); lineTo(9.5f, 12f); lineTo(18.5f, 19f); close()
+        moveTo(5.5f, 5f); lineTo(8f, 5f); lineTo(8f, 19f); lineTo(5.5f, 19f); close()
+    }
+}

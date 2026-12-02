@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
-import { SearchX } from "lucide-react"
+import { ListPlus, SearchX } from "lucide-react"
 import { getSources } from "@/actions/sources"
 import { CatalogHeader } from "@/components/CatalogHeader"
 import { CatalogToolbar } from "@/components/CatalogToolbar"
@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/ui/EmptyState"
 import { artistArtFor, postersFor } from "@/lib/artwork/repo"
 import { getDb } from "@/lib/db/connection"
 import { bestResolutionByArtist, catalogQuery } from "@/lib/db/queries"
+import { listIds } from "@/lib/db/watchlist"
 import { openDuplicateCounts, openGroupCount } from "@/lib/duplicates/queries"
 import { getLatestSyncStatus } from "@/lib/scan/runner"
 import { parseCatalogState, serializeCatalogState } from "@/lib/search/url-state"
@@ -57,16 +58,20 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   }
 
   const resultProps = { items: page.items, posters, offlineSourceIds: offline.map((s) => s.id), backQuery: query, duplicateCounts: Object.fromEntries(openDuplicateCounts(db)) }
-  const results = state.view === "list" ? <ConcertTable {...resultProps} /> : <PosterGrid {...resultProps} />
+  const results = state.view === "list" ? <ConcertTable {...resultProps} /> : <PosterGrid {...resultProps} myList={listIds(db)} />
 
   return (
     <div className={styles.page}>
       <CatalogHeader total={page.concerts} />
       <OfflineBanner names={offline.map((s) => s.name)} />
       {status?.state === "running" && <SyncPanel initial={status} />}
-      <CatalogToolbar state={state} genres={page.genres} duplicates={openGroupCount(db)} />
+      <CatalogToolbar state={state} genres={page.genres} duplicates={openGroupCount(db)} myList />
       {page.total === 0 ? (
-        <EmptyState icon={SearchX} title={t("noMatches")} description={t("noMatchesDescription")} action={{ label: t("clear"), href: "/catalog" }} bordered />
+        state.list && !state.q ? (
+          <EmptyState icon={ListPlus} title={t("myListEmpty")} description={t("myListEmptyDescription")} action={{ label: t("browseAll"), href: "/catalog" }} bordered />
+        ) : (
+          <EmptyState icon={SearchX} title={t("noMatches")} description={t("noMatchesDescription")} action={{ label: t("clear"), href: "/catalog" }} bordered />
+        )
       ) : (
         results
       )}

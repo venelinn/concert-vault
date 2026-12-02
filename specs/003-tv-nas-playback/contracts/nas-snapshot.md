@@ -1,0 +1,127 @@
+# Contract: the NAS sync folder
+
+Written by the Mac app (publisher), read by TVs over SMB; TVs write only `viewing/<deviceId>.json`.
+Format version **1**. All JSON is UTF-8; times are ISO 8601 UTC (`2026-12-01T20:15:00.000Z`).
+
+## Layout
+
+```text
+<sync folder>/                     e.g. its own share "ConcertVaultTV" (TV user: read/write here, read-only on media shares)
+├── manifest.json                  replaced last, by rename (atomic for readers)
+├── catalog-<sha256-16>.json       immutable
+├── art/<artworkId>-<version>-<sm|lg>.webp      immutable (the Mac's cached artwork files)
+├── thumbs/<fileId>-<second>.jpg                immutable (song previews)
+└── viewing/<deviceId>.json        one per TV, written only by that TV
+```
+
+Publish order (FR-006): new `art/`, `thumbs/` and `catalog-*.json` files first → `manifest.json.tmp` →
+rename to `manifest.json` → delete files referenced by neither the new nor the previous manifest.
+A reader that loaded the previous manifest can still finish downloading its files.
+
+## `manifest.json`
+
+```json
+{
+  "format": 1,
+  "version": "2026-12-01T20:15:00.000Z",
+  "catalog": "catalog-3f9a0c1e2b4d5a6f.json",
+  "files": [
+    { "path": "catalog-3f9a0c1e2b4d5a6f.json", "size": 1534221 },
+    { "path": "art/9c1d…-1x2y3z-sm.webp", "size": 48211 }
+  ],
+  "merged": { "a1b2c3d4-…": "2026-12-01T20:10:41.120Z" }
+}
+```
+
+- `files` lists every file of this snapshot except `manifest.json` and `viewing/`; names are immutable,
+  so a TV downloads exactly the paths it doesn't have.
+- `merged`: per TV device id, the newest viewing change the Mac has merged (research N6).
+- A TV MUST ignore a manifest whose `format` it doesn't know, and say so in Connection settings.
+
+## `catalog-<hash>.json`
+
+```json
+{
+  "featuredId": "…" ,
+  "genres": [{ "genre": "Rock", "count": 63 }],
+  "shelves": [{ "id": "recent", "title": "Recently added", "ids": ["…"] }],
+  "concerts": [ConcertNas]
+}
+```
+
+- `shelves`: the web home's shelves (spec 002 `GET /home`) **except** Continue watching and My list,
+  which the TV computes itself from `concerts` and its unmerged changes.
+- `ConcertNas` = spec 002 `ConcertDetail` (contracts/tv-api.md of spec 002, including `inMyList` and
+  `progress` as merged on the Mac) with these differences:
+  - `poster`, `backdrop`, `logo` are snapshot paths (`art/…`), not API paths. `backdrop` is the large
+    (`-lg`) image for the concert page; cards use the same path with `-sm` (shipped too when it exists).
+  - `available`: the last scan found the files and every playlist file is on the NAS.
+  - each `playlist[]` item has `location` instead of `url`: the file's place as
+    `"<share>/<path inside share>"` (unencoded, `/`-separated) on an SMB share the Mac mounts or shares
+    itself, or `null` when its source is on neither (the TV shows the concert as unavailable).
+  - each `playlist[]` item may have `previews`: `{ "<second>": "thumbs/<fileId>-<second>.jpg" }` for the
+    preview seconds the TV asks for (`previewSecond`, spec 002); missing ones show no picture.
+  - extra browse fields: `addedAt`, `sortDate`, `sortArtist`, `artistKey`, `genres` (string[]),
+    `progressAt` and `listedAt` (when the Mac last saved progress / added to My list: shelf order),
+    `searchText` (artist, show, venue, city and date, normalized like the Mac's search: NFD, marks
+    removed, lower case, single spaces; never the Mac's `search_text`, which includes notes).
+- MUST NOT contain: Mac folder paths (any source path, `/Volumes/`), source or drive names, notes,
+  API keys, pairing tokens, device credentials (SC-007; enforced by `src/lib/tvsync/scan.ts`).
+
+### TV-side behaviour on this data (same results as the Mac API)
+
+- **Concerts tab**: filter by genre (case-insensitive), sort (`Newest`: `sortDate` desc; `Oldest`:
+  `sortDate` asc; `Added`: `addedAt` desc; `Artist`: `sortArtist` asc; nulls last), My list filter,
+  grouping one rail per `artistKey` in first-appearance order (spec 002 `railsOf`).
+- **Search**: the query is normalized like `searchText`; every word (up to 8) must occur in
+  `searchText`.
+
+## `viewing/<deviceId>.json` (written by a TV)
+
+```json
+{
+  "format": 1,
+  "deviceId": "a1b2c3d4-…",
+  "name": "Living room TV",
+  "changes": [
+    { "concertId": "…", "kind": "list", "inList": true, "at": "2026-12-01T20:01:00.000Z" },
+    { "concertId": "…", "kind": "progress", "fileId": "…", "position": 1834.2, "played": 1900.0, "duration": 5230.0, "at": "…" },
+    { "concertId": "…", "kind": "watched", "watched": true, "at": "…" },
+    { "concertId": "…", "kind": "clear", "at": "…" }
+  ]
+}
+```
+
+- `deviceId`: `[A-Za-z0-9-]{8,64}`; file name MUST equal it. `name` ≤ 60 chars.
+- The TV writes `viewing/<deviceId>.json.tmp` with `PUT`, then `MOVE` with `Overwrite: T`.
+- The TV keeps only changes newer than `manifest.merged[deviceId]`.
+- Kinds: `list` (add/remove My list), `progress` (position update), `watched` (mark/unmark),
+  `clear` (Start over: progress and watched cleared).
+
+### Merge on the Mac (newest wins)
+
+For each change with `at` > the device's `merged_through`, per concert and kind group
+(`list`; `progress`/`watched`/`clear` share the progress row):
+
+- apply it only if `at` is newer than the current value's time (`watchlist_entry.added_at`,
+  `playback_progress.updated_at`) **and** newer than `viewing_removal.removed_at` for that group;
+- removals (`list` with `inList: false`, `clear`) delete the row and record `viewing_removal` at `at`;
+- unknown concert ids and unknown kinds are skipped; a malformed file is skipped and reported in Settings.
+
+Then set `nas_device.merged_through` to the newest `at` read from that file.
+
+## SMB usage (TV)
+
+Servers are the owner's file servers added on the TV (NAS, Mac); a share is found on whichever server
+serves it (research N2). Paths inside a share use `/` in locations and `\` on the wire.
+
+| Need | SMB |
+|---|---|
+| Test connection | log in once (never retried) and open the share |
+| Sync | read `manifest.json`, then each missing file, from the sync folder's share |
+| Play | `SmbDataSource` on `smb://<server>/<location>`, reads at offsets (seeking) |
+| Viewing file | write `viewing/<deviceId>.json.tmp`, then rename over `viewing/<deviceId>.json` |
+
+Errors the Connection section shows: unreachable, refused login (wrong user/password, or SMB not
+allowed for the user in DSM), share missing on every server, no `manifest.json` ("publish from the Mac
+first"), unknown format.

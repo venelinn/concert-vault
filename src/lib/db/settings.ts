@@ -11,9 +11,15 @@ export type Settings = {
   fetch_concert_covers: boolean
   /** The owner's fanart.tv personal API key. Stored locally only; never exported. */
   fanart_api_key: string
+  /** Paired TVs may use the TV API over the local network (spec 002 FR-006). Off by default; never exported. */
+  tv_access: boolean
+  /** Publish the TV snapshot to the NAS (spec 003 FR-001). Off by default; never exported. */
+  nas_publish: boolean
+  /** Absolute path on the Mac of the NAS sync folder, inside an SMB mount (spec 003). Never exported. */
+  nas_sync_folder: string
 }
 
-export const DEFAULT_SETTINGS: Settings = { online_artwork: false, default_view: "grid", tmdb_api_key: "", fetch_concert_covers: true, fanart_api_key: "" }
+export const DEFAULT_SETTINGS: Settings = { online_artwork: false, default_view: "grid", tmdb_api_key: "", fetch_concert_covers: true, fanart_api_key: "", tv_access: false, nas_publish: false, nas_sync_folder: "" }
 
 const VALIDATORS: { [K in keyof Settings]: (v: unknown) => v is Settings[K] } = {
   online_artwork: (v): v is boolean => typeof v === "boolean",
@@ -21,6 +27,9 @@ const VALIDATORS: { [K in keyof Settings]: (v: unknown) => v is Settings[K] } = 
   tmdb_api_key: (v): v is string => typeof v === "string" && v.length <= 200 && /^[\w.-]*$/.test(v),
   fetch_concert_covers: (v): v is boolean => typeof v === "boolean",
   fanart_api_key: (v): v is string => typeof v === "string" && /^[0-9a-f]{0,64}$/i.test(v),
+  tv_access: (v): v is boolean => typeof v === "boolean",
+  nas_publish: (v): v is boolean => typeof v === "boolean",
+  nas_sync_folder: (v): v is string => typeof v === "string" && v.length <= 500 && (v === "" || v.startsWith("/")),
 }
 
 export function isSettingKey(key: string): key is keyof Settings {

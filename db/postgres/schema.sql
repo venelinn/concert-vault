@@ -3,7 +3,7 @@
 -- both declare the same tables and columns with matching portable types.
 
 CREATE TABLE IF NOT EXISTS setting (
-  key text PRIMARY KEY CHECK (key IN ('online_artwork', 'default_view', 'tmdb_api_key', 'fetch_concert_covers', 'fanart_api_key')),
+  key text PRIMARY KEY CHECK (key IN ('online_artwork', 'default_view', 'tmdb_api_key', 'fetch_concert_covers', 'fanart_api_key', 'tv_access')),
   value jsonb NOT NULL,
   updated_at timestamptz NOT NULL
 );
@@ -157,6 +157,45 @@ CREATE TABLE IF NOT EXISTS sidecar_file (
   sha256 text NOT NULL,
   written_at timestamptz NOT NULL,
   UNIQUE (source_id, rel_path)
+);
+
+CREATE TABLE IF NOT EXISTS watchlist_entry (
+  concert_id uuid PRIMARY KEY REFERENCES concert(id) ON DELETE CASCADE,
+  added_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS watchlist_entry_added_at ON watchlist_entry (added_at);
+
+CREATE TABLE IF NOT EXISTS playback_progress (
+  concert_id uuid PRIMARY KEY REFERENCES concert(id) ON DELETE CASCADE,
+  media_file_id uuid REFERENCES media_file(id) ON DELETE SET NULL,
+  position_seconds double precision NOT NULL CHECK (position_seconds >= 0),
+  played_seconds double precision NOT NULL CHECK (played_seconds >= 0),
+  duration_seconds double precision,
+  watched boolean NOT NULL DEFAULT false,
+  watched_at timestamptz,
+  updated_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS playback_progress_updated_at ON playback_progress (updated_at);
+
+CREATE TABLE IF NOT EXISTS viewing_removal (
+  concert_id uuid PRIMARY KEY REFERENCES concert (id) ON DELETE CASCADE,
+  list_removed_at timestamptz,
+  progress_removed_at timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS nas_device (
+  id text PRIMARY KEY CHECK (length(id) BETWEEN 8 AND 64),
+  name text NOT NULL,
+  merged_through timestamptz,
+  last_change_at timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS paired_device (
+  id uuid PRIMARY KEY,
+  name text NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 60),
+  token_hash text NOT NULL UNIQUE,
+  paired_at timestamptz NOT NULL,
+  last_seen_at timestamptz
 );
 
 CREATE TABLE IF NOT EXISTS duplicate_dismissal (

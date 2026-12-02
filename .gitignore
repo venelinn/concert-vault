@@ -8,7 +8,7 @@ next-env.d.ts
 *.tsbuildinfo
 
 # local data — catalog database, artwork cache, test fixtures
-data/
+/data/
 fixtures/
 design/
 
@@ -27,3 +27,11 @@ Thumbs.db
 # published read-only copy (pnpm publish:site)
 publish/
 .netlify/
+
+# Google TV app (tv/) — Gradle output, local SDK paths, signing keys (never committed)
+tv/.gradle/
+tv/**/build/
+tv/.kotlin/
+tv/local.properties
+*.jks
+*.keystore

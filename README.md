@@ -13,7 +13,7 @@ read, never changed (see `.specify/memory/constitution.md`).
 
 ```bash
 pnpm install
-pnpm build && pnpm start      # http://localhost:3000  (or `pnpm dev` while developing)
+pnpm build && pnpm start      # http://localhost:3031  (or `pnpm dev` while developing)
 ```
 
 Add your folders under **Sources**, press **Sync**, and the catalog fills in. Everything stays on
@@ -36,6 +36,33 @@ rename an artist everywhere).
 
 Kodi/Jellyfin `.nfo` files and posters can be written next to your media only if you turn that on
 per source (or press **Save to folder**); the app never overwrites files it didn't create.
+
+## My list and the Google TV app (optional)
+
+**My list** (the button on a concert or poster, the shelf on the home page, the **My list** filter in
+the catalog) and **watched** marks work in a production build too; they are your viewing data, not
+catalog edits, and they go into backups but never into a published copy.
+
+The Google TV app lives in `tv/` (Kotlin, installed directly, no app store). It streams files from
+this Mac as they are, over your home network only:
+
+1. Run Concert Vault so the network can reach it: `pnpm build && pnpm start` (or `pnpm dev:tv`
+   while developing; plain `pnpm dev` stays on this Mac).
+2. Install the app on the TV once (Developer options → Wireless debugging, then `adb pair`/`adb
+   connect`): `pnpm tv:install`. Signing details: `specs/002-google-tv-app/quickstart.md`.
+3. **Settings → TV**: turn on **TV access**, note the address shown there, choose **Show pairing
+   code**, and enter both in the TV app. Remove a TV there to stop it connecting.
+
+While TV access is off, other devices get nothing from this Mac. Paired TVs can only read the
+catalog, play files, and change My list, progress and watched marks. On the TV: an immersive home
+(Continue watching, My list, the web home's shelves), search, concert pages with the setlist, and a
+player that shows songs (chapters, with a preview frame for each) and remembers where you stopped.
+Song previews are grabbed with ffmpeg (already needed for video-frame artwork) the first time a
+setlist is shown, and cached in `data/thumbs/`; delete that folder any time to reclaim the space. TrueHD and other formats the TV
+can't pass to a receiver are decoded on the TV (Settings → Audio output).
+
+Developing the TV app without the TV: Android Studio's Google TV emulator (API 34) reaches this Mac
+at `10.0.2.2:<port>`.
 
 ## Publish a read-only copy to Netlify (optional)
 
@@ -69,4 +96,5 @@ pnpm typecheck && pnpm lint && pnpm test
 pnpm fixture          # synthetic test library (see specs/001-concert-catalog/quickstart.md)
 ```
 
-Specs, plan and tasks: `specs/001-concert-catalog/`. Next.js telemetry is disabled in all scripts.
+Specs, plan and tasks: `specs/001-concert-catalog/` and `specs/002-google-tv-app/` (TV app: `cd tv &&
+./gradlew lintRelease assembleRelease`). Next.js telemetry is disabled in all scripts.

@@ -5,7 +5,7 @@ import path from "node:path"
 import { transaction, type Db } from "../db/connection.ts"
 import { isValidConcertDate } from "../parse/date.ts"
 import { pathsOverlap } from "../sources/paths.ts"
-import { APP, EXPORTED_TABLES, FORMAT_VERSION, SECRET_SETTINGS, tableDef, toSqliteValue, type BackupFile, type BackupRow, type ExportedTable } from "./format.ts"
+import { APP, EXPORTED_TABLES, FORMAT_VERSION, OPTIONAL_TABLES, SECRET_SETTINGS, tableDef, toSqliteValue, type BackupFile, type BackupRow, type ExportedTable } from "./format.ts"
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_NOTES = 100_000
@@ -29,7 +29,8 @@ export function validateBackup(input: unknown): { file: BackupFile | null; probl
 
   const tables = f.tables as Record<string, unknown>
   for (const name of EXPORTED_TABLES) {
-    if (!Array.isArray(tables[name])) add({ code: "missingTable", table: name })
+    if (tables[name] === undefined && OPTIONAL_TABLES.includes(name)) tables[name] = []
+    else if (!Array.isArray(tables[name])) add({ code: "missingTable", table: name })
   }
   if (problems.length) return { file: null, problems }
   const rows = tables as Record<ExportedTable, BackupRow[]>

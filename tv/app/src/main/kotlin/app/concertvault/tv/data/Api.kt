@@ -1,0 +1,175 @@
+package app.concertvault.tv.data
+
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.encodeToString
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+
+/** Outcome of a call to the Mac; the UI turns each failure into a message. */
+sealed interface ApiResult<out T> {
+    data class Ok<T>(val value: T) : ApiResult<T>
+    data object Unreachable : ApiResult<Nothing>
+    data object NotConcertVault : ApiResult<Nothing>
+    data class VersionMismatch(val server: Int) : ApiResult<Nothing>
+    data object Unauthorized : ApiResult<Nothing>
+    /** Pairing: wrong, expired or already used code. */
+    data object CodeInvalid : ApiResult<Nothing>
+    /** Pairing: five wrong tries; the Mac must show a new code. */
+    data object TooManyAttempts : ApiResult<Nothing>
+    data class Failed(val reason: String) : ApiResult<Nothing>
+}
+
+val json = Json { ignoreUnknownKeys = true }
+
+/** One OkHttp client for the API, artwork and video, so connections are shared. */
+val httpClient: OkHttpClient = OkHttpClient.Builder()
+    .connectTimeout(5, TimeUnit.SECONDS)
+    .readTimeout(30, TimeUnit.SECONDS)
+    .build()
+
+/** "192.168.1.20" or "192.168.1.20:3031" or "http://mac.local:3031" → API base URL; null if invalid. */
+fun apiBase(address: String): HttpUrl? {
+    val trimmed = address.trim().removeSuffix("/")
+    if (trimmed.isEmpty()) return null
+    val withScheme = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed else "http://$trimmed"
+    val url = withScheme.toHttpUrlOrNull() ?: return null
+    val port = if (Regex(""":\d+$""").containsMatchIn(trimmed.substringAfter("://"))) url.port else 3031
+    return url.newBuilder().port(port).encodedPath("/api/tv/v1/").build()
+}
+
+class Api(val base: HttpUrl, private val token: String?) : CatalogSource {
+
+    override val authHeader: Map<String, String> get() = token?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()
+
+    /** Absolute URL for a path the API returned ("media/<id>", "art/<id>/sm?v=…"). */
+    /** A setlist preview frame of [fileId] at [second] (GET /thumbs). */
+    override fun thumbUrl(fileId: String, second: Int): String = resolve("thumbs/$fileId?t=$second")
+
+    override fun resolve(path: String): String =
+        // Absolute addresses (http, smb, file) pass through; API paths resolve against the Mac.
+        if (Regex("^[a-z][a-z0-9+.-]*://", RegexOption.IGNORE_CASE).containsMatchIn(path)) path
+        else base.resolve(path)?.toString() ?: (base.toString() + path)
+
+    private suspend fun get(path: String): ApiResult<String> = send(path, null)
+
+    private suspend fun send(path: String, jsonBody: String?, method: String? = null): ApiResult<String> = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(resolve(path)).apply {
+            authHeader.forEach { (k, v) -> header(k, v) }
+            when {
+                method != null -> method(
+                    method,
+                    when {
+                        method == "DELETE" -> null
+                        jsonBody != null -> jsonBody.toRequestBody("application/json".toMediaType())
+                        else -> ByteArray(0).toRequestBody(null)
+                    },
+                )
+                jsonBody != null -> post(jsonBody.toRequestBody("application/json".toMediaType()))
+            }
+        }.build()
+        try {
+            httpClient.newCall(request).execute().use { response ->
+                val body = response.body.string()
+                when {
+                    response.code == 401 -> ApiResult.Unauthorized
+                    response.code == 409 -> ApiResult.CodeInvalid
+                    response.code == 423 -> ApiResult.TooManyAttempts
+                    response.code == 404 && path == "info" -> ApiResult.NotConcertVault
+                    !response.isSuccessful -> ApiResult.Failed("HTTP ${response.code}")
+                    else -> ApiResult.Ok(body)
+                }
+            }
+        } catch (e: IOException) {
+            ApiResult.Unreachable
+        }
+    }
+
+    private inline fun <reified T> decode(result: ApiResult<String>): ApiResult<T> = when (result) {
+        is ApiResult.Ok -> runCatching { ApiResult.Ok(json.decodeFromString<T>(result.value)) }
+            .getOrElse { ApiResult.Failed(it.message ?: "bad response") }
+        is ApiResult.Unreachable -> result
+        is ApiResult.NotConcertVault -> result
+        is ApiResult.VersionMismatch -> result
+        is ApiResult.Unauthorized -> result
+        is ApiResult.CodeInvalid -> result
+        is ApiResult.TooManyAttempts -> result
+        is ApiResult.Failed -> result
+    }
+
+    /** Checks the address is Concert Vault with a matching API version (FR-013). */
+    suspend fun checkInfo(): ApiResult<Info> = when (val r = decode<Info>(get("info"))) {
+        is ApiResult.Ok -> when {
+            r.value.app != "concert-vault" -> ApiResult.NotConcertVault
+            r.value.api != API_VERSION -> ApiResult.VersionMismatch(r.value.api)
+            else -> r
+        }
+        is ApiResult.Failed -> ApiResult.NotConcertVault
+        else -> r
+    }
+
+    /** Exchanges the code shown in Settings → TV for this TV's own token (research T2). */
+    suspend fun pair(code: String, deviceName: String): ApiResult<PairResponse> =
+        decode(send("pair", json.encodeToString(PairRequest(code, deviceName))))
+
+    override suspend fun home(): ApiResult<Home> = decode(get("home"))
+
+    /** The web catalog's search (grouping off); [query] is matched like the web search box. */
+    override suspend fun search(query: String): ApiResult<CatalogPage> =
+        decode(get("catalog?q=" + java.net.URLEncoder.encode(query, "UTF-8")))
+
+    /** The Concerts tab: the filtered catalog as rails (one per band when [group]). */
+    override suspend fun browse(filters: BrowseFilters): ApiResult<Browse> {
+        val q = buildList {
+            filters.genre?.let { add("genre=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            add("sort=${filters.sort.sort}")
+            add("dir=${filters.sort.dir}")
+            if (filters.list) add("list=1")
+            if (!filters.group) add("group=0")
+        }
+        return decode(get("browse?" + q.joinToString("&")))
+    }
+
+    override suspend fun concert(id: String): ApiResult<ConcertDetail> = decode(get("concerts/$id"))
+
+    /** Adds to / removes from My list (idempotent on the Mac). */
+    override suspend fun setInMyList(id: String, inList: Boolean): ApiResult<Unit> =
+        when (val r = send("watchlist/$id", null, if (inList) "PUT" else "DELETE")) {
+            is ApiResult.Ok -> ApiResult.Ok(Unit)
+            is ApiResult.Unreachable -> r
+            is ApiResult.NotConcertVault -> r
+            is ApiResult.VersionMismatch -> r
+            is ApiResult.Unauthorized -> r
+            is ApiResult.CodeInvalid -> r
+            is ApiResult.TooManyAttempts -> r
+            is ApiResult.Failed -> r
+        }
+
+    /** Where playback is; the Mac applies the 90% watched rule. Failures are ignored by callers (next report retries). */
+    override suspend fun reportProgress(concertId: String, report: ProgressReport): ApiResult<Unit> =
+        unit(send("progress/$concertId", json.encodeToString(report), "PUT"))
+
+    /** "Start over" / "Mark unwatched". */
+    override suspend fun clearProgress(concertId: String): ApiResult<Unit> = unit(send("progress/$concertId", null, "DELETE"))
+
+    private fun unit(r: ApiResult<String>): ApiResult<Unit> = when (r) {
+        is ApiResult.Ok -> ApiResult.Ok(Unit)
+        is ApiResult.Unreachable -> r
+        is ApiResult.NotConcertVault -> r
+        is ApiResult.VersionMismatch -> r
+        is ApiResult.Unauthorized -> r
+        is ApiResult.CodeInvalid -> r
+        is ApiResult.TooManyAttempts -> r
+        is ApiResult.Failed -> r
+    }
+
+    /** Phase 0 playback test (research T15). */
+    override suspend fun samples(): ApiResult<Samples> = decode(get("dev/samples"))
+}

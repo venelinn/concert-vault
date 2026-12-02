@@ -1,0 +1,285 @@
+package app.concertvault.tv.ui
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import app.concertvault.tv.data.Shelf
+import kotlinx.coroutines.launch
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import app.concertvault.tv.R
+import app.concertvault.tv.data.ConcertDetail
+import app.concertvault.tv.data.ConcertSummary
+import app.concertvault.tv.data.Home
+import app.concertvault.tv.ui.theme.Palette
+import coil3.compose.AsyncImage
+
+/** Where Home was, kept by the caller so Back returns to the same card. */
+typealias HomeState = RailsState
+
+/** The featured concert at the top of Home. */
+private data class Spotlight(
+    val artist: String?,
+    val logo: String?,
+    val show: String?,
+    val meta: String,
+    val quality: String?,
+    val duration: Double?,
+    val plot: String?,
+    val inMyList: Boolean,
+    /** "1 h 18 min left" for a concert in progress. */
+    val left: Double?,
+    val share: Float?,
+)
+
+private fun leftOf(p: app.concertvault.tv.data.Progress?, total: Double?): Pair<Double, Float>? {
+    val d = p?.durationSeconds ?: total ?: return null
+    if (p == null || p.watched || d <= 0 || p.playedSeconds <= 0) return null
+    return (d - p.playedSeconds).coerceAtLeast(0.0) to (p.playedSeconds / d).toFloat().coerceIn(0f, 1f)
+}
+
+private fun ConcertDetail.spotlight() = leftOf(progress, durationSeconds).let { Spotlight(artist, logo, show, metaLine, quality, durationSeconds, plot, inMyList, it?.first, it?.second) }
+
+private val HeroHeight = 290.dp
+
+@Composable
+fun HomeScreen(
+    home: Home,
+    state: HomeState,
+    onOpen: (id: String) -> Unit,
+    onPlay: (ConcertDetail) -> Unit,
+    /** Play (or resume) a rail concert straight from its open card. */
+    onPlayId: (id: String) -> Unit,
+    onToggleList: suspend (id: String, inList: Boolean) -> Boolean,
+    onSearch: () -> Unit,
+    onConcerts: () -> Unit,
+    onMyList: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    val backend = LocalBackend.current
+    val featured = home.featured
+    val railsFocus = remember { FocusRequester() }
+    val play = remember { FocusRequester() }
+    if (featured == null && state.row < 0 && home.shelves.isNotEmpty()) state.row = 0
+    LaunchedEffect(Unit) {
+        runCatching { if (state.row >= 0) railsFocus.requestFocus() else play.requestFocus() }
+    }
+
+    Box(Modifier.fillMaxSize().background(Palette.Background)) {
+        // The featured backdrop belongs to the hero: it fades out as the rails come up.
+        val heroAlpha by animateFloatAsState(if (state.row < 0) 1f else 0f, tween(400), label = "hero")
+        val backdrop = featured?.backdrop
+        if (backdrop != null && heroAlpha > 0f) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = heroAlpha }) {
+                AsyncImage(
+                    model = backend.api.resolve(backdrop),
+                    imageLoader = backend.images,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Palette.Background.copy(alpha = 0.95f), 0.55f to Palette.Background.copy(alpha = 0.35f), 1f to Palette.Background.copy(alpha = 0.1f))))
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Palette.Background.copy(alpha = 0f), 0.62f to Palette.Background.copy(alpha = 0.85f), 1f to Palette.Background)))
+            }
+        }
+
+        Column(Modifier.fillMaxSize()) {
+            TopNav(NavPage.Home, onHome = {}, onConcerts = onConcerts, onMyList = onMyList, onSettings = onSettings, onSearch = onSearch)
+            RailStack(
+                shelves = home.shelves,
+                state = state,
+                focus = railsFocus,
+                onOpen = onOpen,
+                onPlayId = onPlayId,
+                onToggleList = onToggleList,
+                onExitTop = { featured != null && runCatching { play.requestFocus() }.isSuccess },
+                modifier = Modifier.padding(top = 10.dp),
+                headerHeight = if (featured != null) HeroHeight else 0.dp,
+            ) {
+                if (featured != null) {
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = heroAlpha }) {
+                        Column(Modifier.padding(start = 48.dp, bottom = 28.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Bottom)) {
+                            SpotlightInfo(featured.spotlight())
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                PillButton(
+                                    stringResource(R.string.play),
+                                    onClick = { onPlay(featured) },
+                                    icon = Icons.Play,
+                                    primary = true,
+                                    enabled = featured.available,
+                                    modifier = Modifier.focusRequester(play).onFocusChanged { if (it.hasFocus) state.row = -1 },
+                                )
+                                PillButton(
+                                    stringResource(R.string.more_info),
+                                    onClick = { onOpen(featured.id) },
+                                    modifier = Modifier.onFocusChanged { if (it.hasFocus) state.row = -1 },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpotlightInfo(s: Spotlight) {
+    Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(R.string.featured_tonight).uppercase(),
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold),
+            color = Palette.Accent,
+        )
+        BandTitle(s.artist, s.logo, maxWidth = 240.dp, maxHeight = 60.dp)
+        s.show?.let { Text(it, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (s.meta.isNotBlank()) Text(s.meta, style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            durationLabel(s.duration)?.let { Chip(it) }
+            s.quality?.let { Chip(it, strong = true) }
+            if (s.inMyList) Chip(stringResource(R.string.on_my_list))
+        }
+        if (s.left != null && s.share != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(140.dp).height(3.dp).background(Palette.Text.copy(alpha = 0.25f), RoundedCornerShape(2.dp))) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(s.share).background(Palette.Progress, RoundedCornerShape(2.dp)))
+                }
+                durationLabel(s.left)?.let { Text(stringResource(R.string.time_left, it), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted) }
+            }
+        }
+        s.plot?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextMuted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    }
+}
+
+enum class NavPage { Home, Concerts, MyList }
+
+/** The web's header on TV: the brand, Home · Concerts · My list in the middle, Search and Settings icons. */
+@Composable
+fun TopNav(current: NavPage, onHome: () -> Unit, onConcerts: () -> Unit, onMyList: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 18.dp)) {
+        Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BrandMark(Modifier.size(22.dp))
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = Palette.Text)) { append("Concert ") }
+                    withStyle(SpanStyle(color = Palette.Accent)) { append("Vault") }
+                },
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+            )
+        }
+        Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            NavTab(stringResource(R.string.nav_home), selected = current == NavPage.Home, onClick = onHome)
+            NavTab(stringResource(R.string.nav_concerts), selected = current == NavPage.Concerts, onClick = onConcerts)
+            NavTab(stringResource(R.string.nav_my_list), selected = current == NavPage.MyList, onClick = onMyList)
+        }
+        Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            NavIcon(Icons.Search, stringResource(R.string.search_title), onSearch)
+            NavIcon(Icons.Settings, stringResource(R.string.settings_title), onSettings)
+        }
+    }
+}
+
+@Composable
+private fun NavIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color.Transparent,
+            focusedContainerColor = Palette.Text,
+            contentColor = Palette.Text,
+            focusedContentColor = Palette.Background,
+        ),
+    ) {
+        Icon(icon, contentDescription = label, modifier = Modifier.padding(8.dp).size(18.dp))
+    }
+}
+
+@Composable
+private fun NavTab(label: String, selected: Boolean = false, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (selected) Palette.Text.copy(alpha = 0.14f) else Color.Transparent,
+            focusedContainerColor = Palette.Text,
+            contentColor = if (selected) Palette.Text else Palette.TextMuted,
+            focusedContentColor = Palette.Background,
+        ),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
+    }
+}
+
+/** The app's mark, small: the waveform (design/brand/mark.svg). */
+@Composable
+private fun BrandMark(modifier: Modifier = Modifier) {
+    Canvas(modifier) { drawWaveform(1f) }
+}
+
+/** "2 h 05 min" / "47 min"; null when unknown. */
+fun durationLabel(seconds: Double?): String? {
+    if (seconds == null || seconds <= 0) return null
+    val minutes = (seconds / 60).toInt()
+    return if (minutes >= 60) "${minutes / 60} h ${String.format(java.util.Locale.ROOT, "%02d", minutes % 60)} min" else "$minutes min"
+}

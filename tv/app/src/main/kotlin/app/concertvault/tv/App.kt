@@ -1,0 +1,548 @@
+package app.concertvault.tv
+
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import app.concertvault.tv.ui.FolderPicker
+import app.concertvault.tv.ui.ServerScreen
+import app.concertvault.tv.data.smb.SmbTarget
+import app.concertvault.tv.data.smb.SmbSyncFiles
+import app.concertvault.tv.data.FileShares
+import app.concertvault.tv.data.nas.ViewingLog
+import app.concertvault.tv.data.nas.SyncResult
+import app.concertvault.tv.data.nas.SnapshotStore
+import app.concertvault.tv.data.nas.NasSource
+import app.concertvault.tv.data.NasCheck
+import app.concertvault.tv.data.CatalogSource
+import java.io.File
+import android.net.Uri
+import app.concertvault.tv.data.WatchNext
+import app.concertvault.tv.data.smb.SmbLogin
+import app.concertvault.tv.data.smb.SmbShares
+import android.content.Context
+import android.content.res.Resources
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Text
+import app.concertvault.tv.data.API_VERSION
+import app.concertvault.tv.data.Api
+import app.concertvault.tv.data.ApiResult
+import app.concertvault.tv.data.AudioMode
+import app.concertvault.tv.data.ConcertDetail
+import app.concertvault.tv.data.Home
+import app.concertvault.tv.data.SettingsRepository
+import app.concertvault.tv.data.StartAt
+import app.concertvault.tv.data.resumeAt
+import app.concertvault.tv.data.TvSettings
+import app.concertvault.tv.data.apiBase
+import app.concertvault.tv.player.PlayerScreen
+import app.concertvault.tv.ui.Backend
+import app.concertvault.tv.ui.ConcertScreen
+import app.concertvault.tv.ui.ConcertsScreen
+import app.concertvault.tv.ui.ConcertsState
+import app.concertvault.tv.ui.ConnectScreen
+import app.concertvault.tv.ui.HomeScreen
+import app.concertvault.tv.ui.HomeState
+import app.concertvault.tv.ui.LocalBackend
+import app.concertvault.tv.ui.NavPage
+import app.concertvault.tv.ui.OfflineScreen
+import app.concertvault.tv.ui.NasTestScreen
+import app.concertvault.tv.ui.SamplesScreen
+import app.concertvault.tv.ui.SearchScreen
+import app.concertvault.tv.ui.SearchState
+import app.concertvault.tv.ui.SettingsScreen
+import app.concertvault.tv.ui.Intro
+import app.concertvault.tv.ui.imageLoaderFor
+import app.concertvault.tv.ui.theme.Palette
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private sealed interface Screen {
+    data object Loading : Screen
+    data class Connect(val error: String? = null) : Screen
+    data class Offline(val address: String) : Screen
+    data object Home : Screen
+    data class Concert(val detail: ConcertDetail) : Screen
+    data object Search : Screen
+    data object Concerts : Screen
+    data object MyList : Screen
+    data object Settings : Screen
+    data class Samples(val items: List<ConcertDetail>) : Screen
+    /** [test]: a spec 003 SMB test: the file is on a share, no progress saved anywhere. */
+    data class Player(val concert: ConcertDetail, val startAt: StartAt? = null, val test: Boolean = false) : Screen
+    data object NasTest : Screen
+    /** Add ([id] null) or edit a file server. */
+    data class Server(val id: String?) : Screen
+    /** The share holding the catalog (sync folder). */
+    data object SyncShare : Screen
+    /** The first download of the NAS copy. */
+    data object Syncing : Screen
+}
+
+/** Turns a failed call into the message shown to the owner. */
+private fun message(res: Resources, address: String, result: ApiResult<*>): String? = when (result) {
+    is ApiResult.Ok -> null
+    ApiResult.Unreachable -> res.getString(R.string.error_unreachable, address)
+    ApiResult.NotConcertVault -> res.getString(R.string.error_not_concert_vault)
+    is ApiResult.VersionMismatch -> res.getString(R.string.error_version, API_VERSION, result.server)
+    ApiResult.Unauthorized -> res.getString(R.string.error_unauthorized)
+    ApiResult.CodeInvalid -> res.getString(R.string.error_code_invalid)
+    ApiResult.TooManyAttempts -> res.getString(R.string.error_too_many_attempts)
+    is ApiResult.Failed -> res.getString(R.string.error_generic, result.reason)
+}
+
+/** The name shown in Settings → TV on the Mac: the TV's own name ("Living room TV"), else its model. */
+private fun deviceName(context: Context): String {
+    val named = runCatching { Settings.Global.getString(context.contentResolver, "device_name") }.getOrNull()
+    return (named?.takeIf { it.isNotBlank() } ?: Build.MODEL ?: "Google TV").trim().take(60)
+}
+
+@Composable
+fun App(repo: SettingsRepository) {
+    val res = LocalResources.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val settings by repo.settings.collectAsState(initial = null)
+    // Screen history: Back pops it. Root screens (pairing, offline, home) replace it.
+    val stack = remember { mutableStateListOf<Screen>(Screen.Loading) }
+    var backend by remember { mutableStateOf<Backend?>(null) }
+    var home by remember { mutableStateOf<Home?>(null) }
+    val homeState = remember { HomeState() }
+    val searchState = remember { SearchState() }
+    val concertsState = remember { ConcertsState() }
+    val myListState = remember { ConcertsState() }
+    var notice by remember { mutableStateOf<String?>(null) }
+    // The opening animation plays over the first screen while it loads.
+    var intro by remember { mutableStateOf(true) }
+
+    fun root(screen: Screen) {
+        stack.clear()
+        stack.add(screen)
+    }
+    fun push(screen: Screen) = stack.add(screen)
+    fun pop() {
+        if (stack.size > 1) stack.removeAt(stack.lastIndex)
+        // Back on My list: reload it, the concert may have left the list.
+        if (stack.last() == Screen.MyList) myListState.loadedFor = null
+    }
+
+    /** Where a failed call leads: offline → keep the pairing and offer Retry; unpaired → pair again. */
+    suspend fun afterFailure(address: String, result: ApiResult<*>) {
+        when (result) {
+            ApiResult.Unreachable -> root(Screen.Offline(address))
+            ApiResult.Unauthorized -> {
+                repo.forgetToken()
+                backend = null
+                root(Screen.Connect(res.getString(R.string.error_unauthorized)))
+            }
+            else -> root(Screen.Connect(message(res, address, result)))
+        }
+    }
+
+    /** Opens the catalog with a saved token. */
+    suspend fun open(address: String, token: String): ApiResult<*> {
+        val base = apiBase(address) ?: return ApiResult.NotConcertVault
+        val api = Api(base, token)
+        val info = api.checkInfo()
+        if (info !is ApiResult.Ok) return info
+        val loaded = api.home()
+        if (loaded is ApiResult.Ok) {
+            backend = Backend(api, imageLoaderFor(context, api))
+            home = loaded.value
+            root(Screen.Home)
+        }
+        return loaded
+    }
+
+    /** Pairs with the code from Settings → TV, then opens the catalog. Returns an error message or null. */
+    suspend fun pairAndOpen(address: String, code: String): String? {
+        val base = apiBase(address) ?: return res.getString(R.string.error_not_concert_vault)
+        val unpaired = Api(base, null)
+        val info = unpaired.checkInfo()
+        if (info !is ApiResult.Ok) return message(res, address, info)
+        val paired = unpaired.pair(code, deviceName(context))
+        if (paired !is ApiResult.Ok) return message(res, address, paired)
+        repo.saveConnection(address, paired.value.token)
+        val opened = open(address, paired.value.token)
+        return if (opened is ApiResult.Ok) null else message(res, address, opened)
+    }
+
+    /** Runs a call; any failure other than "it just didn't work" (offline, unpaired) leaves for the right root screen. */
+    suspend fun <T> call(block: suspend (CatalogSource) -> ApiResult<T>): T? {
+        val b = backend ?: return null
+        return when (val r = block(b.api)) {
+            is ApiResult.Ok -> r.value
+            ApiResult.Unreachable, ApiResult.Unauthorized -> {
+                afterFailure(settings?.address.orEmpty(), r)
+                null
+            }
+            else -> {
+                notice = message(res, settings?.address.orEmpty(), r)
+                null
+            }
+        }
+    }
+
+    fun refreshHome() = scope.launch { call { it.home() }?.let { home = it } }
+
+    // ---- File shares (spec 003): the TV's copy of the shared snapshot; media straight from SMB shares.
+    val nasDir = remember { File(context.filesDir, "nas") }
+    val snapshots = remember { SnapshotStore(nasDir) }
+    val viewingLog = remember { ViewingLog(File(context.filesDir, "nas-viewing.json")) }
+    // SMB logins by server: the saved servers, plus any typed in the SMB test.
+    val smbLogins = remember { mutableMapOf<String, SmbLogin>() }
+    val smbShares = remember {
+        SmbShares { host -> smbLogins[host] ?: settings?.shares?.serverByHost(host)?.let { SmbLogin(it.user, it.password) } }
+    }
+    val shelfTitles = NasSource.ShelfTitles(stringResource(R.string.shelf_continue_watching), stringResource(R.string.shelf_my_list))
+    var syncing by remember { mutableStateOf(false) }
+
+    /** The server host that serves [share], from the remembered mapping. */
+    fun hostOf(fs: FileShares, share: String): String? = fs.server(fs.shareHosts[share])?.host
+
+    /** Shows the copy we have as the catalog; false if there's none yet. */
+    suspend fun showShares(fs: FileShares): Boolean {
+        val catalog = snapshots.catalog() ?: return false
+        val media = { location: String -> hostOf(fs, location.substringBefore('/'))?.let { SmbTarget.uri(it, location) } }
+        val source = NasSource(catalog, snapshots, media, viewingLog, shelfTitles)
+        backend = Backend(source, imageLoaderFor(context, source))
+        (source.home() as? ApiResult.Ok)?.let { home = it.value }
+        return true
+    }
+
+    /**
+     * Syncs with the shares: finds the server of each share the catalog needs (one try per server,
+     * remembered), downloads what changed, sends this TV's viewing changes. A new copy replaces the
+     * catalog in place (the current screen stays).
+     */
+    suspend fun syncShares(start: FileShares): SyncResult {
+        syncing = true
+        try {
+            var fs = start
+            /** Finds the server of each share the catalog needs that has none yet (one try per server). */
+            suspend fun mapShares() {
+                val needed = buildSet {
+                    add(fs.syncShare.substringBefore('/'))
+                    snapshots.catalog()?.concerts?.forEach { c -> c.playlist.forEach { f -> f.location?.substringBefore('/')?.let(::add) } }
+                }
+                val known = fs.shareHosts.filter { (share, id) -> share in needed && fs.server(id) != null }.toMutableMap()
+                withContext(Dispatchers.IO) {
+                    for (share in needed - known.keys) {
+                        fs.servers.firstOrNull { smbShares.serves(it.host, share) }?.let { known[share] = it.id }
+                    }
+                }
+                if (known != fs.shareHosts) {
+                    repo.setShareHosts(known)
+                    fs = fs.copy(shareHosts = known)
+                }
+            }
+            mapShares()
+            val host = hostOf(fs, fs.syncShare.substringBefore('/')) ?: run {
+                repo.setNasCheck(NasCheck.NoFolder)
+                return SyncResult.Failed(NasCheck.NoFolder)
+            }
+            val files = SmbSyncFiles(smbShares, host, fs.syncShare)
+            val result = snapshots.sync(files)
+            // A new catalog may need shares the old one didn't (e.g. a drive the Mac now shares).
+            if (result == SyncResult.Updated) mapShares()
+            repo.setNasCheck(if (result is SyncResult.Failed) result.check else NasCheck.Ok)
+            snapshots.manifest()?.merged?.get(viewingLog.deviceId)?.let { viewingLog.dropThrough(it) }
+            viewingLog.payload(deviceName(context))?.let { files.write("viewing/${viewingLog.deviceId}.json", it.toByteArray()) }
+            // A new copy, or newly found shares (concerts that can play now): show it.
+            if (result == SyncResult.Updated || result == SyncResult.UpToDate) showShares(fs)
+            return result
+        } finally {
+            syncing = false
+        }
+    }
+
+    /** Opens the shared catalog: the local copy at once (then a sync), or a first sync. False if neither works. */
+    suspend fun openShares(fs: FileShares): Boolean {
+        if (showShares(fs)) {
+            root(Screen.Home)
+            scope.launch { syncShares(fs) }
+            return true
+        }
+        root(Screen.Syncing)
+        // syncShares shows the new copy itself, with the shares it just found (don't show it again
+        // with [fs], which predates them).
+        val result = syncShares(fs)
+        if (result is SyncResult.Failed || backend?.api !is NasSource) return false
+        root(Screen.Home)
+        return true
+    }
+
+    // First launch: the shared catalog when file shares are set up (spec 003), else the Mac pairing, else pair.
+    LaunchedEffect(settings == null) {
+        val s: TvSettings = settings ?: return@LaunchedEffect
+        if (stack.lastOrNull() != Screen.Loading) return@LaunchedEffect
+        if (s.shares.configured && openShares(s.shares)) return@LaunchedEffect
+        if (!s.isConnected) {
+            root(Screen.Connect())
+            return@LaunchedEffect
+        }
+        val result = open(s.address, s.token)
+        if (result !is ApiResult.Ok) afterFailure(s.address, result)
+    }
+
+    // While the shared catalog is in use: sync every 15 minutes (spec 003 FR-011).
+    val usingShares = backend?.api is NasSource
+    LaunchedEffect(usingShares) {
+        while (usingShares) {
+            delay(15 * 60 * 1000L)
+            settings?.shares?.takeIf { it.configured }?.let { syncShares(it) }
+        }
+    }
+
+    val s = settings
+    val current = stack.last()
+    val content: @Composable () -> Unit = {
+        when (current) {
+            Screen.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.loading)) }
+            Screen.Syncing -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.nas_syncing)) }
+            is Screen.Connect -> key(current) {
+                ConnectScreen(initialAddress = s?.address ?: "", initialError = current.error, onConnect = ::pairAndOpen)
+            }
+            is Screen.Offline -> OfflineScreen(
+                message = res.getString(R.string.error_unreachable, current.address),
+                onRetry = {
+                    val result = open(current.address, s?.token.orEmpty())
+                    if (result !is ApiResult.Ok) afterFailure(current.address, result)
+                },
+                onChangeAddress = { root(Screen.Connect()) },
+            )
+            Screen.Home -> {
+                val h = home
+                if (h == null || h.shelves.isEmpty() && h.featured == null) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.home_empty)) }
+                } else {
+                    HomeScreen(
+                        home = h,
+                        state = homeState,
+                        onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
+                        onPlay = { push(Screen.Player(it, it.resumeAt())) },
+                        onPlayId = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Player(it, it.resumeAt())) } } },
+                        onToggleList = { id, inList -> call { it.setInMyList(id, inList) } != null },
+                        onSearch = { push(Screen.Search) },
+                        onConcerts = { push(Screen.Concerts) },
+                        onMyList = { myListState.loadedFor = null; push(Screen.MyList) },
+                        onSettings = { push(Screen.Settings) },
+                    )
+                }
+            }
+            is Screen.Concert -> ConcertScreen(
+                concert = current.detail,
+                onPlay = { start -> push(Screen.Player(current.detail, start)) },
+                onStartOver = {
+                    backend?.api?.let { api -> scope.launch { api.clearProgress(current.detail.id) } }
+                    push(Screen.Player(current.detail, null))
+                },
+                onMarkUnwatched = {
+                    val top = current
+                    scope.launch {
+                        call { it.clearProgress(top.detail.id) }
+                        // Show the page without the mark, and Home without it in Watched.
+                        call { it.concert(top.detail.id) }?.let { fresh -> if (stack.last() == top) stack[stack.lastIndex] = Screen.Concert(fresh) }
+                        refreshHome()
+                    }
+                },
+                onToggleList = { inList -> call { it.setInMyList(current.detail.id, inList) } != null },
+            )
+            Screen.Search -> SearchScreen(
+                state = searchState,
+                onSearch = { q -> call { it.search(q) } },
+                onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
+            )
+            // My list reloads each time it's opened from the top bar or Back lands on it (see pop).
+            // Tabs over Home: switching tabs replaces the top screen, so Back always returns Home.
+            Screen.Concerts, Screen.MyList -> ConcertsScreen(
+                state = if (current == Screen.MyList) myListState else concertsState,
+                page = if (current == Screen.MyList) NavPage.MyList else NavPage.Concerts,
+                onConcerts = { stack[stack.lastIndex] = Screen.Concerts },
+                onMyList = { myListState.loadedFor = null; stack[stack.lastIndex] = Screen.MyList },
+                onLoad = { f -> call { it.browse(f) } },
+                onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
+                onPlayId = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Player(it, it.resumeAt())) } } },
+                onToggleList = { id, inList -> call { it.setInMyList(id, inList) } != null },
+                onHome = { pop() },
+                onSearch = { push(Screen.Search) },
+                onSettings = { push(Screen.Settings) },
+            )
+            Screen.Settings -> SettingsScreen(
+                macAddress = s?.address.orEmpty(),
+                macPaired = s?.isConnected == true,
+                shares = s?.shares ?: FileShares(),
+                neededShares = (backend?.api as? NasSource)?.neededShares().orEmpty(),
+                syncing = syncing,
+                audioMode = s?.audioMode ?: AudioMode.Auto,
+                onAudioMode = { mode -> scope.launch { repo.setAudioMode(mode) } },
+                onAddServer = { push(Screen.Server(null)) },
+                onEditServer = { push(Screen.Server(it)) },
+                onEditSyncShare = { push(Screen.SyncShare) },
+                onSyncNow = {
+                    val fs = settings?.shares
+                    if (fs != null && fs.configured && !syncing) scope.launch {
+                        if (backend?.api is NasSource) syncShares(fs) else openShares(fs)
+                    }
+                },
+                onPairMac = { root(Screen.Connect()) },
+                onUnpair = {
+                    scope.launch {
+                        repo.forgetToken()
+                        if (backend?.api !is NasSource) {
+                            backend = null
+                            home = null
+                            root(Screen.Connect())
+                        }
+                    }
+                },
+                onPlaybackTest = { scope.launch { call { it.samples() }?.let { push(Screen.Samples(it.items)) } } },
+                onNasTest = { push(Screen.NasTest) },
+                // Spec 003 T046: can a directly installed app add to Google TV's Continue watching?
+                onWatchNextTest = {
+                    val c = (home?.shelves?.firstOrNull { it.items.isNotEmpty() }?.items?.firstOrNull())
+                    val ok = WatchNext.publish(
+                        context,
+                        concertId = c?.id ?: "watch-next-test",
+                        title = c?.let { listOfNotNull(it.artist, it.show).joinToString(" — ") } ?: "Concert Vault test",
+                        description = res.getString(R.string.watch_next_test_hint),
+                        posterUri = Uri.parse("android.resource://${context.packageName}/drawable/banner"),
+                        positionMs = 20 * 60_000L,
+                        durationMs = 90 * 60_000L,
+                    )
+                    notice = res.getString(if (ok) R.string.watch_next_test_ok else R.string.watch_next_test_failed)
+                },
+            )
+            is Screen.Server -> ServerScreen(
+                current = s?.shares?.server(current.id),
+                onTest = { server -> withContext(Dispatchers.IO) { smbShares.test(server.host, SmbLogin(server.user, server.password)) } },
+                onSave = { server ->
+                    scope.launch {
+                        repo.saveServer(server)
+                        smbShares.forget(server.host)
+                        pop()
+                    }
+                },
+                onRemove = { id ->
+                    scope.launch {
+                        val host = settings?.shares?.server(id)?.host
+                        repo.removeServer(id)
+                        host?.let { smbShares.forget(it) }
+                        if (settings?.shares?.servers?.isEmpty() == true) {
+                            snapshots.clear()
+                            viewingLog.clear()
+                        }
+                        pop()
+                    }
+                },
+            )
+            Screen.SyncShare -> FolderPicker(
+                servers = s?.shares?.servers.orEmpty(),
+                listShares = { server -> withContext(Dispatchers.IO) { runCatching { smbShares.listShares(server.host) } } },
+                listFolders = { server, share, path -> withContext(Dispatchers.IO) { runCatching { smbShares.listFolders(server.host, share, path) } } },
+                // The picked folder is the catalog folder, and that server serves its share.
+                onPick = { server, folder ->
+                    scope.launch {
+                        repo.setSyncShare(folder)
+                        repo.setShareHosts((settings?.shares?.shareHosts.orEmpty()) + (folder.substringBefore('/') to server.id))
+                        pop()
+                    }
+                },
+                onBack = { pop() },
+            )
+            Screen.NasTest -> NasTestScreen(server = s?.shares?.servers?.firstOrNull(), last = s?.smbTest.orEmpty(), onPlay = { t, path ->
+                smbLogins[t.host] = t.login
+                scope.launch { repo.saveSmbTest(t.host, t.login.user, t.login.password, path) }
+                push(Screen.Player(t.concert, test = true))
+            })
+            is Screen.Samples -> SamplesScreen(
+                samples = current.items,
+                audioMode = s?.audioMode ?: AudioMode.Auto,
+                onAudioMode = { mode -> scope.launch { repo.setAudioMode(mode) } },
+                onPlay = { push(Screen.Player(it)) },
+                onChangeAddress = { root(Screen.Connect()) },
+            )
+            is Screen.Player -> {
+                val b = backend
+                if (b == null || s == null) {
+                    pop()
+                } else {
+                    PlayerScreen(
+                        api = b.api,
+                        concert = current.concert,
+                        audioMode = s.audioMode,
+                        startAt = current.startAt,
+                        headers = b.api::authFor,
+                        smb = smbShares,
+                        serverName = { host -> s.shares.servers.firstOrNull { it.host.equals(host, ignoreCase = true) }?.name },
+                        // Saved in the background; a failed report is simply replaced by the next one.
+                        // A NAS test saves nothing, and its 401 is the NAS login, never this TV's pairing.
+                        onProgress = { report -> if (!current.test) scope.launch { b.api.reportProgress(current.concert.id, report) } },
+                        onUnpaired = { if (!current.test && b.api is Api) scope.launch { afterFailure(s.address, ApiResult.Unauthorized) } },
+                        onBack = {
+                            pop()
+                            // Back on the concert's page: reload it once the last report is in, so Resume is current.
+                            // Back on Home (played from a card): reload it, so Continue watching shows this concert.
+                            val top = stack.last()
+                            if (top == Screen.Home) scope.launch {
+                                delay(700)
+                                refreshHome()
+                            }
+                            if (top is Screen.Concert) {
+                                scope.launch {
+                                    delay(700)
+                                    call { it.concert(top.detail.id) }?.let { fresh ->
+                                        if (stack.last() == top) stack[stack.lastIndex] = Screen.Concert(fresh)
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    val b = backend
+    if (b != null) CompositionLocalProvider(LocalBackend provides b) { content() } else content()
+
+    notice?.let {
+        Box(Modifier.fillMaxSize().padding(48.dp), contentAlignment = Alignment.BottomCenter) {
+            Text(it, color = Palette.Error)
+        }
+        LaunchedEffect(it) {
+            kotlinx.coroutines.delay(5000)
+            notice = null
+        }
+    }
+
+    if (intro) Intro(ready = current != Screen.Loading, onDone = { intro = false })
+
+    // Back walks the history; going back to Home refreshes it (My list may have changed).
+    if (stack.size > 1 && current !is Screen.Player) {
+        BackHandler {
+            pop()
+            if (stack.last() == Screen.Home) refreshHome()
+        }
+    }
+}

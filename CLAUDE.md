@@ -1,8 +1,12 @@
 # Concert Vault — agent notes
 
 Local-only Next.js catalog of the owner's downloaded concerts. Governance:
-`.specify/memory/constitution.md`. Active feature: `specs/001-concert-catalog/` (spec, plan,
-research R1–R15, data-model, contracts, tasks).
+`.specify/memory/constitution.md`. Features: `specs/001-concert-catalog/` (spec, plan,
+research R1–R15, data-model, contracts, tasks); `specs/002-google-tv-app/` (watch list,
+TV API for paired LAN devices via `server.ts`, Kotlin Google TV app under `tv/`; research T1–T16);
+active: `specs/003-tv-nas-playback/` (Mac publishes a read-only snapshot to the NAS, TV syncs it over
+SMB and plays from the owner's file shares with the Mac off; research N1–N13, contract
+`contracts/nas-snapshot.md`). Later ideas: `specs/ROADMAP.md`.
 
 ## Before any UI work (components, pages, SCSS)
 
@@ -31,6 +35,9 @@ enhancement (the page must work without them). No polyfill packages.
 - Editing is dev-only: notes, corrections, Fix details & artwork, Band images, Find cover, Save to
   folder, remove and backup import render and run only when `EDITING_ENABLED` (`src/lib/edit-mode.ts`,
   `NODE_ENV !== "production"`); every such server action returns `err("readOnly")` otherwise.
+  Exception: owner viewing data (My list `watchlist_entry`, later playback progress) changes in
+  production too (constitution 3.1.0) — `src/actions/watchlist.ts` has no gate. It is exported in
+  backups and wiped from the published snapshot (`src/lib/publish/sanitize.ts`).
 - Privacy (constitution I/II): network calls only via `src/lib/online/http.ts` (gated by the
   `online_artwork` setting; sends artist/title/year and TMDb/MusicBrainz ids only; fanart.tv gets
   MusicBrainz ids only); API keys (`tmdb_api_key`, `fanart_api_key`) are never exported or
@@ -39,6 +46,7 @@ enhancement (the page must work without them). No polyfill packages.
   the data directory; `src/lib/sidecar/write.ts` is the ONLY code that writes next to media —
   Kodi/Jellyfin sidecars, opt-in per source or "Save to folder", never overwriting files it
   didn't write (tracked in `sidecar_file`).
+  TV song previews (`src/lib/tv/thumbs.ts`) are ffmpeg frames cached in `<data>/thumbs/`.
 
 - Routes: Settings is one area (`src/app/settings/layout.tsx` + `SettingsNav`): `/settings/sources`,
   `stats`, `online`, `backup`, `publish`; `/sources` and `/stats` redirect (next.config.ts).

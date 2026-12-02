@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- All text shown by the TV app (spec 002 FR-019). English only for now. -->
+<resources>
+    <string name="app_name">Concert Vault</string>
+
+    <!-- Connect -->
+    <string name="connect_title">Connect to Concert Vault</string>
+    <string name="connect_intro">On your Mac, open Concert Vault → Settings → TV, turn on TV access and choose Show pairing code. Then enter the address and code shown there.</string>
+    <string name="connect_address_label">Mac address</string>
+    <string name="connect_address_hint">192.168.1.20:3031</string>
+    <string name="connect_code_label">Pairing code</string>
+    <string name="connect_code_hint">6 digits</string>
+    <string name="connect_button">Connect</string>
+    <string name="connect_checking">Connecting…</string>
+    <string name="error_unreachable">Can\'t reach Concert Vault at %1$s. Check that the Mac is on, Concert Vault is running and TV access is turned on.</string>
+    <string name="error_not_concert_vault">Couldn\'t find Concert Vault at that address. Check the address, and that TV access is on in Settings → TV on the Mac.</string>
+    <string name="error_version">This TV app and Concert Vault on the Mac don\'t match (TV app: API version %1$d; Mac: API version %2$d). Update the older one.</string>
+    <string name="error_unauthorized">This TV isn\'t paired any more. Show a new pairing code on the Mac to pair it again.</string>
+    <string name="error_code_invalid">That code didn\'t work. Check it, or show a new one on the Mac (codes last 5 minutes and work once).</string>
+    <string name="error_too_many_attempts">Too many wrong tries. Show a new pairing code on the Mac.</string>
+    <string name="error_code_format">Enter the 6-digit code shown on the Mac.</string>
+    <string name="error_generic">Something went wrong: %1$s</string>
+    <string name="change_address">Change address</string>
+    <string name="retry">Try again</string>
+    <string name="offline_title">Can\'t reach your Mac</string>
+
+    <!-- Playback test (Phase 0) -->
+    <string name="samples_title">Playback test</string>
+    <string name="samples_intro">One concert for every kind of file in your library. Play each and note how it sounds.</string>
+    <string name="samples_empty">No concerts found.</string>
+    <string name="loading">Loading…</string>
+    <string name="unavailable">Unavailable</string>
+    <string name="audio_mode_label">Audio output</string>
+    <string name="audio_mode_auto">Automatic (pass through to receiver when possible)</string>
+    <string name="audio_mode_decode">Always decode on TV</string>
+
+    <!-- Home and concert pages -->
+    <string name="play">Play</string>
+    <string name="more_info">More info</string>
+    <string name="resume">Resume</string>
+    <string name="resume_at">Resume · %1$s</string>
+    <string name="start_over">Start over</string>
+    <string name="mark_unwatched">Mark unwatched</string>
+    <string name="time_left">%1$s left</string>
+    <string name="watched">Watched</string>
+    <string name="add_to_my_list">Add to My list</string>
+    <string name="nav_my_list">My list</string>
+    <string name="view_list">List</string>
+    <string name="card_hold_hint">OK to open</string>
+    <string name="view_rails">Rows</string>
+    <string name="my_list_empty">Nothing in My list yet. Press + on a concert to add it here.</string>
+    <string name="in_my_list">In My list</string>
+    <string name="on_my_list">My list</string>
+    <string name="songs_count">%1$d songs</string>
+    <string name="my_list_failed">Couldn\'t update My list. Check that the Mac is on and try again.</string>
+    <string name="concert_unavailable">This concert\'s files aren\'t available right now. Is the drive connected to the Mac?</string>
+    <string name="home_empty">Your catalog is empty. Add a source in Concert Vault on the Mac.</string>
+
+    <!-- Search -->
+    <string name="nav_home">Home</string>
+    <string name="nav_concerts">Concerts</string>
+    <string name="sort_newest">Newest</string>
+    <string name="sort_oldest">Oldest</string>
+    <string name="sort_added">Recently added</string>
+    <string name="sort_artist">Artist A–Z</string>
+    <string name="group_by_band">Group by band</string>
+    <string name="my_list_filter">My list</string>
+    <string name="all_genres">All genres</string>
+    <string name="concerts_empty">No concerts match these filters.</string>
+    <string name="featured_tonight">Featured tonight</string>
+    <string name="search_title">Search</string>
+    <string name="search_label">Search your concerts</string>
+    <string name="search_hint">Artist, show, venue or city</string>
+    <string name="search_intro">Press OK to type, or hold the microphone button on your remote to speak.</string>
+    <string name="search_none">Nothing found for “%1$s”.</string>
+    <plurals name="search_count">
+        <item quantity="one">%1$d concert</item>
+        <item quantity="other">%1$d concerts</item>
+    </plurals>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_connected_to">Connected to %1$s</string>
+    <string name="settings_unpair">Unpair this TV</string>
+    <string name="settings_unpair_hint">This TV forgets its pairing. You\'ll need a new code from the Mac to connect again.</string>
+    <string name="nas_test_title">SMB playback test</string>
+    <string name="smb_test_title">SMB playback test</string>
+    <string name="smb_test_hint">Plays one file straight from a shared folder over SMB: the NAS, or a folder the Mac shares. The login is used for this test only unless it\'s the saved NAS.</string>
+    <string name="smb_test_server">Server (IP or name)</string>
+    <string name="smb_test_path">Shared folder and file</string>
+    <string name="nas_test_hint">Plays one file straight from the NAS over WebDAV with the login saved under Connection (spec 003 test).</string>
+    <string name="nas_test_no_nas">Add the NAS under Settings → Connection first.</string>
+    <string name="settings_connection">Connection</string>
+    <string name="settings_playback">Playback</string>
+    <string name="settings_tests">Tests</string>
+    <string name="settings_network_storage">Network storage</string>
+    <string name="settings_servers">File servers</string>
+    <string name="watch_next_test_title">Google TV Continue watching test</string>
+    <string name="watch_next_test_hint">Adds one concert to the Continue watching row on the Google TV home screen.</string>
+    <string name="watch_next_test_ok">Added. Press Home and look for it in Continue watching.</string>
+    <string name="watch_next_test_failed">Google TV refused the entry (see the log).</string>
+    <string name="picker_title">Choose the catalog folder</string>
+    <string name="picker_choose_server">Choose a file server</string>
+    <string name="picker_use">Use this folder</string>
+    <string name="picker_error">Couldn\'t open this. Check the server\'s login under File servers.</string>
+    <string name="picker_empty">No folders here.</string>
+    <string name="settings_add_server">Add a file server</string>
+    <string name="settings_catalog">Catalog</string>
+    <string name="settings_catalog_folder">Catalog folder</string>
+    <string name="settings_not_set">Not set</string>
+    <string name="settings_syncing">Syncing…</string>
+    <string name="settings_sync_now">Sync now</string>
+    <string name="settings_shares">Shares</string>
+    <string name="settings_share_missing">Not found</string>
+    <string name="server_edit_title">File server</string>
+    <string name="server_hint">A NAS, or a computer sharing a folder (on a Mac: File Sharing with a Sharing Only user). Use a login that can only read your concerts. Saved on this TV only.</string>
+    <string name="server_name">Name</string>
+    <string name="server_test">Test</string>
+    <string name="server_save">Save</string>
+    <string name="sync_share_hint">Where the Mac publishes the catalog: a shared folder, or a folder inside one (for example ConcertVaultTV, or disk/Concert Vault TV). The TV finds which of your file servers has it.</string>
+    <string name="settings_nas">NAS</string>
+    <string name="settings_add_nas">Add a NAS</string>
+    <string name="settings_mac">Mac</string>
+    <string name="settings_pair_mac">Pair with the Mac</string>
+    <string name="settings_paired">Paired</string>
+    <string name="settings_selected">Selected</string>
+    <string name="nas_edit_title">NAS connection</string>
+    <string name="nas_edit_hint">The NAS address, the NAS user made for this TV, and the shared folder the Mac publishes to. Saved on this TV only.</string>
+    <string name="nas_sync_folder">Catalog folder (share or share/folder)</string>
+    <string name="nas_save_test">Save and test</string>
+    <string name="nas_checking">Checking…</string>
+    <string name="nas_remove">Remove</string>
+    <string name="nas_check_ok">Connected</string>
+    <string name="nas_check_unreachable">Can\'t reach the NAS</string>
+    <string name="nas_check_login">Login refused: wrong user or password, or SMB not allowed for this user</string>
+    <string name="nas_check_folder">Shared folder not found or no access</string>
+    <string name="nas_check_no_catalog">Nothing published yet: turn on Publish to NAS on the Mac</string>
+    <string name="nas_check_format">Update the TV app: the Mac published a newer format</string>
+    <string name="nas_syncing">Getting the catalog from the NAS…</string>
+    <string name="shelf_continue_watching">Continue watching</string>
+    <string name="shelf_my_list">My list</string>
+    <string name="nas_not_on_nas">This concert is on a drive attached to the Mac, not on the NAS, so it can\'t play from here yet.</string>
+    <string name="nas_no_samples">The playback test needs the Mac.</string>
+    <string name="nas_check_failed">The NAS refused the request</string>
+    <string name="just_now">Just now</string>
+    <string name="minutes_ago">%1$d min ago</string>
+    <string name="hours_ago">%1$d h ago</string>
+    <string name="days_ago">%1$d days ago</string>
+    <string name="nas_test_address">NAS address and port</string>
+    <string name="nas_test_user">NAS user</string>
+    <string name="nas_test_password">Password</string>
+    <string name="nas_test_path">File on the NAS</string>
+    <string name="settings_nas_test_hint">Play a file straight from a shared folder over SMB (spec 003 test).</string>
+    <string name="settings_playback_test">Playback test</string>
+    <string name="settings_playback_test_hint">One concert per kind of file, to check sound and picture (development builds of Concert Vault only).</string>
+
+    <!-- Player -->
+    <string name="player_error">Can\'t play this file: %1$s</string>
+    <string name="player_audio_track">Audio: %1$s</string>
+    <string name="player_audio_passthrough">passed through to receiver</string>
+    <string name="player_audio_decoded">decoded on TV</string>
+    <string name="player_now_playing">♪ %1$s · %2$d of %3$d</string>
+    <string name="player_previous_song">Previous song</string>
+    <string name="player_next_song">Next song</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_stats">Stats</string>
+    <string name="player_source">From: %1$s</string>
+    <string name="player_source_mac">Mac (Concert Vault)</string>
+    <string name="player_source_local">This TV</string>
+    <string name="player_video_track">Video: %1$s</string>
+    <string name="player_frames">Dropped frames: %1$d · Buffered: %2$d s</string>
+    <string name="player_current">Now playing</string>
+    <string name="setlist">Setlist</string>
+    <string name="player_nothing">This concert has no playable files.</string>
+</resources>

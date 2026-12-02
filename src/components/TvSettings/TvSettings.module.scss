@@ -1,0 +1,45 @@
+@use "styles/typo-mixins" as typo;
+
+.tv {
+  &__addresses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__address {
+    @include typo.ui-body;
+
+    padding: var(--spacing-1) var(--spacing-3);
+    border-radius: var(--radius-pill);
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+    font-variant-numeric: tabular-nums;
+    user-select: all;
+  }
+
+  &__code {
+    display: grid;
+    gap: var(--spacing-1);
+  }
+
+  &__code-digits {
+    @include typo.hero(var(--on-surface));
+
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.2em;
+  }
+
+  &__code-expiry,
+  &__note {
+    @include typo.ui-small;
+
+    margin: 0;
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+  }
+}

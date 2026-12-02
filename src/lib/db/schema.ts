@@ -34,7 +34,7 @@ export const TABLES: Table[] = [
   {
     name: "setting",
     columns: [
-      { name: "key", type: "text", primaryKey: true, check: "key IN ('online_artwork', 'default_view', 'tmdb_api_key', 'fetch_concert_covers', 'fanart_api_key')" },
+      { name: "key", type: "text", primaryKey: true, check: "key IN ('online_artwork', 'default_view', 'tmdb_api_key', 'fetch_concert_covers', 'fanart_api_key', 'tv_access', 'nas_publish', 'nas_sync_folder')" },
       { name: "value", type: "json" },
       { name: "updated_at", type: "timestamp" },
     ],
@@ -219,6 +219,61 @@ export const TABLES: Table[] = [
     uniques: [["source_id", "rel_path"]],
   },
   {
+    // My list (spec 002, data-model.md watchlist_entry): one row per concert; order added_at DESC.
+    name: "watchlist_entry",
+    columns: [
+      { name: "concert_id", type: "uuid", primaryKey: true, references: { table: "concert", column: "id", onDelete: "CASCADE" } },
+      { name: "added_at", type: "timestamp" },
+    ],
+    indexes: [{ name: "watchlist_entry_added_at", columns: "added_at" }],
+  },
+  {
+    // How far a concert was played (spec 002 US5, data-model.md playback_progress). Shared by all TVs.
+    name: "playback_progress",
+    columns: [
+      { name: "concert_id", type: "uuid", primaryKey: true, references: { table: "concert", column: "id", onDelete: "CASCADE" } },
+      { name: "media_file_id", type: "uuid", nullable: true, references: { table: "media_file", column: "id", onDelete: "SET NULL" } },
+      { name: "position_seconds", type: "real", check: "position_seconds >= 0" },
+      { name: "played_seconds", type: "real", check: "played_seconds >= 0" },
+      { name: "duration_seconds", type: "real", nullable: true },
+      bool("watched", "0"),
+      { name: "watched_at", type: "timestamp", nullable: true },
+      { name: "updated_at", type: "timestamp" },
+    ],
+    indexes: [{ name: "playback_progress_updated_at", columns: "updated_at" }],
+  },
+  {
+    // When the owner last removed a concert from My list / cleared its progress (spec 003 data-model.md
+    // viewing_removal), so an older change from a TV can't bring it back (newest wins). Not exported.
+    name: "viewing_removal",
+    columns: [
+      { name: "concert_id", type: "uuid", primaryKey: true, references: { table: "concert", column: "id", onDelete: "CASCADE" } },
+      { name: "list_removed_at", type: "timestamp", nullable: true },
+      { name: "progress_removed_at", type: "timestamp", nullable: true },
+    ],
+  },
+  {
+    // TVs whose viewing files the Mac merges (spec 003 data-model.md nas_device). Not exported.
+    name: "nas_device",
+    columns: [
+      { name: "id", type: "text", primaryKey: true, check: "length(id) BETWEEN 8 AND 64" },
+      { name: "name", type: "text" },
+      { name: "merged_through", type: "timestamp", nullable: true },
+      { name: "last_change_at", type: "timestamp", nullable: true },
+    ],
+  },
+  {
+    // TVs allowed to use the TV API (spec 002, data-model.md paired_device). Never exported (FR-022).
+    name: "paired_device",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "name", type: "text", check: "length(trim(name)) BETWEEN 1 AND 60" },
+      { name: "token_hash", type: "text", unique: true },
+      { name: "paired_at", type: "timestamp" },
+      { name: "last_seen_at", type: "timestamp", nullable: true },
+    ],
+  },
+  {
     name: "duplicate_dismissal",
     columns: [
       { name: "id", type: "uuid", primaryKey: true },
@@ -322,7 +377,7 @@ export function columnDdl(table: string, column: string): string {
  * these are rebuilt (copy → drop → rename) when the stored definition lacks the marker.
  */
 export const REBUILT_TABLES: { table: string; marker: string }[] = [
-  { table: "setting", marker: "fanart_api_key" },
+  { table: "setting", marker: "nas_sync_folder" },
   { table: "sidecar_file", marker: "'chapters'" },
 ]
 

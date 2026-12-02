@@ -43,6 +43,7 @@
     "fixtures",
     "data",
     "netlify",
-    "publish"
+    "publish",
+    "tv"
   ]
 }

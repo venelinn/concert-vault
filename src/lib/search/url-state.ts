@@ -18,11 +18,13 @@ export type CatalogState = {
   view: "grid" | "list"
   /** Concerts missing a detail, linked from the Stats page (FR-068). */
   missing: MissingFilter | null
+  /** Only concerts on My list (spec 002). Ignored by the published copy. */
+  list: boolean
 }
 
 const MISSING_FILTERS: readonly MissingFilter[] = ["artist", "date", "venue", "cover", "band", "setlist", "files", "incomplete"]
 
-export const DEFAULT_STATE: CatalogState = { q: "", sort: "date", dir: "desc", genre: null, media: null, page: 1, group: true, dups: null, view: "grid", missing: null }
+export const DEFAULT_STATE: CatalogState = { q: "", sort: "date", dir: "desc", genre: null, media: null, page: 1, group: true, dups: null, view: "grid", missing: null, list: false }
 
 /** Natural default direction per sort (newest first, A→Z, most recently added first). */
 export const DEFAULT_DIR: Record<CatalogSort, "asc" | "desc"> = { date: "desc", artist: "asc", title: "asc", added: "desc" }
@@ -51,6 +53,7 @@ export function parseCatalogState(params: Params): CatalogState {
     dups: dups === "only" || dups === "preferred" ? dups : null,
     view: one(params.view) === "list" ? "list" : "grid",
     missing: missing && MISSING_FILTERS.includes(missing) ? missing : null,
+    list: one(params.list) === "1",
   }
 }
 
@@ -67,6 +70,7 @@ export function serializeCatalogState(state: Partial<CatalogState>): string {
   if (s.dups) p.set("dups", s.dups)
   if (s.view === "list") p.set("view", "list")
   if (s.missing) p.set("missing", s.missing)
+  if (s.list) p.set("list", "1")
   if (s.page > 1) p.set("page", String(s.page))
   return p.toString()
 }

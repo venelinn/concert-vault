@@ -11,6 +11,8 @@ import { effective, getConcert } from "@/lib/db/concerts"
 import { getDb } from "@/lib/db/connection"
 import { getSource, isOnline } from "@/lib/db/sources"
 import { parseQuality, sourceCount } from "@/lib/db/queries"
+import { listIdSet } from "@/lib/db/watchlist"
+import { progressMap } from "@/lib/db/progress"
 import { qualityBadges } from "@/lib/scan/quality"
 import { featuredConcertId, homeShelves } from "@/lib/shelves/home"
 import { concertHref, slugify, stripArtistPrefix } from "@/lib/slug"
@@ -27,6 +29,11 @@ export default async function HomePage() {
   const featuredId = featuredConcertId(db)
   const featured = featuredId ? getConcert(db, featuredId) : undefined
   const shelves = homeShelves(db)
+  const myList = listIdSet(db)
+  // Bars only for concerts in progress (watched ones need no bar).
+  const progress = new Map(
+    [...progressMap(db)].filter(([, p]) => !p.watched && p.durationSeconds).map(([id, p]) => [id, p.playedSeconds / (p.durationSeconds as number)]),
+  )
   const posters = postersFor(db, [...new Set(shelves.flatMap((s) => s.items.map((i) => i.id)))])
 
   const bands = listBands(db, "concerts").slice(0, 24)
@@ -58,20 +65,23 @@ export default async function HomePage() {
     )
   }
 
-  // Bands shelf goes second, after "Recently added".
-  const [first, ...rest] = shelves
+  // My list (when not empty) and "Recently added" come first, then the bands shelf.
+  const split = shelves.findIndex((s) => s.id === "recent") + 1
+  const lead = shelves.slice(0, split)
+  const rest = shelves.slice(split)
+  const shelf = (s: (typeof shelves)[number]) => (
+    <ConcertShelf key={s.id} id={s.id} title={t(`shelves.${s.titleKey}`, s.titleValues)} seeAllHref={s.seeAll} items={s.items} posters={posters} myList={myList} progress={progress} />
+  )
 
   return (
     <div className={styles.home}>
       {hero}
       <div className={styles.home__shelves}>
-        {first && <ConcertShelf id={first.id} title={t(`shelves.${first.titleKey}`, first.titleValues)} seeAllHref={first.seeAll} items={first.items} posters={posters} />}
+        {lead.map(shelf)}
         {bandCards.length > 0 && (
           <Shelf id="bands" title={t("shelves.bands")} seeAllHref="/artists" items={bandCards.map((b, i) => ({ key: b.artistKey, node: <BandTile band={b} eager={i < 7} /> }))} />
         )}
-        {rest.map((s) => (
-          <ConcertShelf key={s.id} id={s.id} title={t(`shelves.${s.titleKey}`, s.titleValues)} seeAllHref={s.seeAll} items={s.items} posters={posters} />
-        ))}
+        {rest.map(shelf)}
       </div>
     </div>
   )

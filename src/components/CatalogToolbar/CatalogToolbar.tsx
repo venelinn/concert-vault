@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowDownUp, ChevronDown, Copy, LayoutGrid, Layers, List, Search, X } from "lucide-react"
+import { ArrowDownUp, ChevronDown, Copy, LayoutGrid, Layers, List, ListChecks, Search, X } from "lucide-react"
 import { usePathname, useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useEffect, useState, useTransition } from "react"
@@ -14,6 +14,8 @@ type CatalogToolbarProps = {
   genres: { genre: string; count: number }[]
   /** Open duplicate groups; the duplicates filter only shows when there are some. */
   duplicates?: number
+  /** Show the My list filter (local app only; the published copy has no list). */
+  myList?: boolean
 }
 
 const SORTS: { value: string; sort: CatalogSort; dir: "asc" | "desc" }[] = [
@@ -28,7 +30,7 @@ const SORTS: { value: string; sort: CatalogSort; dir: "asc" | "desc" }[] = [
 // Catalog search, sort and filters (FR-014–FR-018, FR-057). All state lives in the URL. Row 1: search,
 // sort, duplicates, group/view. Row 2: genre chips and active filters. (The media filter still works
 // from a URL, but has no control: the owner doesn't need it.)
-export function CatalogToolbar({ state, genres, duplicates = 0 }: CatalogToolbarProps) {
+export function CatalogToolbar({ state, genres, duplicates = 0, myList = false }: CatalogToolbarProps) {
   const t = useTranslations("Catalog")
   const router = useRouter()
   const pathname = usePathname()
@@ -48,7 +50,7 @@ export function CatalogToolbar({ state, genres, duplicates = 0 }: CatalogToolbar
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q])
 
-  const filtered = Boolean(state.q || state.genre || state.media || state.dups || state.missing)
+  const filtered = Boolean(state.q || state.genre || state.media || state.dups || state.missing || state.list)
 
   return (
     <div className={styles.toolbar} role="search">
@@ -99,12 +101,25 @@ export function CatalogToolbar({ state, genres, duplicates = 0 }: CatalogToolbar
           </label>
         )}
         <div className={styles.toolbar__view}>
+          {myList && (
+            <Button
+              icon={ListChecks}
+              label={t("myListFilter")}
+              size="sm"
+              variant="ghost"
+              aria-pressed={state.list}
+              className={styles.toolbar__toggle}
+              onClick={() => go({ list: !state.list })}
+            />
+          )}
           <Button
             icon={Layers}
             label={t("groupByBand")}
             size="sm"
             variant="ghost"
-            aria-pressed={state.group}
+            aria-pressed={state.group && !state.list}
+            // My list holds individual concerts, so grouping doesn't apply there.
+            disabled={state.list}
             className={styles.toolbar__toggle}
             onClick={() => go({ group: !state.group })}
           />
@@ -167,7 +182,7 @@ export function CatalogToolbar({ state, genres, duplicates = 0 }: CatalogToolbar
               isRounded
               onClick={() => {
                 setQ("")
-                go({ q: "", genre: null, media: null, dups: null, missing: null })
+                go({ q: "", genre: null, media: null, dups: null, missing: null, list: false })
               }}
             />
           )}

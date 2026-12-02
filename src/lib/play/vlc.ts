@@ -22,7 +22,10 @@ export async function findVlc(): Promise<string | null> {
   return null
 }
 
-const BDMV = /^(.*?)\/BDMV\/STREAM\/[^/]+$/i
+export const BDMV = /^(.*?)\/BDMV\/STREAM\/[^/]+$/i
+
+/** File-name order a person expects ("2. x" before "10. x"). */
+export const naturalCompare = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true })
 
 /**
  * What to open, relative to the source root: a Blu-ray folder (the folder holding `BDMV`) is opened as
@@ -36,8 +39,7 @@ export function playTargets(files: { rel_path: string }[]): string[] {
     if (disc) discs.add(disc[1])
     else loose.push(f.rel_path)
   }
-  const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true })
-  return [...[...discs].sort(byName), ...loose.sort(byName)]
+  return [...[...discs].sort(naturalCompare), ...loose.sort(naturalCompare)]
 }
 
 /** Absolute paths for the targets, refusing anything that would resolve outside the source. */

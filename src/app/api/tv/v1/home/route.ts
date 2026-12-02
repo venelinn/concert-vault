@@ -1,0 +1,25 @@
+import { getTranslations } from "next-intl/server"
+import { getDb } from "@/lib/db/connection"
+import { featuredConcertId, homeShelves } from "@/lib/shelves/home"
+import { loadDetail, loadSummaries, viewingData } from "@/lib/tv/catalog"
+import { apiJson, requireDevice } from "../_lib/respond"
+
+export const dynamic = "force-dynamic"
+
+// GET /home (contracts/tv-api.md): the featured concert and the web home's shelves, My list first.
+// Titles come from messages/en.json so they're defined once (research T9).
+export async function GET(request: Request) {
+  const denied = requireDevice(request)
+  if (denied) return denied
+  const db = getDb()
+  const t = await getTranslations({ locale: "en", namespace: "Home" })
+  const viewing = viewingData(db)
+  const featuredId = featuredConcertId(db)
+  const featured = featuredId ? await loadDetail(db, featuredId, viewing) : null
+  const shelves = homeShelves(db).map((s) => ({
+    id: s.id,
+    title: t(`shelves.${s.titleKey}`, s.titleValues),
+    items: loadSummaries(db, s.items.map((i) => i.id), viewing),
+  }))
+  return apiJson({ featured, shelves })
+}

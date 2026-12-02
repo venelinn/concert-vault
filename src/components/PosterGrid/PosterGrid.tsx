@@ -1,4 +1,5 @@
 import { useFormatter, useTranslations } from "next-intl"
+import { MyListButton } from "@/components/MyListButton"
 import { Poster, type PosterArtwork } from "@/components/ui/Poster"
 import type { CatalogItem } from "@/lib/db/queries"
 import { splitArticle } from "@/lib/search/normalize"
@@ -17,15 +18,18 @@ type PosterGridProps = {
   caption?: "artist" | "show"
   /** Copies per concert in open duplicate groups (badge). */
   duplicateCounts?: Record<string, number>
+  /** Ids on My list. When given (local app only), concert cards get a My list toggle. */
+  myList?: string[]
 }
 
 // Auto-fill poster grid (contracts/ui-screens.md "Catalog").
-export function PosterGrid({ items, posters, offlineSourceIds, backQuery, caption = "artist", duplicateCounts }: PosterGridProps) {
+export function PosterGrid({ items, posters, offlineSourceIds, backQuery, caption = "artist", duplicateCounts, myList }: PosterGridProps) {
   const t = useTranslations("Common")
   const tQuality = useTranslations("Quality")
   const tBands = useTranslations("Bands")
   const format = useFormatter()
   const offline = new Set(offlineSourceIds)
+  const inList = myList ? new Set(myList) : null
 
   return (
     <ul className={styles.grid}>
@@ -57,6 +61,7 @@ export function PosterGrid({ items, posters, offlineSourceIds, backQuery, captio
               generated={{ artist, date: shortDate, venue: item.title ?? item.venue, paletteKey: item.artistKey }}
               badges={{ missing: item.status === "missing", offline: offline.has(item.sourceId), duplicates: group ? undefined : duplicateCounts?.[item.id] }}
               loading={index < 12 ? "eager" : "lazy"}
+              action={inList && !group ? <MyListButton concertId={item.id} inList={inList.has(item.id)} appearance="compact" /> : undefined}
               caption={
                 <>
                   <span className={styles.grid__artist}>

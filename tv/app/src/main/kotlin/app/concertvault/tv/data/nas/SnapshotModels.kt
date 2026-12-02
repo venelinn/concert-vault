@@ -1,0 +1,81 @@
+package app.concertvault.tv.data.nas
+
+import app.concertvault.tv.data.Chapter
+import app.concertvault.tv.data.GenreCount
+import app.concertvault.tv.data.Progress
+import app.concertvault.tv.data.Resume
+import kotlinx.serialization.Serializable
+
+/** The NAS sync folder's files (spec 003 contracts/nas-snapshot.md), format 1. */
+const val SNAPSHOT_FORMAT = 1
+
+@Serializable
+data class SnapshotFile(val path: String, val size: Long)
+
+@Serializable
+data class Manifest(
+    val format: Int,
+    val version: String,
+    val catalog: String,
+    val files: List<SnapshotFile>,
+    val merged: Map<String, String> = emptyMap(),
+)
+
+@Serializable
+data class NasPlayableFile(
+    val id: String,
+    val durationSeconds: Double? = null,
+    val container: String,
+    val videoCodec: String? = null,
+    val audioCodec: String? = null,
+    val audioChannels: Int? = null,
+    val title: String? = null,
+    val chapters: List<Chapter> = emptyList(),
+    /** "<share>/<path>" on the NAS, or null when the file isn't on the NAS. */
+    val location: String? = null,
+    val previews: Map<String, String> = emptyMap(),
+)
+
+@Serializable
+data class ConcertNas(
+    val id: String,
+    val artist: String? = null,
+    val title: String? = null,
+    val date: String? = null,
+    val venue: String? = null,
+    val city: String? = null,
+    val mediaType: String,
+    val available: Boolean,
+    val quality: String? = null,
+    val durationSeconds: Double? = null,
+    val poster: String? = null,
+    val backdrop: String? = null,
+    val logo: String? = null,
+    val color: String? = null,
+    val inMyList: Boolean = false,
+    val progress: Progress? = null,
+    val plot: String? = null,
+    val formatLabel: String = "",
+    val playlist: List<NasPlayableFile> = emptyList(),
+    val resume: Resume? = null,
+    val addedAt: String = "",
+    val sortDate: String? = null,
+    val sortArtist: String? = null,
+    val artistKey: String? = null,
+    val genres: List<String> = emptyList(),
+    val searchText: String = "",
+    val progressAt: String? = null,
+    val listedAt: String? = null,
+    val present: Boolean = false,
+)
+
+@Serializable
+data class NasShelf(val id: String, val title: String, val ids: List<String>)
+
+@Serializable
+data class NasCatalog(
+    val featuredId: String? = null,
+    val genres: List<GenreCount> = emptyList(),
+    val shelves: List<NasShelf> = emptyList(),
+    val concerts: List<ConcertNas> = emptyList(),
+)

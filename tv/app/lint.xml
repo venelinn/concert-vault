@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- Media3 is pinned to the version the Jellyfin FFmpeg decoder is built for (research T6). -->
+    <issue id="GradleDependency">
+        <ignore regexp="androidx\.media3" />
+    </issue>
+    <!-- Concert Vault runs on the owner's Mac over plain HTTP on the home network (research T1). -->
+    <issue id="InsecureBaseConfiguration" severity="ignore" />
+    <!-- TV devices are xhdpi; the banner and icon are rendered once from design/brand. -->
+    <issue id="IconMissingDensityFolder" severity="ignore" />
+</lint>

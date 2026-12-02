@@ -1,0 +1,152 @@
+package app.concertvault.tv.data
+
+import kotlinx.serialization.Serializable
+
+// Shapes from specs/002-google-tv-app/contracts/tv-api.md. Unknown fields are ignored (additive
+// changes don't need a new API version).
+
+const val API_VERSION = 1
+
+@Serializable
+data class Info(val app: String, val api: Int)
+
+@Serializable
+data class PairRequest(val code: String, val deviceName: String)
+
+@Serializable
+data class PairResponse(val deviceId: String, val token: String)
+
+@Serializable
+data class Progress(val playedSeconds: Double, val durationSeconds: Double? = null, val watched: Boolean)
+
+@Serializable
+data class PlayableFile(
+    val id: String,
+    val url: String,
+    val durationSeconds: Double? = null,
+    val container: String,
+    val videoCodec: String? = null,
+    val audioCodec: String? = null,
+    val audioChannels: Int? = null,
+    /** The song, when the concert is one file per song. */
+    val title: String? = null,
+    /** Songs inside the file, by start time in seconds. */
+    val chapters: List<Chapter> = emptyList(),
+)
+
+@Serializable
+data class Chapter(val start: Double, val title: String)
+
+@Serializable
+data class Resume(val fileId: String, val positionSeconds: Double)
+
+/** PUT /progress/:concertId body (contracts/tv-api.md). */
+@Serializable
+data class ProgressReport(val fileId: String?, val positionSeconds: Double, val playedSeconds: Double, val durationSeconds: Double?)
+
+@Serializable
+data class ConcertDetail(
+    val id: String,
+    val artist: String? = null,
+    val title: String? = null,
+    val date: String? = null,
+    val venue: String? = null,
+    val city: String? = null,
+    val mediaType: String,
+    val available: Boolean,
+    val quality: String? = null,
+    val durationSeconds: Double? = null,
+    val poster: String? = null,
+    val backdrop: String? = null,
+    val logo: String? = null,
+    val color: String? = null,
+    val inMyList: Boolean = false,
+    val progress: Progress? = null,
+    val plot: String? = null,
+    val formatLabel: String = "",
+    val playlist: List<PlayableFile> = emptyList(),
+    val resume: Resume? = null,
+) {
+    val show get() = title ?: venue
+
+    /** "18 Nov 1994 · Madison Square Garden, New York" style line (dates stay as the Mac gives them). */
+    val metaLine: String
+        get() {
+            // The venue is already the show line when there's no title, and often repeats the title ("Kiss: Unplugged").
+            val t = title
+            val place = venue?.takeIf { t != null && !sameShow(it, t) }
+            return listOfNotNull(date, listOfNotNull(place, city).joinToString(", ").ifBlank { null }).joinToString(" · ")
+        }
+
+    /** "Ghost — 2024 · The Forum, LA" */
+    val heading get() = listOfNotNull(artist ?: title, listOfNotNull(date, listOfNotNull(venue, city).joinToString(", ").ifBlank { null }).joinToString(" · ").ifBlank { null })
+        .joinToString(" — ")
+}
+
+private fun squash(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+
+/** "Kiss: Unplugged" vs "Unplugged", "X (Live From Y)" vs "X – Live From Y": the venue only repeats the show. */
+internal fun sameShow(venue: String, title: String): Boolean {
+    val v = squash(venue)
+    val t = squash(title)
+    return t.isNotEmpty() && (v.endsWith(t) || t.endsWith(v) || v.contains(t) || t.contains(v))
+}
+
+@Serializable
+data class Samples(val items: List<ConcertDetail>)
+
+/** A concert in a row (contracts/tv-api.md ConcertSummary). */
+@Serializable
+data class ConcertSummary(
+    val id: String,
+    val artist: String? = null,
+    val title: String? = null,
+    val date: String? = null,
+    val venue: String? = null,
+    val city: String? = null,
+    val mediaType: String,
+    val available: Boolean,
+    val quality: String? = null,
+    val durationSeconds: Double? = null,
+    val poster: String? = null,
+    val backdrop: String? = null,
+    val logo: String? = null,
+    val color: String? = null,
+    val inMyList: Boolean = false,
+    val progress: Progress? = null,
+) {
+    /** The show's name: the matched title, else the venue. */
+    val show get() = title ?: venue
+
+    /** Same line as [ConcertDetail.metaLine]. */
+    val metaLine: String
+        get() {
+            val t = title
+            val place = venue?.takeIf { t != null && !sameShow(it, t) }
+            return listOfNotNull(date, listOfNotNull(place, city).joinToString(", ").ifBlank { null }).joinToString(" · ")
+        }
+}
+
+@Serializable
+data class Shelf(val id: String, val title: String, val items: List<ConcertSummary>)
+
+@Serializable
+data class CatalogPage(val items: List<ConcertSummary> = emptyList(), val total: Int = 0, val page: Int = 1, val pageCount: Int = 1)
+
+@Serializable
+data class GenreCount(val genre: String, val count: Int)
+
+@Serializable
+data class Browse(val genres: List<GenreCount> = emptyList(), val total: Int = 0, val rails: List<Shelf> = emptyList())
+
+/** The web catalog's sort choices the TV offers, cycled by one button. */
+enum class BrowseSort(val sort: String, val dir: String) { Newest("date", "desc"), Oldest("date", "asc"), Added("added", "desc"), Artist("artist", "asc") }
+
+/** The Concerts tab's filters (the web catalog's URL state, as far as the TV uses it). */
+data class BrowseFilters(val genre: String? = null, val sort: BrowseSort = BrowseSort.Newest, val group: Boolean = true, val list: Boolean = false)
+
+@Serializable
+data class Home(val featured: ConcertDetail? = null, val shelves: List<Shelf> = emptyList())
+
+@Serializable
+data class ApiErrorBody(val error: String)

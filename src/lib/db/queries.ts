@@ -147,6 +147,7 @@ export function catalogQuery(
     where.push("c.id IN (SELECT value FROM json_each(?))")
     args.push(JSON.stringify(concertIdsMissing(db, state.missing)))
   }
+  if (state.list) where.push("EXISTS (SELECT 1 FROM watchlist_entry w WHERE w.concert_id = c.id)")
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : ""
   const dir = state.dir === "asc" ? "ASC" : "DESC"
   const order = {
@@ -161,7 +162,8 @@ export function catalogQuery(
   let rows: (Row & { group_count?: number })[]
   let current: number
   let pageCount: number
-  if (state.group) {
+  // My list holds individual concerts, so it is never grouped by band.
+  if (state.group && !state.list) {
     // One card per band (the best-ranked concert under the current sort) + how many concerts match.
     const ranked = `
       WITH matched AS (
@@ -205,6 +207,14 @@ export function catalogQuery(
 export function concertsByArtist(db: Db, artistKey: string): CatalogItem[] {
   ensureDerivedUpToDate(db)
   return (db.prepare(`${SELECT} WHERE c.artist_key = ? ORDER BY (c.sort_date IS NULL), c.sort_date DESC, c.id`).all(artistKey) as Row[]).map(toItem)
+}
+
+/** Catalog items for the given concert ids, in the order given (unknown ids are skipped). */
+export function catalogItemsByIds(db: Db, ids: string[]): CatalogItem[] {
+  if (ids.length === 0) return []
+  const rows = db.prepare(`${SELECT} WHERE c.id IN (${ids.map(() => "?").join(",")})`).all(...ids) as Row[]
+  const byId = new Map(rows.map((r) => [r.id, toItem(r)]))
+  return ids.flatMap((id) => byId.get(id) ?? [])
 }
 
 export function sourceCount(db: Db): number {

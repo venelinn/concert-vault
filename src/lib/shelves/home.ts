@@ -3,7 +3,8 @@
 
 import { ensureDerivedUpToDate } from "../db/concerts.ts"
 import type { Db } from "../db/connection.ts"
-import { toItem, type CatalogItem } from "../db/queries.ts"
+import { catalogItemsByIds, toItem, type CatalogItem } from "../db/queries.ts"
+import { continueWatchingIds } from "../db/progress.ts"
 import { serializeCatalogState } from "../search/url-state.ts"
 
 const LIMIT = 24
@@ -51,6 +52,14 @@ export function featuredConcertId(db: Db, today = new Date()): string | null {
 export function homeShelves(db: Db): HomeShelf[] {
   ensureDerivedUpToDate(db)
   const shelves: HomeShelf[] = [
+    // Started on a TV but not finished, most recently played first (FR-021).
+    { id: "continue", titleKey: "continueWatching", seeAll: null, items: catalogItemsByIds(db, continueWatchingIds(db, LIMIT)) },
+    {
+      id: "my-list",
+      titleKey: "myList",
+      seeAll: catalog({ list: true }),
+      items: rows(db, "c.id IN (SELECT concert_id FROM watchlist_entry)", "(SELECT w.added_at FROM watchlist_entry w WHERE w.concert_id = c.id) DESC, c.id"),
+    },
     { id: "recent", titleKey: "recent", seeAll: catalog({ sort: "added", dir: "desc" }), items: rows(db, "", "c.added_at DESC, c.sort_date DESC") },
     { id: "atmos", titleKey: "atmos", seeAll: null, items: rows(db, `json_extract(c.quality, '$.atmos') = 1`, "c.sort_date DESC") },
     {
