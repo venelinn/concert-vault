@@ -22,8 +22,9 @@ could hold it. Needs a constitution amendment: catalog data in a third party's s
 
 ## Google TV home "Continue watching"
 
-*Planned in spec 003 Phase 10 (research N12).* Watch Next API while Google supports it (until the second
-half of 2027); the Engage SDK only if the app is ever distributed through Google Play.
+*Tried in spec 003 Phase 10 (research N12): not possible.* Google TV shows Watch Next entries only from
+apps it has verified; a directly installed app is filtered out. Only an option if the app is ever
+distributed through Google Play (Engage SDK enrollment).
 
 ## My list as a play queue
 

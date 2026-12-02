@@ -84,7 +84,6 @@ dependencies {
     // Installs the libraries' baseline profiles (Compose ships them), so their code is compiled ahead of time.
     implementation(libs.profileinstaller)
     implementation(libs.smbj)
-    implementation(libs.tvprovider)
     implementation(libs.smbj.rpc) { exclude(group = "com.hierynomus", module = "smbj") }
     implementation(libs.coil.network.okhttp)
     implementation(libs.serialization.json)

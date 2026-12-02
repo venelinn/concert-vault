@@ -172,6 +172,9 @@ lasts, not something the app depends on.
 
 **Alternatives considered**: Engage SDK (gated enrollment; revisit if the app is ever distributed via Play).
 
+**Result (T046, 2026-12-01)**: not possible. Google TV's launcher hides Watch Next entries from apps it
+hasn't verified ("Watch next verification data is empty"); a directly installed app never shows. Dropped.
+
 ## N13 — Folders without a catalog (US6, owner requirement 2026-12-01)
 
 **Decision**: a **folder index** on the TV, built by scanning the concert folders the owner picks over

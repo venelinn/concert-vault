@@ -49,3 +49,12 @@ including the Mac's shared 8TB drive, so SMB replaces WebDAV (research N1, owner
 - APK grows to ~18 MB (smbj + Bouncy Castle, kept whole for R8).
 - [ ] Sound check (DTS-HD MA) via Stats while playing over SMB.
 - [ ] A file from the Mac's shared 8TB drive (macOS File Sharing, sharing-only user).
+
+## Phase 10: Google TV "Continue watching" (2026-12-01, T046)
+
+- [x] Result: **no.** The test entry was written to the TV provider without error, but the Google TV
+  launcher (`com.google.android.apps.tv.launcherx`, Chromecast with Google TV, Android 14) never shows
+  it and logs `SetWatchNextVerification: Watch next verification data is empty`. Google TV shows Watch
+  Next entries only from apps it has verified; this app is installed directly (no installer package).
+- Per T046, Phase 10 stops here: T047/T048 dropped, the test action, `WatchNext.kt`, `tvprovider` and the
+  `concertvault://` deep link were removed. The app's own Home "Continue watching" rail is unaffected.
