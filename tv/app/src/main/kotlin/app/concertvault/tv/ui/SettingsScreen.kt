@@ -225,7 +225,7 @@ private fun SourceRow(icon: ImageVector?, title: String, detail: String?, status
             disabledContentColor = Palette.Text,
         ),
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 Box(Modifier.size(28.dp).background(Palette.Text.copy(alpha = 0.1f), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
                     Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))

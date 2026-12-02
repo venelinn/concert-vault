@@ -221,7 +221,8 @@ fun App(repo: SettingsRepository) {
     /** Shows the copy we have as the catalog; false if there's none yet. */
     suspend fun showShares(fs: FileShares): Boolean {
         val catalog = snapshots.catalog() ?: return false
-        val media = { location: String -> hostOf(fs, location.substringBefore('/'))?.let { SmbTarget.uri(it, location) } }
+        // Reads the current share map, so shares found after this (e.g. by a later sync) count at once.
+        val media = { location: String -> hostOf(settings?.shares ?: fs, location.substringBefore('/'))?.let { SmbTarget.uri(it, location) } }
         val source = NasSource(catalog, snapshots, media, viewingLog, shelfTitles)
         backend = Backend(source, imageLoaderFor(context, source))
         (source.home() as? ApiResult.Ok)?.let { home = it.value }
