@@ -393,7 +393,7 @@ export function getLatestSyncStatus(db: Db): SyncStatus | null {
       db,
       `SELECT c.id, COALESCE(c.artist_override, c.scanned_artist) AS artist,
               COALESCE(c.date_override, c.scanned_date) AS date,
-              COALESCE(c.venue_override, c.scanned_venue) AS venue, s.name AS sourceName
+              NULLIF(COALESCE(c.venue_override, c.scanned_venue), '') AS venue, s.name AS sourceName
        FROM concert c JOIN source s ON s.id = c.source_id
        WHERE c.added_at >= ? ORDER BY c.added_at DESC, c.rowid DESC LIMIT 8`,
     )

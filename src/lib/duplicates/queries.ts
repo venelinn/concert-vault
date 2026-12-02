@@ -40,7 +40,7 @@ function allGroups(db: Db): DuplicateGroup[] {
   const rows = db
     .prepare(
       `SELECT c.id, COALESCE(c.artist_override, c.scanned_artist) AS artist, COALESCE(c.date_override, c.scanned_date) AS date,
-              c.title, COALESCE(c.venue_override, c.scanned_venue) AS venue, COALESCE(c.city_override, c.scanned_city) AS city,
+              c.title, NULLIF(COALESCE(c.venue_override, c.scanned_venue), '') AS venue, NULLIF(COALESCE(c.city_override, c.scanned_city), '') AS city,
               c.format, c.media_type, c.total_bytes, c.rel_path, c.source_id, s.name AS source_name, c.status, c.is_preferred,
               c.artist_key, c.quality, c.dup_key, c.sort_artist
        FROM concert c JOIN source s ON s.id = c.source_id

@@ -54,8 +54,8 @@ type Row = {
 const ROW_COLUMNS = `c.id,
          COALESCE(c.artist_override, c.scanned_artist) AS artist,
          COALESCE(c.date_override, c.scanned_date) AS date,
-         COALESCE(c.venue_override, c.scanned_venue) AS venue,
-         COALESCE(c.city_override, c.scanned_city) AS city,
+         NULLIF(COALESCE(c.venue_override, c.scanned_venue), '') AS venue,
+         NULLIF(COALESCE(c.city_override, c.scanned_city), '') AS city,
          c.format, c.media_type, c.status, (c.notes <> '') AS has_notes, c.duration_seconds,
          c.source_id, c.artist_key, c.quality, c.title`
 
@@ -63,8 +63,8 @@ const SELECT = `
   SELECT c.id,
          COALESCE(c.artist_override, c.scanned_artist) AS artist,
          COALESCE(c.date_override, c.scanned_date) AS date,
-         COALESCE(c.venue_override, c.scanned_venue) AS venue,
-         COALESCE(c.city_override, c.scanned_city) AS city,
+         NULLIF(COALESCE(c.venue_override, c.scanned_venue), '') AS venue,
+         NULLIF(COALESCE(c.city_override, c.scanned_city), '') AS city,
          c.format, c.media_type, c.status, (c.notes <> '') AS has_notes, c.duration_seconds,
          c.source_id, s.name AS source_name, c.artist_key, c.quality, c.title
   FROM concert c JOIN source s ON s.id = c.source_id`
@@ -153,7 +153,7 @@ export function catalogQuery(
   const order = {
     date: `(c.sort_date IS NULL), c.sort_date ${dir}, c.sort_artist`,
     artist: `(c.sort_artist IS NULL), c.sort_artist ${dir}, c.sort_date DESC`,
-    title: `(COALESCE(c.title, c.venue_override, c.scanned_venue) IS NULL), lower(COALESCE(c.title, c.venue_override, c.scanned_venue)) ${dir}`,
+    title: `(COALESCE(c.title, NULLIF(COALESCE(c.venue_override, c.scanned_venue), '')) IS NULL), lower(COALESCE(c.title, NULLIF(COALESCE(c.venue_override, c.scanned_venue), ''))) ${dir}`,
     added: `c.added_at ${dir}, c.sort_artist`,
   }[state.sort]
 

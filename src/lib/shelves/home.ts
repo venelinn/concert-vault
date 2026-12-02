@@ -13,8 +13,8 @@ const SELECT = `
   SELECT c.id,
          COALESCE(c.artist_override, c.scanned_artist) AS artist,
          COALESCE(c.date_override, c.scanned_date) AS date,
-         COALESCE(c.venue_override, c.scanned_venue) AS venue,
-         COALESCE(c.city_override, c.scanned_city) AS city,
+         NULLIF(COALESCE(c.venue_override, c.scanned_venue), '') AS venue,
+         NULLIF(COALESCE(c.city_override, c.scanned_city), '') AS city,
          c.format, c.media_type, c.status, (c.notes <> '') AS has_notes, c.duration_seconds,
          c.source_id, s.name AS source_name, c.artist_key, c.quality, c.title
   FROM concert c JOIN source s ON s.id = c.source_id`

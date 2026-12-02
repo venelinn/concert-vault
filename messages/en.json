@@ -381,6 +381,8 @@
       "city": "City"
     },
     "corrected": "Corrected",
+    "clear": "Save empty",
+    "cleared": "None",
     "edit": "Edit {field}",
     "revert": "Revert to scanned value ({value})",
     "resetAll": "Reset to scanned details",

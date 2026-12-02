@@ -3,7 +3,7 @@
 // Concert notes & corrections (FR-020–FR-022, FR-048; contracts/server-interface.md "Concerts").
 
 import { revalidatePath } from "next/cache"
-import { CORRECTABLE_FIELDS, effective, getConcert, setNotes, setOverrides, type CorrectableField } from "@/lib/db/concerts"
+import { CLEARABLE_FIELDS, CORRECTABLE_FIELDS, effective, getConcert, setNotes, setOverrides, type CorrectableField } from "@/lib/db/concerts"
 import { getDb, nowIso, transaction } from "@/lib/db/connection"
 import { stmt } from "@/lib/db/statements"
 import { isValidConcertDate } from "@/lib/parse/date"
@@ -32,12 +32,14 @@ export async function saveNotes(input: { id: string; notes: string }): Promise<R
 }
 
 /** Sets or reverts one corrected field (FR-021). Empty/null reverts to the scanned value. */
-export async function saveCorrection(input: { id: string; field: CorrectableField; value: string | null }): Promise<Result<{ href: string | null }>> {
+/** Saves a correction; `null` (or blank) reverts to the scanned value, `clear` saves the field empty. */
+export async function saveCorrection(input: { id: string; field: CorrectableField; value: string | null; clear?: boolean }): Promise<Result<{ href: string | null }>> {
   if (!EDITING_ENABLED) return err("readOnly")
   const db = getDb()
   if (!getConcert(db, input.id)) return err("concertNotFound")
   if (!CORRECTABLE_FIELDS.includes(input.field)) return err("invalidField")
-  const value = input.value?.trim() || null
+  if (input.clear && !CLEARABLE_FIELDS.includes(input.field)) return err("invalidField")
+  const value = input.clear ? "" : input.value?.trim() || null
   if (value && value.length > 200) return err("valueTooLong")
   if (input.field === "date" && value && !isValidConcertDate(value)) return err("invalidDate")
   setOverrides(db, input.id, { [input.field]: value })

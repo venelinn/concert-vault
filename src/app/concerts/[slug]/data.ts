@@ -57,7 +57,7 @@ export function moreFromBand(db: Db, concertId: string, artistKey: string | null
   return stmt(
     db,
     `SELECT id, COALESCE(artist_override, scanned_artist) AS artist, COALESCE(date_override, scanned_date) AS date,
-            COALESCE(venue_override, scanned_venue) AS venue, title, artist_key
+            NULLIF(COALESCE(venue_override, scanned_venue), '') AS venue, title, artist_key
      FROM concert WHERE artist_key = ? AND id <> ? ORDER BY sort_date DESC LIMIT 30`,
   ).all(artistKey, concertId) as { id: string; artist: string | null; date: string | null; venue: string | null; title: string | null; artist_key: string | null }[]
 }

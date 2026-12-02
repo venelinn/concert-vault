@@ -15,6 +15,8 @@ export type MediaType = "audio" | "video"
 export type ConcertStatus = "present" | "missing"
 export type CorrectableField = "artist" | "date" | "venue" | "city"
 export const CORRECTABLE_FIELDS: readonly CorrectableField[] = ["artist", "date", "venue", "city"]
+/** Fields the owner may save empty on purpose (stored as ""), hiding a wrong scanned value. */
+export const CLEARABLE_FIELDS: readonly CorrectableField[] = ["venue", "city"]
 
 export type ConcertRow = {
   id: string
@@ -99,8 +101,9 @@ export function effective(row: Pick<ConcertRow, `${CorrectableField}_override` |
   return {
     artist: row.artist_override ?? row.scanned_artist,
     date: row.date_override ?? row.scanned_date,
-    venue: row.venue_override ?? row.scanned_venue,
-    city: row.city_override ?? row.scanned_city,
+    // An empty override means the owner cleared the field on purpose (see CLEARABLE_FIELDS).
+    venue: (row.venue_override ?? row.scanned_venue) || null,
+    city: (row.city_override ?? row.scanned_city) || null,
   }
 }
 
@@ -214,7 +217,8 @@ export function setOverrides(db: Db, id: string, partial: Partial<Record<Correct
   for (const [field, raw] of Object.entries(partial) as [CorrectableField, string | null | undefined][]) {
     if (raw === undefined) continue
     if (!CORRECTABLE_FIELDS.includes(field)) throw new Error(`Unknown field: ${field}`)
-    const value = raw === null ? null : raw.trim() || null
+    // "" keeps a cleared field empty (venue/city only); otherwise blank means no correction.
+    const value = raw === null ? null : raw.trim() || (raw === "" && CLEARABLE_FIELDS.includes(field) ? "" : null)
     stmt(db, `UPDATE concert SET ${field}_override = ? WHERE id = ?`).run(value, id)
   }
   recomputeDerived(db, id)

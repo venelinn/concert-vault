@@ -1,6 +1,6 @@
 "use client"
 
-import { Pencil, RotateCcw } from "lucide-react"
+import { Eraser, Pencil, RotateCcw } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useState, useTransition } from "react"
@@ -21,6 +21,8 @@ type CorrectionsPanelProps = {
 }
 
 const FIELDS: CorrectableField[] = ["artist", "date", "venue", "city"]
+/** Fields that can be saved empty on purpose (same as CLEARABLE_FIELDS on the server). */
+const CLEARABLE: CorrectableField[] = ["venue", "city"]
 
 // Correct artist / date / venue / city (FR-021); corrected values win, survive syncs, can be reverted.
 export function CorrectionsPanel({ concertId, fields, bandNames = [] }: CorrectionsPanelProps) {
@@ -35,9 +37,9 @@ export function CorrectionsPanel({ concertId, fields, bandNames = [] }: Correcti
   const [confirmReset, setConfirmReset] = useState(false)
   const anyOverride = FIELDS.some((f) => fields[f].override !== null)
 
-  const apply = (field: CorrectableField, value: string | null) =>
+  const apply = (field: CorrectableField, value: string | null, clear = false) =>
     startTransition(async () => {
-      const result = await saveCorrection({ id: concertId, field, value })
+      const result = await saveCorrection({ id: concertId, field, value, clear })
       if (!result.ok) return setError(tErr(result.error, result.values))
       setError(null)
       setEditing(null)
@@ -66,7 +68,9 @@ export function CorrectionsPanel({ concertId, fields, bandNames = [] }: Correcti
       <dl className={styles.fields}>
         {FIELDS.map((field) => {
           const { scanned, override } = fields[field]
-          const current = override ?? scanned
+          // An empty correction: the owner cleared the field on purpose.
+          const cleared = override === ""
+          const current = cleared ? null : (override ?? scanned)
           return (
             <div key={field} className={styles.fields__row}>
               <dt className={styles.fields__label}>{t(`fields.${field}`)}</dt>
@@ -101,13 +105,16 @@ export function CorrectionsPanel({ concertId, fields, bandNames = [] }: Correcti
                     )}
                     <div className={styles.fields__actions}>
                       <Button type="submit" label={tCommon("save")} variant="primary" size="sm" disabled={pending} />
+                      {CLEARABLE.includes(field) && (
+                        <Button icon={Eraser} label={t("clear")} variant="ghost" size="sm" disabled={pending} onClick={() => apply(field, null, true)} />
+                      )}
                       <Button label={tCommon("cancel")} variant="ghost" size="sm" onClick={() => { setEditing(null); setError(null) }} />
                     </div>
                   </form>
                 ) : (
                   <div className={styles.fields__display}>
                     <span className={styles.fields__text} data-empty={String(!current)}>
-                      {current ?? tCommon("unknown")}
+                      {current ?? (cleared ? t("cleared") : tCommon("unknown"))}
                     </span>
                     {override !== null && <span className={styles.fields__badge}>{t("corrected")}</span>}
                     <Button
