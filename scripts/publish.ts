@@ -134,7 +134,7 @@ async function main() {
 
   await report({ step: "deploy" })
   const draft = args.has("--draft")
-  const json = netlify(["deploy", `--dir=${path.relative(root, out)}`, ...(draft ? [] : ["--prod"]), "--json", "--message", `Concert Vault snapshot (${concerts} concerts)`], true)
+  const json = netlify(["deploy", "--no-build", `--dir=${path.relative(root, out)}`, ...(draft ? [] : ["--prod"]), "--json", "--message", `Concert Vault snapshot (${concerts} concerts)`], true)
   const result = JSON.parse(json.slice(json.indexOf("{"))) as { url?: string; deploy_url?: string }
   if (draft) {
     await report({ state: "done", step: "draft deployed", finishedAt: new Date().toISOString(), concerts })
