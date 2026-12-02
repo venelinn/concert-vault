@@ -18,6 +18,11 @@ Concert Vault is a single-user catalog of the owner's downloaded concerts.
   password-protected, and MUST NOT include local folder paths, source/drive names or anything the
   owner has not opted into. The local catalog remains the only source of truth; nothing is read
   back from the published copy.
+- **Friend picks**: visitors who have the published site's password MAY send the owner a list of
+  concerts they'd like ("picks") through the site host's own form handling, which keeps the
+  submission and emails it to the owner. A pick list holds only the visitor's name, a note and the
+  picked concerts' ids, titles and sizes; picks stay in the visitor's browser until sent, no other
+  service or script is involved, friends get no accounts, and nothing is read back into the Mac app.
 - **Paired-devices exception**: the owner MAY turn on access for their own paired devices on the
   local network (for example the Google TV app). This access MUST be off by default and turned on
   explicitly. A device MUST be paired with a one-time code before it can read anything; requests
@@ -114,7 +119,7 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
   answering paired devices only, and MAY publish the shared snapshot (Principle I). A TV MAY run
   while the Mac app is off, from that snapshot and the home file shares. The only hosted form is the owner-published, password-protected,
   read-only static snapshot (Principle I); the hosted copy never syncs, edits or contacts external
-  services.
+  services, apart from sending friend pick lists to its own host's form handling (Principle I).
 - **Clients**: a native Android TV client lives in this repository under `tv/` and is installed
   directly on the owner's devices (no app store). It keeps no catalog copy of its own, except the
   read-only shared snapshot or a read-only index of the owner's shared folders (Principle I); the Mac's local catalog stays the only source of truth. Its signing key and device credentials are never
@@ -156,4 +161,4 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
   design, and `/speckit-analyze` flags violations. Exceptions MUST be written down with a
   justification and never introduced silently.
 
-**Version**: 3.4.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-01
+**Version**: 3.5.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-02

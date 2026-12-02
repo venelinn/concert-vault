@@ -93,7 +93,7 @@ from the site host) listing the friend's name, note and the two concerts.
 - **FR-009**: Each request email MUST be readable on its own: friend's name, note, number of
   concerts, total size, and one line per concert (band — show, year, size) with a link to that
   concert's page on the published site.
-- **FR-010**: Before release, the constitution MUST be amended (Principle I, publishing exception):
+- **FR-010**: The constitution is amended (v3.5.0, 2026-12-02) (Principle I, publishing exception):
   visitors with the site password MAY send a pick list through the site host's own form handling,
   which the host keeps and emails to the owner; it holds only a name, a note and concert
   titles/ids/sizes; nothing is read back into the Mac app; no accounts for friends.
