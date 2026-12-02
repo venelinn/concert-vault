@@ -36,6 +36,10 @@ export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, 
 
   const [coverQ, setCoverQ] = useState(coverQuery)
   const [covers, setCovers] = useState<CoverCandidate[] | null>(null)
+  // Results whose picture didn't load (e.g. a MusicBrainz release with no art on the Cover Art Archive).
+  const [broken, setBroken] = useState<ReadonlySet<string>>(new Set())
+  // Only results with a picture to use; the ones that fail to load drop out.
+  const shown = covers?.filter((c) => c.thumbUrl && !broken.has(`${c.provider}-${c.id}`)) ?? null
   const [bandQ, setBandQ] = useState(artist)
   const [bands, setBands] = useState<ArtistCandidate[] | null>(null)
   const [art, setArt] = useState<ArtworkOption[]>([])
@@ -89,8 +93,10 @@ export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, 
     startTransition(async () => {
       const r = await searchConcertCovers({ concertId, query: coverQ })
       setBusy(null)
-      if (r.ok) setCovers(r.candidates)
-      else fail(tErr(r.error, r.values))
+      if (r.ok) {
+        setBroken(new Set())
+        setCovers(r.candidates)
+      } else fail(tErr(r.error, r.values))
     })
   }
   const searchBand = (e: FormEvent) => {
@@ -153,16 +159,18 @@ export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, 
                   </ul>
                 </div>
               )}
-              {busy !== "covers" && covers && covers.length === 0 && <p className={styles.fix__note}>{t("noResults")}</p>}
-              {busy !== "covers" && covers && covers.length > 0 && (
+              {busy !== "covers" && shown && shown.length === 0 && <p className={styles.fix__note}>{t("noResults")}</p>}
+              {busy !== "covers" && shown && shown.length > 0 && (
                 <ul className={styles.fix__covers}>
-                  {covers.map((c) => (
+                  {shown.map((c) => (
                     <li key={`${c.provider}-${c.id}`} className={styles.fix__cover}>
-                      {c.thumbUrl ? (
-                        <img className={styles["fix__cover-img"]} src={`/api/online/thumb?url=${encodeURIComponent(c.thumbUrl)}`} alt="" loading="lazy" />
-                      ) : (
-                        <span className={styles["fix__cover-img"]} />
-                      )}
+                      <img
+                        className={styles["fix__cover-img"]}
+                        src={`/api/online/thumb?url=${encodeURIComponent(c.thumbUrl ?? "")}`}
+                        alt=""
+                        loading="lazy"
+                        onError={() => setBroken((prev) => new Set(prev).add(`${c.provider}-${c.id}`))}
+                      />
                       <span className={styles.fix__info}>
                         <strong className={styles["fix__cover-title"]}>{c.title}</strong>
                         <span className={styles.fix__note}>{[c.year, t(`provider.${c.provider}`)].filter(Boolean).join(" · ")}</span>
