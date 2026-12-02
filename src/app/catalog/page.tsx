@@ -6,6 +6,7 @@ import { getSources } from "@/actions/sources"
 import { CatalogHeader } from "@/components/CatalogHeader"
 import { CatalogToolbar } from "@/components/CatalogToolbar"
 import { OfflineBanner } from "@/components/OfflineBanner"
+import { myListAction } from "@/components/MyListButton"
 import { Pagination } from "@/components/Pagination"
 import { ConcertTable } from "@/components/ConcertTable"
 import { PosterGrid } from "@/components/PosterGrid"
@@ -58,7 +59,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   }
 
   const resultProps = { items: page.items, posters, offlineSourceIds: offline.map((s) => s.id), backQuery: query, duplicateCounts: Object.fromEntries(openDuplicateCounts(db)) }
-  const results = state.view === "list" ? <ConcertTable {...resultProps} /> : <PosterGrid {...resultProps} myList={listIds(db)} />
+  const results = state.view === "list" ? <ConcertTable {...resultProps} /> : <PosterGrid {...resultProps} action={myListAction(listIds(db))} />
 
   return (
     <div className={styles.page}>

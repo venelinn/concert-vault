@@ -2,9 +2,11 @@ import type { Metadata } from "next"
 import { type BandCard } from "@/components/BandGrid"
 import { BandArtworkModal } from "@/components/BandArtworkModal"
 import { MergeBandModal } from "@/components/MergeBandModal"
+import { myListAction } from "@/components/MyListButton"
 import { artistArtFor, postersFor } from "@/lib/artwork/repo"
 import { findBandBySlug, listBands, type BandSummary } from "@/lib/db/bands"
 import { getDb } from "@/lib/db/connection"
+import { listIds } from "@/lib/db/watchlist"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
 import styles from "./page.module.scss"
 import { BandView } from "./view"
@@ -35,5 +37,5 @@ function mergeAction(band: BandSummary) {
 }
 
 export default async function BandPage({ params }: BandPageProps) {
-  return <BandView slug={(await params).slug} actions={EDITING_ENABLED ? mergeAction : undefined} myList />
+  return <BandView slug={(await params).slug} actions={EDITING_ENABLED ? mergeAction : undefined} posterAction={myListAction(listIds(getDb()))} />
 }

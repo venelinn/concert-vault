@@ -25,7 +25,7 @@ Thumbs.db
 .idea/
 
 # published read-only copy (pnpm publish:site)
-publish/
+/publish/
 .netlify/
 
 # Google TV app (tv/) — Gradle output, local SDK paths, signing keys (never committed)

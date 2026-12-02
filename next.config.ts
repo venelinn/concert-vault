@@ -28,7 +28,7 @@ const nextConfig: NextConfig = {
           { source: "/sources", destination: "/settings/sources", permanent: false },
         ],
       }),
-  ...(publish ? { output: "export" as const, distDir: "publish/out", pageExtensions: ["publish.tsx", "publish.ts"], images: { unoptimized: true } } : {}),
+  ...(publish ? { output: "export" as const, distDir: "publish/out", typescript: { tsconfigPath: "tsconfig.publish.json" }, pageExtensions: ["publish.tsx", "publish.ts"], images: { unoptimized: true } } : {}),
 }
 
 export default withNextIntl(nextConfig)

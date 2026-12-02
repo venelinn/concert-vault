@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import type { ReactNode } from "react"
 import { NextIntlClientProvider } from "next-intl"
 import { getTranslations } from "next-intl/server"
+import { PicksCount } from "@/components/PicksCount"
 import { SkipLink } from "@/components/SkipLink"
 import { Suspense } from "react"
 import { TopBar } from "@/components/TopBar"
@@ -27,9 +28,12 @@ export default function PublishedLayout({ children }: { children: ReactNode }) {
           <TopBar
             items={["home", "catalog"]}
             actions={
-              <Suspense>
-                <TopBarSearch />
-              </Suspense>
+              <>
+                <Suspense>
+                  <TopBarSearch />
+                </Suspense>
+                <PicksCount />
+              </>
             }
           />
           <main id="content" tabIndex={-1} className={styles.main}>{children}</main>

@@ -1,0 +1,47 @@
+@use "styles/base-variables" as base;
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins" as shared;
+
+.picks-count {
+  --_label-display: none;
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-3);
+  border-radius: var(--radius-pill);
+  color: var(--on-surface);
+  text-decoration: none;
+  white-space: nowrap;
+  @include typo.ui-body($bold: true);
+  @include shared.focus-ring;
+
+  @media (min-width: base.$breakpoint-md) {
+    --_label-display: inline;
+  }
+
+  &:hover {
+    background: var(--chip-surface-strong);
+  }
+
+  &__icon {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+
+  &__label {
+    display: var(--_label-display);
+  }
+
+  &__badge {
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: 1.25rem;
+    padding-inline: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--primary);
+    color: var(--on-primary);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+}

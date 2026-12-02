@@ -16,6 +16,7 @@ import { createInterface } from "node:readline"
 import { DatabaseSync } from "node:sqlite"
 import { existingCachePath } from "../src/lib/artwork/process.ts"
 import { openDatabase } from "../src/lib/db/connection.ts"
+import { FORM_PATH, formSkeleton } from "../src/lib/picks/message.ts"
 import { privacyScan, privateNeedles, referencedArtwork, sanitizeDatabase } from "../src/lib/publish/sanitize.ts"
 
 const args = new Set(process.argv.slice(2))
@@ -102,6 +103,8 @@ async function main() {
     ["/art/*", "  Content-Type: image/webp", "  Cache-Control: public, max-age=31536000, immutable", "/*", "  X-Robots-Tag: noindex, nofollow", "  Referrer-Policy: no-referrer", ""].join("\n"),
   )
   console.log(`  ${refs.size} images`)
+  // Friend picks (spec 004): a hidden static form so Netlify Forms registers "picks" (research F1).
+  await writeFile(path.join(out, FORM_PATH.slice(1)), formSkeleton())
 
   await report({ step: "privacy check" })
   const hits = await privacyScan(out, needles)

@@ -5,6 +5,7 @@ import { AboutBand } from "@/components/AboutBand"
 import { ConcertHero } from "@/components/ConcertHero"
 import { ViewTransitionTarget } from "@/components/ViewTransitionTarget"
 import { ConcertNotes } from "@/components/ConcertNotes"
+import { PickButton, pickTitle } from "@/components/PickButton"
 import { MoreFromBand } from "@/components/MoreFromBand"
 import { Setlist } from "@/components/Setlist"
 import { buildSetlist } from "@/lib/setlist"
@@ -41,7 +42,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: [e.artist ?? t("unknownArtist"), show, formatConcertDate(format, e.date)].filter(Boolean).join(" · ") }
 }
 
-// Published copy of a concert page (FR-059): no file details, source, size, editing or actions.
+// Published copy of a concert page (FR-059): no file details, source, editing or owner actions.
+// Shows the total size and "Add to my picks" (spec 004).
 export default async function PublishedConcertPage({ params }: Props) {
   const loaded = load((await params).slug)
   if (!loaded) notFound()
@@ -50,6 +52,7 @@ export default async function PublishedConcertPage({ params }: Props) {
   const { backdrop } = resolveConcertArt(db, concert)
   const band = bandFor(db, concert.artist_key, e.artist)
   const others = moreFromBand(db, concert.id, concert.artist_key)
+  const tCommon = await getTranslations("Common")
   return (
     <div className={styles.concert}>
       <ViewTransitionTarget />
@@ -61,7 +64,7 @@ export default async function PublishedConcertPage({ params }: Props) {
         format={concert.format}
         mediaType={concert.media_type}
         durationSeconds={concert.duration_seconds}
-        totalBytes={0}
+        totalBytes={concert.total_bytes}
         sourceName=""
         sourceOnline
         missing={false}
@@ -72,6 +75,7 @@ export default async function PublishedConcertPage({ params }: Props) {
         title={stripArtistPrefix(concert.title, e.artist)}
         plot={concert.plot}
         logo={cached(artistLogo(db, concert.artist_key))}
+        actions={<PickButton concertId={concert.id} title={pickTitle({ artist: e.artist, title: concert.title, venue: e.venue, date: e.date }, tCommon("unknownArtist"))} bytes={concert.total_bytes} />}
       />
       <div className={styles.concert__body}>
         <Setlist setlist={buildSetlist(listMediaFiles(db, concert.id))} />

@@ -837,5 +837,27 @@
     "published": "{when} · {concerts} concerts · {files} files",
     "notYet": "Not published yet.",
     "off": "Publishing is off."
+  },
+  "Picks": {
+    "title": "My picks",
+    "countLabel": "My picks, {count, plural, =0 {none yet} one {# concert} other {# concerts}}",
+    "add": "Add to my picks",
+    "picked": "Picked",
+    "summary": "{count, plural, one {# concert} other {# concerts}} · {total}",
+    "notSaved": "Your browser isn't saving picks, so they'll be gone if you close this page. Send them before you leave.",
+    "gone": "No longer available",
+    "remove": "Remove {title}",
+    "nameLabel": "Your name",
+    "nameError": "Enter your name (up to 60 characters).",
+    "noteLabel": "Note (optional)",
+    "noteHint": "Anything that helps, like how you'd like to get them.",
+    "noteError": "Keep the note under 1,000 characters.",
+    "send": "Send {count, plural, one {# pick} other {# picks}}",
+    "failed": "Couldn't send your picks. Check your connection and try again; your list is still here.",
+    "sentTitle": "Thanks, your picks are on their way",
+    "sentDescription": "Your list was sent and cleared from this browser.",
+    "emptyTitle": "No picks yet",
+    "emptyDescription": "Browse the concerts and tap + on the ones you'd like.",
+    "browse": "Browse concerts"
   }
 }

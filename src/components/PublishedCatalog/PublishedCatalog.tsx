@@ -7,6 +7,7 @@ import { CatalogHeader } from "@/components/CatalogHeader"
 import { CatalogToolbar } from "@/components/CatalogToolbar"
 import { Pagination } from "@/components/Pagination"
 import { ConcertTable } from "@/components/ConcertTable"
+import { PickButton, pickTitle } from "@/components/PickButton"
 import { PosterGrid } from "@/components/PosterGrid"
 import { EmptyState } from "@/components/ui/EmptyState"
 import type { PosterArtwork } from "@/components/ui/Poster"
@@ -25,6 +26,8 @@ type PublishedCatalogProps = {
 // local app, but search / sort / filter / grouping run in the browser over the snapshot.
 export function PublishedCatalog({ items, posters, bandPhotos, genres }: PublishedCatalogProps) {
   const t = useTranslations("Catalog")
+  const tCommon = useTranslations("Common")
+  const pick = (item: PublishedItem) => <PickButton concertId={item.id} title={pickTitle(item, tCommon("unknownArtist"))} bytes={item.totalBytes} appearance="compact" />
   const params = useSearchParams()
   const state = parseCatalogState(Object.fromEntries(params.entries()))
   const page = queryPublished(items, state, state.view === "list" ? 100 : 60)
@@ -49,7 +52,7 @@ export function PublishedCatalog({ items, posters, bandPhotos, genres }: Publish
         state.view === "list" ? (
           <ConcertTable items={page.items} posters={shown} offlineSourceIds={[]} backQuery={serializeCatalogState({ ...state, page: page.page })} />
         ) : (
-          <PosterGrid items={page.items} posters={shown} offlineSourceIds={[]} backQuery={serializeCatalogState({ ...state, page: page.page })} />
+          <PosterGrid items={page.items} posters={shown} offlineSourceIds={[]} action={pick} backQuery={serializeCatalogState({ ...state, page: page.page })} />
         )
       )}
       <Pagination page={page.page} pageCount={page.pageCount} hrefFor={hrefFor} />

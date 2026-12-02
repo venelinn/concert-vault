@@ -1,0 +1,106 @@
+// Read-only web copy (FR-058–FR-062, research R19): strips everything private from a *copy* of the
+// catalog database before the static site is built from it. Never run against the real database.
+
+import { readdir, readFile } from "node:fs/promises"
+import path from "node:path"
+import type { Db } from "../db/connection.ts"
+import { trackTitle } from "../setlist.ts"
+
+/**
+ * Removes local paths, source/drive names, media file lists, sync history, sidecar records,
+ * duplicate dismissals (they hold paths) and the TMDb key. Notes are kept (owner's choice).
+ */
+export function sanitizeDatabase(db: Db): void {
+  db.exec("BEGIN")
+  try {
+    // Media files: keep only what the setlist needs (song title, duration, chapters). Paths,
+    // file names, sizes and technical details are dropped.
+    const files = db.prepare("SELECT id, concert_id, rel_path FROM media_file ORDER BY concert_id, rel_path").all() as { id: string; concert_id: string; rel_path: string }[]
+    const update = db.prepare(
+      `UPDATE media_file SET rel_path = ?, format = '', bytes = 0, width = NULL, height = NULL, video_codec = NULL, video_bit_depth = NULL,
+         frame_rate = NULL, hdr = NULL, audio_codec = NULL, audio_profile = NULL, audio_channels = NULL, sample_rate = NULL,
+         bit_depth = NULL, bitrate = NULL, lossless = 0 WHERE id = ?`,
+    )
+    let n = 0
+    let last = ""
+    for (const f of files) {
+      n = f.concert_id === last ? n + 1 : 1
+      last = f.concert_id
+      // Keeps the "01." ordering and the cleaned title; never the original name.
+      update.run(`${String(n).padStart(3, "0")}. ${trackTitle(f.rel_path)}`, f.id)
+    }
+    db.exec(`
+      DELETE FROM sidecar_file;
+      DELETE FROM duplicate_dismissal;
+      DELETE FROM watchlist_entry;
+      DELETE FROM viewing_removal;
+      DELETE FROM nas_device;
+      DELETE FROM playback_progress;
+      DELETE FROM sync_source;
+      DELETE FROM sync_run;
+      UPDATE source SET path = '/published/' || id, name = 'Library ' || substr(id, 1, 8);
+      UPDATE concert SET rel_path = id;
+      UPDATE artwork SET source_ref = origin || ':' || id;
+      DELETE FROM setting WHERE key IN ('tmdb_api_key', 'fanart_api_key', 'tv_access', 'nas_publish', 'nas_sync_folder');
+    `)
+    db.exec("COMMIT")
+  } catch (error) {
+    db.exec("ROLLBACK")
+    throw error
+  }
+  db.exec("VACUUM")
+}
+
+/** Values that must never appear in the published files (paths, source names, media file names). */
+export function privateNeedles(db: Db): string[] {
+  const sources = db.prepare("SELECT path, name FROM source").all() as { path: string; name: string }[]
+  const files = db.prepare("SELECT rel_path FROM media_file").all() as { rel_path: string }[]
+  const needles = new Set<string>()
+  for (const s of sources) {
+    needles.add(s.path)
+    if (s.name.trim().length >= 3) needles.add(s.name.trim())
+  }
+  // A media file's own name (with extension) is distinctive; folder names often equal show titles.
+  for (const f of files) {
+    const base = path.posix.basename(f.rel_path)
+    if (base.length >= 8) needles.add(base)
+  }
+  return [...needles]
+}
+
+const TEXT_EXT = new Set([".html", ".txt", ".json", ".js", ".css", ".xml", ".rsc", ".webmanifest", ""])
+
+async function* textFiles(dir: string): AsyncGenerator<string> {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) {
+      if (entry.name !== "art") yield* textFiles(full)
+    } else if (TEXT_EXT.has(path.extname(entry.name))) yield full
+  }
+}
+
+/** Every published text file that contains a private value (empty = clean). */
+export async function privacyScan(dir: string, needles: string[]): Promise<{ file: string; needle: string }[]> {
+  const hits: { file: string; needle: string }[] = []
+  const lowered = needles.map((n) => n.toLowerCase()).filter(Boolean)
+  for await (const file of textFiles(dir)) {
+    const text = (await readFile(file, "utf8")).toLowerCase()
+    // JSON/RSC payloads escape "/" and quotes, so check the escaped form too.
+    for (const n of lowered) {
+      const escaped = JSON.stringify(n).slice(1, -1)
+      if (text.includes(n) || text.includes(escaped) || text.includes(escaped.replaceAll("/", "\\/"))) hits.push({ file: path.relative(dir, file), needle: n })
+    }
+  }
+  return hits
+}
+
+/** Artwork ids (and sizes) referenced by the built pages: `/art/<uuid>/<sm|lg>`. */
+export async function referencedArtwork(dir: string): Promise<Set<string>> {
+  const refs = new Set<string>()
+  const re = /\/art\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(sm|lg)/g
+  for await (const file of textFiles(dir)) {
+    const text = await readFile(file, "utf8")
+    for (const m of text.matchAll(re)) refs.add(`${m[1]}/${m[2]}`)
+  }
+  return refs
+}
