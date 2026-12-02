@@ -4,9 +4,11 @@ Local-only Next.js catalog of the owner's downloaded concerts. Governance:
 `.specify/memory/constitution.md`. Features: `specs/001-concert-catalog/` (spec, plan,
 research R1–R15, data-model, contracts, tasks); `specs/002-google-tv-app/` (watch list,
 TV API for paired LAN devices via `server.ts`, Kotlin Google TV app under `tv/`; research T1–T16);
-active: `specs/003-tv-nas-playback/` (Mac publishes a read-only snapshot to the NAS, TV syncs it over
+`specs/003-tv-nas-playback/` (Mac publishes a read-only snapshot to the NAS, TV syncs it over
 SMB and plays from the owner's file shares with the Mac off; research N1–N13, contract
-`contracts/nas-snapshot.md`). Later ideas: `specs/ROADMAP.md`.
+`contracts/nas-snapshot.md`); active: `specs/004-friend-picks/` (published copy only: friends pick
+concerts in `localStorage` and send the list via Netlify Forms, `__forms.html` skeleton written by
+`scripts/publish.ts`; research F1–F6, contract `contracts/picks-form.md`). Later ideas: `specs/ROADMAP.md`.
 
 ## Before any UI work (components, pages, SCSS)
 
