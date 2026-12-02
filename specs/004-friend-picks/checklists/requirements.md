@@ -34,5 +34,6 @@
 - The site host (Netlify) and its form handling/email are named because the owner chose them
   (option A); they are constraints, not design choices. Storage mechanism ("in the friend's browser")
   is described without naming the API.
-- FR-015 requires a constitution amendment (Principle I publishing exception: "nothing is read back
-  from the published copy" and "no multi-user features") before implementation.
+- Trimmed 2026-12-02 to the owner's scope (occasional use): only picking and sending; the owner reads
+  the email. FR-010 requires a small constitution amendment (Principle I publishing exception:
+  visitors may send a pick list through the host's forms) before implementation.

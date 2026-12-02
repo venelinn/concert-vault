@@ -6,6 +6,10 @@
 
 **Status**: Draft
 
+**Scope note (owner, 2026-12-02)**: this is for occasional, special cases: friends browse the
+library visually and point at what they'd like. The owner reads requests in the email; there is no
+request management in the Mac app.
+
 **Input**: User description: "Friend picks (keep it simple). On the read-only published web copy (Netlify,
 password-protected, spec 001 FR-058–FR-062), friends can pick concerts they'd like a copy of, like a
 shopping cart … Sending uses Netlify Forms on the same site … In the Mac app, a Requests page under
@@ -47,71 +51,17 @@ from the site host) listing the friend's name, note and the two concerts.
 
 ---
 
-### User Story 2 - The owner sees requests in the Mac app (Priority: P2)
-
-The owner opens Settings → Requests in the Mac app. It lists every request received: friend's name,
-date, note, the picked concerts (linked to their concert pages in the catalog), number of concerts and
-total size. The owner can mark a request as done once they've handed over the concerts; done requests
-move below open ones. Requests are fetched from the site host on demand ("Check for requests"), using
-an access key the owner enters once; without a key, the owner can paste a request's text from the
-notification email instead.
-
-**Why this priority**: the email alone already delivers the list (US1); this page makes many requests
-easy to work through.
-
-**Independent Test**: with two requests sent from the published copy, the owner presses "Check for
-requests" and sees both, with names, notes, concerts and sizes; marks one done and sees it move to
-"Done"; reloads and it stays done.
-
-**Acceptance Scenarios**:
-
-1. **Given** an access key and new requests on the host, **When** the owner checks for requests,
-   **Then** new requests appear and already known ones are not duplicated.
-2. **Given** a request listing a concert that is in the catalog, **When** the owner views it,
-   **Then** the concert links to its page; a concert no longer in the catalog is shown by its title,
-   marked "not in catalog".
-3. **Given** an open request, **When** the owner marks it done, **Then** it moves to Done with the
-   date, and can be reopened.
-4. **Given** no access key, **When** the owner pastes the text of a request email, **Then** the
-   request is added as if fetched.
-5. **Given** the host can't be reached or the key is wrong, **When** the owner checks, **Then** a
-   clear error is shown and known requests stay.
-
----
-
-### User Story 3 - "Wanted by" hints in the catalog (Priority: P3)
-
-In the Mac app, a concert that appears in open requests shows "Wanted by Anna, Ben" (or "Wanted by 3
-friends" when many) on its page, and the catalog can be filtered to "Wanted".
-
-**Why this priority**: a nice overview once requests exist; not needed to act on them.
-
-**Independent Test**: with two open requests that both include one concert, its page shows both
-names, and the "Wanted" filter lists it.
-
-**Acceptance Scenarios**:
-
-1. **Given** a concert in two open requests, **When** the owner opens its page, **Then** it shows
-   "Wanted by" with both names.
-2. **Given** all requests including it are done, **When** the owner opens its page, **Then** no hint
-   shows.
-
----
-
 ### Edge Cases
 
 - The same concert is added twice: it stays picked once.
 - A picked concert is no longer in a newer published copy: My picks shows it as "no longer
   available" with remove only, and it is not sent.
-- A friend sends the same list twice: two requests arrive; the owner can mark either done (no
-  automatic merging).
+- A friend sends the same list twice: two emails arrive; nothing is merged.
 - Very long notes or names: limited (name 60 characters, note 1,000), with the limit shown.
 - Spam or junk submissions: the site's password is the first gate; the form also has a hidden
-  spam trap; junk can be deleted on the Requests page.
+  spam trap.
 - Browser storage unavailable (private mode, blocked): picking still works for the visit, with a
   notice that picks won't be kept after closing.
-- A request for a concert the owner has since removed from the catalog: shown by title, "not in
-  catalog" (US2-2).
 - The owner republishes while a friend has picks: picks stay (they're kept by concert id).
 
 ## Requirements *(mandatory)*
@@ -138,50 +88,34 @@ names, and the "Wanted" filter lists it.
 - **FR-008**: The published copy MUST include each concert's total size and quality so friends can
   see what they're asking for (per-file details stay excluded, spec 001 FR-059).
 
-**Mac app (owner)**
-
-- **FR-009**: Settings MUST have a Requests page (editing builds only, like other owner tools)
-  listing requests, open first then done, each with name, received date, note, concert count, total
-  size and concerts linked to the catalog.
-- **FR-010**: "Check for requests" MUST fetch submissions from the host using an owner-entered
-  access key, adding only new ones (by the host's submission id). The key MUST be stored like the
-  other keys: never exported in backups and never published.
-- **FR-011**: The owner MUST be able to add a request by pasting the notification email's text.
-- **FR-012**: The owner MUST be able to mark a request done (and reopen it) and delete a request;
-  these changes stay on the Mac.
-- **FR-013**: Concert pages MUST show "Wanted by …" for concerts in open requests, and the catalog
-  MUST offer a "Wanted" filter.
-- **FR-014**: Requests MUST be included in the owner's backup export (they're owner data) and
-  excluded from the published copy.
-
 **Governance**
 
-- **FR-015**: Before release, the constitution MUST be amended (Principle I, publishing exception):
-  friends with the site password MAY send requests through the site host's form handling; a request
-  holds only a name, a note and concert ids/titles/sizes; the owner reads them back into the Mac app
-  explicitly; no accounts for friends.
+- **FR-009**: Each request email MUST be readable on its own: friend's name, note, number of
+  concerts, total size, and one line per concert (band — show, year, size) with a link to that
+  concert's page on the published site.
+- **FR-010**: Before release, the constitution MUST be amended (Principle I, publishing exception):
+  visitors with the site password MAY send a pick list through the site host's own form handling,
+  which the host keeps and emails to the owner; it holds only a name, a note and concert
+  titles/ids/sizes; nothing is read back into the Mac app; no accounts for friends.
 
 ### Key Entities
 
 - **Pick** (friend's browser only): a concert id with the title, size and cover shown, and when it was
   added.
-- **Request**: one submission: host submission id, friend's name, note, received date, the list of
-  picked concerts (id, title, size), status (open/done) and done date.
-- **Requested concert**: a concert id within a request, linked to the catalog concert when it still
-  exists.
+- **Request**: one submission, kept by the site host and emailed to the owner: friend's name, note,
+  date, and the picked concerts (id, title, size).
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
 - **SC-001**: A friend can pick five concerts and send the list in under 2 minutes on a phone.
-- **SC-002**: 100% of sent requests reach the owner (email and the Requests page), with no lost or
-  mixed-up concerts.
+- **SC-002**: 100% of sent requests reach the owner by email, with no lost or mixed-up concerts.
 - **SC-003**: Picks survive closing and reopening the browser on the same device every time.
 - **SC-004**: A request never contains a local path, source/drive name or file name (checked by the
   publish privacy scan and on received requests).
-- **SC-005**: The owner can see everything open across all friends, with totals, on one page in
-  under 10 seconds from opening Settings → Requests.
+- **SC-005**: From the email alone, the owner can tell who wants which concerts and how much space
+  that takes, without opening the Mac app.
 
 ## Assumptions
 
@@ -192,6 +126,7 @@ names, and the "Wanted" filter lists it.
 - Friends name themselves; there are no friend accounts, and names aren't verified.
 - "Size" is the concert's total size on disk; the published copy currently drops sizes, so FR-008
   adds the total size back (per concert only).
-- Out of scope: copying or delivering files to friends, friend accounts, payments, replying to
-  friends from the app, picks on the TV app.
+- Out of scope: a Requests page or any import into the Mac app, "wanted by" hints, copying or
+  delivering files to friends, friend accounts, payments, picks on the TV app. (Possible later, if
+  it's ever used a lot.)
 - The Mac web UI and the TV app keep My list for the owner; picks exist only on the published copy.
