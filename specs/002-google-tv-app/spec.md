@@ -251,6 +251,8 @@ play another to the end and confirm it shows as watched and is not in Continue w
   concert page appear at once; when empty, it explains how to add concerts (the + button). The
   concert page's My list and Start over controls are icon-only round buttons (with spoken labels),
   keeping the button row short.
+  The web app's top bar has the same **My list** item (the catalog filtered to My list,
+  `/catalog?list=1`); not in the published read-only copy.
 - **FR-024** *(added 2026-12-01)*: The player's Info panel MUST show where the playing file comes from
   (the file server's saved name and the file's share and path, or "Mac" for the paired Mac), plus
   the video format and decoder, the audio path, dropped frames and buffered seconds, so playback

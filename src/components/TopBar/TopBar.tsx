@@ -1,15 +1,17 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { useEffect, useState, type ReactNode } from "react"
+import { Suspense, useEffect, useState, type ReactNode } from "react"
 import { Logo } from "@/components/ui/Logo"
 import styles from "./TopBar.module.scss"
 
 const NAV_ITEMS = [
   { key: "home", href: "/" },
   { key: "catalog", href: "/catalog" },
+  // The catalog filtered to My list (spec 002 FR-023, same as the TV's My list tab).
+  { key: "myList", href: "/catalog?list=1" },
   { key: "duplicates", href: "/duplicates" },
   { key: "settings", href: "/settings" },
 ] as const
@@ -28,7 +30,6 @@ type TopBarProps = {
 // Fixed bar, transparent over the hero, blurred surface once the page scrolls (contracts/ui-screens.md).
 export function TopBar({ actions, items, duplicates = 0 }: TopBarProps) {
   const t = useTranslations("Nav")
-  const pathname = usePathname()
   const [scrolled, setScrolled] = useState(false)
 
   useEffect(() => {
@@ -38,27 +39,49 @@ export function TopBar({ actions, items, duplicates = 0 }: TopBarProps) {
     return () => window.removeEventListener("scroll", update)
   }, [])
 
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href))
-
   return (
     <header className={styles.topbar} data-scrolled={String(scrolled)}>
       <Link href="/" className={styles.topbar__logo} aria-label={t("logo")}>
         <Logo name={t("logoName")} accent={t("logoAccent")} />
       </Link>
       <nav aria-label={t("label")} className={styles.topbar__nav}>
-        {NAV_ITEMS.filter((item) => (!items || items.includes(item.key)) && (item.key !== "duplicates" || duplicates > 0)).map((item) => (
-          <Link
-            key={item.key}
-            href={item.href}
-            className={styles.topbar__pill}
-            aria-current={isActive(item.href) ? "page" : undefined}
-          >
-            {t(item.key)}
-            {item.key === "duplicates" && <span className={styles.topbar__count}>{duplicates}</span>}
-          </Link>
-        ))}
+        <Suspense fallback={<NavLinks items={items} duplicates={duplicates} list={false} />}>
+          <NavLinksWithParams items={items} duplicates={duplicates} />
+        </Suspense>
       </nav>
       <div className={styles.topbar__actions}>{actions}</div>
     </header>
   )
+}
+
+type NavLinksProps = Pick<TopBarProps, "items" | "duplicates"> & {
+  /** The catalog is showing My list only (`?list=1`): My list is current, not Concerts. */
+  list: boolean
+}
+
+function NavLinks({ items, duplicates = 0, list }: NavLinksProps) {
+  const t = useTranslations("Nav")
+  const pathname = usePathname()
+  const isActive = (key: NavKey, href: string) => {
+    if (key === "myList") return pathname === "/catalog" && list
+    if (key === "catalog") return pathname.startsWith("/catalog") && !list
+    return href === "/" ? pathname === "/" : pathname.startsWith(href)
+  }
+  return NAV_ITEMS.filter((item) => (!items || items.includes(item.key)) && (item.key !== "duplicates" || duplicates > 0)).map((item) => (
+    <Link
+      key={item.key}
+      href={item.href}
+      className={styles.topbar__pill}
+      aria-current={isActive(item.key, item.href) ? "page" : undefined}
+    >
+      {t(item.key)}
+      {item.key === "duplicates" && <span className={styles.topbar__count}>{duplicates}</span>}
+    </Link>
+  ))
+}
+
+// Reading the query needs a Suspense boundary (the published copy is prerendered).
+function NavLinksWithParams(props: Omit<NavLinksProps, "list">) {
+  const list = useSearchParams().get("list") === "1"
+  return <NavLinks {...props} list={list} />
 }
