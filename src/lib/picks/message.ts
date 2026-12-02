@@ -8,10 +8,18 @@ export const FORM_PATH = "/__forms.html"
 
 export type PicksSubmission = { name: string; note: string; picks: Pick[]; hrefFor: (id: string) => string | null }
 
-/** One line per pick: "Title · Size · link". */
+/** Numbered, one pick per block: "1. Title (Size)" with its link on the next line. */
 export function listText(picks: Pick[], hrefFor: (id: string) => string | null): string {
-  return picks.map((p) => [p.title, formatSize(p.bytes), hrefFor(p.id)].filter(Boolean).join(" · ")).join("\n")
+  return picks
+    .map((p, i) => {
+      const size = formatSize(p.bytes)
+      const link = hrefFor(p.id)
+      return `${i + 1}. ${p.title}${p.bytes > 0 ? ` (${size})` : ""}${link ? `\n${link}` : ""}`
+    })
+    .join("\n\n")
 }
+
+const concerts = (n: number) => `${n} concert${n === 1 ? "" : "s"}`
 
 /** Name is required (1–60 after trimming), note ≤ 1,000, at least one pick. */
 export function validate(name: string, note: string, count: number): "name" | "note" | "empty" | null {
@@ -22,17 +30,19 @@ export function validate(name: string, note: string, count: number): "name" | "n
   return null
 }
 
-/** The urlencoded fields (every one declared in the static form skeleton). */
+/** The urlencoded fields (every one declared in the static form skeleton). Netlify's email lists
+ *  the fields in skeleton order and uses `subject` as the email's subject line. */
 export function formFields({ name, note, picks, hrefFor }: PicksSubmission): Record<string, string> {
+  const who = name.trim()
+  const total = `${concerts(picks.length)} · ${formatSize(totalBytes(picks))}`
   return {
     "form-name": FORM_NAME,
     "bot-field": "",
-    name: name.trim(),
-    note: note.trim(),
-    count: String(picks.length),
-    total: formatSize(totalBytes(picks)),
-    list: listText(picks, hrefFor),
-    ids: picks.map((p) => p.id).join(","),
+    subject: `🎸 ${who} picked ${total}`,
+    name: who,
+    total,
+    note: note.trim() || "—",
+    picks: listText(picks, hrefFor),
   }
 }
 
@@ -41,8 +51,8 @@ export function formSkeleton(): string {
   return [
     `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>forms</title>`,
     `<form name="${FORM_NAME}" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>`,
-    `<input name="bot-field"><input name="name"><textarea name="note"></textarea>`,
-    `<input name="count"><input name="total"><textarea name="list"></textarea><input name="ids">`,
+    `<input name="bot-field"><input name="subject"><input name="name"><input name="total">`,
+    `<textarea name="note"></textarea><textarea name="picks"></textarea>`,
     `</form>`,
     "",
   ].join("\n")

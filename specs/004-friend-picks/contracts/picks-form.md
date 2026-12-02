@@ -7,8 +7,8 @@
 ```html
 <!doctype html><meta charset="utf-8"><title>forms</title>
 <form name="picks" data-netlify="true" netlify-honeypot="bot-field" hidden>
-  <input name="bot-field"><input name="name"><textarea name="note"></textarea>
-  <input name="count"><input name="total"><textarea name="list"></textarea><input name="ids">
+  <input name="bot-field"><input name="subject"><input name="name"><input name="total">
+  <textarea name="note"></textarea><textarea name="picks"></textarea>
 </form>
 ```
 
@@ -32,4 +32,4 @@ publish privacy scan.
 ## Owner email
 
 Netlify → Forms → Submission notifications → Email notification for form `picks` → owner's address.
-The email shows `name`, `note`, `count`, `total`, `list`, `ids`.
+Subject from `subject`; the body shows `name`, `total`, `note`, `picks` (Netlify's fixed plain layout).

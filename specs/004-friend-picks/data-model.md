@@ -24,13 +24,14 @@ only) and is left out of the submission.
 | Field | Content | Rule |
 |---|---|---|
 | `form-name` | `picks` | fixed |
+| `subject` | "🎸 Ana picked 2 concerts · 1.9 GB" | Netlify uses it as the email subject |
 | `name` | friend's name | required, trimmed, 1–60 chars |
-| `note` | free text | optional, ≤ 1,000 chars |
-| `count` | number of picks sent | ≥ 1 |
-| `total` | total size, human-readable | e.g. "212.4 GB" |
-| `list` | one line per pick: `Title · Size · https://<site>/concerts/<slug>` | built by `src/lib/picks/message.ts` |
-| `ids` | comma-separated concert ids | for exact matching later if ever needed |
+| `total` | "2 concerts · 1.9 GB" | count + total size |
+| `note` | free text, "—" if empty | optional, ≤ 1,000 chars |
+| `picks` | numbered: `1. Title (Size)` with the link on the next line, a blank line between picks | built by `src/lib/picks/message.ts` |
 | `bot-field` | honeypot | must be empty |
+
+Netlify's email is plain (its layout can't be styled); fields appear in skeleton order.
 
 State after a successful send: the stored list is cleared; name is remembered for next time
 (`localStorage["cv-picks-name"]`), the note is not.
