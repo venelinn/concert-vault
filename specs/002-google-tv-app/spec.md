@@ -266,8 +266,10 @@ play another to the end and confirm it shows as watched and is not in Continue w
   cover, band and show on the left, updated while scrolling. The page remembers the view and the
   focused row when returning from a concert.
 - **FR-028** *(added 2026-12-01)*: On the rails, Up and Down MUST always move to the previous/next row
-  in one press. OK opens the concert; holding OK shows the open card's Play, My list and More info
-  buttons (Left/Right to pick, OK to act); the remote's play key plays the focused concert.
+  in one press. OK opens the concert. The open card's Play, My list and More info buttons appear,
+  with Play picked, only after the card has kept focus for about 4 seconds (or at once when OK is
+  held); Left/Right pick a button and move on to the next card past either end, OK acts. Moving to
+  another card hides them. The remote's play key plays the focused concert.
 
 ### Key Entities
 

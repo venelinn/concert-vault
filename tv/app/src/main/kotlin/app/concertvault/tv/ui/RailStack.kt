@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.concertvault.tv.data.ConcertSummary
 import app.concertvault.tv.data.Shelf
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Where a page of rails was, kept by the caller so Back returns to the same card. */
@@ -57,6 +58,9 @@ class RailsState {
     }
 }
 
+/** How long a card must keep focus before its buttons appear. */
+private const val ButtonsAfterMs = 4_000L
+
 /** Pages and rails slide with a critically damped spring: no bounce, and holding a key stays smooth. */
 val RailSlide = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 420f)
 
@@ -64,8 +68,9 @@ val RailSlide = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffn
  * Rails stacked Netflix-TV style: the focused rail slides to the top, its focused card open at the
  * left edge. [header] (e.g. Home's hero, [headerHeight] tall) scrolls away above the first rail.
  * All rails are one focus target ([focus]) and keys move between rails and cards here, so nothing
- * re-lays out while moving. Up/Down always change rail; OK opens the concert; holding OK shows the
- * open card's buttons (Play, My list, More info), picked with Left/Right and OK; the remote's play key
+ * re-lays out while moving. Up/Down always change rail; OK opens the concert. After resting on a card
+ * for a few seconds (or holding OK) its buttons appear (Play, My list, More info) with Play picked;
+ * Left/Right pick, past either end they move to the next card, and OK acts; the remote's play key
  * plays the focused concert. Up from the first rail calls [onExitTop] (return false to let focus
  * move up on its own).
  */
@@ -89,6 +94,7 @@ fun RailStack(
     var selected by remember { mutableStateOf<Int?>(null) }
     // OK is being held: its release must not also open the concert.
     var held by remember { mutableStateOf(false) }
+    var hasFocus by remember { mutableStateOf(false) }
     // My list changes made here, shown before the page reloads.
     val listed = remember { mutableStateMapOf<String, Boolean>() }
     fun inList(c: ConcertSummary) = listed[c.id] ?: c.inMyList
@@ -97,6 +103,13 @@ fun RailStack(
     }
 
     if (state.row > shelves.lastIndex) state.row = shelves.lastIndex
+    // Resting on a card for a few seconds brings up its buttons with Play picked; moving on hides them.
+    val card = shelves.getOrNull(state.row)?.let { it.id to railOf(it).index }
+    LaunchedEffect(card, hasFocus) {
+        if (!hasFocus || card == null) return@LaunchedEffect
+        delay(ButtonsAfterMs)
+        if (selected == null && !held) selected = 0
+    }
     val target = with(density) { if (state.row < 0) 0f else (headerHeight + size.pitch * state.row).toPx() }
     LaunchedEffect(target) { state.y.animateTo(target, RailSlide) }
 
@@ -144,8 +157,15 @@ fun RailStack(
                 true
             }
             Key.MediaPlay, Key.MediaPlayPause -> true
-            Key.DirectionLeft -> { if (sel != null) selected = (sel - 1).coerceAtLeast(0) else step(rail, -1, shelf.items.size); true }
-            Key.DirectionRight -> { if (sel != null) selected = (sel + 1).coerceAtMost(2) else step(rail, 1, shelf.items.size); true }
+            // Past the first or last button, Left/Right go on to the next card.
+            Key.DirectionLeft -> {
+                if (sel != null && sel > 0) selected = sel - 1 else { selected = null; step(rail, -1, shelf.items.size) }
+                true
+            }
+            Key.DirectionRight -> {
+                if (sel != null && sel < 2) selected = sel + 1 else { selected = null; step(rail, 1, shelf.items.size) }
+                true
+            }
             Key.DirectionDown -> {
                 selected = null
                 if (state.row < shelves.lastIndex) state.row++
@@ -169,6 +189,7 @@ fun RailStack(
                     .focusRequester(focus)
                     .onFocusChanged {
                         if (it.isFocused && state.row < 0) state.row = 0
+                        hasFocus = it.isFocused
                         if (!it.isFocused) selected = null
                     }
                     .onPreviewKeyEvent(::onKey)

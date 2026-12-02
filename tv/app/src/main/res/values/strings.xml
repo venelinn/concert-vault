@@ -46,7 +46,7 @@
     <string name="add_to_my_list">Add to My list</string>
     <string name="nav_my_list">My list</string>
     <string name="view_list">List</string>
-    <string name="card_hold_hint">OK to open · hold OK for Play and My list</string>
+    <string name="card_hold_hint">OK to open</string>
     <string name="view_rails">Rows</string>
     <string name="my_list_empty">Nothing in My list yet. Press + on a concert to add it here.</string>
     <string name="in_my_list">In My list</string>
