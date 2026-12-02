@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -233,10 +234,10 @@ private fun SourceRow(icon: ImageVector?, title: String, detail: String?, status
                 Spacer(Modifier.width(14.dp))
             }
             Text(title, style = MaterialTheme.typography.titleSmall)
-            detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted, maxLines = 1, modifier = Modifier.padding(start = 14.dp).weight(1f, fill = false)) }
-            Spacer(Modifier.weight(1f))
+            // The detail takes the rest of the row, so every status ends at the right edge.
+            Text(detail.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 14.dp).weight(1f))
             status?.let {
-                Text(it.text, style = MaterialTheme.typography.labelLarge, color = if (it.color == Ok) Palette.Text else it.color)
+                Text(it.text, modifier = Modifier.padding(start = 16.dp), style = MaterialTheme.typography.labelLarge, color = if (it.color == Ok) Palette.Text else it.color)
                 Box(Modifier.padding(start = 10.dp).size(9.dp).background(it.color, RoundedCornerShape(50)))
             }
         }
