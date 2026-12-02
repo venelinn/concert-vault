@@ -13,7 +13,7 @@ message lines and totals).
 
 ## 2. Draft deploy (research F2)
 
-1. `pnpm publish:site --no-deploy`, then `pnpm dlx netlify-cli@latest deploy --dir=publish/out`
+1. `pnpm publish:site --draft`
    (draft, not production). Check that `publish/out/__forms.html` exists and the privacy check passed.
 2. In Netlify → Forms, the form **picks** is listed for the draft deploy. If not: see research F2
    (`skip_processing`).

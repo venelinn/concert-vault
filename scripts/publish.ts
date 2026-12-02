@@ -44,7 +44,7 @@ function run(cmd: string, argv: string[], env: NodeJS.ProcessEnv = process.env, 
   return r.stdout ?? ""
 }
 
-const netlify = (argv: string[], capture = false) => run("pnpm", ["dlx", "netlify-cli@latest", ...argv], process.env, capture)
+const netlify = (argv: string[], capture = false) => run("pnpm", ["--package=netlify-cli@latest", "dlx", "netlify", ...argv], process.env, capture)
 
 async function askHidden(question: string): Promise<string> {
   const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true })
