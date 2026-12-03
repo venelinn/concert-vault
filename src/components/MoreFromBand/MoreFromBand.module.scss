@@ -1,0 +1,18 @@
+@use "styles/typo-mixins" as typo;
+
+// Poster caption: the show (one line, cut short) and its date.
+.more {
+  &__show {
+    overflow: hidden;
+    color: var(--on-surface);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @include typo.ui-caption($bold: true);
+  }
+
+  &__date {
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+    @include typo.ui-small;
+  }
+}

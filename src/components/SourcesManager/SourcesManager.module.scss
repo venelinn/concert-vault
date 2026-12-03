@@ -1,18 +1,73 @@
+@use "styles/base-variables" as base;
+@use "styles/typo-mixins" as typo;
+
 .sources {
   display: grid;
   gap: var(--spacing-6);
-  max-inline-size: 60rem;
+  max-inline-size: 72rem;
 
   &__header {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
     gap: var(--spacing-4);
   }
 
+  &__intro {
+    display: grid;
+    gap: var(--spacing-1);
+    min-inline-size: 0;
+  }
+
+  &__lead {
+    max-inline-size: 62ch;
+    margin: 0;
+    color: var(--on-surface-variant);
+    @include typo.ui-body;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+  }
+
+  // Two cards per row on wide screens, all the same height.
   &__list {
     display: grid;
+    gap: var(--spacing-4);
+
+    @media (min-width: base.$breakpoint-lg) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  &__note {
+    display: flex;
+    align-items: flex-start;
     gap: var(--spacing-3);
+    padding: var(--spacing-3) var(--spacing-5);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container-low);
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
+
+    p {
+      max-inline-size: 90ch;
+      margin: 0;
+    }
+
+    strong {
+      color: var(--on-surface);
+    }
+  }
+
+  &__note-icon {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    flex-shrink: 0;
+    margin-block-start: 1px;
   }
 }

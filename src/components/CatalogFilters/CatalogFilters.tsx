@@ -40,6 +40,16 @@ export function CatalogFilters({ idPrefix, state, facets, myList = false, onChan
       {myList && <Switch id={`${idPrefix}-my-list`} label={t("myListFilter")} checked={state.list} onChange={() => onChange({ list: !state.list })} />}
 
 
+      {facets.types.film > 0 && facets.types.concert > 0 && (
+        <fieldset className={styles.filters__group}>
+          <legend className={styles.filters__legend}>{t("typeLabel")}</legend>
+          <div className={styles.filters__chips}>
+            {chip(t("type.concert"), state.type === "concert", () => onChange({ type: state.type === "concert" ? null : "concert" }), facets.types.concert)}
+            {chip(t("type.film"), state.type === "film", () => onChange({ type: state.type === "film" ? null : "film" }), facets.types.film)}
+          </div>
+        </fieldset>
+      )}
+
       {facets.qualities.length > 0 && (
         <fieldset className={styles.filters__group}>
           <legend className={styles.filters__legend}>{t("qualityLabel")}</legend>

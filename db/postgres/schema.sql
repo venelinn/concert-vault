@@ -76,6 +76,8 @@ CREATE TABLE IF NOT EXISTS concert (
   match_provider text,
   match_id text,
   match_pinned boolean NOT NULL DEFAULT false,
+  performers jsonb,
+  content_type text CHECK (content_type IN ('film')),
   UNIQUE (source_id, rel_path)
 );
 CREATE INDEX IF NOT EXISTS concert_sort_date ON concert (sort_date);

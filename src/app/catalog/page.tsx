@@ -1,3 +1,6 @@
+import { RemoveMissingBar } from "@/components/RemoveMissingBar"
+import { EDITING_ENABLED } from "@/lib/edit-mode"
+import { concertIdsMissing } from "@/lib/stats/library"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
@@ -63,6 +66,8 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   const genres = genresFor(db, [...new Set(page.items.map((i) => i.artistKey).filter((k): k is string => k !== null))])
   const results = state.view === "list" ? <ConcertTable {...resultProps} genres={genres} actions={Object.fromEntries(page.items.map((i) => [i.id, action(i)]))} /> : <PosterGrid {...resultProps} action={action} />
 
+  const missingCount = state.missing ? concertIdsMissing(db, state.missing).length : undefined
+
   return (
     <div className={styles.page}>
       <CatalogBrowse
@@ -70,11 +75,13 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
         facets={page}
         results={page.concerts}
         duplicates={openGroupCount(db)}
+        missingCount={missingCount}
         myList
         header={
           <>
             <CatalogHeader total={page.concerts} />
             <OfflineBanner names={offline.map((s) => s.name)} />
+            {state.missing === "files" && EDITING_ENABLED && <RemoveMissingBar count={missingCount ?? 0} />}
             {status?.state === "running" && <SyncPanel initial={status} />}
           </>
         }

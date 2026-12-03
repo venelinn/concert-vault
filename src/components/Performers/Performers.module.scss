@@ -1,0 +1,45 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins" as shared;
+
+// Pills over the hero backdrop: see-through dark, light text; bands you have light up on hover.
+.performers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+  max-inline-size: 52rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__item {
+    --_item-bg: color-mix(in srgb, var(--color-black) 45%, transparent);
+    --_item-border: color-mix(in srgb, var(--color-white) 25%, transparent);
+
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 1.75rem;
+    padding-inline: var(--spacing-3);
+    border: 1px solid var(--_item-border);
+    border-radius: var(--radius-pill);
+    background: var(--_item-bg);
+    color: var(--color-white);
+    text-decoration: none;
+    white-space: nowrap;
+    @include typo.ui-caption($bold: true);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        background-color var(--motion-fast) var(--ease-out),
+        border-color var(--motion-fast) var(--ease-out);
+    }
+  }
+
+  a.performers__item {
+    @include shared.focus-ring;
+
+    &:hover {
+      --_item-bg: color-mix(in srgb, var(--color-white) 14%, transparent);
+      --_item-border: var(--color-white);
+    }
+  }
+}

@@ -29,6 +29,19 @@ export function isMedia(name: string): boolean {
   return kind === "audio" || kind === "video"
 }
 
+/** Raw disc structures, kept on disk as backups but never catalogued: Blu-ray (BDMV, its CERTIFICATE,
+ *  MakeMKV's backup) and DVD (VIDEO_TS, AUDIO_TS). The playable copy is the .mkv beside them, if any. */
+export const IGNORED_FOLDER_RE = /^(?:bdmv|certificate|makemkv|video_ts|audio_ts)$/i
+
+export function isIgnoredFolder(name: string): boolean {
+  return IGNORED_FOLDER_RE.test(name.trim())
+}
+
+/** Raw DVD video (VTS_01_1.VOB …), also when copied out of its VIDEO_TS folder. */
+export function isIgnoredFile(name: string): boolean {
+  return extensionOf(name) === "vob"
+}
+
 export function isDiscFolder(name: string): boolean {
   return DISC_FOLDER_RE.test(name.trim())
 }

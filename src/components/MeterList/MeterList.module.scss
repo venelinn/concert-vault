@@ -112,6 +112,21 @@
     font-variant-numeric: tabular-nums;
   }
 
+  &__suggest {
+    @include mixins.focus-ring;
+
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-1);
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 600;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
   &__status {
     @include typo.ui-caption(true);
 

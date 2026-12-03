@@ -1,0 +1,42 @@
+@use "styles/typo-mixins" as typo;
+
+.tooltip {
+  position: relative;
+  display: inline-flex;
+
+  &__label {
+    --_tip-opacity: 0;
+    --_tip-y: -4px;
+
+    position: absolute;
+    inset-block-start: calc(100% + var(--spacing-2));
+    inset-inline-start: 50%;
+    z-index: 3;
+    padding: var(--spacing-1) var(--spacing-2);
+    border-radius: var(--radius-sm);
+    background: var(--color-white);
+    color: var(--color-black);
+    white-space: nowrap;
+    opacity: var(--_tip-opacity);
+    translate: -50% var(--_tip-y);
+    pointer-events: none;
+    @include typo.ui-small($bold: true);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        opacity var(--motion-fast) var(--ease-out),
+        translate var(--motion-fast) var(--ease-out);
+    }
+  }
+
+  &[data-align="end"] &__label {
+    inset-inline: auto 0;
+    translate: 0 var(--_tip-y);
+  }
+
+  &:hover &__label,
+  &:has(:focus-visible) &__label {
+    --_tip-opacity: 1;
+    --_tip-y: 0;
+  }
+}

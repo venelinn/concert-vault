@@ -8,7 +8,8 @@ export type Setlist = { source: "chapters" | "files"; parts: SetlistPart[] }
 
 type FileIn = { rel_path: string; duration_seconds: number | null; chapters: string | Chapter[] | null }
 
-const GENERIC = /^(?:chapter|chapitre|kapitel|capitulo|capítulo|scene|track)?\s*#?\s*\d{1,3}$/i
+// "Chapter 01", "12", and chapters named after their own start time ("00:03:59.439").
+const GENERIC = /^(?:(?:chapter|chapitre|kapitel|capitulo|capítulo|scene|track)?\s*#?\s*\d{1,3}|\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d+)?)$/i
 
 /** "01. Love Will Set You Free .mkv" → "Love Will Set You Free". */
 export function trackTitle(fileName: string): string {
@@ -65,6 +66,23 @@ export function ogmChapters(chapters: Chapter[]): string {
     .concat("\n")
 }
 
+/** Reads an OGM chapter file back (the inverse of `ogmChapters`); each chapter ends where the next starts. */
+export function parseOgmChapters(text: string, durationSeconds: number | null = null): Chapter[] {
+  const starts = new Map<string, number>()
+  const names = new Map<string, string>()
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^CHAPTER(\d+)(NAME)?=(.*)$/i.exec(line.trim())
+    if (!m) continue
+    if (m[2]) names.set(m[1], m[3].trim())
+    else {
+      const t = /^(\d+):(\d{2}):(\d{2})(?:[.,](\d+))?$/.exec(m[3].trim())
+      if (t) starts.set(m[1], Number(t[1]) * 3600 + Number(t[2]) * 60 + Number(t[3]) + (t[4] ? Number(`0.${t[4]}`) : 0))
+    }
+  }
+  const ordered = [...starts.entries()].sort((a, b) => a[1] - b[1])
+  return ordered.map(([n, start], i) => ({ start, end: ordered[i + 1]?.[1] ?? durationSeconds, title: names.get(n) || null }))
+}
+
 /** Plain-text setlist appended to the NFO plot (Kodi/Jellyfin show it); stripped again on read. */
 export const NFO_SETLIST_HEADING = "Setlist:"
 
@@ -85,28 +103,83 @@ export function stripSetlist(plot: string | null): string | null {
   return out || null
 }
 
+/** Disc menus, logos and blank clips (Blu-ray rips have many): not songs. */
+const MIN_SONG_SECONDS = 10
+
+const isTitle = (title: string | null | undefined): title is string => Boolean(title && title.trim() && !GENERIC.test(title.trim()))
+
+/** A file's song from its name: "07. Song.mkv", or "Band - Song - Show.mp4" (three parts: the middle one). */
+function songFromName(relPath: string): string | null {
+  const base = (relPath.split("/").pop() ?? relPath).replace(/_/g, " ")
+  if (TRACK_PREFIX.test(base)) return trackTitle(relPath) || null
+  const parts = base.replace(/\.[a-z0-9]{2,4}$/i, "").split(/\s+[-–—]\s+/).map((p) => p.trim()).filter(Boolean)
+  return parts.length === 3 ? parts[1] : null
+}
+
+/** A part's heading: the file's name, unless it's only a number ("00031.m2ts" on a disc rip). */
+function partLabel(relPath: string): string | null {
+  const label = trackTitle(relPath)
+  return label && !/^\d+$/.test(label) ? label : null
+}
+
+/**
+ * Chapters that can name songs: real titles in most of them (≥ 3), or one titled chapter (a song file
+ * named by a "<video>.chapters.txt" beside it, e.g. a Blu-ray rip's "00012.m2ts").
+ */
+export function usableChapters(chapters: Chapter[]): Chapter[] | null {
+  if (named(chapters)) return chapters
+  return chapters.length === 1 && isTitle(chapters[0].title) ? chapters : null
+}
+
+/**
+ * The setlist from a concert's files, in file order. Each file adds its named chapters (one part per
+ * file), or one song: from a single titled chapter, or from its name ("07. Song", "Band - Song - Show").
+ * Songs from names count only when most of the files look like songs, so a film with a bonus clip
+ * doesn't get a one-line "setlist".
+ */
 export function buildSetlist(files: FileIn[]): Setlist | null {
   const sorted = [...files].sort((a, b) => a.rel_path.localeCompare(b.rel_path, undefined, { numeric: true }))
-  const withChapters = sorted.map((f) => ({ f, chapters: parseChapters(f.chapters) })).filter((x) => named(x.chapters))
-  if (withChapters.length > 0) {
-    return {
-      source: "chapters",
-      parts: withChapters.map(({ f, chapters }) => ({
-        label: withChapters.length > 1 ? trackTitle(f.rel_path) : null,
+  const real = sorted.filter((f) => f.duration_seconds === null || f.duration_seconds >= MIN_SONG_SECONDS)
+  const several = real.length > 1
+  const parts: SetlistPart[] = []
+  let loose: SetlistEntry[] = []
+  let fromChapters = 0
+  let fromNames = 0
+  const flush = () => {
+    if (loose.length) parts.push({ label: null, entries: loose })
+    loose = []
+  }
+
+  for (const f of real) {
+    const chapters = parseChapters(f.chapters)
+    if (named(chapters)) {
+      flush()
+      fromChapters += chapters.length
+      parts.push({
+        label: several ? partLabel(f.rel_path) : null,
         entries: chapters.map((c, i) => ({
-          title: c.title && !GENERIC.test(c.title.trim()) ? c.title.trim() : `#${i + 1}`,
+          title: isTitle(c.title) ? c.title.trim() : `#${i + 1}`,
           start: c.start,
           duration: c.end !== null ? Math.max(0, c.end - c.start) : null,
         })),
-      })),
+      })
+      continue
     }
+    if (!several) continue
+    const one = chapters.length === 1 && isTitle(chapters[0].title) ? chapters[0].title.trim() : null
+    const title = one ?? songFromName(f.rel_path)
+    if (!title) continue
+    if (one) fromChapters++
+    else fromNames++
+    loose.push({ title, start: null, duration: f.duration_seconds })
   }
-  // One file per song: at least 3 files whose names look like tracks ("01. …").
-  const numbered = sorted.filter((f) => TRACK_PREFIX.test((f.rel_path.split("/").pop() ?? "").replace(/_/g, " ")))
-  if (numbered.length >= 3 && numbered.length >= sorted.length * 0.6) {
-    return { source: "files", parts: [{ label: null, entries: numbered.map((f) => ({ title: trackTitle(f.rel_path), start: null, duration: f.duration_seconds })) }] }
-  }
-  return null
+  flush()
+
+  const total = fromChapters + fromNames
+  if (total < 2) return null
+  // Only names: at least two songs, and most of the real files.
+  if (fromChapters === 0 && fromNames < Math.max(2, Math.ceil(real.length * 0.6))) return null
+  return { source: fromChapters > 0 ? "chapters" : "files", parts }
 }
 
 /** 3723 → "1:02:03", 185 → "3:05". */

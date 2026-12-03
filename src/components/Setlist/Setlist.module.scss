@@ -7,7 +7,6 @@
 .setlist {
   display: grid;
   gap: var(--spacing-5);
-  max-inline-size: 72ch;
 
   &__meta {
     margin-block-end: var(--spacing-3);
@@ -25,13 +24,19 @@
     display: grid;
     border-block-start: 1px solid var(--outline-variant);
 
-    @media (min-width: base.$breakpoint-lg) {
-      column-gap: var(--spacing-8);
+    // Two balanced columns, read top to bottom then across, when the card is wide enough.
+    @container (min-width: 44rem) {
+      &[data-long] {
+        display: block;
+        columns: 2;
+        column-gap: var(--spacing-8);
+      }
     }
   }
 
   &__item {
     display: grid;
+    break-inside: avoid;
     grid-template-columns: 2rem minmax(0, 1fr) auto;
     align-items: baseline;
     gap: var(--spacing-2);

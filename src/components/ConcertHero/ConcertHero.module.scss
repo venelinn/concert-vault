@@ -74,8 +74,8 @@
     display: grid;
     gap: var(--spacing-3);
     justify-items: start;
-    // Wide enough for Play and the three editing actions on one row (text keeps its own measure).
-    max-inline-size: calc(52rem + 2 * var(--page-gutter));
+    // Wide enough for Play, the toggles and the three owner tools on one row (text keeps its own measure).
+    max-inline-size: calc(64rem + 2 * var(--page-gutter));
     padding: calc(var(--topbar-height) + var(--spacing-8)) var(--page-gutter) var(--spacing-12);
   }
   // Entrance: breadcrumbs, title, facts, plot, buttons and files rise one after another. The
@@ -89,6 +89,7 @@
   &__heading {
     display: grid;
     gap: var(--spacing-2);
+    max-inline-size: 52rem;
     margin-block-start: var(--spacing-4);
   }
 
@@ -119,6 +120,7 @@
 
   // "2017 · Chicago · 1h 30m · [HD] [5.1]": dots drawn between items, so they never start a line.
   &__meta {
+    max-inline-size: 52rem;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -154,12 +156,25 @@
   }
 
   // Play first, then the editing actions, in one row that wraps on narrow screens.
+  // Play, My list, Watched, then the owner tools (quieter), all from the left; wrapping on narrow screens.
   &__actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--spacing-2) var(--spacing-3);
+    gap: var(--spacing-3) var(--spacing-5);
     margin-block-start: var(--spacing-2);
+  }
+
+  &__actions-main,
+  &__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2) var(--spacing-3);
+  }
+
+  &__tools {
+    gap: var(--spacing-2);
   }
 
   &__files {
@@ -171,6 +186,7 @@
     list-style: none;
     color: var(--on-surface-variant);
     @include typo.ui-caption;
+    font-weight: 400;
 
     > li {
       display: inline-flex;

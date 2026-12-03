@@ -11,7 +11,7 @@ import { artistArtFor, onlyCached, postersFor, resolveConcertArt } from "@/lib/a
 import { findBandBySlug, type BandSummary } from "@/lib/db/bands"
 import { getConcert } from "@/lib/db/concerts"
 import { getDb } from "@/lib/db/connection"
-import { concertsByArtist, type CatalogItem } from "@/lib/db/queries"
+import { concertsByArtist, eventsWithPerformer, type CatalogItem } from "@/lib/db/queries"
 import { stmt } from "@/lib/db/statements"
 import styles from "./page.module.scss"
 
@@ -36,7 +36,8 @@ export async function BandView({ slug, actions, posterAction, posterMeta }: Band
   const latest = getConcert(db, band.latestConcertId)
   const backdrop = art?.backdrop ?? (latest ? onlyCached(resolveConcertArt(db, latest).backdrop) : null)
   const concerts = concertsByArtist(db, band.artistKey)
-  const posters = Object.fromEntries(postersFor(db, concerts.map((c) => c.id)))
+  const events = eventsWithPerformer(db, band.artistKey)
+  const posters = Object.fromEntries(postersFor(db, [...concerts, ...events].map((c) => c.id)))
   const facts = [info?.genre, info?.origin_place, info?.formed_year ? t("formed", { year: info.formed_year }) : null].filter((f): f is string => Boolean(f))
 
   return (
@@ -46,6 +47,11 @@ export async function BandView({ slug, actions, posterAction, posterMeta }: Band
         <Section id="band-concerts" title={t("concertsTitle", { count: concerts.length })}>
           <PosterGrid items={concerts} posters={posters} offlineSourceIds={[]} caption="show" action={posterAction} meta={posterMeta} />
         </Section>
+        {events.length > 0 && (
+          <Section id="band-events" title={t("appearsIn", { count: events.length })}>
+            <PosterGrid items={events} posters={posters} offlineSourceIds={[]} caption="show" action={posterAction} meta={posterMeta} />
+          </Section>
+        )}
         {info && (info.biography || info.genre) && (
           <AboutBand
             band={{

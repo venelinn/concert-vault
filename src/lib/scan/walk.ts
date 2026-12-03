@@ -2,7 +2,7 @@
 
 import { opendir, stat } from "node:fs/promises"
 import path from "node:path"
-import { classify } from "./media-types.ts"
+import { classify, isIgnoredFile, isIgnoredFolder } from "./media-types.ts"
 import type { DirNode } from "./recognize.ts"
 
 export type Skipped = { path: string; reason: string }
@@ -43,10 +43,10 @@ export async function walkSource(rootPath: string, options: WalkOptions = {}): P
       if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue
       const childRel = relPath ? `${relPath}/${entry.name}` : entry.name
       if (entry.isDirectory()) {
-        subdirs.push(entry.name)
+        if (!isIgnoredFolder(entry.name)) subdirs.push(entry.name)
       } else if (entry.isFile()) {
         const kind = classify(entry.name)
-        if (kind === "other") continue
+        if (kind === "other" || isIgnoredFile(entry.name)) continue
         try {
           const info = await stat(path.join(abs, entry.name))
           node.files.push({ name: entry.name, relPath: childRel, size: info.size, mtimeMs: info.mtimeMs })

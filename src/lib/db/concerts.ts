@@ -9,6 +9,7 @@ import { normalizeText, sortKeyArtist } from "../search/normalize.ts"
 import { nowIso, type Db } from "./connection.ts"
 import { stmt } from "./statements.ts"
 import type { FileQuality } from "../scan/quality.ts"
+import { parsePerformers } from "../various.ts"
 
 export type ConcertKind = "folder" | "file"
 export type MediaType = "audio" | "video"
@@ -54,6 +55,10 @@ export type ConcertRow = {
   match_provider: string | null
   match_id: string | null
   match_pinned: number
+  /** JSON array of performer names (multi-artist events), null otherwise. */
+  performers: string | null
+  /** "film": a documentary or movie (null = a concert recording). */
+  content_type: "film" | null
 }
 
 export type MediaFileRow = {
@@ -95,6 +100,14 @@ export type ScannedFields = {
   quality: string | null
 }
 
+/** The show title people see: the owner's "Venue / show" correction wins over the title read from the
+ *  files or matched online (a cleared venue, "", doesn't count). SQL form for queries aliasing `c`. */
+export const TITLE_SQL = "COALESCE(NULLIF(TRIM(c.venue_override), ''), c.title)"
+
+export function effectiveTitle(row: Pick<ConcertRow, "title" | "venue_override">): string | null {
+  return row.venue_override?.trim() || row.title
+}
+
 export type Effective = { artist: string | null; date: string | null; venue: string | null; city: string | null }
 
 export function effective(row: Pick<ConcertRow, `${CorrectableField}_override` | `scanned_${CorrectableField}`>): Effective {
@@ -110,7 +123,7 @@ export function effective(row: Pick<ConcertRow, `${CorrectableField}_override` |
 function derived(row: ConcertRow) {
   const e = effective(row)
   const key = artistKey(e.artist)
-  const searchParts = [e.artist, row.title, e.venue, e.city, row.notes].filter((v): v is string => Boolean(v && v.trim()))
+  const searchParts = [e.artist, row.title, e.venue, e.city, ...parsePerformers(row.performers ?? null), row.notes].filter((v): v is string => Boolean(v && v.trim()))
   return {
     search_text: normalizeText(searchParts.join(" ")),
     sort_date: sortDate(e.date),
@@ -210,6 +223,18 @@ export function updateScanned(db: Db, id: string, fields: ScannedFields, now = n
      WHERE id = :id`,
   ).run({ ...fields, now, id })
   recomputeDerived(db, id)
+}
+
+/** Saves who played at a multi-artist event (an empty list clears it). */
+export function setPerformers(db: Db, id: string, names: string[]): void {
+  const list = parsePerformers(names)
+  stmt(db, "UPDATE concert SET performers = ? WHERE id = ?").run(list.length ? JSON.stringify(list) : null, id)
+  recomputeDerived(db, id)
+}
+
+/** Marks a concert as a documentary / movie, or back to a concert recording. */
+export function setFilm(db: Db, id: string, film: boolean): void {
+  stmt(db, "UPDATE concert SET content_type = ? WHERE id = ?").run(film ? "film" : null, id)
 }
 
 /** Sets or clears owner corrections (FR-021). Empty strings clear (revert) a field. */

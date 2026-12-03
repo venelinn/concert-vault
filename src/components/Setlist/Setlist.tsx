@@ -17,7 +17,8 @@ export function Setlist({ setlist }: { setlist: SetlistData | null }) {
         {setlist.parts.map((part, p) => (
           <div key={p} className={styles.setlist__part}>
             {part.label && <p className={styles.setlist__label}>{part.label}</p>}
-            <ol className={styles.setlist__list}>
+            {/* Long lists split into two columns when there's room (mock: less scrolling). */}
+            <ol className={styles.setlist__list} data-long={part.entries.length > 12 || undefined}>
               {part.entries.map((e, i) => (
                 <li key={i} className={styles.setlist__item}>
                   <span className={styles.setlist__number} aria-hidden="true">

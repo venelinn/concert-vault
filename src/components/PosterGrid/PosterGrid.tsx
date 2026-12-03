@@ -62,7 +62,7 @@ export function PosterGrid<T extends CatalogItem>({ items, posters, offlineSourc
               stackCount={group || undefined}
               stackLabel={concertsLabel ?? undefined}
               generated={{ artist, date: shortDate, venue: item.title ?? item.venue, paletteKey: item.artistKey }}
-              badges={{ missing: item.status === "missing", offline: offline.has(item.sourceId), duplicates: group ? undefined : duplicateCounts?.[item.id] }}
+              badges={{ film: !group && item.film, missing: item.status === "missing", offline: offline.has(item.sourceId), duplicates: group ? undefined : duplicateCounts?.[item.id] }}
               loading={index < 12 ? "eager" : "lazy"}
               action={group ? undefined : action?.(item)}
               caption={

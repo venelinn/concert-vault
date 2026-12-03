@@ -1,0 +1,60 @@
+@use "styles/typo-mixins" as typo;
+
+// The list opens under the box, over the content below it.
+.combo {
+  position: relative;
+  min-inline-size: 0;
+
+  &__list {
+    position: absolute;
+    inset-block-start: calc(100% + var(--spacing-1));
+    inset-inline: 0;
+    z-index: 5;
+    max-block-size: 18rem;
+    margin: 0;
+    padding: var(--spacing-1);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container-high);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__option {
+    --_option-bg: transparent;
+
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--spacing-3);
+    padding: var(--spacing-2) var(--spacing-3);
+    border-radius: var(--radius-sm);
+    background: var(--_option-bg);
+    color: var(--on-surface);
+    cursor: pointer;
+    @include typo.ui-body;
+
+    &:hover,
+    &[aria-selected="true"] {
+      --_option-bg: var(--chip-surface-strong);
+    }
+  }
+
+  &__label {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__meta {
+    flex-shrink: 0;
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
+  }
+}

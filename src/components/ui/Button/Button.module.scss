@@ -139,6 +139,33 @@
     --_btn-color: var(--color-white);
   }
 
+  // Round dark toggles beside Play (Netflix-style): see-through dark fill, light ring.
+  &--dark {
+    --_btn-bg: color-mix(in srgb, var(--color-black) 55%, transparent);
+    --_btn-bg-hover: color-mix(in srgb, var(--color-white) 12%, transparent);
+    --_btn-color: var(--color-white);
+    --_btn-border: color-mix(in srgb, var(--color-white) 55%, transparent);
+
+    &:hover:not(:disabled) {
+      --_btn-border: var(--color-white);
+    }
+  }
+
+  // Quiet secondary tools (concert hero): dark fill, hairline ring, muted text that lights up.
+  &--outline {
+    --_btn-bg: color-mix(in srgb, var(--surface-container-low) 85%, transparent);
+    --_btn-bg-hover: var(--surface-container);
+    --_btn-color: var(--on-surface-variant);
+    --_btn-border: var(--outline-variant);
+
+    font-weight: 400;
+
+    &:hover:not(:disabled) {
+      --_btn-color: var(--on-surface);
+      --_btn-border: var(--outline);
+    }
+  }
+
   &--sm {
     --_btn-height: 2rem;
     --_btn-padding-inline: var(--spacing-3);

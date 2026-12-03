@@ -1,9 +1,9 @@
 "use client"
 
-import { FolderPlus, HardDrive } from "lucide-react"
+import { FolderPlus, HardDrive, Info, RefreshCw } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { useState } from "react"
+import { useState, useTransition } from "react"
 import { addSource, type SourceSummary } from "@/actions/sources"
 import { FolderPicker } from "@/components/FolderPicker"
 import { SourceCard } from "@/components/SourceCard"
@@ -19,18 +19,36 @@ type SourcesManagerProps = { sources: SourceSummary[]; status: SyncStatus | null
 // Sources screen (contracts/ui-screens.md "Sources"): add, list, sync, with first-run empty state (1.1).
 export function SourcesManager({ sources, status }: SourcesManagerProps) {
   const t = useTranslations("Sources")
+  const tSync = useTranslations("Sync")
   const router = useRouter()
   const [adding, setAdding] = useState(false)
+  const [pending, startTransition] = useTransition()
   const isEmpty = sources.length === 0
   const syncing = status?.state === "running"
 
   return (
     <div className={styles.sources}>
+      {/* Title and what this page is for; Sync all and Add source on the right (mock). */}
       <div className={styles.sources__header}>
-        <Heading as="h1" size="h1">
-          {t("title")}
-        </Heading>
-        {!isEmpty && <Button icon={FolderPlus} label={t("add")} variant="secondary" onClick={() => setAdding(true)} />}
+        <div className={styles.sources__intro}>
+          <Heading as="h1" size="h1">
+            {t("title")}
+          </Heading>
+          <p className={styles.sources__lead}>{t("lead")}</p>
+        </div>
+        {!isEmpty && (
+          <div className={styles.sources__actions}>
+            <Button
+              icon={RefreshCw}
+              label={tSync("syncAll")}
+              variant="secondary"
+              isRounded
+              disabled={syncing || pending}
+              onClick={() => startTransition(async () => void (await requestSync()))}
+            />
+            <Button icon={FolderPlus} label={t("add")} variant="primary" isRounded onClick={() => setAdding(true)} />
+          </div>
+        )}
       </div>
 
       {isEmpty ? (
@@ -43,12 +61,19 @@ export function SourcesManager({ sources, status }: SourcesManagerProps) {
         />
       ) : (
         <>
-          <SyncPanel initial={status} />
+          <SyncPanel initial={status} showSyncAll={false} total={sources.reduce((n, s) => n + s.concerts, 0)} />
           <div className={styles.sources__list}>
             {sources.map((s) => (
               <SourceCard key={s.id} source={s} syncing={syncing} />
             ))}
           </div>
+          {/* Said once here instead of in every card. */}
+          <aside className={styles.sources__note}>
+            <Info className={styles["sources__note-icon"]} aria-hidden="true" />
+            <p>
+              <strong>{t("sidecars")}</strong> {t("sidecarsDescription")}
+            </p>
+          </aside>
         </>
       )}
 

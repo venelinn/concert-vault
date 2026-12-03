@@ -34,7 +34,8 @@
   "Poster": {
     "missing": "Missing",
     "offline": "Offline",
-    "copies": "{count, plural, one {# copy} other {# copies}}"
+    "copies": "{count, plural, one {# copy} other {# copies}}",
+    "film": "Documentary"
   },
   "OfflineBanner": {
     "message": "{count, plural, one {Source offline: {names}. Its concerts are still browsable; syncing it is paused.} other {Sources offline: {names}. Their concerts are still browsable; syncing them is paused.}}"
@@ -81,7 +82,7 @@
       "artist": "Concerts without an artist",
       "date": "Concerts without a date",
       "venue": "Concerts without a venue",
-      "cover": "Concerts without a cover",
+      "cover": "Concerts without a poster",
       "band": "Concerts without band info",
       "setlist": "Concerts without a setlist",
       "files": "Concerts whose files are missing",
@@ -104,6 +105,20 @@
       "fhd": "1080p",
       "hd": "720p",
       "sd": "SD"
+    },
+    "typeLabel": "Type",
+    "type": {
+      "concert": "Concerts",
+      "film": "Documentaries & movies"
+    },
+    "missingCount": "{label} · {count}",
+    "missingFiles": {
+      "title": "{count, plural, one {# concert's files are} other {# concerts' files are}} no longer on disk",
+      "body": "Moved, renamed or deleted since the last sync. If you moved them on purpose, remove them from the catalog. Their notes and corrections go too; nothing on disk is touched. If a drive was just unplugged, plug it in and sync instead.",
+      "remove": "{count, plural, one {Remove # from catalog} other {Remove all # from catalog}}",
+      "confirmTitle": "{count, plural, one {Remove # missing concert from the catalog?} other {Remove # missing concerts from the catalog?}}",
+      "confirmBody": "Their notes, corrections and My list entries are removed too. This can't be undone, but syncing again adds back any that reappear on disk.",
+      "removed": "{count, plural, one {Removed # concert.} other {Removed # concerts.}}"
     }
   },
   "Pagination": {
@@ -138,8 +153,14 @@
     "removeConfirm": "Remove source",
     "cancel": "Cancel",
     "save": "Save",
-    "sidecars": "Save metadata & artwork to the folder",
-    "sidecarsDescription": "Writes Kodi/Jellyfin files (.nfo, poster.jpg, fanart.jpg) next to each concert when syncing. Your media files are never changed, and files you made yourself are never overwritten."
+    "sidecars": "Save metadata & artwork to the folder.",
+    "sidecarsDescription": "Writes Kodi/Jellyfin files (.nfo, poster.jpg, fanart.jpg) next to each concert when syncing. Your media files are never changed, and files you made yourself are never overwritten.",
+    "lead": "The folders that hold your concerts, on this Mac or an external drive. Concert Vault only reads them; it never changes your files.",
+    "sidecarsShort": "Save metadata & artwork to folder",
+    "openFolder": "Change location of {name}",
+    "renameNamed": "Rename {name}",
+    "removeNamed": "Remove {name}",
+    "neverSyncedShort": "Never synced"
   },
   "FolderPicker": {
     "shortcuts": "Places",
@@ -159,7 +180,7 @@
     "never": "Not synced yet",
     "syncAll": "Sync all",
     "found": "{count, plural, one {# concert found} other {# concerts found}}",
-    "summary": "{added} added · {updated} updated · {missing} missing",
+    "summary": "{added} added · {updated} updated",
     "skipped": "{count, plural, one {# file skipped} other {# files skipped}}",
     "state": {
       "pending": "Waiting",
@@ -181,7 +202,10 @@
     "progress": "{found} of {total} concerts · {added} new",
     "progressLabel": "Sync progress for {name}",
     "justAdded": "Just added",
-    "addedLastSync": "Added in the last sync"
+    "addedLastSync": "Added in the last sync",
+    "missing": "{count, plural, =0 {0 missing} one {# missing} other {# missing}}",
+    "missingLink": "Show the {count, plural, one {# missing concert} other {# missing concerts}}",
+    "total": "{count, plural, one {# concert in total} other {# concerts in total}}"
   },
   "Errors": {
     "notAbsolute": "Enter a full path, starting with /.",
@@ -241,10 +265,10 @@
     "sourceOffline": "{name} (offline)",
     "files": "{count, plural, one {# file} other {# files}}",
     "moreFrom": "More from {artist}",
-    "findOnline": "Find cover & info",
-    "finding": "Searching…",
-    "found": "Updated.",
-    "notFound": "No match found.",
+    "findOnline": "Find poster & info",
+    "finding": "Searching online…",
+    "found": "Poster and info updated",
+    "notFound": "Nothing new found online",
     "onlineOffHint": "Turn on online lookups in Settings.",
     "saveToFolder": "Save to folder",
     "saved": "{written, plural, =0 {Nothing new to write} one {# file written} other {# files written}}{skipped, plural, =0 {} other { · # existing files left untouched}}.",
@@ -255,7 +279,11 @@
     "breadcrumb": "Breadcrumb",
     "crumbCatalog": "Concerts",
     "crumbConcert": "This concert",
-    "fileDetails": "Files"
+    "fileDetails": "Files",
+    "performers": "Performers",
+    "yourCopy": "Notes, details and files",
+    "findFailed": "Couldn't reach the online sources. Try again.",
+    "saving": "Saving to the folder…"
   },
   "Quality": {
     "label": "Quality",
@@ -301,29 +329,29 @@
   "Settings": {
     "title": "Settings",
     "onlineTitle": "Online lookups",
-    "onlineLabel": "Look up official covers and band info online",
+    "onlineLabel": "Look up official posters and band info online",
     "onlineDescription": "Off by default. When on, and only when you press “Fetch”, Concert Vault sends artist names, concert titles and years to TMDb, MusicBrainz/Cover Art Archive, TheAudioDB and Wikipedia, and identified bands' MusicBrainz ids to fanart.tv. Nothing else leaves this Mac; images are saved locally.",
     "tmdbLabel": "TMDb API key (optional, recommended)",
-    "tmdbHint": "Best covers for concert films. Get a free key at themoviedb.org → Settings → API.",
+    "tmdbHint": "Best posters for concert films. Get a free key at themoviedb.org → Settings → API.",
     "tmdbSet": "A key is saved. Enter a new one to replace it, or save empty to remove it.",
     "saveKey": "Save key",
     "keySaved": "Key verified and saved.",
     "keyRemoved": "Key removed.",
-    "fetch": "Fetch covers & band info",
+    "fetch": "Fetch posters & band info",
     "fetchWithTmdb": "Uses TMDb first, then MusicBrainz/Cover Art Archive.",
-    "fetchWithoutTmdb": "Without a TMDb key, covers come from MusicBrainz/Cover Art Archive only.",
+    "fetchWithoutTmdb": "Without a TMDb key, posters come from MusicBrainz/Cover Art Archive only.",
     "progress": "{done} of {total} · {current}",
-    "summary": "Done: {covers} covers, {bands} bands found · {notFound} without a match",
+    "summary": "Done: {covers} posters, {bands} bands found · {notFound} without a match",
     "onlineGroupDescription": "Off until you turn it on. Nothing is sent until you press Fetch.",
     "tmdbPlaceholder": "Paste your TMDb API key",
     "tmdbPlaceholderSet": "Saved · paste a new key to replace it",
-    "fetchTitle": "Fetch covers & band info",
-    "fetchLabel": "Fetch covers & band info",
-    "fetchDescription": "Looks up every concert still missing a cover and every artist without band info, adds fanart.tv images for identified bands, and re-fits older square covers so they aren't cut off. Covers you picked yourself are never replaced.",
+    "fetchTitle": "Fetch posters & band info",
+    "fetchLabel": "Fetch posters & band info",
+    "fetchDescription": "Looks up every concert still missing a poster and every artist without band info, adds fanart.tv images for identified bands, and re-fits older square posters so they aren't cut off. Posters you picked yourself are never replaced.",
     "fetchNeedsOnline": "Turn on online lookups above first.",
     "fetchFailed": "The last fetch stopped: {error}",
     "lastRun": "Last fetch",
-    "resultCovers": "Covers found",
+    "resultCovers": "Posters found",
     "resultBands": "Bands found",
     "resultNotFound": "Without a match",
     "fanartLabel": "fanart.tv personal API key (optional)",
@@ -362,7 +390,8 @@
     },
     "back": "All bands",
     "formed": "formed {year}",
-    "concertsTitle": "{count, plural, one {# concert} other {# concerts}} in your collection"
+    "concertsTitle": "{count, plural, one {# concert} other {# concerts}} in your collection",
+    "appearsIn": "Also appears in {count, plural, one {# event} other {# events}}"
   },
   "Home": {
     "featured": "Featured tonight",
@@ -391,29 +420,54 @@
   "Corrections": {
     "title": "Details",
     "fields": {
-      "artist": "Artist",
+      "artist": "Band",
       "date": "Date",
       "venue": "Venue / show",
       "city": "City"
     },
     "corrected": "Corrected",
-    "clear": "Save empty",
-    "cleared": "None",
-    "edit": "Edit {field}",
     "revert": "Revert to scanned value ({value})",
     "resetAll": "Reset to scanned details",
     "resetConfirm": "Remove all corrections for this concert?",
-    "dateHint": "YYYY, YYYY-MM or YYYY-MM-DD",
     "remove": "Remove from catalog",
     "removeTitle": "Remove this concert from the catalog?",
     "removeBody": "It's missing from disk. Its notes and corrections are removed too. Your files are not touched.",
-    "resetBody": "Artist, date, venue and city go back to what was read from your files and their names."
+    "resetBody": "Artist, date, venue and city go back to what was read from your files and their names.",
+    "lead": "Changes save as you go and survive rescans. Corrected values can be reverted one by one.",
+    "fromFiles": "From your files: {value}",
+    "nothingFromFiles": "Nothing was read from your files.",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "bandPlaceholder": "Start typing a band",
+    "bandMeta": "{count, plural, one {# concert} other {# concerts}}",
+    "newBand": "New band",
+    "venuePlaceholder": "Venue, festival or show name",
+    "cityPlaceholder": "City",
+    "suggestions": "Suggestions",
+    "year": "Year",
+    "month": "Month",
+    "day": "Day",
+    "unknownMonth": "Unknown",
+    "unknownDay": "Unknown",
+    "yearInvalid": "Enter a year between 1950 and {max}.",
+    "dateEmpty": "No date yet. Type the year; month and day are optional.",
+    "multiArtist": "Multi-artist event",
+    "multiArtistHint": "A festival, tribute, gala or compilation. The band becomes Various Artists and the event name is the show.",
+    "performers": "Performers",
+    "performersHint": "Who played. Bands in your catalog link to their page, and the event shows on theirs.",
+    "performersAdd": "Add a performer",
+    "removePerformer": "Remove {name}",
+    "noPerformers": "No performers yet.",
+    "revertShort": "Revert to what your files say",
+    "type": "Type",
+    "typeConcert": "Concert",
+    "typeFilm": "Documentary / movie"
   },
   "Fix": {
     "title": "Fix details & artwork",
     "sections": "Sections",
     "tabs": {
-      "cover": "Concert cover",
+      "cover": "Concert poster",
       "band": "Band",
       "artwork": "Artwork",
       "files": "Files & name"
@@ -427,10 +481,10 @@
       "tmdb": "TMDb",
       "musicbrainz": "MusicBrainz"
     },
-    "noneCover": "None of these (remove online cover)",
+    "noneCover": "None of these (remove online poster)",
     "noneBand": "None of these (remove band info)",
-    "coverSet": "Cover updated and pinned.",
-    "coverCleared": "Online cover removed.",
+    "coverSet": "Poster updated and pinned.",
+    "coverCleared": "Online poster removed.",
     "bandSet": "Band identified and pinned.",
     "bandCleared": "Band info removed.",
     "onlineOff": "Turn on online lookups in Settings to search.",
@@ -507,10 +561,10 @@
       "photo": "Band photo"
     },
     "onlineNote": {
-      "tmdbNoKey": "TMDb: add a TMDb key in Settings → Covers & band info.",
-      "tmdbNotMatched": "TMDb: identify this concert in the Concert cover tab first.",
+      "tmdbNoKey": "TMDb: add a TMDb key in Settings → Posters & band info.",
+      "tmdbNotMatched": "TMDb: identify this concert in the Concert poster tab first.",
       "tmdbFailed": "TMDb didn't answer. Try again in a minute.",
-      "fanartNoKey": "fanart.tv: add a fanart.tv key in Settings → Covers & band info.",
+      "fanartNoKey": "fanart.tv: add a fanart.tv key in Settings → Posters & band info.",
       "fanartNoBand": "fanart.tv: identify the band in the Band tab first.",
       "fanartFailed": "fanart.tv didn't answer. Try again in a minute."
     },
@@ -522,7 +576,7 @@
   },
   "Publish": {
     "title": "Publish to the web",
-    "description": "Builds a password-protected, read-only copy of your catalog (covers, band info and notes — no folder paths, drive names or file details) and puts it on your Netlify site. Your Mac stays the only source.",
+    "description": "Builds a password-protected, read-only copy of your catalog (posters, band info and notes — no folder paths, drive names or file details) and puts it on your Netlify site. Your Mac stays the only source.",
     "published": "published {when}, {count, plural, one {# concert} other {# concerts}}",
     "running": "Publishing… ({step})",
     "failed": "Last publish failed: {error}",
@@ -642,7 +696,7 @@
     "lead": "A snapshot of your library. Every number you can click opens those concerts in the catalog.",
     "hero": {
       "label": "Fully detailed",
-      "summary": "{complete, plural, one {# of {total} concerts has} other {# of {total} concerts have}} everything a concert page needs: artist, date, venue, cover and band info.",
+      "summary": "{complete, plural, one {# of {total} concerts has} other {# of {total} concerts have}} everything a concert page needs: artist, date, venue, poster and band info.",
       "allDone": "Every concert has all its details. Nice work.",
       "fix": "{count, plural, one {Fix the # that needs work} other {Fix the # that need work}}",
       "meter": "Concerts with every detail"
@@ -667,7 +721,7 @@
       "artist": "Artist",
       "date": "Date",
       "venue": "Venue",
-      "cover": "Cover",
+      "cover": "Poster",
       "band": "Band info",
       "setlist": "Setlist"
     },
@@ -675,7 +729,7 @@
       "artist": "Who played",
       "date": "When it happened",
       "venue": "Where it happened",
-      "cover": "A poster, not a video frame",
+      "cover": "A real poster, not a video frame",
       "band": "Photo, bio and genre",
       "setlist": "Optional: from chapters or one file per song"
     },
@@ -683,7 +737,7 @@
       "artist": "Show the {count, plural, one {# concert} other {# concerts}} without an artist",
       "date": "Show the {count, plural, one {# concert} other {# concerts}} without a date",
       "venue": "Show the {count, plural, one {# concert} other {# concerts}} without a venue",
-      "cover": "Show the {count, plural, one {# concert} other {# concerts}} without a cover",
+      "cover": "Show the {count, plural, one {# concert} other {# concerts}} without a poster",
       "band": "Show the {count, plural, one {# concert} other {# concerts}} without band info",
       "setlist": "Show the {count, plural, one {# concert} other {# concerts}} without a setlist"
     },
@@ -730,8 +784,8 @@
     "openGenre": "Show {genre} concerts",
     "info": {
       "label": "About {topic}",
-      "hero": "A concert is fully detailed when it has an artist, a date, a venue, a cover and band info. Covers count only when they are real posters or artwork, not a frame from the video. The setlist doesn't count, because many concerts have no chapters.",
-      "work": "Fix one concert with “Fix details & artwork” on its page. Covers and band info for the whole library come from Settings → Covers & band info. A setlist comes from the video's chapters or from one file per song.",
+      "hero": "A concert is fully detailed when it has an artist, a date, a venue, a poster and band info. A poster counts only when it's real artwork (found online, added by you, or picked by you), not a frame grabbed from the video. The setlist doesn't count, because many concerts have no chapters.",
+      "work": "Fix one concert with “Fix details & artwork” on its page. Posters and band info for the whole library come from Settings → Posters & band info. A setlist comes from the video's chapters or from one file per song.",
       "resolution": "From each concert's best video file: 4K is about 2160 lines, HD is 720 to 1080 lines (Full HD counts as HD), SD anything smaller. Audio-only concerts aren't counted.",
       "highlights": "Lossless audio means FLAC, ALAC, PCM, Dolby TrueHD or DTS-HD Master Audio. One concert can have several of these, so the rows don't add up to the total.",
       "genres": "Each artist's main genre from their band info. Concerts by artists without band info aren't counted."
@@ -746,7 +800,7 @@
     "item": {
       "sources": "Sources",
       "stats": "Stats",
-      "online": "Covers & band info",
+      "online": "Posters & band info",
       "backup": "Backup & export",
       "publish": "Publish to the web",
       "tv": "TV"
@@ -754,15 +808,15 @@
     "hint": {
       "sources": "Folders Concert Vault reads",
       "stats": "What's in the library",
-      "online": "Official covers, photos and bios",
+      "online": "Official posters, photos and bios",
       "backup": "Download or restore your catalog",
       "publish": "A read-only copy online",
       "tv": "Watch on your Google TV"
     },
     "lead": {
-      "online": "Concert Vault works fully offline. Turn this on to look up official covers, band photos, bios and genres when you ask for them.",
+      "online": "Concert Vault works fully offline. Turn this on to look up official posters, band photos, bios and genres when you ask for them.",
       "backup": "Keep a copy of your catalog (sources, details, notes and duplicate choices) or move it to another database.",
-      "publish": "Builds a password-protected, read-only copy of your catalog (covers, band info and notes, with no folder paths, drive names or file details) and puts it on your Netlify site. Your Mac stays the only source.",
+      "publish": "Builds a password-protected, read-only copy of your catalog (posters, band info and notes, with no folder paths, drive names or file details) and puts it on your Netlify site. Your Mac stays the only source.",
       "tv": "Play your concerts on a Google TV at home with the Concert Vault TV app. Files stream from this Mac as they are. Nothing leaves your home network, and only TVs you pair can connect."
     }
   },
@@ -797,7 +851,9 @@
     "added": "Now in use."
   },
   "MyList": {
-    "label": "My list"
+    "label": "My list",
+    "add": "Add to My list",
+    "inList": "In My list"
   },
   "TvSettings": {
     "title": "TV access",
@@ -873,5 +929,63 @@
     "emptyTitle": "No picks yet",
     "emptyDescription": "Browse the concerts and tap + on the ones you'd like.",
     "browse": "Browse concerts"
+  },
+  "Suggest": {
+    "title": "Suggested details",
+    "breadcrumbs": "Where you are",
+    "lead": "Fixes worked out from your folder and file names, titles and the descriptions saved with your concerts. Nothing changes until you save. Each one is saved as a normal correction, which you can revert on the concert page.",
+    "summary": "{count, plural, one {# suggestion} other {# suggestions}} for {concerts, plural, one {# concert} other {# concerts}}",
+    "apply": "{count, plural, =0 {Nothing selected} one {Save # suggestion} other {Save # suggestions}}",
+    "applied": "{count, plural, one {Saved # suggestion.} other {Saved # suggestions.}}",
+    "failed": "Couldn't save the suggestions. Nothing was changed.",
+    "noneTitle": "No suggestions right now",
+    "noneDescription": "Nothing in the folder and file names, titles or descriptions fills the missing bands, dates or venues. Fix them by hand from the catalog.",
+    "back": "Back to Stats",
+    "field": {
+      "artist": "Band",
+      "date": "Date",
+      "venue": "Venue",
+      "city": "City",
+      "type": "Type"
+    },
+    "source": {
+      "file": "From the file name",
+      "title": "From the title",
+      "plot": "From the description",
+      "folder": "From the folder name"
+    },
+    "link": "{count, plural, one {# suggestion} other {# suggestions}}",
+    "various": "Various Artists",
+    "film": "Documentary / movie",
+    "selected": "{selected} of {count} selected",
+    "selectAll": "Select all",
+    "selectNone": "Select none",
+    "notSet": "Not set",
+    "concert": "Concert",
+    "groups": {
+      "event": {
+        "title": "Multi-artist events",
+        "description": "Festivals, tributes and galas. The band becomes Various Artists; the event name stays as the show, and you can add who played on the concert page."
+      },
+      "band": {
+        "title": "Band name",
+        "description": "The band read from your files looks like a title or a file name. These are the bands named by the folder it's in, its title or the start of its name."
+      },
+      "film": {
+        "title": "Documentaries & movies",
+        "description": "These read like a documentary or a film about the band, not a concert recording. They get a Documentary badge, show under the Documentaries & movies filter and don't need a venue."
+      },
+      "date": {
+        "title": "Dates",
+        "description": "Dates found in file names, titles and descriptions. The most precise one wins: a full day over a month, a month over a year."
+      },
+      "place": {
+        "title": "Venues & cities",
+        "description": "Venues and cities named in titles and descriptions."
+      }
+    },
+    "open": "Open {name}",
+    "before": "Before",
+    "after": "After"
   }
 }

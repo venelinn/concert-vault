@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { concertSlug, parseConcertParam, slugify, stripArtistPrefix } from "../../src/lib/slug.ts"
+import { concertSlug, coverSearchQuery, parseConcertParam, slugify, stripArtistPrefix } from "../../src/lib/slug.ts"
 
 const id = "374cb2ea-0e2c-4f3c-bbed-e5461c51b39f"
 
@@ -25,4 +25,16 @@ test("route params resolve from slugs and old UUID links", () => {
   assert.deepEqual(parseConcertParam("374cb2ea"), { prefix: "374cb2ea" })
   assert.deepEqual(parseConcertParam(id), { uuid: id })
   assert.equal(parseConcertParam("not-a-concert"), null)
+})
+
+test("coverSearchQuery: artist + show, never the artist twice", () => {
+  // The reported case: a corrected show that already names the artist.
+  assert.equal(
+    coverSearchQuery("Momentary Lapses", "Pink Floyd: Momentary Lapses - The True Story of Pink Floyd", "Momentary Lapses - The True Story of Pink Floyd", true),
+    "Momentary Lapses - The True Story of Pink Floyd",
+  )
+  assert.equal(coverSearchQuery("Roger Waters", "Roger Waters: This Is Not a Drill", null, false), "Roger Waters This Is Not a Drill")
+  assert.equal(coverSearchQuery("Pink Floyd", "Pink Floyd: Pulse", "Earls Court", true), "Pink Floyd Earls Court")
+  assert.equal(coverSearchQuery("Queen", null, "Wembley Stadium", false), "Queen Wembley Stadium")
+  assert.equal(coverSearchQuery("Queen", null, null, false), "Queen")
 })

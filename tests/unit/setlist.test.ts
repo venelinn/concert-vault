@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { buildSetlist, formatClock, trackTitle } from "../../src/lib/setlist.ts"
+import { buildSetlist, formatClock, namedChapters, ogmChapters, parseOgmChapters, trackTitle } from "../../src/lib/setlist.ts"
 import { parseProbeOutput } from "../../src/lib/scan/probe.ts"
 
 test("ffprobe chapters are read with titles and times", () => {
@@ -43,4 +43,52 @@ test("titles and clocks", () => {
   assert.equal(trackTitle("d1t03. Dark Star.flac"), "Dark Star")
   assert.equal(formatClock(185), "3:05")
   assert.equal(formatClock(3723), "1:02:03")
+})
+
+test("chapters named after their start time are not a setlist", () => {
+  const stamps = [0, 239.4, 451.3, 561.3].map((s, i, a) => ({ start: s, end: a[i + 1] ?? 600, title: `00:0${Math.floor(s / 60)}:00.000` }))
+  assert.equal(namedChapters({ chapters: stamps }), null)
+})
+
+test("parseOgmChapters reads back what ogmChapters writes", () => {
+  const chapters = [
+    { start: 0, end: 239.439, title: "Last Day of Rehearsals" },
+    { start: 239.439, end: 451.284, title: "Santiago: Opening Night" },
+    { start: 451.284, end: 600, title: "Planning Havana" },
+  ]
+  const back = parseOgmChapters(ogmChapters(chapters), 600)
+  assert.deepEqual(back.map((c) => c.title), chapters.map((c) => c.title))
+  assert.deepEqual(back.map((c) => c.start), [0, 239.439, 451.284])
+  assert.equal(back[2].end, 600)
+})
+
+test("two songs are enough; 'Band - Song - Show' names count", () => {
+  const madonna = buildSetlist([
+    { rel_path: "Madonna/02.   Like A Prayer.mkv", duration_seconds: 279, chapters: null },
+    { rel_path: "Madonna/01.   An Excerpt from “Tears Of A Clown”.mkv", duration_seconds: 896, chapters: null },
+  ])
+  assert.deepEqual(madonna?.parts[0].entries.map((e) => e.title), ["An Excerpt from “Tears Of A Clown”", "Like A Prayer"])
+  const dokken = buildSetlist([
+    { rel_path: "Dokken/Dokken - Walk Away - Live from the Sun.mp4", duration_seconds: 297, chapters: null },
+    { rel_path: "Dokken/Dokken - Will the sun Rise - Live from the Sun.mp4", duration_seconds: 261, chapters: null },
+  ])
+  assert.deepEqual(dokken?.parts[0].entries.map((e) => e.title), ["Walk Away", "Will the sun Rise"])
+  // A film with one bonus clip is not a setlist.
+  assert.equal(buildSetlist([{ rel_path: "a/The Movie.mkv", duration_seconds: 6000, chapters: null }, { rel_path: "a/01. Trailer.mkv", duration_seconds: 120, chapters: null }]), null)
+})
+
+test("disc rips: songs named by one-chapter files, menus skipped, bundled songs as their own part", () => {
+  const one = (title: string, d: number) => JSON.stringify([{ start: 0, end: d, title }])
+  const s = buildSetlist([
+    { rel_path: "BD5/00000.m2ts", duration_seconds: 270, chapters: one("Learning to Fly (video)", 270) },
+    { rel_path: "BD5/00001.m2ts", duration_seconds: 325, chapters: one("Marooned (video)", 325) },
+    { rel_path: "BD5/00026.m2ts", duration_seconds: 1, chapters: null },
+    { rel_path: "BD5/00027.m2ts", duration_seconds: 35, chapters: null },
+    { rel_path: "BD5/00031.m2ts", duration_seconds: 949, chapters: ch(["A Great Day for Freedom (v1)", "A Great Day for Freedom (v2)", "Lost for Words"]) },
+  ])
+  assert.equal(s?.source, "chapters")
+  assert.deepEqual(s?.parts.map((p) => [p.label, p.entries.map((e) => e.title)]), [
+    [null, ["Learning to Fly (video)", "Marooned (video)"]],
+    [null, ["A Great Day for Freedom (v1)", "A Great Day for Freedom (v2)", "Lost for Words"]],
+  ])
 })

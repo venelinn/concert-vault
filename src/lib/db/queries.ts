@@ -1,10 +1,12 @@
 // Catalog read queries (contracts/url-state.md). US1: newest first, paginated; US2 extends with
 // search, sort and filters.
 
+import { artistKey as artistKeyOf } from "../duplicates/keys.ts"
+import { parsePerformers } from "../various.ts"
 import type { ConcertQuality } from "../scan/quality.ts"
 import { normalizeText } from "../search/normalize.ts"
 import { QUALITY_TIERS, type CatalogState, type QualityTier } from "../search/url-state.ts"
-import { ensureDerivedUpToDate } from "./concerts.ts"
+import { TITLE_SQL, ensureDerivedUpToDate } from "./concerts.ts"
 import type { Db } from "./connection.ts"
 import { stmt } from "./statements.ts"
 import { openDupKeys } from "../duplicates/queries.ts"
@@ -26,6 +28,8 @@ export type CatalogItem = {
   artistKey: string | null
   quality: ConcertQuality | null
   title: string | null
+  /** A documentary or movie rather than a concert recording. */
+  film: boolean
   /** In grouped mode: how many of this band's concerts match (≥ 2 means a stacked band card). */
   groupCount?: number
 }
@@ -48,6 +52,7 @@ type Row = {
   artist_key: string | null
   quality: string | null
   title: string | null
+  content_type: string | null
 }
 
 /** Concert columns as the UI needs them (effective values), for any query aliasing concerts as `c`. */
@@ -57,7 +62,7 @@ const ROW_COLUMNS = `c.id,
          NULLIF(COALESCE(c.venue_override, c.scanned_venue), '') AS venue,
          NULLIF(COALESCE(c.city_override, c.scanned_city), '') AS city,
          c.format, c.media_type, c.status, (c.notes <> '') AS has_notes, c.duration_seconds,
-         c.source_id, c.artist_key, c.quality, c.title`
+         c.source_id, c.artist_key, c.quality, ${TITLE_SQL} AS title, c.content_type`
 
 const SELECT = `
   SELECT c.id,
@@ -66,7 +71,7 @@ const SELECT = `
          NULLIF(COALESCE(c.venue_override, c.scanned_venue), '') AS venue,
          NULLIF(COALESCE(c.city_override, c.scanned_city), '') AS city,
          c.format, c.media_type, c.status, (c.notes <> '') AS has_notes, c.duration_seconds,
-         c.source_id, s.name AS source_name, c.artist_key, c.quality, c.title
+         c.source_id, s.name AS source_name, c.artist_key, c.quality, ${TITLE_SQL} AS title, c.content_type
   FROM concert c JOIN source s ON s.id = c.source_id`
 
 export function parseQuality(json: string | null): ConcertQuality | null {
@@ -95,6 +100,7 @@ export function toItem(r: Row): CatalogItem {
     artistKey: r.artist_key,
     quality: parseQuality(r.quality),
     title: r.title,
+    film: r.content_type === "film",
   }
 }
 
@@ -140,6 +146,7 @@ export function catalogQuery(
     where.push(`c.sort_date IS NOT NULL AND CAST(substr(c.sort_date, 1, 3) AS INTEGER) * 10 IN (${marks(state.decades.length)})`)
     args.push(...state.decades)
   }
+  if (state.type) where.push(state.type === "film" ? "c.content_type = 'film'" : "c.content_type IS NULL")
   if (state.media) {
     where.push("c.media_type = ?")
     args.push(state.media)
@@ -162,7 +169,7 @@ export function catalogQuery(
   const order = {
     date: `(c.sort_date IS NULL), c.sort_date ${dir}, c.sort_artist`,
     artist: `(c.sort_artist IS NULL), c.sort_artist ${dir}, c.sort_date DESC`,
-    title: `(COALESCE(c.title, NULLIF(COALESCE(c.venue_override, c.scanned_venue), '')) IS NULL), lower(COALESCE(c.title, NULLIF(COALESCE(c.venue_override, c.scanned_venue), ''))) ${dir}`,
+    title: `(COALESCE(${TITLE_SQL}, NULLIF(COALESCE(c.venue_override, c.scanned_venue), '')) IS NULL), lower(COALESCE(${TITLE_SQL}, NULLIF(COALESCE(c.venue_override, c.scanned_venue), ''))) ${dir}`,
     added: `c.added_at ${dir}, c.sort_artist`,
   }[state.sort]
 
@@ -211,6 +218,8 @@ export type CatalogFacets = {
   genres: { genre: string; count: number }[]
   qualities: { quality: QualityTier; count: number }[]
   decades: { decade: number; count: number }[]
+  /** How many concert recordings and documentaries / movies (the Type filter shows only with both). */
+  types: { concert: number; film: number }
 }
 
 export function catalogFacets(db: Db): CatalogFacets {
@@ -229,13 +238,21 @@ export function catalogFacets(db: Db): CatalogFacets {
     db,
     "SELECT CAST(substr(sort_date, 1, 3) AS INTEGER) * 10 AS decade, COUNT(*) AS count FROM concert WHERE sort_date IS NOT NULL GROUP BY decade ORDER BY decade DESC",
   ).all() as { decade: number; count: number }[]
-  return { genres: genres.map((g) => ({ ...g })), qualities, decades: decades.map((d) => ({ ...d })) }
+  const types = stmt(db, "SELECT SUM(content_type IS NULL) AS concert, SUM(content_type = 'film') AS film FROM concert").get() as { concert: number | null; film: number | null }
+  return { genres: genres.map((g) => ({ ...g })), qualities, decades: decades.map((d) => ({ ...d })), types: { concert: types.concert ?? 0, film: types.film ?? 0 } }
 }
 
 /** All concerts of one band, newest first (band page). */
 export function concertsByArtist(db: Db, artistKey: string): CatalogItem[] {
   ensureDerivedUpToDate(db)
   return (db.prepare(`${SELECT} WHERE c.artist_key = ? ORDER BY (c.sort_date IS NULL), c.sort_date DESC, c.id`).all(artistKey) as Row[]).map(toItem)
+}
+
+/** Multi-artist events this band played at (its name is in their performers list), newest first. */
+export function eventsWithPerformer(db: Db, artistKey: string): CatalogItem[] {
+  const rows = db.prepare("SELECT id, performers FROM concert WHERE performers IS NOT NULL AND (artist_key IS NULL OR artist_key <> ?)").all(artistKey) as { id: string; performers: string }[]
+  const ids = rows.filter((r) => parsePerformers(r.performers).some((p) => artistKeyOf(p) === artistKey)).map((r) => r.id)
+  return catalogItemsByIds(db, ids).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
 }
 
 /** Catalog items for the given concert ids, in the order given (unknown ids are skipped). */
@@ -286,4 +303,29 @@ export function genresFor(db: Db, artistKeys: string[]): Record<string, string> 
     .prepare(`SELECT artist_key AS key, genre FROM artist_lookup WHERE genre IS NOT NULL AND genre <> '' AND artist_key IN (${artistKeys.map(() => "?").join(",")})`)
     .all(...artistKeys) as { key: string; genre: string }[]
   return Object.fromEntries(rows.map((r) => [r.key, r.genre]))
+}
+
+export type DetailOptions = { bands: { name: string; count: number }[]; venues: string[]; cities: string[] }
+
+/** What the Details editor suggests while typing: bands (most concerts first), venues and cities already in the catalog. */
+export function detailOptions(db: Db): DetailOptions {
+  const bands = db
+    .prepare(
+      `SELECT (SELECT COALESCE(x.artist_override, x.scanned_artist) FROM concert x WHERE x.artist_key = c.artist_key
+               GROUP BY COALESCE(x.artist_override, x.scanned_artist) ORDER BY COUNT(*) DESC LIMIT 1) AS name, COUNT(*) AS count
+       FROM concert c WHERE c.artist_key IS NOT NULL GROUP BY c.artist_key ORDER BY count DESC, name`,
+    )
+    .all() as { name: string; count: number }[]
+  const plainBands = bands.map((b) => ({ name: b.name, count: b.count }))
+  const distinct = (column: "venue" | "city") =>
+    (
+      db
+        .prepare(
+          `SELECT v FROM (SELECT NULLIF(TRIM(COALESCE(${column}_override, scanned_${column})), '') AS v FROM concert)
+           WHERE v IS NOT NULL GROUP BY lower(v) ORDER BY COUNT(*) DESC, v LIMIT 400`,
+        )
+        .all() as { v: string }[]
+    ).map((r) => r.v)
+  // Plain objects: SQLite rows have no prototype and can't be passed to client components.
+  return { bands: plainBands, venues: distinct("venue"), cities: distinct("city") }
 }

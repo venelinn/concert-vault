@@ -15,7 +15,10 @@ import { Section } from "@/components/ui/Section"
 import { cx } from "@/lib/cx"
 import { getDb } from "@/lib/db/connection"
 import { listBands } from "@/lib/db/bands"
+import { VARIOUS_KEY } from "@/lib/various"
 import { serializeCatalogState } from "@/lib/search/url-state"
+import { EDITING_ENABLED } from "@/lib/edit-mode"
+import { concertSuggestions, suggestionCount, venueFixCount } from "@/lib/fix/suggestions"
 import { COMPLETE_KEYS, libraryStats, type MissingFilter, type MissingKey } from "@/lib/stats/library"
 import page from "../settings.module.scss"
 import styles from "./stats.module.scss"
@@ -38,7 +41,8 @@ const RESOLUTION_TONES: Record<string, Segment["tone"]> = { "4K": 1, HD: 3, SD: 
 export default async function StatsPage() {
   const db = getDb()
   const stats = libraryStats(db)
-  const topArtists = listBands(db, "concerts").slice(0, 8)
+  // Various Artists (multi-artist events) isn't a band, so it isn't ranked with them.
+  const topArtists = listBands(db, "concerts").filter((b) => b.artistKey !== VARIOUS_KEY).slice(0, 8)
   if (stats.sources === 0 && stats.concerts === 0) redirect("/settings/sources")
   const t = await getTranslations("Stats")
   const format = await getFormatter()
@@ -54,8 +58,12 @@ export default async function StatsPage() {
 
   // Biggest gap first, so the list reads as a to-do list; the optional setlist always goes last.
   const detailKeys: Exclude<MissingKey, "files">[] = [...COMPLETE_KEYS].sort((a, b) => stats.missing[b] - stats.missing[a]) as Exclude<MissingKey, "files">[]
+  // Suggested dates and venues (editing builds only, where they can be saved).
+  const tSuggest = await getTranslations("Suggest")
+  const suggestions = EDITING_ENABLED ? concertSuggestions(db) : []
   const meters: MeterItem[] = [...detailKeys, "setlist" as const].map((key) => {
     const missing = stats.missing[key]
+    const suggested = key === "date" ? suggestionCount(suggestions, "date") : key === "venue" ? venueFixCount(suggestions) : key === "band" ? suggestionCount(suggestions, "artist") : 0
     const have = stats.concerts - missing
     return {
       key,
@@ -67,6 +75,7 @@ export default async function StatsPage() {
       display: t("work.have", { have: n(have), total: n(stats.concerts), percent: percent(have) }),
       action: missing > 0 ? { href: missingHref(key), label: t("work.missing", { count: missing }), ariaLabel: t(`without.${key}`, { count: missing }) } : undefined,
       doneLabel: t("work.done"),
+      suggest: missing > 0 && suggested > 0 ? { href: "/settings/stats/suggestions", label: tSuggest("link", { count: suggested }) } : undefined,
     }
   })
 

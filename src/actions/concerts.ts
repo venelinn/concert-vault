@@ -3,7 +3,8 @@
 // Concert notes & corrections (FR-020–FR-022, FR-048; contracts/server-interface.md "Concerts").
 
 import { revalidatePath } from "next/cache"
-import { CLEARABLE_FIELDS, CORRECTABLE_FIELDS, effective, getConcert, setNotes, setOverrides, type CorrectableField } from "@/lib/db/concerts"
+import { CLEARABLE_FIELDS, CORRECTABLE_FIELDS, effective, effectiveTitle, getConcert, setNotes, setFilm, setOverrides, setPerformers, type CorrectableField } from "@/lib/db/concerts"
+import { VARIOUS_ARTISTS, isVarious } from "@/lib/various"
 import { getDb, nowIso, transaction } from "@/lib/db/connection"
 import { stmt } from "@/lib/db/statements"
 import { isValidConcertDate } from "@/lib/parse/date"
@@ -17,7 +18,7 @@ function canonicalHref(id: string): string | null {
   const c = getConcert(getDb(), id)
   if (!c) return null
   const e = effective(c)
-  return `/concerts/${concertSlug({ id: c.id, artist: e.artist, title: c.title, venue: e.venue, date: e.date })}`
+  return `/concerts/${concertSlug({ id: c.id, artist: e.artist, title: effectiveTitle(c), venue: e.venue, date: e.date })}`
 }
 
 /** Autosaved notes (FR-020). */
@@ -45,6 +46,87 @@ export async function saveCorrection(input: { id: string; field: CorrectableFiel
   setOverrides(db, input.id, { [input.field]: value })
   revalidatePath("/", "layout")
   return ok({ href: canonicalHref(input.id) })
+}
+
+/** Accepts reviewed suggestions (Stats → Suggestions): each one saved as an ordinary correction. */
+export async function applySuggestions(input: { id: string; field: "artist" | "type" | "date" | "venue" | "city"; value: string }[]): Promise<Result<{ applied: number }>> {
+  if (!EDITING_ENABLED) return err("readOnly")
+  const db = getDb()
+  for (const s of input) {
+    if (!["artist", "type", "date", "venue", "city"].includes(s.field)) return err("invalidField")
+    if (s.field === "type" && s.value !== "film") return err("invalidField")
+    const value = s.value.trim()
+    if (!value || value.length > 200) return err("valueTooLong")
+    if (s.field === "date" && !isValidConcertDate(value)) return err("invalidDate")
+    if (!getConcert(db, s.id)) return err("concertNotFound")
+  }
+  transaction(db, () => {
+    for (const s of input) {
+      if (s.field === "type") setFilm(db, s.id, s.value === "film")
+      else if (s.field === "artist" && isVarious(s.value)) markAsEvent(db, s.id)
+      else setOverrides(db, s.id, { [s.field]: s.value.trim() })
+    }
+  })
+  revalidatePath("/", "layout")
+  return ok({ applied: input.length })
+}
+
+/** Makes a concert a multi-artist event: the artist becomes "Various Artists" and, when the concert
+ *  has no title or show yet, the old artist text (usually the event's name) becomes the show. */
+function markAsEvent(db: ReturnType<typeof getDb>, id: string): void {
+  const concert = getConcert(db, id)
+  if (!concert) return
+  const e = effective(concert)
+  if (isVarious(e.artist)) return
+  setOverrides(db, id, { artist: VARIOUS_ARTISTS, ...(!concert.title && !e.venue && e.artist ? { venue: e.artist } : {}) })
+}
+
+/** Turns "multi-artist event" on or off (Details). Off goes back to the scanned artist. */
+export async function setMultiArtist(input: { id: string; on: boolean }): Promise<Result<{ href: string | null }>> {
+  if (!EDITING_ENABLED) return err("readOnly")
+  const db = getDb()
+  const concert = getConcert(db, input.id)
+  if (!concert) return err("concertNotFound")
+  if (input.on) markAsEvent(db, input.id)
+  else {
+    // Back to a single band: the show we filled in becomes the artist again when nothing else was set.
+    const e = effective(concert)
+    const back = concert.scanned_artist && !isVarious(concert.scanned_artist) ? null : (e.venue ?? null)
+    setOverrides(db, input.id, { artist: back })
+    setPerformers(db, input.id, [])
+  }
+  revalidatePath("/", "layout")
+  return ok({ href: canonicalHref(input.id) })
+}
+
+/** Concert recording or documentary / movie (Details → Type). */
+export async function setConcertType(input: { id: string; film: boolean }): Promise<Result> {
+  if (!EDITING_ENABLED) return err("readOnly")
+  const db = getDb()
+  if (!getConcert(db, input.id)) return err("concertNotFound")
+  setFilm(db, input.id, Boolean(input.film))
+  revalidatePath("/", "layout")
+  return ok()
+}
+
+/** Saves who played at a multi-artist event. */
+export async function savePerformers(input: { id: string; performers: string[] }): Promise<Result> {
+  if (!EDITING_ENABLED) return err("readOnly")
+  const db = getDb()
+  if (!getConcert(db, input.id)) return err("concertNotFound")
+  if (!Array.isArray(input.performers) || input.performers.length > 60 || input.performers.some((p) => typeof p !== "string" || p.length > 120)) return err("valueTooLong")
+  setPerformers(db, input.id, input.performers)
+  revalidatePath("/", "layout")
+  return ok()
+}
+
+/** Removes every concert whose files are missing from disk (after a sync), in one go. Files are never touched. */
+export async function removeMissingConcerts(): Promise<Result<{ removed: number }>> {
+  if (!EDITING_ENABLED) return err("readOnly")
+  const db = getDb()
+  const removed = transaction(db, () => stmt(db, "DELETE FROM concert WHERE status = 'missing'").run().changes)
+  revalidatePath("/", "layout")
+  return ok({ removed: Number(removed) })
 }
 
 /** Removes all corrections at once (FR-048). */

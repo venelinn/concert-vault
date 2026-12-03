@@ -1,150 +1,208 @@
 "use client"
 
-import { Eraser, Pencil, RotateCcw } from "lucide-react"
+import { Check, LoaderCircle, RotateCcw, X } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useTranslations } from "next-intl"
-import { useState, useTransition } from "react"
-import { resetCorrections, saveCorrection } from "@/actions/concerts"
+import { useFormatter, useTranslations } from "next-intl"
+import { useState, useTransition, type ReactNode } from "react"
+import { resetCorrections, saveCorrection, savePerformers, setConcertType, setMultiArtist } from "@/actions/concerts"
 import { Button } from "@/components/ui/Button"
-import { Input } from "@/components/ui/Field"
+import { Combobox, type ComboOption } from "@/components/ui/Combobox"
+import { Input, Select } from "@/components/ui/Field"
 import { Modal } from "@/components/ui/Modal"
 import { Section } from "@/components/ui/Section"
+import { Switch } from "@/components/ui/Switch"
+import { Tooltip } from "@/components/ui/Tooltip"
 import type { CorrectableField } from "@/lib/db/concerts"
+import type { DetailOptions } from "@/lib/db/queries"
+import { formatConcertDate } from "@/lib/format-date"
+import { normalizeText } from "@/lib/search/normalize"
+import { isVarious } from "@/lib/various"
 import styles from "./CorrectionsPanel.module.scss"
 
 export type FieldValues = { scanned: string | null; override: string | null }
 type CorrectionsPanelProps = {
   concertId: string
   fields: Record<CorrectableField, FieldValues>
-  /** Existing band names, suggested while typing an artist (picking one joins that band). */
-  bandNames?: string[]
+  options: DetailOptions
+  performers: string[]
+  /** A documentary or movie rather than a concert recording. */
+  film: boolean
 }
 
-const FIELDS: CorrectableField[] = ["artist", "date", "venue", "city"]
+type Status = "saving" | "saved" | null
 /** Fields that can be saved empty on purpose (same as CLEARABLE_FIELDS on the server). */
 const CLEARABLE: CorrectableField[] = ["venue", "city"]
+const FIELDS: CorrectableField[] = ["artist", "date", "venue", "city"]
 
-// Correct artist / date / venue / city (FR-021); corrected values win, survive syncs, can be reverted.
-export function CorrectionsPanel({ concertId, fields, bandNames = [] }: CorrectionsPanelProps) {
+/** What the field shows: the correction, else what was read from the files ("" = cleared on purpose). */
+const shown = ({ scanned, override }: FieldValues) => (override === "" ? "" : (override ?? scanned ?? ""))
+
+// Details (FR-021): every field saves as you go (on Enter, a pick, or leaving it). Corrections win,
+// survive syncs and can be reverted one by one or all at once.
+export function CorrectionsPanel({ concertId, fields, options, performers, film }: CorrectionsPanelProps) {
   const t = useTranslations("Corrections")
   const tErr = useTranslations("Errors")
   const tCommon = useTranslations("Common")
   const router = useRouter()
-  const [editing, setEditing] = useState<CorrectableField | null>(null)
-  const [draft, setDraft] = useState("")
-  const [error, setError] = useState<string | null>(null)
-  const [pending, startTransition] = useTransition()
+  const [status, setStatus] = useState<Partial<Record<CorrectableField | "performers" | "event" | "type", Status>>>({})
+  const [errors, setErrors] = useState<Partial<Record<CorrectableField, string>>>({})
+  const [, startTransition] = useTransition()
   const [confirmReset, setConfirmReset] = useState(false)
   const anyOverride = FIELDS.some((f) => fields[f].override !== null)
+  const event = isVarious(shown(fields.artist))
 
-  const apply = (field: CorrectableField, value: string | null, clear = false) =>
+  // Re-render in place. The readable URL may now be out of date (it has the band and show in it), but
+  // it still opens this concert; moving to the new URL would rebuild the whole page mid-edit.
+  const settle = (key: keyof typeof status) => {
+    setStatus((s) => ({ ...s, [key]: "saved" }))
+    router.refresh()
+  }
+
+  const save = (field: CorrectableField, value: string | null, clear = false) => {
+    setStatus((s) => ({ ...s, [field]: "saving" }))
     startTransition(async () => {
       const result = await saveCorrection({ id: concertId, field, value, clear })
-      if (!result.ok) return setError(tErr(result.error, result.values))
-      setError(null)
-      setEditing(null)
-      // The readable URL may change when the artist/title changes.
-      if (result.href) router.replace(result.href, { scroll: false })
-      router.refresh()
+      if (!result.ok) {
+        setStatus((s) => ({ ...s, [field]: null }))
+        setErrors((e) => ({ ...e, [field]: tErr(result.error, result.values) }))
+        return
+      }
+      setErrors((e) => ({ ...e, [field]: undefined }))
+      settle(field)
     })
+  }
+
+  /** Saves a text field when it changed: back to the files' value reverts, empty clears (venue/city). */
+  const commit = (field: CorrectableField, raw: string) => {
+    const value = raw.replace(/\s+/g, " ").trim()
+    const { scanned, override } = fields[field]
+    if (value === shown(fields[field])) return
+    if (value === (scanned ?? "")) return save(field, null)
+    if (!value) return CLEARABLE.includes(field) ? save(field, null, true) : override !== null ? save(field, null) : undefined
+    save(field, value)
+  }
+
+  const toggleEvent = (on: boolean) => {
+    setStatus((s) => ({ ...s, event: "saving" }))
+    startTransition(async () => {
+      const result = await setMultiArtist({ id: concertId, on })
+      if (result.ok) settle("event")
+      else setStatus((s) => ({ ...s, event: null }))
+    })
+  }
+
+  const changeType = (next: boolean) => {
+    setStatus((s) => ({ ...s, type: "saving" }))
+    startTransition(async () => {
+      const result = await setConcertType({ id: concertId, film: next })
+      if (result.ok) settle("type")
+      else setStatus((s) => ({ ...s, type: null }))
+    })
+  }
+
+  const storePerformers = (list: string[]) => {
+    setStatus((s) => ({ ...s, performers: "saving" }))
+    startTransition(async () => {
+      const result = await savePerformers({ id: concertId, performers: list })
+      if (result.ok) settle("performers")
+      else setStatus((s) => ({ ...s, performers: null }))
+    })
+  }
+
+  const bandOptions: ComboOption[] = options.bands.filter((b) => !isVarious(b.name)).map((b) => ({ value: b.name, meta: t("bandMeta", { count: b.count }) }))
 
   return (
     <Section
       id="details"
       title={t("title")}
       actions={
-        anyOverride ? (
-          <Button
-            icon={RotateCcw}
-            label={t("resetAll")}
-            size="sm"
-            variant="ghost"
-            disabled={pending}
-            onClick={() => setConfirmReset(true)}
-          />
-        ) : undefined
+        anyOverride ? <Button icon={RotateCcw} label={t("resetAll")} size="sm" variant="ghost" onClick={() => setConfirmReset(true)} /> : undefined
       }
     >
-      <dl className={styles.fields}>
-        {FIELDS.map((field) => {
-          const { scanned, override } = fields[field]
-          // An empty correction: the owner cleared the field on purpose.
-          const cleared = override === ""
-          const current = cleared ? null : (override ?? scanned)
-          return (
-            <div key={field} className={styles.fields__row}>
-              <dt className={styles.fields__label}>{t(`fields.${field}`)}</dt>
-              <dd className={styles.fields__value}>
-                {editing === field ? (
-                  <form
-                    className={styles.fields__form}
-                    onSubmit={(e) => {
-                      e.preventDefault()
-                      apply(field, draft)
-                    }}
-                  >
-                    <Input
-                      id={`correct-${field}`}
-                      aria-label={t(`fields.${field}`)}
-                      value={draft}
-                      onChange={(e) => setDraft(e.target.value)}
-                      placeholder={field === "date" ? "YYYY-MM-DD" : scanned ?? ""}
-                      hint={field === "date" ? t("dateHint") : undefined}
-                      error={error ?? undefined}
-                      list={field === "artist" && bandNames.length ? `bands-${concertId}` : undefined}
-                      autoComplete="off"
-                      autoFocus
-                      full
+      <p className={styles.details__lead}>{t("lead")}</p>
+      <div className={styles.details}>
+        <div className={styles.details__band}>
+          <TextField
+            id={`${concertId}-artist`}
+            field="artist"
+            values={fields.artist}
+            options={bandOptions}
+            placeholder={t("bandPlaceholder")}
+            status={status.artist}
+            error={errors.artist}
+            disabled={event}
+            onCommit={(v) => commit("artist", v)}
+            onRevert={() => save("artist", null)}
+          />
+          <div className={styles.details__event}>
+            <fieldset className={styles.details__type}>
+              <legend className={styles.details__legend}>{t("type")}</legend>
+              <div className={styles.details__segments}>
+                {([false, true] as const).map((value) => (
+                  <label key={String(value)} className={styles.details__segment}>
+                    <input
+                      type="radio"
+                      name={`${concertId}-type`}
+                      className={styles["details__segment-input"]}
+                      checked={film === value}
+                      onChange={() => changeType(value)}
                     />
-                    {field === "artist" && bandNames.length > 0 && (
-                      <datalist id={`bands-${concertId}`}>
-                        {bandNames.map((n) => (
-                          <option key={n} value={n} />
-                        ))}
-                      </datalist>
-                    )}
-                    <div className={styles.fields__actions}>
-                      <Button type="submit" label={tCommon("save")} variant="primary" size="sm" disabled={pending} />
-                      {CLEARABLE.includes(field) && (
-                        <Button icon={Eraser} label={t("clear")} variant="ghost" size="sm" disabled={pending} onClick={() => apply(field, null, true)} />
-                      )}
-                      <Button label={tCommon("cancel")} variant="ghost" size="sm" onClick={() => { setEditing(null); setError(null) }} />
-                    </div>
-                  </form>
-                ) : (
-                  <div className={styles.fields__display}>
-                    <span className={styles.fields__text} data-empty={String(!current)}>
-                      {current ?? (cleared ? t("cleared") : tCommon("unknown"))}
-                    </span>
-                    {override !== null && <span className={styles.fields__badge}>{t("corrected")}</span>}
-                    <Button
-                      icon={Pencil}
-                      ariaLabel={t("edit", { field: t(`fields.${field}`) })}
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setDraft(current ?? "")
-                        setError(null)
-                        setEditing(field)
-                      }}
-                    />
-                    {override !== null && (
-                      <Button
-                        icon={RotateCcw}
-                        ariaLabel={t("revert", { value: scanned ?? tCommon("unknown") })}
-                        size="sm"
-                        variant="ghost"
-                        disabled={pending}
-                        onClick={() => apply(field, null)}
-                      />
-                    )}
-                  </div>
-                )}
-              </dd>
-            </div>
-          )
-        })}
-      </dl>
+                    {t(value ? "typeFilm" : "typeConcert")}
+                  </label>
+                ))}
+              </div>
+              <SaveStatus status={status.type} />
+            </fieldset>
+            <Switch
+              id={`${concertId}-event`}
+              label={t("multiArtist")}
+              description={t("multiArtistHint")}
+              checked={event}
+              onChange={(e) => toggleEvent(e.target.checked)}
+            />
+            <SaveStatus status={status.event} />
+          </div>
+        </div>
+        {event && (
+          <PerformersField
+            id={`${concertId}-performers`}
+            performers={performers}
+            options={bandOptions}
+            status={status.performers}
+            onChange={storePerformers}
+          />
+        )}
+        <DateField
+          id={`${concertId}-date`}
+          values={fields.date}
+          status={status.date}
+          error={errors.date}
+          onSave={(v) => (v === (fields.date.scanned ?? "") ? save("date", null) : save("date", v))}
+          onRevert={() => save("date", null)}
+        />
+        <TextField
+          id={`${concertId}-venue`}
+          field="venue"
+          values={fields.venue}
+          options={options.venues.map((v) => ({ value: v }))}
+          placeholder={t("venuePlaceholder")}
+          status={status.venue}
+          error={errors.venue}
+          onCommit={(v) => commit("venue", v)}
+          onRevert={() => save("venue", null)}
+        />
+        <TextField
+          id={`${concertId}-city`}
+          field="city"
+          values={fields.city}
+          options={options.cities.map((v) => ({ value: v }))}
+          placeholder={t("cityPlaceholder")}
+          status={status.city}
+          error={errors.city}
+          onCommit={(v) => commit("city", v)}
+          onRevert={() => save("city", null)}
+        />
+      </div>
       <Modal
         id={`reset-${concertId}`}
         open={confirmReset}
@@ -157,12 +215,11 @@ export function CorrectionsPanel({ concertId, fields, bandNames = [] }: Correcti
             <Button
               label={t("resetAll")}
               variant="danger"
-              disabled={pending}
               onClick={() =>
                 startTransition(async () => {
-                  const result = await resetCorrections({ id: concertId })
+                  await resetCorrections({ id: concertId })
                   setConfirmReset(false)
-                  if (result.ok && result.href) router.replace(result.href, { scroll: false })
+                  setStatus({})
                   router.refresh()
                 })
               }
@@ -175,3 +232,228 @@ export function CorrectionsPanel({ concertId, fields, bandNames = [] }: Correcti
     </Section>
   )
 }
+
+/** "Saving…" / "Saved", announced politely. */
+function SaveStatus({ status }: { status: Status | undefined }) {
+  const t = useTranslations("Corrections")
+  return (
+    <span className={styles.details__status} role="status" data-status={status ?? "idle"}>
+      {status === "saving" && <LoaderCircle className={styles["details__status-icon"]} aria-hidden="true" />}
+      {status === "saved" && <Check className={styles["details__status-icon"]} aria-hidden="true" />}
+      {status === "saving" ? t("saving") : status === "saved" ? t("saved") : null}
+    </span>
+  )
+}
+
+/** Under a field: what the files said and Revert (when corrected), and the save status. */
+function FieldFoot({ values, display, status, onRevert }: { values: FieldValues; display?: (v: string) => string; status: Status | undefined; onRevert: () => void }) {
+  const t = useTranslations("Corrections")
+  // Always rendered, so the status region exists before it announces "Saving…".
+  const corrected = values.override !== null
+  const scanned = values.scanned ? (display ? display(values.scanned) : values.scanned) : null
+  return (
+    <div className={styles.details__foot}>
+      {corrected && (
+        <>
+          <span className={styles.details__badge}>{t("corrected")}</span>
+          <span className={styles.details__scanned}>{scanned ? t("fromFiles", { value: scanned }) : t("nothingFromFiles")}</span>
+          <Tooltip label={t("revertShort")} align="end">
+            <Button icon={RotateCcw} ariaLabel={t("revert", { value: scanned ?? "—" })} size="sm" variant="ghost" isRounded onClick={onRevert} />
+          </Tooltip>
+        </>
+      )}
+      <SaveStatus status={status} />
+    </div>
+  )
+}
+
+type TextFieldProps = {
+  id: string
+  field: CorrectableField
+  values: FieldValues
+  options: ComboOption[]
+  placeholder: string
+  status: Status | undefined
+  error?: string
+  disabled?: boolean
+  onCommit: (value: string) => void
+  onRevert: () => void
+}
+
+function TextField({ id, field, values, options, placeholder, status, error, disabled, onCommit, onRevert }: TextFieldProps) {
+  const t = useTranslations("Corrections")
+  const current = shown(values)
+  const [draft, setDraft] = useState(current)
+  const [seen, setSeen] = useState(current)
+  // Saved (or changed elsewhere): show the stored value again.
+  if (current !== seen) {
+    setSeen(current)
+    setDraft(current)
+  }
+  return (
+    <div className={styles.details__field}>
+      <Combobox
+        id={id}
+        label={t(`fields.${field}`)}
+        listLabel={t("suggestions")}
+        value={draft}
+        options={options}
+        placeholder={placeholder}
+        error={error}
+        disabled={disabled}
+        onChange={setDraft}
+        onCommit={onCommit}
+        onEscape={() => setDraft(current)}
+      />
+      <FieldFoot values={values} status={status} onRevert={onRevert} />
+    </div>
+  )
+}
+
+const MIN_YEAR = 1950
+
+type DateFieldProps = { id: string; values: FieldValues; status: Status | undefined; error?: string; onSave: (value: string) => void; onRevert: () => void }
+
+/** Year, then optional month and day: concerts are often known only to the year or month. */
+function DateField({ id, values, status, error, onSave, onRevert }: DateFieldProps) {
+  const t = useTranslations("Corrections")
+  const tFields = useTranslations("Corrections.fields")
+  const format = useFormatter()
+  const current = shown(values)
+  const parts = (v: string) => {
+    const m = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(v)
+    return { year: m?.[1] ?? "", month: m?.[2] ?? "", day: m?.[3] ?? "" }
+  }
+  const [draft, setDraft] = useState(() => parts(current))
+  const [seen, setSeen] = useState(current)
+  const [yearError, setYearError] = useState<string | null>(null)
+  if (current !== seen) {
+    setSeen(current)
+    setDraft(parts(current))
+  }
+  const maxYear = new Date().getUTCFullYear() + 1
+  const daysIn = draft.year && draft.month ? new Date(Date.UTC(Number(draft.year), Number(draft.month), 0)).getUTCDate() : 31
+
+  const commit = (next: { year: string; month: string; day: string }) => {
+    setDraft(next)
+    if (!next.year) return setYearError(null)
+    const y = Number(next.year)
+    if (!/^\d{4}$/.test(next.year) || y < MIN_YEAR || y > maxYear) return setYearError(t("yearInvalid", { max: maxYear }))
+    setYearError(null)
+    const month = next.month
+    const lastDay = month ? new Date(Date.UTC(y, Number(month), 0)).getUTCDate() : 31
+    const day = month && next.day && Number(next.day) <= lastDay ? next.day : ""
+    const value = [next.year, month, day].filter(Boolean).join("-")
+    if (value !== current) onSave(value)
+  }
+
+  const monthName = (m: number) => format.dateTime(new Date(Date.UTC(2000, m - 1, 1)), { month: "long", timeZone: "UTC" })
+  const preview = formatConcertDate(format, current, "long")
+
+  return (
+    <fieldset className={styles.details__date}>
+      <legend className={styles.details__legend}>{tFields("date")}</legend>
+      <div className={styles["details__date-parts"]}>
+        <Input
+          id={`${id}-year`}
+          label={t("year")}
+          className={styles["details__date-year"]}
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={4}
+          placeholder="YYYY"
+          value={draft.year}
+          error={yearError ?? error}
+          onChange={(e) => setDraft((d) => ({ ...d, year: e.target.value.replace(/\D/g, "").slice(0, 4) }))}
+          onBlur={() => commit(draft)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault()
+              commit(draft)
+            }
+          }}
+        />
+        <Select id={`${id}-month`} label={t("month")} value={draft.month} disabled={!draft.year} onChange={(e) => commit({ ...draft, month: e.target.value, day: e.target.value ? draft.day : "" })}>
+          <option value="">{t("unknownMonth")}</option>
+          {Array.from({ length: 12 }, (_, i) => (
+            <option key={i} value={String(i + 1).padStart(2, "0")}>
+              {monthName(i + 1)}
+            </option>
+          ))}
+        </Select>
+        <Select id={`${id}-day`} label={t("day")} value={draft.day} disabled={!draft.month} onChange={(e) => commit({ ...draft, day: e.target.value })}>
+          <option value="">{t("unknownDay")}</option>
+          {Array.from({ length: daysIn }, (_, i) => (
+            <option key={i} value={String(i + 1).padStart(2, "0")}>
+              {i + 1}
+            </option>
+          ))}
+        </Select>
+      </div>
+      {/* The long form only adds something with a month ("Saturday, 25 April 2015"). */}
+      {(!current || draft.month) && (
+        <p id={`${id}-preview`} className={styles.details__preview}>
+          {preview ?? t("dateEmpty")}
+        </p>
+      )}
+      <FieldFoot values={values} display={(v) => formatConcertDate(format, v, "long") ?? v} status={status} onRevert={onRevert} />
+    </fieldset>
+  )
+}
+
+type PerformersFieldProps = { id: string; performers: string[]; options: ComboOption[]; status: Status | undefined; onChange: (list: string[]) => void }
+
+/** Who played at a multi-artist event: names as chips, added with band suggestions. */
+function PerformersField({ id, performers, options, status, onChange }: PerformersFieldProps) {
+  const t = useTranslations("Corrections")
+  const [draft, setDraft] = useState("")
+  const taken = new Set(performers.map((p) => normalizeText(p)))
+  const add = (raw: string) => {
+    const name = raw.replace(/\s+/g, " ").trim()
+    setDraft("")
+    if (!name || taken.has(normalizeText(name))) return
+    onChange([...performers, name])
+  }
+  return (
+    <div className={styles.details__performers}>
+      <PerformerChips performers={performers} onRemove={(name) => onChange(performers.filter((p) => p !== name))} />
+      <Combobox
+        id={id}
+        label={t("performersAdd")}
+        listLabel={t("suggestions")}
+        value={draft}
+        options={options.filter((o) => !taken.has(normalizeText(o.value)))}
+        placeholder={t("bandPlaceholder")}
+        onChange={setDraft}
+        onCommit={add}
+        onEscape={() => setDraft("")}
+      />
+      <div className={styles.details__foot}>
+        <span className={styles.details__scanned}>{t("performersHint")}</span>
+        <SaveStatus status={status} />
+      </div>
+    </div>
+  )
+}
+
+function PerformerChips({ performers, onRemove }: { performers: string[]; onRemove: (name: string) => void }): ReactNode {
+  const t = useTranslations("Corrections")
+  return (
+    <div className={styles.details__group}>
+      <span className={styles.details__legend}>{t("performers")}</span>
+      {performers.length === 0 ? (
+        <p className={styles.details__scanned}>{t("noPerformers")}</p>
+      ) : (
+        <ul className={styles.details__chips}>
+          {performers.map((name) => (
+            <li key={name} className={styles.details__chip}>
+              {name}
+              <Button icon={X} ariaLabel={t("removePerformer", { name })} size="sm" variant="ghost" isRounded onClick={() => onRemove(name)} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+

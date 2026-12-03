@@ -1,6 +1,6 @@
 "use client"
 
-import { CloudDownload, FolderDown, Wrench } from "lucide-react"
+import { CircleAlert, CircleCheck, CloudDownload, FolderDown, LoaderCircle, Wrench, type LucideIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useState, useTransition } from "react"
@@ -13,53 +13,80 @@ import styles from "./ConcertActions.module.scss"
 
 type ConcertActionsProps = { concertId: string; onlineEnabled: boolean; coverQuery: string; artist: string }
 
+/** Result line after an action: working (spinner), done (green ✓), nothing found (amber), failed (red). */
+type Tone = "busy" | "success" | "warning" | "error"
+type Message = { tone: Tone; text: string }
+const TONE_ICON: Record<Tone, LucideIcon> = { busy: LoaderCircle, success: CircleCheck, warning: CircleAlert, error: CircleAlert }
+
 // Hero actions: "Find cover & info" (FR-050/FR-053) and "Save to folder" (FR-055).
 export function ConcertActions({ concertId, onlineEnabled, coverQuery, artist }: ConcertActionsProps) {
   const t = useTranslations("Concert")
   const tErr = useTranslations("Errors")
   const router = useRouter()
-  const [message, setMessage] = useState<string | null>(null)
+  const [message, setMessage] = useState<Message | null>(null)
   const [pending, startTransition] = useTransition()
+  const [running, setRunning] = useState<"find" | "save" | null>(null)
   const [fixOpen, setFixOpen] = useState(false)
 
   const find = () =>
     startTransition(async () => {
-      const result = await fetchOnline({ concertId })
-      if (!result.ok) return setMessage(tErr(result.error, result.values))
-      setMessage(t("finding"))
-      for (;;) {
-        await new Promise((r) => setTimeout(r, 800))
-        const job = (await (await fetch("/api/online/status", { cache: "no-store" })).json()) as OnlineJob
-        if (job.state !== "running") {
-          setMessage(job.covers > 0 || job.bands > 0 ? t("found") : t("notFound"))
+      setRunning("find")
+      setMessage({ tone: "busy", text: t("finding") })
+      try {
+        const result = await fetchOnline({ concertId })
+        if (!result.ok) return setMessage({ tone: "error", text: tErr(result.error, result.values) })
+        for (;;) {
+          await new Promise((r) => setTimeout(r, 800))
+          const job = (await (await fetch("/api/online/status", { cache: "no-store" })).json()) as OnlineJob
+          if (job.state === "running") continue
+          if (job.state === "failed") setMessage({ tone: "error", text: t("findFailed") })
+          else if (job.covers > 0 || job.bands > 0) setMessage({ tone: "success", text: t("found") })
+          else setMessage({ tone: "warning", text: t("notFound") })
           router.refresh()
           return
         }
+      } catch {
+        setMessage({ tone: "error", text: t("findFailed") })
+      } finally {
+        setRunning(null)
       }
     })
 
   const save = () =>
     startTransition(async () => {
-      const result = await saveToFolder(concertId)
-      if (!result.ok) return setMessage(tErr(result.error, result.values))
-      const written = result.outcomes.filter((o) => o.result === "written").length
-      const skipped = result.outcomes.filter((o) => o.result === "skipped-not-ours").length
-      setMessage(t("saved", { written, skipped }))
+      setRunning("save")
+      setMessage({ tone: "busy", text: t("saving") })
+      try {
+        const result = await saveToFolder(concertId)
+        if (!result.ok) return setMessage({ tone: "error", text: tErr(result.error, result.values) })
+        const written = result.outcomes.filter((o) => o.result === "written").length
+        const skipped = result.outcomes.filter((o) => o.result === "skipped-not-ours").length
+        setMessage({ tone: written > 0 ? "success" : "warning", text: t("saved", { written, skipped }) })
+      } finally {
+        setRunning(null)
+      }
     })
+
+  const shown = message ?? (onlineEnabled ? null : { tone: "warning" as const, text: t("onlineOffHint") })
+  const Icon = shown ? TONE_ICON[shown.tone] : null
 
   return (
     <div className={styles.actions}>
-      <Button icon={CloudDownload} label={t("findOnline")} variant="overlay" size="sm" isRounded disabled={!onlineEnabled || pending} onClick={find} />
-      <Button icon={FolderDown} label={t("saveToFolder")} variant="overlay" size="sm" isRounded disabled={pending} onClick={save} />
-      <Button icon={Wrench} label={t("fix")} variant="overlay" size="sm" isRounded onClick={() => setFixOpen(true)} />
+      <Button icon={CloudDownload} label={t("findOnline")} variant="outline" size="sm" isRounded loading={running === "find"} disabled={!onlineEnabled || pending} onClick={find} />
+      <Button icon={FolderDown} label={t("saveToFolder")} variant="outline" size="sm" isRounded loading={running === "save"} disabled={pending} onClick={save} />
+      <Button icon={Wrench} label={t("fix")} variant="outline" size="sm" isRounded onClick={() => setFixOpen(true)} />
       {fixOpen && (
         <FixModal concertId={concertId} open={fixOpen} onClose={() => setFixOpen(false)} onlineEnabled={onlineEnabled} coverQuery={coverQuery} artist={artist} />
       )}
-      {(message || !onlineEnabled) && (
-        <span className={styles.actions__note} aria-live="polite">
-          {message ?? t("onlineOffHint")}
-        </span>
-      )}
+      {/* Always mounted, so screen readers announce each new result. */}
+      <span className={styles.actions__note} data-tone={shown?.tone} role="status">
+        {shown && Icon && (
+          <>
+            <Icon className={styles["actions__note-icon"]} aria-hidden="true" />
+            {shown.text}
+          </>
+        )}
+      </span>
     </div>
   )
 }

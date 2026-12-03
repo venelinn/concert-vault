@@ -17,6 +17,8 @@ type CatalogToolbarProps = {
   className?: string
   /** Open duplicate groups; the duplicates filter only shows when there are some. */
   duplicates?: number
+  /** How many concerts lack the detail in the `missing` filter (shown on its chip). */
+  missingCount?: number
 }
 
 const SORTS: { value: string; sort: CatalogSort; dir: "asc" | "desc" }[] = [
@@ -30,7 +32,7 @@ const SORTS: { value: string; sort: CatalogSort; dir: "asc" | "desc" }[] = [
 
 // Catalog search, sort and filters (FR-014–FR-018, FR-057). All state lives in the URL. Row 1:
 // Filters (shows/hides the sidebar), group by band, duplicates … sort, grid/list. Row 2: the active filters, each removable.
-export function CatalogToolbar({ state, filtersOpen, onFilters, className, duplicates = 0 }: CatalogToolbarProps) {
+export function CatalogToolbar({ state, filtersOpen, onFilters, className, duplicates = 0, missingCount }: CatalogToolbarProps) {
   const t = useTranslations("Catalog")
   const go = useCatalogGo(state)
 
@@ -41,9 +43,12 @@ export function CatalogToolbar({ state, filtersOpen, onFilters, className, dupli
     ...(state.list ? [{ key: "list", label: t("myListFilter"), remove: { list: false } }] : []),
     ...(state.media ? [{ key: "media", label: t(`media.${state.media}`), remove: { media: null } }] : []),
     ...state.quality.map((q) => ({ key: `q-${q}`, label: t(`quality.${QUALITY_LABEL_KEYS[q]}`), remove: { quality: state.quality.filter((x) => x !== q) } })),
+    ...(state.type ? [{ key: "type", label: t(`type.${state.type}`), remove: { type: null } }] : []),
     ...state.decades.map((d) => ({ key: `d-${d}`, label: t("decadeValue", { decade: d }), remove: { decades: state.decades.filter((x) => x !== d) } })),
     ...state.genres.map((g) => ({ key: `g-${g}`, label: g, remove: { genres: state.genres.filter((x) => x !== g) } })),
-    ...(state.missing ? [{ key: "missing", label: t(`missing.${state.missing}`), remove: { missing: null } }] : []),
+    ...(state.missing
+      ? [{ key: "missing", label: missingCount !== undefined ? t("missingCount", { label: t(`missing.${state.missing}`), count: missingCount }) : t(`missing.${state.missing}`), remove: { missing: null } }]
+      : []),
     ...(state.dups ? [{ key: "dups", label: t(`dups.${state.dups}`), remove: { dups: null } }] : []),
   ]
 
@@ -144,7 +149,7 @@ export function CatalogToolbar({ state, filtersOpen, onFilters, className, dupli
             size="sm"
             variant="ghost"
             isRounded
-            onClick={() => go({ q: "", genres: [], quality: [], decades: [], media: null, dups: null, missing: null, list: false })}
+            onClick={() => go({ q: "", genres: [], quality: [], decades: [], media: null, type: null, dups: null, missing: null, list: false })}
           />
         </div>
       )}

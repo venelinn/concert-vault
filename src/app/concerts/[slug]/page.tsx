@@ -23,13 +23,15 @@ import { MoreFromBand } from "@/components/MoreFromBand"
 import { Setlist } from "@/components/Setlist"
 import { buildSetlist } from "@/lib/setlist"
 import { artistLogo, postersFor, resolveConcertArt } from "@/lib/artwork/repo"
-import { stripArtistPrefix } from "@/lib/slug"
+import { coverSearchQuery, stripArtistPrefix } from "@/lib/slug"
 import { getSettings } from "@/lib/db/settings"
-import { effective, listMediaFiles } from "@/lib/db/concerts"
-import { parseQuality } from "@/lib/db/queries"
+import { effective, effectiveTitle, listMediaFiles } from "@/lib/db/concerts"
+import { detailOptions, parseQuality } from "@/lib/db/queries"
+import { parsePerformers } from "@/lib/various"
+import { Performers } from "@/components/Performers"
 import { getSource, isOnline } from "@/lib/db/sources"
 import { qualityBadges } from "@/lib/scan/quality"
-import { bandFor, cached, canonicalSlug, load, moreFromBand } from "./data"
+import { bandFor, cached, canonicalSlug, isReadableSlug, load, moreFromBand } from "./data"
 import styles from "./page.module.scss"
 
 export const dynamic = "force-dynamic"
@@ -45,7 +47,7 @@ export async function generateMetadata({ params }: ConcertPageProps): Promise<Me
   const t = await getTranslations("Common")
   const format = await getFormatter()
   const e = effective(loaded.concert)
-  const show = stripArtistPrefix(loaded.concert.title, e.artist) ?? e.venue
+  const show = stripArtistPrefix(effectiveTitle(loaded.concert), e.artist) ?? e.venue
   return { title: [e.artist ?? t("unknownArtist"), show, formatConcertDate(format, e.date)].filter(Boolean).join(" · ") }
 }
 
@@ -61,13 +63,19 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
   const loaded = load(slug)
   if (!loaded) notFound()
   const { db, concert } = loaded
-  // Old UUID links and renamed concerts land on the current readable URL.
+  // Bare ids (old UUID links, "/concerts/374cb2ea") land on the readable URL. A readable URL from
+  // before a rename still opens the concert as it is: redirecting it would rebuild the page after
+  // every edit in Details.
   const canonical = canonicalSlug(concert)
-  if (decodeURIComponent(slug) !== canonical) {
+  if (!isReadableSlug(slug)) {
     const back = typeof query.back === "string" ? `?back=${encodeURIComponent(query.back)}` : ""
     permanentRedirect(`/concerts/${canonical}${back}`)
   }
   const e = effective(concert)
+  const performers = parsePerformers(concert.performers)
+  const setlist = buildSetlist(listMediaFiles(db, concert.id))
+  // Performers that are bands in the catalog link to their page.
+  const bandSlugs = performers.length ? Object.fromEntries(listBands(db, "name").map((b) => [b.artistKey, b.slug])) : {}
   const source = getSource(db, concert.source_id)
   const { backdrop } = resolveConcertArt(db, concert)
   const online = getSettings(db).online_artwork
@@ -76,6 +84,7 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
   const otherPosters = postersFor(db, others.map((o) => o.id))
   const copies = duplicatesOf(db, concert.id).map((m) => ({ id: m.id, artist: m.artist, date: m.date, venue: m.venue, title: `${m.sourceName} · ${m.format}`, artist_key: m.artistKey }))
   const tDup = await getTranslations("Duplicates")
+  const tConcert = await getTranslations("Concert")
   const sourceOnline = source ? await isOnline(source.path) : false
 
   return (
@@ -93,11 +102,12 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
         sourceName={source?.name ?? ""}
         sourceOnline={sourceOnline}
         missing={concert.status === "missing"}
+        film={concert.content_type === "film"}
         artistKey={concert.artist_key}
         backdrop={cached(backdrop)}
         backHref={backHref(query.back)}
         badges={qualityBadges(parseQuality(concert.quality))}
-        title={stripArtistPrefix(concert.title, e.artist)}
+        title={stripArtistPrefix(effectiveTitle(concert), e.artist)}
         plot={concert.plot}
         logo={cached(artistLogo(db, concert.artist_key))}
         actions={
@@ -105,40 +115,65 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
             <PlayButton concertId={concert.id} available={sourceOnline && concert.status !== "missing"} />
             <MyListButton concertId={concert.id} inList={isInList(db, concert.id)} />
             <WatchedButton concertId={concert.id} watched={Boolean(getProgress(db, concert.id)?.watched)} />
-            {EDITING_ENABLED && (
-              <ConcertActions
-                concertId={concert.id}
-                onlineEnabled={online}
-                coverQuery={[e.artist, stripArtistPrefix(concert.title, e.artist) ?? e.venue].filter(Boolean).join(" ")}
-                artist={e.artist ?? ""}
-              />
-            )}
           </>
         }
+        performers={<Performers names={performers} bandSlugs={bandSlugs} />}
+        tools={
+          EDITING_ENABLED && (
+            <ConcertActions
+              concertId={concert.id}
+              onlineEnabled={online}
+              coverQuery={coverSearchQuery(e.artist, concert.title, e.venue, Boolean(concert.venue_override))}
+              artist={e.artist ?? ""}
+            />
+          )
+        }
       />
+      {/* Two columns on wide screens: what you watch (setlist, more, about) and what you keep about it
+          (notes, details, files). One column, in that order, on narrower screens. */}
       <div className={styles.concert__body}>
-        {EDITING_ENABLED && concert.status === "missing" && (
-          <div className={styles.concert__missing}>
-            <RemoveConcertButton concertId={concert.id} />
+        <div className={styles.concert__main}>
+          <div className={styles.concert__card}>
+            <Setlist setlist={setlist} />
           </div>
-        )}
-        <Setlist setlist={buildSetlist(listMediaFiles(db, concert.id))} />
-        {!EDITING_ENABLED && <ConcertNotes notes={concert.notes} />}
-        {EDITING_ENABLED && <NotesEditor concertId={concert.id} initial={concert.notes} />}
-        {EDITING_ENABLED && <CorrectionsPanel
-          concertId={concert.id}
-          bandNames={listBands(db, "name").map((b) => b.name)}
-          fields={{
-            artist: { scanned: concert.scanned_artist, override: concert.artist_override },
-            date: { scanned: concert.scanned_date, override: concert.date_override },
-            venue: { scanned: concert.scanned_venue, override: concert.venue_override },
-            city: { scanned: concert.scanned_city, override: concert.city_override },
-          }}
-        />}
-        <MoreFromBand id="also-in-collection" title={tDup("alsoIn")} artist={e.artist} concerts={copies} posters={postersFor(db, copies.map((c) => c.id))} />
-        <MoreFromBand artist={e.artist} concerts={others} posters={otherPosters} />
-        {band && <AboutBand band={band} />}
-        <ConcertFiles files={listMediaFiles(db, concert.id)} />
+          <MoreFromBand id="also-in-collection" title={tDup("alsoIn")} artist={e.artist} concerts={copies} posters={postersFor(db, copies.map((c) => c.id))} />
+          <MoreFromBand artist={e.artist} concerts={others} posters={otherPosters} />
+          {band && (
+            <div className={styles.concert__card}>
+              <AboutBand band={band} />
+            </div>
+          )}
+        </div>
+        <aside className={styles.concert__rail} aria-label={tConcert("yourCopy")}>
+          {EDITING_ENABLED && concert.status === "missing" && (
+            <div className={styles.concert__missing}>
+              <RemoveConcertButton concertId={concert.id} />
+            </div>
+          )}
+          <div className={styles.concert__card}>
+            {!EDITING_ENABLED && <ConcertNotes notes={concert.notes} />}
+            {EDITING_ENABLED && <NotesEditor concertId={concert.id} initial={concert.notes} />}
+          </div>
+          {EDITING_ENABLED && (
+            <div className={styles.concert__card}>
+              <CorrectionsPanel
+                concertId={concert.id}
+                options={detailOptions(db)}
+                performers={performers}
+                film={concert.content_type === "film"}
+                fields={{
+                  artist: { scanned: concert.scanned_artist, override: concert.artist_override },
+                  date: { scanned: concert.scanned_date, override: concert.date_override },
+                  venue: { scanned: concert.scanned_venue, override: concert.venue_override },
+                  city: { scanned: concert.scanned_city, override: concert.city_override },
+                }}
+              />
+            </div>
+          )}
+          <div className={styles.concert__card}>
+            <ConcertFiles files={listMediaFiles(db, concert.id)} />
+          </div>
+        </aside>
       </div>
     </div>
   )

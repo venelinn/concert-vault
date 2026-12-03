@@ -3,7 +3,7 @@
 import type { BandView } from "@/components/AboutBand"
 import { existingCachePath } from "@/lib/artwork/process"
 import { toView, type ArtworkRow, type ArtworkView } from "@/lib/artwork/repo"
-import { effective, getConcert } from "@/lib/db/concerts"
+import { effective, effectiveTitle, getConcert } from "@/lib/db/concerts"
 import { getDb, type Db } from "@/lib/db/connection"
 import { stmt } from "@/lib/db/statements"
 import { concertSlug, parseConcertParam } from "@/lib/slug"
@@ -25,7 +25,13 @@ export function load(param: string) {
 
 export function canonicalSlug(concert: NonNullable<ReturnType<typeof load>>["concert"]): string {
   const e = effective(concert)
-  return concertSlug({ id: concert.id, artist: e.artist, title: concert.title, venue: e.venue, date: e.date })
+  return concertSlug({ id: concert.id, artist: e.artist, title: effectiveTitle(concert), venue: e.venue, date: e.date })
+}
+
+/** "band-show-2016-e73d13b6" rather than a bare id ("e73d13b6" or a full UUID). */
+export function isReadableSlug(param: string): boolean {
+  const value = decodeURIComponent(param).toLowerCase()
+  return !/^[0-9a-f]{8}(?:-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/.test(value) && /-[0-9a-f]{8}$/.test(value)
 }
 
 /** Only shows an image whose cached file exists — never a broken-image icon. */
@@ -58,6 +64,6 @@ export function moreFromBand(db: Db, concertId: string, artistKey: string | null
     db,
     `SELECT id, COALESCE(artist_override, scanned_artist) AS artist, COALESCE(date_override, scanned_date) AS date,
             NULLIF(COALESCE(venue_override, scanned_venue), '') AS venue, title, artist_key
-     FROM concert WHERE artist_key = ? AND id <> ? ORDER BY sort_date DESC LIMIT 30`,
+     FROM concert WHERE artist_key = ? AND id <> ? ORDER BY sort_date DESC`,
   ).all(artistKey, concertId) as { id: string; artist: string | null; date: string | null; venue: string | null; title: string | null; artist_key: string | null }[]
 }

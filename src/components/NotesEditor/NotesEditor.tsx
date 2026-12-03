@@ -30,7 +30,18 @@ export function NotesEditor({ concertId, initial }: { concertId: string; initial
   useEffect(() => () => clearTimeout(timer.current), [])
 
   return (
-    <Section id="notes" title={t("title")}>
+    <Section
+      id="notes"
+      title={t("title")}
+      // The save status sits beside the title (always mounted, so it's announced).
+      actions={
+        <p className={styles.notes__status} data-status={status} aria-live="polite">
+          {status === "saving" && t("saving")}
+          {status === "saved" && t("saved")}
+          {status === "error" && t("error")}
+        </p>
+      }
+    >
       <div className={styles.notes}>
         <Textarea
           id={`notes-${concertId}`}
@@ -51,11 +62,6 @@ export function NotesEditor({ concertId, initial }: { concertId: string; initial
           }}
           full
         />
-        <p className={styles.notes__status} data-status={status} aria-live="polite">
-          {status === "saving" && t("saving")}
-          {status === "saved" && t("saved")}
-          {status === "error" && t("error")}
-        </p>
       </div>
     </Section>
   )

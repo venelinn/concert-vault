@@ -18,6 +18,8 @@ type CatalogBrowseProps = {
   /** Concerts matching the current filters. */
   results: number
   duplicates?: number
+  /** How many concerts lack the detail in the `missing` filter (shown on its chip). */
+  missingCount?: number
   /** Show the My list filter (local app only). */
   myList?: boolean
   /** Page title and notices, above the toolbar (the sidebar starts level with them). */
@@ -34,9 +36,9 @@ const subscribeWide = (onChange: () => void) => {
   query.addEventListener("change", onChange)
   return () => query.removeEventListener("change", onChange)
 }
-const CLEARED: Partial<CatalogState> = { genres: [], quality: [], decades: [], media: null, list: false, missing: null, dups: null }
+const CLEARED: Partial<CatalogState> = { genres: [], quality: [], decades: [], media: null, type: null, list: false, missing: null, dups: null }
 
-export function CatalogBrowse({ state, facets, results, duplicates = 0, myList = false, header, children }: CatalogBrowseProps) {
+export function CatalogBrowse({ state, facets, results, duplicates = 0, missingCount, myList = false, header, children }: CatalogBrowseProps) {
   const t = useTranslations("Catalog")
   const go = useCatalogGo(state)
   const [sidebar, setSidebar] = useState(true)
@@ -63,7 +65,7 @@ export function CatalogBrowse({ state, facets, results, duplicates = 0, myList =
       )}
       <div className={styles.browse__main}>
         {header}
-        <CatalogToolbar className={styles.browse__toolbar} state={state} duplicates={duplicates} filtersOpen={wide ? sidebar : drawer} onFilters={toggle} />
+        <CatalogToolbar className={styles.browse__toolbar} state={state} duplicates={duplicates} missingCount={missingCount} filtersOpen={wide ? sidebar : drawer} onFilters={toggle} />
         {children}
       </div>
       {drawer && !wide && (

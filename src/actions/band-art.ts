@@ -9,7 +9,7 @@ import { revalidatePath } from "next/cache"
 import { processImage, removeCached, saveOriginal } from "@/lib/artwork/process"
 import { artistArtFor, onlyCached, toView, upsertArtistArtwork, type ArtworkRow, type ArtworkView } from "@/lib/artwork/repo"
 import { getDb, nowIso, type Db } from "@/lib/db/connection"
-import { effective, type ConcertRow } from "@/lib/db/concerts"
+import { effective, effectiveTitle, type ConcertRow } from "@/lib/db/concerts"
 import { stmt } from "@/lib/db/statements"
 import { stripArtistPrefix } from "@/lib/slug"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
@@ -58,7 +58,7 @@ export async function listBandArtwork(artistKey: string): Promise<Result<{ photo
     | undefined
   const labelOf = new Map(concerts.map((c) => {
     const e = effective(c)
-    return [c.id, [stripArtistPrefix(c.title, e.artist) ?? e.venue, e.date?.slice(0, 4)].filter(Boolean).join(" · ") || e.artist || ""] as const
+    return [c.id, [stripArtistPrefix(effectiveTitle(c), e.artist) ?? e.venue, e.date?.slice(0, 4)].filter(Boolean).join(" · ") || e.artist || ""] as const
   }))
   const rows = stmt(
     db,

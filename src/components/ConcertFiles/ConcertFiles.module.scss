@@ -1,10 +1,12 @@
 @use "styles/typo-mixins" as typo;
 
+// Inside the page's card: rows split by hairlines. In a narrow card (the side rail) each file stacks:
+// name, technical line, then format · length · size.
 .files {
   display: grid;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 
   &__row {
     --_row-bg: transparent;
@@ -12,8 +14,8 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) repeat(3, max-content);
     align-items: center;
-    gap: var(--spacing-4);
-    padding: var(--spacing-3) var(--spacing-4);
+    gap: var(--spacing-1) var(--spacing-4);
+    padding-block: var(--spacing-3);
     background: var(--_row-bg);
     @include typo.ui-caption;
 
@@ -21,10 +23,33 @@
       border-block-start: 1px solid var(--outline-variant);
     }
 
-    &:hover {
-      --_row-bg: var(--surface-container-low);
+    @container (max-width: 34rem) {
+      grid-template-columns: auto max-content max-content minmax(0, 1fr);
+      align-items: start;
+
+      > .files__main {
+        grid-column: 2 / -1;
+      }
+
+      > .files__meta {
+        grid-row: 2;
+      }
+
+      // Format, length and size on one line under the name.
+      > :nth-child(3) {
+        grid-column: 2;
+      }
+
+      > :nth-child(4) {
+        grid-column: 3;
+      }
+
+      > :nth-child(5) {
+        grid-column: 4;
+      }
     }
   }
+
 
   &__icon {
     inline-size: 1rem;
@@ -51,6 +76,16 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  // Narrow card: the whole name and technical line, wrapped.
+  @container (max-width: 34rem) {
+    &__tech,
+    &__name {
+      overflow: visible;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
   }
 
   &__meta {

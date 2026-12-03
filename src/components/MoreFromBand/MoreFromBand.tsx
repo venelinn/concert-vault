@@ -3,6 +3,7 @@ import { Poster, type PosterArtwork } from "@/components/ui/Poster"
 import { Shelf } from "@/components/ui/Shelf"
 import { formatConcertDate } from "@/lib/format-date"
 import { concertHref, slugify, stripArtistPrefix } from "@/lib/slug"
+import styles from "./MoreFromBand.module.scss"
 
 export type OtherConcert = { id: string; artist: string | null; date: string | null; venue: string | null; title: string | null; artist_key: string | null }
 
@@ -34,7 +35,13 @@ export function MoreFromBand({ artist, concerts, posters, title, id = "more-from
             label={[o.artist, formatConcertDate(format, o.date), stripArtistPrefix(o.title, o.artist) ?? o.venue].filter(Boolean).join(", ")}
             artwork={posters.get(o.id) ?? null}
             generated={{ artist: o.artist ?? "", date: formatConcertDate(format, o.date, "short"), venue: stripArtistPrefix(o.title, o.artist) ?? o.venue, paletteKey: o.artist_key }}
-            caption={formatConcertDate(format, o.date, "short") ?? undefined}
+            caption={
+              // Show name, then the date (mock): a row of covers alone doesn't say which concert is which.
+              <>
+                <span className={styles.more__show}>{stripArtistPrefix(o.title, o.artist) ?? o.venue ?? formatConcertDate(format, o.date, "short")}</span>
+                {(stripArtistPrefix(o.title, o.artist) ?? o.venue) && o.date && <span className={styles.more__date}>{formatConcertDate(format, o.date, "short")}</span>}
+              </>
+            }
           />
         ),
       }))}

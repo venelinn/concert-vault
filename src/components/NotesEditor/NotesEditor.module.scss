@@ -3,7 +3,6 @@
 .notes {
   display: grid;
   gap: var(--spacing-2);
-  max-inline-size: 72ch;
 
   textarea {
     min-block-size: 9rem;
@@ -13,7 +12,7 @@
   &__status {
     --_status-color: var(--on-surface-variant);
 
-    min-block-size: 1.25rem;
+    margin: 0;
     color: var(--_status-color);
     @include typo.ui-small;
 

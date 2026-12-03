@@ -18,6 +18,8 @@ export type CatalogState = {
   /** Decades by first year, e.g. 1990 (any of them). */
   decades: number[]
   media: "audio" | "video" | null
+  /** Concert recordings or documentaries / movies only. */
+  type: "concert" | "film" | null
   page: number
   /** Group a band's concerts into one stacked card (default on). */
   group: boolean
@@ -33,7 +35,7 @@ export type CatalogState = {
 
 const MISSING_FILTERS: readonly MissingFilter[] = ["artist", "date", "venue", "cover", "band", "setlist", "files", "incomplete"]
 
-export const DEFAULT_STATE: CatalogState = { q: "", sort: "date", dir: "desc", genres: [], quality: [], decades: [], media: null, page: 1, group: true, dups: null, view: "grid", missing: null, list: false }
+export const DEFAULT_STATE: CatalogState = { q: "", sort: "date", dir: "desc", genres: [], quality: [], decades: [], media: null, type: null, page: 1, group: true, dups: null, view: "grid", missing: null, list: false }
 
 /** Natural default direction per sort (newest first, A→Z, most recently added first). */
 export const DEFAULT_DIR: Record<CatalogSort, "asc" | "desc"> = { date: "desc", artist: "asc", title: "asc", added: "desc" }
@@ -54,6 +56,7 @@ export function parseCatalogState(params: Params): CatalogState {
   const quality = unique(many(params.quality).flatMap((k) => QUALITY_TIERS.filter((tier) => QUALITY_KEYS[tier] === k)))
   const decades = unique(many(params.decade).map(Number).filter((d) => Number.isInteger(d) && d >= 1900 && d <= 2100 && d % 10 === 0)).sort((a, b) => b - a)
   const dups = one(params.dups)
+  const type = one(params.type)
   const missing = one(params.missing) as MissingFilter | undefined
   return {
     q: (one(params.q) ?? "").trim().slice(0, 200),
@@ -63,6 +66,7 @@ export function parseCatalogState(params: Params): CatalogState {
     quality,
     decades,
     media: media === "audio" || media === "video" ? media : null,
+    type: type === "concert" || type === "film" ? type : null,
     page: Number.isInteger(page) && page > 1 ? page : 1,
     group: one(params.group) !== "0",
     dups: dups === "only" || dups === "preferred" ? dups : null,
@@ -74,7 +78,7 @@ export function parseCatalogState(params: Params): CatalogState {
 
 /** How many filters narrow the list (for the Filters button badge). */
 export function activeFilterCount(s: CatalogState): number {
-  return s.genres.length + s.quality.length + s.decades.length + (s.media ? 1 : 0) + (s.list ? 1 : 0) + (s.missing ? 1 : 0) + (s.dups ? 1 : 0)
+  return s.genres.length + s.quality.length + s.decades.length + (s.media ? 1 : 0) + (s.type ? 1 : 0) + (s.list ? 1 : 0) + (s.missing ? 1 : 0) + (s.dups ? 1 : 0)
 }
 
 /** Query string for a state, omitting defaults (so URLs stay short and bookmarkable). */
@@ -88,6 +92,7 @@ export function serializeCatalogState(state: Partial<CatalogState>): string {
   for (const tier of s.quality) p.append("quality", QUALITY_KEYS[tier])
   for (const d of s.decades) p.append("decade", String(d))
   if (s.media) p.set("media", s.media)
+  if (s.type) p.set("type", s.type)
   if (!s.group) p.set("group", "0")
   if (s.dups) p.set("dups", s.dups)
   if (s.view === "list") p.set("view", "list")

@@ -8,6 +8,7 @@ import { openGroupCount } from "../duplicates/queries.ts"
 import type { ConcertQuality } from "../scan/quality.ts"
 import { resolutionTier } from "../resolution-tone.ts"
 import { buildSetlist } from "../setlist.ts"
+import { VARIOUS_KEY } from "../various.ts"
 
 /** A detail a concert can be missing. "complete" = has every detail in COMPLETE_KEYS. */
 export type MissingKey = "artist" | "date" | "venue" | "cover" | "band" | "setlist" | "files"
@@ -36,7 +37,7 @@ export type LibraryStats = {
   sourceCounts: Bucket[]
 }
 
-type Row = Pick<ConcertRow, "id" | "artist_key" | "artist_override" | "scanned_artist" | "date_override" | "scanned_date" | "venue_override" | "scanned_venue" | "city_override" | "scanned_city" | "status" | "total_bytes" | "duration_seconds" | "quality" | "notes" | "title"> & {
+type Row = Pick<ConcertRow, "id" | "artist_key" | "artist_override" | "scanned_artist" | "date_override" | "scanned_date" | "venue_override" | "scanned_venue" | "city_override" | "scanned_city" | "status" | "total_bytes" | "duration_seconds" | "quality" | "notes" | "title" | "content_type"> & {
   has_cover: number
   band_matched: number
   source_name: string
@@ -49,8 +50,11 @@ function rows(db: Db): Row[] {
   return db
     .prepare(
       `SELECT c.id, c.artist_key, c.artist_override, c.scanned_artist, c.date_override, c.scanned_date, c.venue_override, c.scanned_venue,
-              c.city_override, c.scanned_city, c.status, c.total_bytes, c.duration_seconds, c.quality, c.notes, c.title, s.name AS source_name,
-              EXISTS (SELECT 1 FROM artwork a WHERE a.concert_id = c.id AND a.role = 'poster' AND a.origin IN ('online', 'manual', 'folder')) AS has_cover,
+              c.city_override, c.scanned_city, c.status, c.total_bytes, c.duration_seconds, c.quality, c.notes, c.title, c.content_type, s.name AS source_name,
+              -- A real poster (online, added by hand, from the folder), or any image the owner picked as
+              -- the cover in Fix details (a video frame chosen on purpose counts; an automatic one doesn't).
+              (EXISTS (SELECT 1 FROM artwork a WHERE a.concert_id = c.id AND a.role = 'poster' AND a.origin IN ('online', 'manual', 'folder'))
+               OR EXISTS (SELECT 1 FROM artwork a WHERE a.id = c.poster_artwork_id AND a.role = 'poster')) AS has_cover,
               EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND l.state = 'matched') AS band_matched
        FROM concert c JOIN source s ON s.id = c.source_id`,
     )
@@ -74,10 +78,13 @@ function missingOf(r: Row, setlists: Set<string>): Record<MissingKey, boolean> {
   return {
     artist: !e.artist,
     date: !e.date,
-    venue: !e.venue,
+    // A documentary or movie has no venue to fill in.
+    venue: !e.venue && r.content_type !== "film",
     cover: r.has_cover !== 1,
-    band: r.band_matched !== 1,
-    setlist: !setlists.has(r.id),
+    // "Various Artists" (multi-artist events) has no band to look up.
+    band: r.band_matched !== 1 && r.artist_key !== VARIOUS_KEY,
+    // A documentary or movie has no setlist to fill in.
+    setlist: !setlists.has(r.id) && r.content_type !== "film",
     files: r.status === "missing",
   }
 }
@@ -150,7 +157,8 @@ export function libraryStats(db: Db): LibraryStats {
     if (q?.channels === "5.1" || q?.channels === "7.1") highlights.surround++
     if (q?.lossless) highlights.lossless++
 
-    if (r.artist_key) artists.add(r.artist_key)
+    // Various Artists (multi-artist events) isn't a band.
+    if (r.artist_key && r.artist_key !== VARIOUS_KEY) artists.add(r.artist_key)
   }
 
   const genres = db

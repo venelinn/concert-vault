@@ -85,6 +85,7 @@ export function ConcertTable<T extends CatalogItem>({ items, posters, offlineSou
             const detail = group ? null : [show, item.city, metas?.[item.id]].filter(Boolean).join(" · ")
             const genre = item.artistKey ? genres?.[item.artistKey] : undefined
             const flags = [
+              !group && item.film ? tPoster("film") : null,
               item.status === "missing" ? tPoster("missing") : null,
               offline.has(item.sourceId) ? tPoster("offline") : null,
               !group && duplicateCounts?.[item.id] ? tPoster("copies", { count: duplicateCounts[item.id] }) : null,

@@ -6,7 +6,7 @@ import styles from "./Chip.module.scss"
 type ChipProps = {
   children: ReactNode
   icon?: LucideIcon
-  tone?: "default" | "strong" | "warning" | "muted"
+  tone?: "default" | "strong" | "warning" | "success" | "muted"
   className?: string
 }
 

@@ -5,12 +5,13 @@ import { useTranslations } from "next-intl"
 import { useState, useTransition } from "react"
 import { setInMyList } from "@/actions/watchlist"
 import { Button } from "@/components/ui/Button"
+import { Tooltip } from "@/components/ui/Tooltip"
 import styles from "./MyListButton.module.scss"
 
 type MyListButtonProps = {
   concertId: string
   inList: boolean
-  /** "full": labelled button (concert page); "compact": icon-only (poster cards). */
+  /** "full": round dark icon button with a hover label (concert page); "compact": small, on poster cards. */
   appearance?: "full" | "compact"
   className?: string
 }
@@ -41,17 +42,13 @@ export function MyListButton({ concertId, inList, appearance = "full", className
 
   return (
     <div className={[styles["my-list"], compact && styles["my-list--compact"], className].filter(Boolean).join(" ")}>
-      <Button
-        icon={on ? Check : Plus}
-        label={compact ? undefined : t("label")}
-        ariaLabel={compact ? t("label") : undefined}
-        variant={compact ? "overlay" : "secondary"}
-        size={compact ? "sm" : "md"}
-        isRounded
-        aria-pressed={on}
-        disabled={pending}
-        onClick={toggle}
-      />
+      {compact ? (
+        <Button icon={on ? Check : Plus} ariaLabel={t("label")} variant="overlay" size="sm" isRounded aria-pressed={on} disabled={pending} onClick={toggle} />
+      ) : (
+        <Tooltip label={on ? t("inList") : t("add")}>
+          <Button icon={on ? Check : Plus} ariaLabel={t("label")} variant="dark" isRounded aria-pressed={on} disabled={pending} onClick={toggle} />
+        </Tooltip>
+      )}
       {error && (
         <span className={styles["my-list__error"]} role="status">
           {error}

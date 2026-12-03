@@ -1,58 +1,159 @@
-@use "styles/base-variables" as base;
 @use "styles/typo-mixins" as typo;
 
-.fields {
+// Details editor, inside the page's card: one column in the side rail; band (+ type and event
+// switch) across the top, then date, venue and city in two columns when the card is wide.
+.details {
   display: grid;
-  max-inline-size: 48rem;
-  margin: 0;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-lg);
+  gap: var(--spacing-5);
 
-  &__row {
+  @container (min-width: 40rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  &__lead {
+    max-inline-size: 60ch;
+    margin: 0;
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
+  }
+
+  // Band, event switch and performers span both columns.
+  &__band,
+  &__performers,
+  &__date {
+    grid-column: 1 / -1;
+  }
+
+  &__band {
     display: grid;
-    gap: var(--spacing-1);
-    padding: var(--spacing-3) var(--spacing-4);
+    gap: var(--spacing-4);
 
-    & + & {
-      border-block-start: 1px solid var(--outline-variant);
-    }
-
-    @media (min-width: base.$breakpoint-md) {
-      grid-template-columns: 8rem minmax(0, 1fr);
-      align-items: center;
+    @container (min-width: 40rem) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: start;
     }
   }
 
-  &__label {
+  &__field,
+  &__performers {
+    display: grid;
+    gap: var(--spacing-2);
+    min-inline-size: 0;
+  }
+
+  &__event {
+    display: grid;
+    gap: var(--spacing-4);
+  }
+
+  // Concert | Documentary / movie: native radios drawn as one segmented control.
+  &__type {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2) var(--spacing-3);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    > legend {
+      margin-block-end: var(--spacing-2);
+    }
+  }
+
+  &__segments {
+    display: inline-flex;
+    padding: 3px;
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-pill);
+    background: var(--surface-container);
+  }
+
+  &__segment {
+    --_segment-bg: transparent;
+    --_segment-color: var(--on-surface-variant);
+
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2rem;
+    padding-inline: var(--spacing-4);
+    border-radius: var(--radius-pill);
+    background: var(--_segment-bg);
+    color: var(--_segment-color);
+    cursor: pointer;
+    @include typo.ui-caption($bold: true);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        background-color var(--motion-fast) var(--ease-out),
+        color var(--motion-fast) var(--ease-out);
+    }
+
+    &:hover {
+      --_segment-color: var(--on-surface);
+    }
+
+    &:has(:checked) {
+      --_segment-bg: var(--surface-container-highest);
+      --_segment-color: var(--on-surface);
+    }
+
+    &:has(:focus-visible) {
+      outline: var(--focus-ring-width) solid var(--primary);
+      outline-offset: 2px;
+    }
+  }
+
+  // Visually hidden, still focusable and announced.
+  &__segment-input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  &__date {
+    display: grid;
+    gap: var(--spacing-2);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  &__legend {
+    padding: 0;
+    margin-block-end: var(--spacing-2);
     color: var(--on-surface-variant);
     @include typo.ui-caption($bold: true);
   }
 
-  &__value {
-    min-inline-size: 0;
+  &__date-parts {
+    display: grid;
+    grid-template-columns: 4.75rem minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--spacing-3);
+    align-items: start;
+  }
+
+  &__preview {
     margin: 0;
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
   }
 
-  &__display {
+  // One line: badge, what the files said (cut short), Revert, status.
+  &__foot {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--spacing-2);
-  }
-
-  &__text {
-    --_text-color: var(--on-surface);
-
     min-inline-size: 0;
-    color: var(--_text-color);
-    @include typo.ui-body;
-
-    &[data-empty="true"] {
-      --_text-color: var(--on-surface-variant);
-    }
+    align-items: center;
+    gap: var(--spacing-1) var(--spacing-2);
   }
 
   &__badge {
+    flex-shrink: 0;
     padding: 1px var(--spacing-2);
     border-radius: var(--radius-pill);
     background: var(--primary-container);
@@ -60,13 +161,73 @@
     @include typo.ui-small($bold: true);
   }
 
-  &__form {
-    display: grid;
-    gap: var(--spacing-2);
+  &__scanned {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    max-inline-size: max-content;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin: 0;
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
   }
 
-  &__actions {
+  &__status {
+    --_status-color: var(--on-surface-variant);
+
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--spacing-1);
+    margin-inline-start: auto;
+    color: var(--_status-color);
+    @include typo.ui-small($bold: true);
+
+    &[data-status="saved"] {
+      --_status-color: var(--success);
+    }
+  }
+
+  &__status-icon {
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+
+    @media (prefers-reduced-motion: no-preference) {
+      [data-status="saving"] > & {
+        animation: details-spin 0.9s linear infinite;
+      }
+    }
+  }
+
+  &__group {
+    display: grid;
+  }
+
+  &__chips {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--spacing-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-1);
+    padding-inline: var(--spacing-3) var(--spacing-1);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-pill);
+    background: var(--surface-container);
+    color: var(--on-surface);
+    @include typo.ui-caption($bold: true);
+  }
+}
+
+@keyframes details-spin {
+  to {
+    rotate: 1turn;
   }
 }

@@ -3,7 +3,6 @@
 .notes {
   display: grid;
   gap: var(--spacing-3);
-  max-inline-size: 72ch;
   color: var(--on-surface);
   white-space: pre-line;
   @include typo.ui-body;

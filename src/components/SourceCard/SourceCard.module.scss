@@ -1,38 +1,49 @@
-@use "styles/base-variables" as base;
 @use "styles/typo-mixins" as typo;
 
+// One source (mock): status · count and name with small tools, the folder path with when it was
+// synced, then the sidecar option and Sync, split off by a hairline.
 .card {
   display: grid;
+  grid-template-rows: auto auto 1fr;
   gap: var(--spacing-4);
   padding: var(--spacing-5);
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-lg);
-  background: var(--surface-container);
+  background: var(--surface-container-low);
 
-  @media (min-width: base.$breakpoint-md) {
-    grid-template-columns: 1fr auto;
-    align-items: center;
+  &__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--spacing-3);
   }
 
-  &__main {
+  &__title {
     display: grid;
     gap: var(--spacing-1);
     min-inline-size: 0;
   }
 
+  &__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   &__status {
     --_dot: var(--success);
 
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: var(--spacing-2);
-    color: var(--on-surface-variant);
+    gap: var(--spacing-1);
+    margin: 0;
     @include typo.ui-small($bold: true);
 
     &::before {
       content: "";
       inline-size: 0.5rem;
       block-size: 0.5rem;
+      margin-inline-end: var(--spacing-1);
       flex-shrink: 0;
       border-radius: var(--radius-pill);
       background: var(--_dot);
@@ -43,23 +54,64 @@
     }
   }
 
-  &__path {
-    overflow: hidden;
+  &__status-label {
+    color: var(--_dot);
+  }
+
+  &__count {
     color: var(--on-surface-variant);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__tools {
+    display: flex;
+    flex-shrink: 0;
+    gap: var(--spacing-1);
+
+    // Remove turns red on hover (scoped under the tools so it wins over the button's own hover).
+    .card__remove:hover:not(:disabled) {
+      --_btn-color: var(--error);
+      --_btn-border: var(--error);
+    }
+  }
+
+  &__where {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-3);
+    margin: 0;
+    padding: var(--spacing-2) var(--spacing-3);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-card);
+    background: var(--surface-container);
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
+  }
+
+  &__path {
+    min-inline-size: 0;
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    @include typo.ui-caption;
   }
 
-  &__meta {
-    color: var(--on-surface-variant);
-    @include typo.ui-caption;
+  &__when {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
   }
 
-  &__actions {
+  // Sits at the bottom, so cards side by side line up.
+  &__foot {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--spacing-2);
+    align-self: end;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-3);
+    padding-block-start: var(--spacing-4);
+    border-block-start: 1px solid var(--outline-variant);
   }
 
   &__warning {

@@ -2,7 +2,7 @@
 // A dismissed group stays hidden only while its set of copies is unchanged (members signature).
 
 import { randomUUID } from "node:crypto"
-import { ensureDerivedUpToDate } from "../db/concerts.ts"
+import { TITLE_SQL, ensureDerivedUpToDate } from "../db/concerts.ts"
 import { nowIso, transaction, type Db } from "../db/connection.ts"
 import type { ConcertQuality } from "../scan/quality.ts"
 import { parseQuality } from "../db/queries.ts"
@@ -40,7 +40,7 @@ function allGroups(db: Db): DuplicateGroup[] {
   const rows = db
     .prepare(
       `SELECT c.id, COALESCE(c.artist_override, c.scanned_artist) AS artist, COALESCE(c.date_override, c.scanned_date) AS date,
-              c.title, NULLIF(COALESCE(c.venue_override, c.scanned_venue), '') AS venue, NULLIF(COALESCE(c.city_override, c.scanned_city), '') AS city,
+              ${TITLE_SQL} AS title, NULLIF(COALESCE(c.venue_override, c.scanned_venue), '') AS venue, NULLIF(COALESCE(c.city_override, c.scanned_city), '') AS city,
               c.format, c.media_type, c.total_bytes, c.rel_path, c.source_id, s.name AS source_name, c.status, c.is_preferred,
               c.artist_key, c.quality, c.dup_key, c.sort_artist
        FROM concert c JOIN source s ON s.id = c.source_id

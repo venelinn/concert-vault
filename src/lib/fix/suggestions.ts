@@ -1,0 +1,56 @@
+// The concerts missing a band, date or venue and what could fill them (src/lib/fix/suggest.ts), read from
+// the catalog database. Local only: the file names it reads never leave the Mac.
+
+import type { Db } from "../db/connection.ts"
+import { VARIOUS_KEY } from "../various.ts"
+import { suggestArtist, suggestDetails, suggestType, type Suggestion } from "./suggest.ts"
+
+export type ConcertSuggestions = {
+  id: string
+  artist: string | null
+  title: string | null
+  venue: string | null
+  city: string | null
+  date: string | null
+  suggestions: Suggestion[]
+}
+
+export function concertSuggestions(db: Db): ConcertSuggestions[] {
+  const rows = db
+    .prepare(
+      `SELECT c.id, c.rel_path, c.title, c.plot, c.artist_key, c.content_type,
+              COALESCE(c.artist_override, c.scanned_artist) AS artist,
+              COALESCE(c.date_override, c.scanned_date) AS date,
+              NULLIF(COALESCE(c.venue_override, c.scanned_venue), '') AS venue,
+              NULLIF(COALESCE(c.city_override, c.scanned_city), '') AS city,
+              (c.artist_key IS NOT NULL AND c.artist_key <> '${VARIOUS_KEY}' AND NOT EXISTS
+                 (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND l.state = 'matched')) AS band_missing
+       FROM concert c
+       ORDER BY c.sort_artist, c.id`,
+    )
+    .all() as { id: string; rel_path: string; title: string | null; plot: string | null; artist_key: string | null; artist: string | null; date: string | null; venue: string | null; city: string | null; band_missing: number; content_type: string | null }[]
+  // Bands that are already in the catalog (by artist key), for "this folder is named after a band".
+  const bands = new Map<string, string>()
+  for (const r of rows) if (r.artist_key && r.artist && r.artist_key !== VARIOUS_KEY && !r.band_missing && !bands.has(r.artist_key)) bands.set(r.artist_key, r.artist)
+  return rows
+    .map((r) => {
+      const type = r.content_type ? null : suggestType({ title: r.title, plot: r.plot, relPath: r.rel_path })
+      const artist = r.band_missing ? suggestArtist({ artist: r.artist, title: r.title, relPath: r.rel_path, bands }) : null
+      // The file (or folder) name and the folder holding it.
+      const details = suggestDetails({ names: r.rel_path.split("/").reverse().slice(0, 2), title: r.title, plot: r.plot, date: r.date, venue: r.venue, city: r.city })
+      // A documentary or movie has no venue to fill in.
+      const fill = type ? details.filter((s) => s.field !== "venue" && s.field !== "city") : details
+      return { id: r.id, artist: r.artist, title: r.title, venue: r.venue, city: r.city, date: r.date, suggestions: [...(artist ? [artist] : []), ...(type ? [type] : []), ...fill] }
+    })
+    .filter((c) => c.suggestions.length > 0)
+}
+
+/** How many concerts have a suggestion for `field`. */
+export function suggestionCount(list: ConcertSuggestions[], field: Suggestion["field"]): number {
+  return list.filter((c) => c.suggestions.some((s) => s.field === field)).length
+}
+
+/** Concerts missing a venue that a suggestion fixes: a venue, or "documentary / movie" (no venue needed). */
+export function venueFixCount(list: ConcertSuggestions[]): number {
+  return list.filter((c) => c.suggestions.some((s) => s.field === "venue") || (!c.venue && c.suggestions.some((s) => s.field === "type"))).length
+}

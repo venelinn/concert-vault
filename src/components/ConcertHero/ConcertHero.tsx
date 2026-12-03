@@ -28,6 +28,8 @@ type ConcertHeroProps = {
   sourceName: string
   sourceOnline: boolean
   missing: boolean
+  /** A documentary or movie rather than a concert recording. */
+  film?: boolean
   artistKey: string | null
   backdrop: PosterArtwork | null
   /** The catalog view to go back to (keeps its filters and sort). */
@@ -39,6 +41,10 @@ type ConcertHeroProps = {
   /** Band logo replaces the text title (FR-053). */
   logo: PosterArtwork | null
   actions?: ReactNode
+  /** Owner tools (Find cover, Save to folder, Fix details): same row as the actions, at its far end. */
+  tools?: ReactNode
+  /** Who played (multi-artist events), as pills under the title. */
+  performers?: ReactNode
 }
 
 // Full-bleed detail hero (FR-041, contracts/ui-screens.md "Concert"): backdrop behind a dark
@@ -46,6 +52,7 @@ type ConcertHeroProps = {
 export function ConcertHero(props: ConcertHeroProps) {
   const t = useTranslations("Concert")
   const tCommon = useTranslations("Common")
+  const tPoster = useTranslations("Poster")
   const format = useFormatter()
   const artist = props.artist ?? tCommon("unknownArtist")
   const { article, rest } = splitArticle(artist)
@@ -81,6 +88,8 @@ export function ConcertHero(props: ConcertHeroProps) {
           {show && <p className={styles.hero__show}>{show}</p>}
         </div>
 
+        {props.performers}
+
         {/* One line of facts: when, where, how long, picture and sound. */}
         <ul className={styles.hero__meta} aria-label={t("details")}>
           <li>{formatConcertDate(format, props.date) ?? tCommon("unknownDate")}</li>
@@ -89,6 +98,11 @@ export function ConcertHero(props: ConcertHeroProps) {
           {props.badges.length > 0 && (
             <li className={styles["hero__meta-badges"]}>
               <QualityBadges badges={props.badges} size="sm" />
+            </li>
+          )}
+          {props.film && (
+            <li>
+              <Chip>{tPoster("film")}</Chip>
             </li>
           )}
           {props.missing && (
@@ -100,7 +114,12 @@ export function ConcertHero(props: ConcertHeroProps) {
 
         {props.plot && <p className={styles.hero__plot}>{props.plot}</p>}
 
-        {props.actions && <div className={styles.hero__actions}>{props.actions}</div>}
+        {(props.actions || props.tools) && (
+          <div className={styles.hero__actions}>
+            {props.actions && <div className={styles["hero__actions-main"]}>{props.actions}</div>}
+            {props.tools && <div className={styles.hero__tools}>{props.tools}</div>}
+          </div>
+        )}
 
         {/* The files themselves: least important, so last and quiet. */}
         <ul className={styles.hero__files} aria-label={t("fileDetails")}>

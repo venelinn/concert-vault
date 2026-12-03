@@ -10,6 +10,7 @@ import { nowIso, type Db } from "../db/connection.ts"
 import { getSettings } from "../db/settings.ts"
 import { stmt } from "../db/statements.ts"
 import { yearOf } from "../parse/date.ts"
+import { VARIOUS_KEY } from "../various.ts"
 import { bandFind, bandFindByMbid, coverArtFind, fanartArtist, getImage, tmdbFind, type BandInfo, type CoverCandidate, type CoverResult, type FanartImages } from "./providers.ts"
 
 export type OnlineJob = {
@@ -267,11 +268,11 @@ export function startOnlineFetch(db: Db, options: { concertId?: string; force?: 
   ) as ConcertRow[]
   const artists = (
     options.concertId
-      ? stmt(db, "SELECT artist_key, COALESCE(artist_override, scanned_artist) AS name FROM concert WHERE id = ? AND artist_key IS NOT NULL").all(options.concertId)
+      ? stmt(db, `SELECT artist_key, COALESCE(artist_override, scanned_artist) AS name FROM concert WHERE id = ? AND artist_key IS NOT NULL AND artist_key <> '${VARIOUS_KEY}'`).all(options.concertId)
       : stmt(
           db,
           `SELECT c.artist_key, MIN(COALESCE(c.artist_override, c.scanned_artist)) AS name FROM concert c
-           WHERE c.artist_key IS NOT NULL AND NOT EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND (l.pinned = 1 OR l.looked_up_at IS NOT NULL))
+           WHERE c.artist_key IS NOT NULL AND c.artist_key <> '${VARIOUS_KEY}' AND NOT EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND (l.pinned = 1 OR l.looked_up_at IS NOT NULL))
            GROUP BY c.artist_key`,
         ).all()
   ) as { artist_key: string; name: string }[]

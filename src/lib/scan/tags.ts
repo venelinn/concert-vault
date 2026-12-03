@@ -3,6 +3,7 @@
 //   video → ffprobe (header only; never the JS parser, which can scan multi-GB files)
 // All reads go through a shared limiter so an external drive never gets more than a few at once.
 
+import { readFile } from "node:fs/promises"
 import path from "node:path"
 import { parseFile } from "music-metadata"
 import { isValidConcertDate, makeDate } from "../parse/date.ts"
@@ -10,6 +11,7 @@ import { parseName } from "../parse/name.ts"
 import { withTimeout, type Limiter } from "./limit.ts"
 import { classify } from "./media-types.ts"
 import { probeVideo } from "./probe.ts"
+import { namedChapters, parseOgmChapters, usableChapters } from "../setlist.ts"
 import { EMPTY_QUALITY, qualityFromAudioFormat, type FileQuality } from "./quality.ts"
 
 export type TagInfo = {
@@ -24,6 +26,15 @@ export type MediaRead = { tags: TagInfo; durations: (number | null)[]; qualities
 
 const AUDIO_TIMEOUT_MS = 15_000
 const TAG_FILES = 3
+
+/** Chapter titles from "<video stem>.chapters.txt" beside the video (Save to folder writes it; Kodi
+ *  and mpv read it) win when the file's own chapters have no real names. Read-only. */
+async function withChapterFile(file: string, duration: number | null, quality: FileQuality): Promise<FileQuality> {
+  if (quality.chapters && namedChapters({ chapters: quality.chapters })) return quality
+  const text = await readFile(file.replace(/\.[^./]+$/, "") + ".chapters.txt", "utf8").catch(() => null)
+  const chapters = text ? usableChapters(parseOgmChapters(text, duration)) : null
+  return chapters ? { ...quality, chapters } : quality
+}
 
 function tagDate(date: string | undefined, year: number | undefined): string | null {
   if (date) {
@@ -78,7 +89,7 @@ export async function readConcertMedia(absPaths: string[], limit: Limiter): Prom
           const info = await probeVideo(file)
           return {
             duration: info.durationSeconds,
-            quality: info.quality,
+            quality: await withChapterFile(file, info.durationSeconds, info.quality),
             tags: { artist: info.artist, date: info.date, venue: null, city: null },
             picture: null,
           }

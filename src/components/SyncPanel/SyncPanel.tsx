@@ -1,6 +1,7 @@
 "use client"
 
-import { CircleStop, RefreshCw } from "lucide-react"
+import Link from "next/link"
+import { CircleCheck, CircleStop, RefreshCw } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useFormatter, useTranslations } from "next-intl"
 import { formatConcertDate } from "@/lib/format-date"
@@ -21,10 +22,15 @@ export async function requestSync(sourceId?: string) {
   return result
 }
 
-type SyncPanelProps = { initial: SyncStatus | null; showSyncAll?: boolean }
+type SyncPanelProps = {
+  initial: SyncStatus | null
+  showSyncAll?: boolean
+  /** Concerts across all sources, shown at the end of the strip (Sources page). */
+  total?: number
+}
 
 // Live progress per source, then the summary (FR-010). Polls /api/sync/status every second while running.
-export function SyncPanel({ initial, showSyncAll = true }: SyncPanelProps) {
+export function SyncPanel({ initial, showSyncAll = true, total }: SyncPanelProps) {
   const t = useTranslations("Sync")
   const tErr = useTranslations("Errors")
   const tCommon = useTranslations("Common")
@@ -67,9 +73,11 @@ export function SyncPanel({ initial, showSyncAll = true }: SyncPanelProps) {
   const running = status?.state === "running"
 
   return (
-    <section className={styles.sync} aria-labelledby="sync-title" aria-live="polite">
+    // A compact strip after a sync ("✓ Last sync | HD Ext · Done · 0 added …"); live progress while running.
+    <section className={styles.sync} aria-labelledby="sync-title" aria-live="polite" data-state={running ? "running" : "idle"}>
       <div className={styles.sync__header}>
-        <Heading as="h2" size="h5" id="sync-title">
+        <Heading as="h2" size="h5" id="sync-title" className={styles.sync__title}>
+          {!running && status && <CircleCheck className={styles.sync__done} aria-hidden="true" />}
           {running ? t("running") : status ? t("lastSync") : t("never")}
         </Heading>
         {running && (
@@ -104,14 +112,26 @@ export function SyncPanel({ initial, showSyncAll = true }: SyncPanelProps) {
           {status.sources.map((s) => (
             <li key={`${s.sourceId}-${s.name}`} className={styles.sync__source}>
               <span className={styles.sync__name}>{s.name}</span>
-              <Chip tone={s.state === "offline" || s.state === "failed" ? "warning" : "default"}>{t(`state.${s.state}`)}</Chip>
+              <Chip tone={s.state === "offline" || s.state === "failed" ? "warning" : s.state === "done" ? "success" : "default"}>{t(`state.${s.state}`)}</Chip>
               <span className={styles.sync__counts}>
                 {s.state === "running"
                   ? s.total === null
                     ? t("scanning")
                     : t("progress", { found: s.found, total: s.total, added: s.added })
                   : s.state === "done" || s.state === "interrupted"
-                    ? t("summary", { added: s.added, updated: s.updated, missing: s.missing })
+                    ? (
+                        <>
+                          {t("summary", { added: s.added, updated: s.updated })} ·{" "}
+                          {s.missing > 0 ? (
+                            // What went missing, with a way to remove it (Catalog → files missing).
+                            <Link href="/catalog?group=0&view=list&missing=files" className={styles.sync__missing} aria-label={t("missingLink", { count: s.missing })}>
+                              {t("missing", { count: s.missing })}
+                            </Link>
+                          ) : (
+                            t("missing", { count: 0 })
+                          )}
+                        </>
+                      )
                     : null}
               </span>
               {s.state === "running" && (
@@ -148,6 +168,7 @@ export function SyncPanel({ initial, showSyncAll = true }: SyncPanelProps) {
           ))}
         </ul>
       )}
+      {total !== undefined && !running && <p className={styles.sync__total}>{t("total", { count: total })}</p>}
       {status && status.recent.length > 0 && (
         <div className={styles.sync__recent}>
           <Heading as="h3" size="h5">

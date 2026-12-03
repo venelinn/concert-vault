@@ -1,0 +1,54 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { findDate, findVenue, suggestDetails } from "../../src/lib/fix/suggest.ts"
+
+const NOW = 2026
+const date = (text: string) => findDate(text, NOW)?.value ?? null
+
+test("dates in names and titles", () => {
+  assert.equal(date("Eric Clapton 17-06-97 Legends"), "1997-06-17") // day first: 17 > 12
+  assert.equal(date("Katy Perry - MTV Unplugged - 07-22-09"), "2009-07-22") // month first: 22 > 12
+  assert.equal(date("Concert at Arena Armeec 25.04.15"), "2015-04-25")
+  assert.equal(date("Live On Whitesnake TV, 8-14-2012"), "2012-08-14")
+  assert.equal(date("Live at Ritz '88"), "1988")
+  assert.equal(date("Eric Clapton & Steve Winwood (BDRip 2009)"), "2009")
+  assert.equal(date("03-04-05 bootleg"), "2005") // both sides ≤ 12 with dashes: only the year is sure
+  assert.equal(date("Live 8 Full Concert"), null)
+  assert.equal(date("Show 2031"), null) // in the future
+})
+
+test("dates in descriptions", () => {
+  assert.equal(date("recorded live at the Hammersmith Apollo in London, England on October 25th 2005."), "2005-10-25")
+  assert.equal(date("performed at London's Royal Albert Hall on May 4, 2004."), "2004-05-04")
+  assert.equal(date("at the Metropolis in Montreal, Canada on December 12th of 2010."), "2010-12-12")
+  assert.equal(date("recorded at the historic Vienna Opera House July 2012"), "2012-07")
+})
+
+test("description sentences about a release or an album don't count", () => {
+  const s = suggestDetails({ names: [], title: null, plot: "Wish You Were Here, released in September 1975, was the follow up album. A documentary.", date: null, venue: null, city: null }, NOW)
+  assert.deepEqual(s, [])
+  const recorded = suggestDetails({ names: [], title: null, plot: "The entire album recorded live at the Hammersmith Apollo in London on October 25th 2005.", date: null, venue: null, city: null }, NOW)
+  assert.equal(recorded.find((x) => x.field === "date")?.value, "2005-10-25")
+})
+
+test("venues", () => {
+  assert.deepEqual(findVenue("recorded live at the Hammersmith Apollo in London"), { venue: "Hammersmith Apollo", city: "London", evidence: "live at the Hammersmith Apollo in London" })
+  assert.equal(findVenue("performed at London's Royal Albert Hall on May 4")?.venue, "Royal Albert Hall")
+  assert.equal(findVenue("performed at London's Royal Albert Hall on May 4")?.city, "London")
+  assert.equal(findVenue("the second night live at Wells Fargo Center, Philadelphia, PA")?.city, "Philadelphia")
+  assert.equal(findVenue("Palace Theatre, Melbourne", true)?.venue, "Palace Theatre")
+  assert.equal(findVenue("Live at Paradiso", true)?.venue, "Paradiso")
+  assert.equal(findVenue("Live at Montreux"), null) // descriptions need a venue word
+  assert.equal(findVenue("Live at Montreux", true)?.venue, "Montreux")
+  assert.equal(findVenue("live from London's Taylor Hawkins Tribute Concert"), null)
+})
+
+test("only missing fields are suggested; the most precise date wins", () => {
+  const s = suggestDetails({ names: ["Pearl Jam 2016.mkv"], title: "Pearl Jam: Philadelphia 2016", plot: "Pearl Jam play the second of two nights live at Wells Fargo Center, Philadelphia, PA, USA on April 29th 2016.", date: null, venue: null, city: null }, NOW)
+  assert.deepEqual(s.map((x) => [x.field, x.value, x.source]), [
+    ["date", "2016-04-29", "plot"],
+    ["venue", "Wells Fargo Center", "plot"],
+    ["city", "Philadelphia", "plot"],
+  ])
+  assert.deepEqual(suggestDetails({ names: ["x 2016"], title: null, plot: null, date: "2016", venue: "Somewhere", city: null }, NOW), [])
+})

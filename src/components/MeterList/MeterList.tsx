@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Check, ChevronRight, CircleAlert, type LucideIcon } from "lucide-react"
+import { Check, ChevronRight, CircleAlert, Sparkles, type LucideIcon } from "lucide-react"
 import { useId } from "react"
 import styles from "./MeterList.module.scss"
 
@@ -17,6 +17,8 @@ export type MeterItem = {
   action?: { href: string; label: string; ariaLabel: string }
   /** Shown instead of the action when nothing is missing, for example "All set". */
   doneLabel: string
+  /** Suggested fixes for the gap, under the figure (Stats → Suggested details). */
+  suggest?: { href: string; label: string }
 }
 
 type MeterListProps = { items: MeterItem[] }
@@ -44,7 +46,18 @@ export function MeterList({ items }: MeterListProps) {
             </div>
             <div className={styles.meters__measure}>
               <progress className={styles.meters__bar} max={item.max} value={item.value} aria-labelledby={labelId} aria-valuetext={item.display} />
-              <span className={styles.meters__figure}>{item.display}</span>
+              <span className={styles.meters__figure}>
+                {item.display}
+                {item.suggest && (
+                  <>
+                    {" · "}
+                    <Link href={item.suggest.href} className={styles.meters__suggest}>
+                      <Sparkles className={styles["meters__status-icon"]} aria-hidden="true" />
+                      {item.suggest.label}
+                    </Link>
+                  </>
+                )}
+              </span>
             </div>
             {item.action ? (
               <Link href={item.action.href} className={`${styles.meters__status} ${styles["meters__status--todo"]}`} aria-label={item.action.ariaLabel}>

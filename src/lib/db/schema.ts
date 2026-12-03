@@ -125,6 +125,10 @@ export const TABLES: Table[] = [
       { name: "match_provider", type: "text", nullable: true },
       { name: "match_id", type: "text", nullable: true },
       bool("match_pinned", "0"),
+      /** Who played at a multi-artist event (JSON array of names); the artist is then "Various Artists". */
+      { name: "performers", type: "json", nullable: true },
+      /** "film": a documentary or movie rather than a concert recording (null = concert). */
+      { name: "content_type", type: "text", nullable: true, check: "content_type IN ('film')" },
     ],
     uniques: [["source_id", "rel_path"]],
     indexes: [
@@ -363,6 +367,8 @@ export const ADDED_COLUMNS: { table: string; column: string }[] = [
   { table: "artist_lookup", column: "photo_artwork_id" },
   { table: "artist_lookup", column: "backdrop_artwork_id" },
   { table: "artwork", column: "fit" },
+  { table: "concert", column: "performers" },
+  { table: "concert", column: "content_type" },
 ]
 
 export function columnDdl(table: string, column: string): string {

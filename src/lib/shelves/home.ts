@@ -1,7 +1,7 @@
 // Home screen data (FR-038): a featured concert and generated shelves. Shelves link to the matching
 // catalog view; empty shelves are dropped.
 
-import { ensureDerivedUpToDate } from "../db/concerts.ts"
+import { TITLE_SQL, ensureDerivedUpToDate } from "../db/concerts.ts"
 import type { Db } from "../db/connection.ts"
 import { catalogItemsByIds, toItem, type CatalogItem } from "../db/queries.ts"
 import { continueWatchingIds } from "../db/progress.ts"
@@ -16,7 +16,7 @@ const SELECT = `
          NULLIF(COALESCE(c.venue_override, c.scanned_venue), '') AS venue,
          NULLIF(COALESCE(c.city_override, c.scanned_city), '') AS city,
          c.format, c.media_type, c.status, (c.notes <> '') AS has_notes, c.duration_seconds,
-         c.source_id, s.name AS source_name, c.artist_key, c.quality, c.title
+         c.source_id, s.name AS source_name, c.artist_key, c.quality, ${TITLE_SQL} AS title, c.content_type
   FROM concert c JOIN source s ON s.id = c.source_id`
 
 export type HomeShelf = { id: string; titleKey: string; titleValues?: Record<string, string | number>; seeAll: string | null; items: CatalogItem[] }

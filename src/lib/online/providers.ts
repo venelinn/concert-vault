@@ -1,5 +1,6 @@
 // Metadata providers (research R12, R12a). Only artist / title / year leave the machine.
 
+import { bandNameVariants } from "../various.ts"
 import { fetchStatus, getImage, getJson, tryJson } from "./http.ts"
 import { pickMovie, titleScore, type MovieCandidate } from "./match.ts"
 
@@ -141,13 +142,23 @@ export async function audiodbArtists(query: string): Promise<ArtistCandidate[] |
 export async function bandFindByMbid(mbid: string, name: string): Promise<BandInfo | null> {
   const data = await getJson<{ artists?: AudioDbArtist[] | null }>(`https://www.theaudiodb.com/api/v1/json/${KEY}/artist-mb.php?i=${encodeURIComponent(mbid)}`)
   const a = data?.artists?.[0]
-  if (!a) {
-    const fallback = await bandFind(name)
-    return fallback ? { ...fallback, musicbrainzId: mbid } : null
-  }
+  // TheAudioDB doesn't know every band (e.g. Slash featuring Myles Kennedy and the Conspirators):
+  // MusicBrainz itself has the facts, and Wikipedia (through Wikidata) the biography.
+  if (!a) return bandFromMusicBrainz(mbid, name)
   const formed = Number(a.intFormedYear)
-  let biography = a.strBiographyEN || a.strBiography || null
-  let bioSource: BandInfo["bioSource"] = biography ? "theaudiodb" : null
+  // The owner picked this exact band, so the bio comes from the Wikipedia article MusicBrainz links to
+  // it: TheAudioDB's texts are community-edited and sometimes describe someone else (its entry for
+  // Slash featuring Myles Kennedy and the Conspirators carries Myles Kennedy's own biography).
+  const linked = await wikipediaForMusicBrainz(mbid)
+  let biography = linked.bio
+  let bioSource: BandInfo["bioSource"] = biography ? "wikipedia" : null
+  if (!biography) {
+    const audiodb = a.strBiographyEN || a.strBiography || null
+    // A band's entry carrying a person's life story is wrong data: better no bio than the wrong one.
+    const band = linked.group || /\b(?:feat\.?|featuring|and the)\b|&/i.test(a.strArtist)
+    biography = audiodb && !(band && readsLikePersonBio(audiodb)) ? audiodb : null
+    bioSource = biography ? "theaudiodb" : null
+  }
   if (!biography) {
     const wiki = await getJson<{ extract?: string; type?: string }>(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(a.strArtist.replace(/ /g, "_"))}`)
     if (wiki?.extract && wiki.type !== "disambiguation") {
@@ -169,6 +180,77 @@ export async function bandFindByMbid(mbid: string, name: string): Promise<BandIn
     fanartUrl: a.strArtistFanart || null,
     logoUrl: a.strArtistLogo || null,
   }
+}
+
+type MbArtist = {
+  id: string
+  name: string
+  type?: string
+  area?: { name?: string } | null
+  "begin-area"?: { name?: string } | null
+  "life-span"?: { begin?: string }
+  genres?: { name: string; count: number }[]
+  relations?: { type: string; url?: { resource: string } }[]
+}
+
+const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase())
+
+/** English Wikipedia summary for a Wikidata item (only the item id is sent). */
+async function wikipediaForWikidata(qid: string): Promise<string | null> {
+  const data = await tryJson<{ entities?: Record<string, { sitelinks?: { enwiki?: { title?: string } } }> }>(`https://www.wikidata.org/wiki/Special:EntityData/${encodeURIComponent(qid)}.json`)
+  const title = data?.entities?.[qid]?.sitelinks?.enwiki?.title
+  if (!title) return null
+  const wiki = await tryJson<{ extract?: string; type?: string }>(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, "_"))}`)
+  return wiki?.extract && wiki.type !== "disambiguation" ? wiki.extract : null
+}
+
+/** The Wikipedia summary MusicBrainz links to this artist (through Wikidata), and whether it's a group. */
+async function wikipediaForMusicBrainz(mbid: string): Promise<{ bio: string | null; group: boolean }> {
+  const a = await tryJson<MbArtist>(`https://musicbrainz.org/ws/2/artist/${encodeURIComponent(mbid)}?inc=url-rels&fmt=json`)
+  const qid = a?.relations?.find((r) => r.type === "wikidata")?.url?.resource?.split("/").pop()
+  return { bio: qid ? await wikipediaForWikidata(qid) : null, group: a?.type === "Group" }
+}
+
+/** A biography that opens like one person's ("Myles R. Kennedy (born November 27, 1969) is …"). */
+export function readsLikePersonBio(text: string): boolean {
+  return /^[^()]{0,120}\((?:born|b\.)\s/i.test(text.trim())
+}
+
+/** Band info from MusicBrainz (by id): name, origin, formed year, genre, website, and the Wikipedia bio. */
+export async function bandFromMusicBrainz(mbid: string, fallbackName: string): Promise<BandInfo | null> {
+  const a = await tryJson<MbArtist>(`https://musicbrainz.org/ws/2/artist/${encodeURIComponent(mbid)}?inc=url-rels+genres&fmt=json`)
+  if (!a?.id) return null
+  const rel = (type: string) => a.relations?.find((r) => r.type === type)?.url?.resource ?? null
+  const qid = rel("wikidata")?.split("/").pop() ?? null
+  let biography = qid ? await wikipediaForWikidata(qid) : null
+  if (!biography) {
+    const wiki = await tryJson<{ extract?: string; type?: string }>(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(a.name.replace(/ /g, "_"))}`)
+    if (wiki?.extract && wiki.type !== "disambiguation") biography = wiki.extract
+  }
+  const top = [...(a.genres ?? [])].sort((x, y) => y.count - x.count)[0]?.name
+  const formed = Number(a["life-span"]?.begin?.slice(0, 4))
+  return {
+    providerId: null,
+    musicbrainzId: mbid,
+    name: a.name || fallbackName,
+    biography,
+    bioSource: biography ? "wikipedia" : null,
+    genre: top ? titleCase(top) : null,
+    origin: [a["begin-area"]?.name, a.area?.name].filter((v, i, all): v is string => Boolean(v) && all.indexOf(v) === i).join(", ") || null,
+    formedYear: Number.isFinite(formed) && formed > 1800 ? formed : null,
+    website: rel("official homepage"),
+    thumbUrl: null,
+    fanartUrl: null,
+    logoUrl: null,
+  }
+}
+
+/** A band whose name MusicBrainz knows exactly ("ft." / "featuring", "&" / "and" and case aside). */
+export async function musicbrainzExact(name: string): Promise<string | null> {
+  const norm = (s: string) =>
+    s.toLowerCase().replace(/\b(ft|feat)\.?(?=\s)/g, "featuring").replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim()
+  const candidates = await musicbrainzArtists(name)
+  return candidates?.find((c) => norm(c.name) === norm(name))?.musicbrainzId ?? null
 }
 
 /** Checks a TMDb key without searching anything personal. */
@@ -233,23 +315,37 @@ type AudioDbArtist = {
 const KEY = process.env.THEAUDIODB_API_KEY || "123"
 
 /** TheAudioDB artist (exact normalized name), with the Wikipedia summary as a biography fallback. */
-export async function bandFind(artist: string): Promise<BandInfo | null> {
-  const data = await getJson<{ artists?: AudioDbArtist[] | null }>(
-    `https://www.theaudiodb.com/api/v1/json/${KEY}/search.php?s=${encodeURIComponent(artist)}`,
-  )
-  const a = (data?.artists ?? []).find((x) => titleScore(artist, x.strArtist) >= 0.99) ?? null
+export async function bandFind(name: string): Promise<BandInfo | null> {
+  // "Heaven and Hell" is listed as "Heaven & Hell"; "Slash ft. …" as "Slash" (see bandNameVariants).
+  const variants = bandNameVariants(name)
+  let a: AudioDbArtist | null = null
+  let artist = name
+  for (const v of variants) {
+    const data = await getJson<{ artists?: AudioDbArtist[] | null }>(`https://www.theaudiodb.com/api/v1/json/${KEY}/search.php?s=${encodeURIComponent(v)}`)
+    a = (data?.artists ?? []).find((x) => titleScore(v, x.strArtist) >= 0.99) ?? null
+    if (a) {
+      artist = v
+      break
+    }
+  }
   let biography = a?.strBiographyEN || a?.strBiography || null
   let bioSource: BandInfo["bioSource"] = biography ? "theaudiodb" : null
-  if (!biography) {
+  for (const v of a ? [artist] : variants) {
+    if (biography) break
     const wiki = await getJson<{ extract?: string; type?: string }>(
-      `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(artist.replace(/ /g, "_"))}`,
+      `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(v.replace(/ /g, "_"))}`,
     )
     if (wiki?.extract && wiki.type !== "disambiguation") {
       biography = wiki.extract
       bioSource = "wikipedia"
+      artist = v
     }
   }
-  if (!a && !biography) return null
+  if (!a && !biography) {
+    // Not on TheAudioDB or Wikipedia under that name: a band MusicBrainz knows by exactly this name.
+    const mbid = await musicbrainzExact(name)
+    return mbid ? bandFindByMbid(mbid, name) : null
+  }
   const formed = Number(a?.intFormedYear)
   return {
     providerId: a?.idArtist ?? null,

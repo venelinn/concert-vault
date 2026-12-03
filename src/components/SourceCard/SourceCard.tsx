@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/Field"
 import { Heading } from "@/components/ui/Heading"
 import { Modal } from "@/components/ui/Modal"
 import { Switch } from "@/components/ui/Switch"
+import { Tooltip } from "@/components/ui/Tooltip"
 import type { Err } from "@/lib/result"
 import styles from "./SourceCard.module.scss"
 
@@ -44,43 +45,58 @@ export function SourceCard({ source, syncing }: SourceCardProps) {
 
   return (
     <article className={styles.card} aria-labelledby={`source-${source.id}-name`}>
-      <div className={styles.card__main}>
-        <span className={styles.card__status} data-online={String(source.online)}>
-          {source.online ? t("online") : t("offline")}
+      {/* Status · count, name, and the small tools (rename, change location, remove). */}
+      <div className={styles.card__head}>
+        <div className={styles.card__title}>
+          <p className={styles.card__status} data-online={String(source.online)}>
+            <span className={styles["card__status-label"]}>{source.online ? t("online") : t("offline")}</span>
+            <span className={styles.card__count}>· {t("concerts", { count: source.concerts })}</span>
+          </p>
+          <Heading as="h2" size="h3" id={`source-${source.id}-name`} className={styles.card__name}>
+            {source.name}
+          </Heading>
+        </div>
+        <div className={styles.card__tools}>
+          <Tooltip label={t("rename")}>
+            <Button icon={Pencil} ariaLabel={t("renameNamed", { name: source.name })} size="sm" variant="outline" isRounded onClick={() => setDialog("rename")} />
+          </Tooltip>
+          <Tooltip label={t("relocate")}>
+            <Button icon={FolderInput} ariaLabel={t("openFolder", { name: source.name })} size="sm" variant="outline" isRounded onClick={() => setDialog("relocate")} />
+          </Tooltip>
+          <Tooltip label={t("remove")} align="end">
+            <Button icon={Trash2} ariaLabel={t("removeNamed", { name: source.name })} size="sm" variant="outline" isRounded onClick={openRemove} disabled={pending} className={styles.card__remove} />
+          </Tooltip>
+        </div>
+      </div>
+
+      <p className={styles.card__where}>
+        <span className={styles.card__path} title={source.path}>
+          {source.path}
         </span>
-        <Heading as="h2" size="h4" id={`source-${source.id}-name`}>
-          {source.name}
-        </Heading>
-        <p className={styles.card__path}>{source.path}</p>
-        <p className={styles.card__meta}>
-          {t("concerts", { count: source.concerts })} ·{" "}
-          {source.lastSyncedAt
-            ? t("lastSynced", { when: format.relativeTime(new Date(source.lastSyncedAt), now) })
-            : t("neverSynced")}
-        </p>
+        <span className={styles.card__when}>
+          {source.lastSyncedAt ? t("lastSynced", { when: format.relativeTime(new Date(source.lastSyncedAt), now) }) : t("neverSyncedShort")}
+        </span>
+      </p>
+
+      <div className={styles.card__foot}>
         <Switch
           id={`sidecars-${source.id}`}
-          label={t("sidecars")}
-          description={t("sidecarsDescription")}
+          label={t("sidecarsShort")}
           defaultChecked={source.writeSidecars}
           onChange={(e) => {
             const on = e.target.checked
             startTransition(async () => void (await setSourceSidecars({ id: source.id, on })))
           }}
         />
-      </div>
-      <div className={styles.card__actions}>
         <Button
           icon={RefreshCw}
           label={t("sync")}
           size="sm"
           variant="secondary"
+          isRounded
           disabled={syncing || !source.online}
           onClick={() => startTransition(async () => void (await requestSync(source.id)))}
         />
-        <Button icon={Pencil} ariaLabel={t("rename")} size="sm" variant="ghost" onClick={() => setDialog("rename")} />
-        <Button icon={FolderInput} ariaLabel={t("relocate")} size="sm" variant="ghost" onClick={() => setDialog("relocate")} />
-        <Button icon={Trash2} ariaLabel={t("remove")} size="sm" variant="ghost" onClick={openRemove} disabled={pending} />
       </div>
 
       <Modal

@@ -1,3 +1,4 @@
+@use "styles/base-variables" as base;
 @use "styles/motion";
 
 @include motion.motion-keyframes;
@@ -6,12 +7,27 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 
+  // Two columns on wide screens (main + a 24rem rail), one column below, in reading order.
   &__body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--spacing-10);
+    gap: var(--spacing-8);
+    inline-size: 100%;
     max-inline-size: 96rem;
     padding: 0 var(--page-gutter) var(--spacing-16);
+
+    @media (min-width: base.$breakpoint-xl) {
+      grid-template-columns: minmax(0, 1fr) 28rem;
+      align-items: start;
+    }
+  }
+
+  &__main,
+  &__rail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-8);
+    min-inline-size: 0;
 
     // Sections follow the hero one by one; a shelf inside staggers its posters from the same start.
     > * {
@@ -23,6 +39,25 @@
         animation: rise 600ms var(--ease-out) both;
         animation-delay: var(--shelf-intro-delay);
       }
+    }
+  }
+
+  &__rail {
+    gap: var(--spacing-4);
+  }
+
+  // A framed card (mock: setlist, about, notes, details, files). The cards size their insides to
+  // their own width, so the same component fits the rail and the full width.
+  &__card {
+    container-type: inline-size;
+    padding: var(--spacing-5);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container-low);
+
+    // A component with nothing to show leaves no empty frame.
+    &:empty {
+      display: none;
     }
   }
 

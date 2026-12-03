@@ -21,6 +21,15 @@ export function stripArtistPrefix(title: string | null, artist: string | null): 
   return stripped || title
 }
 
+/** The text "Fix details & artwork" searches for: artist + show, without saying the artist twice.
+ *  A show the owner corrected ("Venue / show") wins over the title read from files or TMDb. */
+export function coverSearchQuery(artist: string | null, title: string | null, venue: string | null, venueCorrected: boolean): string {
+  const show = (venueCorrected && venue) || stripArtistPrefix(title, artist) || venue
+  if (!show) return artist ?? ""
+  if (!artist || normalizeText(show).includes(normalizeText(artist))) return show
+  return `${artist} ${show}`
+}
+
 export function concertSlug(c: { id: string; artist: string | null; title: string | null; venue: string | null; date: string | null }): string {
   const show = stripArtistPrefix(c.title ?? c.venue, c.artist)
   const base = slugify([c.artist, show, c.date?.slice(0, 4)].filter(Boolean).join(" "))

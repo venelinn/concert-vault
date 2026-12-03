@@ -66,3 +66,11 @@ test("Blu-ray BDMV/STREAM structures merge into the show folder", () => {
   const show = d("Pink Floyd - PULSE 1994", [], [d("Pink Floyd - PULSE 1994/BDMV", [], [d("Pink Floyd - PULSE 1994/BDMV/STREAM", ["00001.m2ts", "00002.m2ts"])])])
   assert.deepEqual(summary(d("", [], [show])), ["folder:Pink Floyd - PULSE 1994:2"])
 })
+
+test("raw Blu-ray and DVD structures are never scanned (kept as backups)", async () => {
+  const { isIgnoredFile, isIgnoredFolder } = await import("../../src/lib/scan/media-types.ts")
+  for (const name of ["BDMV", "bdmv", "CERTIFICATE", "MAKEMKV", "VIDEO_TS", "AUDIO_TS"]) assert.equal(isIgnoredFolder(name), true)
+  for (const name of ["Disc 1", "DVD 2", "Pink Floyd - PULSE 1994"]) assert.equal(isIgnoredFolder(name), false)
+  assert.equal(isIgnoredFile("VTS_03_1.VOB"), true)
+  assert.equal(isIgnoredFile("Extreme - Take Us Alive 2009.mkv"), false)
+})

@@ -8,8 +8,8 @@ import path from "node:path"
 import sharp from "sharp"
 import { existingCachePath } from "../artwork/process.ts"
 import { artistLogo, resolveConcertArt } from "../artwork/repo.ts"
-import { effective, getConcert, listMediaFiles, type ConcertRow } from "../db/concerts.ts"
-import { buildSetlist, namedChapters, ogmChapters, setlistText, type Setlist } from "../setlist.ts"
+import { effective, effectiveTitle, getConcert, listMediaFiles, type ConcertRow } from "../db/concerts.ts"
+import { buildSetlist, namedChapters, ogmChapters, setlistText, type Chapter, type Setlist } from "../setlist.ts"
 import { nowIso, type Db } from "../db/connection.ts"
 import { getSource, isOnline } from "../db/sources.ts"
 import { stmt } from "../db/statements.ts"
@@ -49,7 +49,7 @@ const xml = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 /** Kodi `<movie>` NFO. The band becomes a movie "set" so Kodi groups its concerts. */
 export function buildNfo(concert: ConcertRow, genre: string | null, setlist: Setlist | null = null): string {
   const e = effective(concert)
-  const title = concert.title ?? e.venue ?? e.artist ?? path.posix.basename(concert.rel_path)
+  const title = effectiveTitle(concert) ?? e.venue ?? e.artist ?? path.posix.basename(concert.rel_path)
   // Title is the show only; the band is in <artist> and <set>, so the NFO round-trips cleanly on re-read.
   const lines = [`  <title>${xml(title)}</title>`]
   if (e.date) lines.push(`  <year>${e.date.slice(0, 4)}</year>`)
@@ -98,6 +98,23 @@ async function writeOne(db: Db, sourceId: string, sourceRoot: string, relPath: s
      ON CONFLICT (source_id, rel_path) DO UPDATE SET kind = excluded.kind, bytes = excluded.bytes, sha256 = excluded.sha256, written_at = excluded.written_at`,
   ).run(randomUUID(), sourceId, relPath, kind, bytes.byteLength, sha256(bytes), nowIso())
   return { kind, relPath, result: "written" }
+}
+
+/**
+ * Writes "<video stem>.chapters.txt" next to one video (song titles the video itself lacks) under the
+ * same ownership guard as every sidecar, and stores the chapters for the setlist. A sync reads the
+ * file back (src/lib/scan/tags.ts). Refuses offline sources.
+ */
+export async function writeChapterFile(db: Db, concertId: string, mediaRelPath: string, chapters: Chapter[]): Promise<SidecarOutcome | { error: "notFound" | "offline" }> {
+  const concert = getConcert(db, concertId)
+  if (!concert) return { error: "notFound" }
+  const source = getSource(db, concert.source_id)
+  if (!source || !(await isOnline(source.path))) return { error: "offline" }
+  const file = stmt(db, "SELECT id FROM media_file WHERE concert_id = ? AND rel_path = ?").get(concertId, mediaRelPath) as { id: string } | undefined
+  if (!file) return { error: "notFound" }
+  const outcome = await writeOne(db, source.id, source.path, chaptersFileName(mediaRelPath), "chapters", new TextEncoder().encode(ogmChapters(chapters)))
+  if (outcome.result !== "skipped-not-ours") stmt(db, "UPDATE media_file SET chapters = ? WHERE id = ?").run(JSON.stringify(chapters), file.id)
+  return outcome
 }
 
 async function cachedAs(cacheKey: string, format: "jpeg" | "png"): Promise<Uint8Array | null> {
