@@ -1,5 +1,8 @@
 @use "styles/base-variables" as base;
 @use "styles/typo-mixins" as typo;
+@use "styles/motion";
+
+@include motion.motion-keyframes;
 
 .setlist {
   display: grid;
@@ -35,6 +38,14 @@
     padding-block: var(--spacing-2);
     border-block-end: 1px solid var(--outline-variant);
     @include typo.ui-body;
+
+    // Entrance: the first songs run in one after another, after the section itself (page delay).
+    @include motion.sibling-position(16);
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: rise 480ms var(--ease-out) both;
+      animation-delay: calc(var(--shelf-intro-delay, 0ms) + 120ms + (min(var(--sibling-i, 16), 16) - 1) * 35ms);
+    }
   }
 
   &__number,

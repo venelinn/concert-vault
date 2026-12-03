@@ -1,13 +1,29 @@
+@use "styles/motion";
+
+@include motion.motion-keyframes;
+
 .concert {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 
   &__body {
     display: grid;
-  grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--spacing-10);
     max-inline-size: 96rem;
     padding: 0 var(--page-gutter) var(--spacing-16);
+
+    // Sections follow the hero one by one; a shelf inside staggers its posters from the same start.
+    > * {
+      @include motion.sibling-position(8);
+
+      --shelf-intro-delay: calc(380ms + (min(var(--sibling-i, 8), 5) - 1) * 120ms);
+
+      @media (prefers-reduced-motion: no-preference) {
+        animation: rise 600ms var(--ease-out) both;
+        animation-delay: var(--shelf-intro-delay);
+      }
+    }
   }
 
   &__missing {

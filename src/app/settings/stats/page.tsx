@@ -90,7 +90,8 @@ export default async function StatsPage() {
       </header>
 
       <div className={styles.stats__overview}>
-        <section className={styles.stats__hero} aria-labelledby="stats-hero-label">
+        {/* The whole percent drives the card's colour in CSS (red → amber → green). */}
+        <section className={styles.stats__hero} aria-labelledby="stats-hero-label" data-percent={stats.concerts ? Math.floor((stats.complete / stats.concerts) * 100) : 0}>
           <div className={styles["stats__hero-top"]}>
             <p id="stats-hero-label" className={styles["stats__hero-label"]}>
               {t("hero.label")}
@@ -194,7 +195,7 @@ export default async function StatsPage() {
                 label: b.label,
                 value: b.count,
                 display: t("concerts", { count: b.count }),
-                link: { href: `/catalog?${serializeCatalogState({ genre: b.label })}`, label: t("openGenre", { genre: b.label }) },
+                link: { href: `/catalog?${serializeCatalogState({ genres: [b.label] })}`, label: t("openGenre", { genre: b.label }) },
               }))}
             />
           </Section>

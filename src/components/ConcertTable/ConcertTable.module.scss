@@ -1,11 +1,14 @@
 @use "styles/typo-mixins" as typo;
 @use "styles/mixins" as shared;
 
+// One framed list (raised surface, outline, rounded): header row on a slightly lighter band,
+// rows split by hairlines, the whole row lights up on hover.
 .wrapper {
   overflow: auto;
   max-inline-size: 100%;
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-lg);
+  background: var(--surface-container-low);
   container-type: inline-size;
 
   &:focus-visible {
@@ -18,69 +21,81 @@
   inline-size: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  color: var(--on-surface);
+  color: var(--on-surface-variant);
   @include typo.ui-caption;
 
-  &__caption {
-    padding: var(--spacing-3) var(--spacing-4);
-    color: var(--on-surface-variant);
-    text-align: start;
-    @include typo.ui-small;
+  &__caption,
+  &__hidden {
+    @include shared.visually-hidden;
   }
 
   thead th {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 1;
-    padding: var(--spacing-2) var(--spacing-3);
+    padding: var(--spacing-3) var(--spacing-4);
+    border-block-end: 1px solid var(--outline-variant);
     background: var(--surface-container);
     color: var(--on-surface-variant);
     text-align: start;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
     white-space: nowrap;
     @include typo.ui-small($bold: true);
   }
 
   td,
   tbody th {
-    padding: var(--spacing-2) var(--spacing-3);
-    border-block-start: 1px solid var(--outline-variant);
+    padding: var(--spacing-3) var(--spacing-4);
     text-align: start;
     vertical-align: middle;
     white-space: nowrap;
   }
 
   tbody th {
-    position: sticky;
-    inset-inline-start: 0;
-    background: var(--surface);
     font-weight: inherit;
   }
 
-  tbody tr:hover > * {
-    background: var(--surface-container-low);
+  // Rows: hairline between, hover tint. Positioned so the title link can cover the whole row.
+  &__row {
+    --_row-bg: transparent;
+    --_title-color: var(--on-surface);
+
+    position: relative;
+    background: var(--_row-bg);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: background-color var(--motion-fast) var(--ease-out);
+    }
+
+    &:hover,
+    &:focus-within {
+      --_row-bg: var(--surface-container);
+      --_title-color: var(--primary);
+    }
+
+    & + & > * {
+      border-block-start: 1px solid var(--outline-variant);
+    }
   }
 
-  &__link {
+  // The concert column takes the spare width; the others stay as wide as their content.
+  &__concert {
+    inline-size: 100%;
+  }
+
+  &__main {
     display: flex;
     align-items: center;
-    gap: var(--spacing-3);
-    color: inherit;
-    text-decoration: none;
-
-    &:focus-visible {
-      outline: 2px solid var(--primary);
-      outline-offset: 2px;
-      border-radius: var(--radius-sm);
-    }
+    gap: var(--spacing-4);
+    min-inline-size: 16rem;
   }
 
   &__thumb {
     position: relative;
     display: block;
     flex-shrink: 0;
-    inline-size: 3rem;
+    inline-size: 2.75rem;
     aspect-ratio: 2 / 3;
     overflow: hidden;
+    border: 1px solid var(--outline-variant);
     border-radius: var(--radius-sm);
     background: var(--surface-container-high);
     font-size: 0.375rem;
@@ -94,35 +109,101 @@
     object-fit: cover;
   }
 
-  &__name {
-    max-inline-size: 18rem;
+  &__text {
+    display: grid;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+
+  &__link {
     overflow: hidden;
+    color: var(--_title-color);
+    text-decoration: none;
     text-overflow: ellipsis;
     @include typo.ui-body($bold: true);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: color var(--motion-fast) var(--ease-out);
+    }
+
+    // The whole row is the link's hit area.
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+
+    &:focus-visible {
+      outline: none;
+
+      &::after {
+        outline: 2px solid var(--primary);
+        outline-offset: -2px;
+      }
+    }
   }
 
   &__article {
     color: var(--on-surface-variant);
   }
 
-  &__number {
+  &__detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
+  }
+
+  &__genre {
+    display: inline-flex;
+    padding: 2px var(--spacing-2);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-pill);
+    background: var(--surface-container);
+    color: var(--on-surface-variant);
+  }
+
+  &__muted {
     font-variant-numeric: tabular-nums;
   }
 
   &__badges {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--spacing-1);
   }
 
   &__badge {
     padding: 1px var(--spacing-2);
-    border-radius: var(--radius-pill);
-    background: var(--chip-surface);
+    border-radius: var(--radius-sm);
     @include typo.ui-small($bold: true);
     @include shared.resolution-tone;
   }
 
-  // Stacked cards when the table itself is narrow (guide `responsive-table`).
+  &__flag {
+    padding: 1px var(--spacing-2);
+    border-radius: var(--radius-sm);
+    background: var(--chip-surface);
+    color: var(--on-surface);
+    @include typo.ui-small($bold: true);
+  }
+
+  &__end {
+    color: var(--on-surface);
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  // Above the row link, so the toggle stays clickable.
+  &__action {
+    position: relative;
+    z-index: 1;
+    inline-size: 1%;
+    padding-inline-start: 0;
+  }
+
+  // Compact cards when the list itself is narrow (guide `responsive-table`): poster + text on top,
+  // genre · date · format · length on one wrapping line under it, the toggle top right.
   @container (width < 720px) {
     &,
     thead,
@@ -137,30 +218,50 @@
       display: none;
     }
 
-    tbody tr {
-      padding: var(--spacing-3) var(--spacing-4);
-      border-block-start: 1px solid var(--outline-variant);
+    // Scoped under tbody so these win over the generic tr/th/td rules above.
+    tbody .table__row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--spacing-2) var(--spacing-3);
+      // Details line up under the text, past the poster.
+      padding: var(--spacing-3) var(--spacing-4) var(--spacing-3) calc(var(--spacing-4) + 2.75rem + var(--spacing-4));
+
+      & + .table__row {
+        border-block-start: 1px solid var(--outline-variant);
+      }
+
+      > * {
+        padding: 0;
+        border: 0;
+        white-space: normal;
+      }
+
+      > :empty {
+        display: none;
+      }
     }
 
-    td,
-    tbody th {
-      position: static;
-      padding: 2px 0;
-      border: 0;
-      white-space: normal;
+    tbody .table__concert {
+      flex: 1 1 100%;
+      inline-size: auto;
+      margin-inline-start: calc(-1 * (2.75rem + var(--spacing-4)));
+      padding-inline-end: var(--spacing-10);
     }
 
-    tbody th {
-      padding-block-end: var(--spacing-2);
+    &__main {
+      min-inline-size: 0;
     }
 
-    td:empty {
-      display: none;
+    tbody .table__action {
+      position: absolute;
+      inset-block-start: var(--spacing-3);
+      inset-inline-end: var(--spacing-3);
+      inline-size: auto;
     }
 
-    td::before {
-      content: attr(data-label) ": ";
-      color: var(--on-surface-variant);
+    &__end {
+      text-align: start;
     }
   }
 }

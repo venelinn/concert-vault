@@ -115,5 +115,10 @@
 
   // Sizes
   --topbar-height: 4rem;
+  // Home and concert heroes share one height, so moving between them never jumps. 42rem fits the
+  // concert hero's content (breadcrumbs, logo, chips, 3-line plot, actions). svh: the small
+  // viewport, so phone toolbars showing/hiding don't resize it.
+  --hero-min-block-size: max(42rem, 76svh);
+  --hero-logo-block-size: clamp(5rem, 14vw, 9rem);
   --poster-min-width: 160px;
 }

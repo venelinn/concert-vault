@@ -3,7 +3,7 @@
 
 import type { ConcertQuality } from "../scan/quality.ts"
 import { normalizeText } from "../search/normalize.ts"
-import type { CatalogState } from "../search/url-state.ts"
+import { QUALITY_TIERS, type CatalogState, type QualityTier } from "../search/url-state.ts"
 import { ensureDerivedUpToDate } from "./concerts.ts"
 import type { Db } from "./connection.ts"
 import { stmt } from "./statements.ts"
@@ -119,7 +119,7 @@ export function catalogQuery(
   db: Db,
   state: CatalogState,
   pageSize = 60,
-): CatalogPage & { genres: { genre: string; count: number }[]; concerts: number } {
+): CatalogPage & CatalogFacets & { concerts: number } {
   ensureDerivedUpToDate(db)
   const where: string[] = []
   const args: (string | number)[] = []
@@ -127,9 +127,18 @@ export function catalogQuery(
     where.push("c.search_text LIKE ? ESCAPE '\\'")
     args.push(`%${likeEscape(word)}%`)
   }
-  if (state.genre) {
-    where.push("EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND lower(l.genre) = lower(?))")
-    args.push(state.genre)
+  const marks = (n: number) => Array.from({ length: n }, () => "?").join(", ")
+  if (state.genres.length) {
+    where.push(`EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND lower(l.genre) IN (${marks(state.genres.length)}))`)
+    args.push(...state.genres.map((g) => g.toLowerCase()))
+  }
+  if (state.quality.length) {
+    where.push(`json_extract(c.quality, '$.resolution') IN (${marks(state.quality.length)})`)
+    args.push(...state.quality)
+  }
+  if (state.decades.length) {
+    where.push(`c.sort_date IS NOT NULL AND CAST(substr(c.sort_date, 1, 3) AS INTEGER) * 10 IN (${marks(state.decades.length)})`)
+    args.push(...state.decades)
   }
   if (state.media) {
     where.push("c.media_type = ?")
@@ -185,13 +194,7 @@ export function catalogQuery(
     current = Math.min(Math.max(1, state.page), pageCount)
     rows = db.prepare(`${SELECT} ${whereSql} ORDER BY ${order}, c.id LIMIT ? OFFSET ?`).all(...args, pageSize, (current - 1) * pageSize) as Row[]
   }
-  const genres = (
-    stmt(
-      db,
-      `SELECT l.genre AS genre, COUNT(*) AS count FROM concert c JOIN artist_lookup l ON l.artist_key = c.artist_key
-       WHERE l.genre IS NOT NULL AND l.genre <> '' GROUP BY lower(l.genre) ORDER BY count DESC, l.genre`,
-    ).all() as { genre: string; count: number }[]
-  ).map((g) => ({ ...g }))
+  const facets = catalogFacets(db)
   return {
     items: rows.map((r) => ({ ...toItem(r), groupCount: r.group_count })),
     total,
@@ -199,8 +202,34 @@ export function catalogQuery(
     page: current,
     pageCount,
     pageSize,
-    genres,
+    ...facets,
   }
+}
+
+/** Filter options with how many concerts each has in the whole catalog (Filters panel). */
+export type CatalogFacets = {
+  genres: { genre: string; count: number }[]
+  qualities: { quality: QualityTier; count: number }[]
+  decades: { decade: number; count: number }[]
+}
+
+export function catalogFacets(db: Db): CatalogFacets {
+  const genres = stmt(
+    db,
+    `SELECT l.genre AS genre, COUNT(*) AS count FROM concert c JOIN artist_lookup l ON l.artist_key = c.artist_key
+     WHERE l.genre IS NOT NULL AND l.genre <> '' GROUP BY lower(l.genre) ORDER BY count DESC, l.genre`,
+  ).all() as { genre: string; count: number }[]
+  const byTier = new Map(
+    (stmt(db, "SELECT json_extract(quality, '$.resolution') AS quality, COUNT(*) AS count FROM concert WHERE quality IS NOT NULL GROUP BY 1").all() as { quality: string | null; count: number }[]).map(
+      (r) => [r.quality, r.count],
+    ),
+  )
+  const qualities = QUALITY_TIERS.filter((q) => byTier.has(q)).map((quality) => ({ quality, count: byTier.get(quality) ?? 0 }))
+  const decades = stmt(
+    db,
+    "SELECT CAST(substr(sort_date, 1, 3) AS INTEGER) * 10 AS decade, COUNT(*) AS count FROM concert WHERE sort_date IS NOT NULL GROUP BY decade ORDER BY decade DESC",
+  ).all() as { decade: number; count: number }[]
+  return { genres: genres.map((g) => ({ ...g })), qualities, decades: decades.map((d) => ({ ...d })) }
 }
 
 /** All concerts of one band, newest first (band page). */
@@ -248,4 +277,13 @@ export function bestResolutionByArtist(db: Db, artistKeys: string[]): Map<string
     if (!best || TIER_ORDER[res] > TIER_ORDER[best]) out.set(r.artist_key, res)
   }
   return out
+}
+
+/** Band genre (as written, e.g. "Heavy Metal") by artist key, for the list view. */
+export function genresFor(db: Db, artistKeys: string[]): Record<string, string> {
+  if (artistKeys.length === 0) return {}
+  const rows = db
+    .prepare(`SELECT artist_key AS key, genre FROM artist_lookup WHERE genre IS NOT NULL AND genre <> '' AND artist_key IN (${artistKeys.map(() => "?").join(",")})`)
+    .all(...artistKeys) as { key: string; genre: string }[]
+  return Object.fromEntries(rows.map((r) => [r.key, r.genre]))
 }

@@ -10,15 +10,18 @@ import styles from "./ConcertShelf.module.scss"
 
 type ConcertShelfProps = { id: string; title: string; seeAllHref?: string | null; items: CatalogItem[]; posters: Map<string, PosterArtwork>; progress?: Map<string, number>
   /** Corner toggle per poster (My list locally, My picks when published); passed in, never imported. */
-  action?: (item: CatalogItem) => ReactNode }
+  action?: (item: CatalogItem) => ReactNode
+  /** Entrance animation on load (Home). */
+  intro?: boolean }
 
 // A Shelf of concert posters with artist + date captions.
-export function ConcertShelf({ id, title, seeAllHref, items, posters, progress, action }: ConcertShelfProps) {
+export function ConcertShelf({ id, title, seeAllHref, items, posters, progress, action, intro }: ConcertShelfProps) {
   const t = useTranslations("Common")
   const tq = useTranslations("Quality")
   const format = useFormatter()
   return (
     <Shelf
+      intro={intro}
       id={id}
       title={title}
       seeAllHref={seeAllHref ?? undefined}

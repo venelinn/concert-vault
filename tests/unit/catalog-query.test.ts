@@ -27,7 +27,7 @@ function seed() {
 }
 
 /** Sorting/filter tests look at every concert, so grouping is off. */
-const flat = (p: Record<string, string>) => parseCatalogState({ group: "0", ...p })
+const flat = (p: Record<string, string | string[]>) => parseCatalogState({ group: "0", ...p })
 
 const names = (r: { items: { artist: string | null; date: string | null }[] }) => r.items.map((i) => `${i.artist} ${i.date}`)
 
@@ -52,6 +52,9 @@ test("genre and media filters, plus genre facets", () => {
   assert.deepEqual(names(rock), ["Ghost 2024", "Ghost 2019"])
   assert.deepEqual(rock.genres, [{ genre: "Hard Rock", count: 2 }, { genre: "Pop", count: 1 }])
   assert.equal(catalogQuery(db, flat({ media: "audio" })).total, 1)
+  assert.deepEqual(names(catalogQuery(db, flat({ genre: ["pop", "Hard Rock"] }))).length, 3)
+  assert.deepEqual(names(catalogQuery(db, flat({ decade: "2010" }))), ["Ghost 2019"])
+  assert.deepEqual(rock.decades.map((d) => d.decade), [2020, 2010, 1970])
 })
 
 test("bands group concerts by artist", () => {
@@ -62,7 +65,7 @@ test("bands group concerts by artist", () => {
 
 test("URL state omits defaults and ignores junk", () => {
   assert.equal(serializeCatalogState(parseCatalogState({ sort: "artist", dir: "asc", q: " ghost " })), "q=ghost&sort=artist")
-  assert.deepEqual(parseCatalogState({ sort: "drop table", media: "x", page: "-3", dups: "all", missing: "x" }), { q: "", sort: "date", dir: "desc", genre: null, media: null, page: 1, group: true, dups: null, view: "grid", missing: null, list: false })
+  assert.deepEqual(parseCatalogState({ sort: "drop table", media: "x", page: "-3", dups: "all", missing: "x" }), { q: "", sort: "date", dir: "desc", genres: [], quality: [], decades: [], media: null, page: 1, group: true, dups: null, view: "grid", missing: null, list: false })
 })
 
 test("grouped mode: one card per band with a count; ungrouped lists every concert", () => {

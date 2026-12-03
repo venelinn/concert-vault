@@ -19,6 +19,7 @@
 
   &__pill {
     --_btn-radius: var(--radius-pill);
+    --_btn-round: 1;
 
     &[aria-pressed="true"] {
       --_btn-bg: var(--chip-surface-strong);

@@ -23,6 +23,7 @@ type MeterListProps = { items: MeterItem[] }
 
 // Meter list (dataviz → several ratios, one per named row, bars aligned). Each row says plainly how many
 // concerts have the detail and links to the ones that don't. Status is never colour alone: icon + words.
+// The bar's colour follows how complete the row is (red → amber → green).
 export function MeterList({ items }: MeterListProps) {
   const id = useId()
   return (
@@ -31,7 +32,7 @@ export function MeterList({ items }: MeterListProps) {
         const labelId = `${id}-${index}`
         const Icon = item.icon
         return (
-          <li key={item.key} className={styles.meters__row}>
+          <li key={item.key} className={styles.meters__row} data-percent={item.max ? Math.floor((item.value / item.max) * 100) : 0}>
             <span className={styles.meters__icon} aria-hidden="true">
               <Icon />
             </span>

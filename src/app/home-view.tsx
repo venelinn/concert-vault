@@ -73,7 +73,7 @@ export async function HomeView({ play, shelfAction }: HomeViewProps) {
   const lead = shelves.slice(0, split)
   const rest = shelves.slice(split)
   const shelf = (s: (typeof shelves)[number]) => (
-    <ConcertShelf key={s.id} id={s.id} title={t(`shelves.${s.titleKey}`, s.titleValues)} seeAllHref={s.seeAll} items={s.items} posters={posters} progress={progress} action={shelfAction} />
+    <ConcertShelf key={s.id} id={s.id} title={t(`shelves.${s.titleKey}`, s.titleValues)} seeAllHref={s.seeAll} items={s.items} posters={posters} progress={progress} action={shelfAction} intro />
   )
 
   return (
@@ -82,7 +82,7 @@ export async function HomeView({ play, shelfAction }: HomeViewProps) {
       <div className={styles.home__shelves}>
         {lead.map(shelf)}
         {bandCards.length > 0 && (
-          <Shelf id="bands" title={t("shelves.bands")} seeAllHref="/artists" items={bandCards.map((b, i) => ({ key: b.artistKey, node: <BandTile band={b} eager={i < 7} /> }))} />
+          <Shelf intro id="bands" title={t("shelves.bands")} seeAllHref="/artists" items={bandCards.map((b, i) => ({ key: b.artistKey, node: <BandTile band={b} eager={i < 7} /> }))} />
         )}
         {rest.map(shelf)}
       </div>

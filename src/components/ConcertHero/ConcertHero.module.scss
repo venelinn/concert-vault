@@ -1,5 +1,8 @@
 @use "styles/base-variables" as base;
 @use "styles/typo-mixins" as typo;
+@use "styles/motion";
+
+@include motion.motion-keyframes;
 
 .hero {
   --_from: var(--poster-7-a);
@@ -8,7 +11,7 @@
   position: relative;
   display: grid;
   align-items: end;
-  min-block-size: max(32rem, 72vh);
+  min-block-size: var(--hero-min-block-size);
   overflow: hidden;
   isolation: isolate;
   // Without artwork, the same artist palette as the generated poster.
@@ -19,6 +22,11 @@
       --_from: var(--poster-#{$i}-a);
       --_to: var(--poster-#{$i}-b);
     }
+  }
+
+  // With a backdrop: plain black until the image has loaded and fades in.
+  &[data-backdrop="true"] {
+    background: var(--background);
   }
 
   // Netflix-style scrims: from the left for the text, from the bottom into the page.
@@ -32,7 +40,6 @@
       linear-gradient(0deg, var(--background) 0%, transparent 45%);
   }
 
-  &__placeholder,
   &__image {
     position: absolute;
     inset: 0;
@@ -42,9 +49,25 @@
     object-fit: cover;
   }
 
-  &__placeholder {
-    filter: blur(24px);
-    scale: 1.1;
+  // Entrance order: the text rises first, then the backdrop fades in and settles (from ~400 ms, or
+  // whenever it has loaded if that is later). Black until then.
+  &__image {
+    --_image-opacity: 1;
+    --_image-scale: 1;
+
+    opacity: var(--_image-opacity);
+    scale: var(--_image-scale);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        opacity 1000ms var(--ease-out) 400ms,
+        scale 1600ms var(--ease-out) 400ms;
+    }
+
+    &[data-loaded="false"] {
+      --_image-opacity: 0;
+      --_image-scale: 1.06;
+    }
   }
 
   &__content {
@@ -53,8 +76,15 @@
     justify-items: start;
     // Wide enough for Play and the three editing actions on one row (text keeps its own measure).
     max-inline-size: calc(52rem + 2 * var(--page-gutter));
-    padding: calc(var(--topbar-height) + var(--spacing-8)) var(--page-gutter) var(--spacing-10);
+    padding: calc(var(--topbar-height) + var(--spacing-8)) var(--page-gutter) var(--spacing-12);
   }
+  // Entrance: breadcrumbs, title, facts, plot, buttons and files rise one after another. The
+  // backdrop stays put (it is the target of the poster → backdrop morph).
+  &__content > * {
+    @include motion.sibling-position(8);
+    @include motion.stagger-in($step: 80ms, $base: 80ms, $duration: 600ms);
+  }
+
 
   &__heading {
     display: grid;
@@ -72,8 +102,10 @@
   }
 
   &__logo {
+    // A fixed height reserves the logo's space before it loads (no jump); width follows the image.
+    block-size: var(--hero-logo-block-size);
+    inline-size: auto;
     max-inline-size: min(28rem, 80vw);
-    max-block-size: 9rem;
     object-fit: contain;
     object-position: left bottom;
   }

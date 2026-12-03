@@ -14,12 +14,27 @@
   --_btn-scale: 1;
   --_btn-opacity: 1;
   --_btn-cursor: pointer;
+  // Optical balance (clamp-playground "optical-pills"): 1 on pill buttons (set it wherever
+  // --_btn-radius becomes the pill radius), 0 keeps plain padding.
+  --_btn-round: 0;
+  // Space above and below the icon inside the 1px border, and half the height (the round end's
+  // radius on a pill).
+  --_btn-py: calc((var(--_btn-height) - var(--_btn-icon-size)) / 2 - 1px);
+  --_btn-pill: calc(var(--_btn-height) / 2);
 
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--spacing-2);
   block-size: var(--_btn-height);
+
+  // 3. On a pill, the icon-to-text gap is measured to the letters (cap height), not the line box,
+  //    and is never less than the space around the icon. Without the cap unit: the plain gap.
+  @supports (width: 1cap) {
+    --_btn-gap-balanced: max(var(--_btn-py), var(--_btn-padding-inline) - (1lh - 1cap) / 2);
+
+    gap: calc(var(--spacing-2) + (var(--_btn-gap-balanced) - var(--spacing-2)) * var(--_btn-round));
+  }
   padding-inline: var(--_btn-padding-inline);
   border: 1px solid var(--_btn-border);
   border-radius: var(--_btn-radius);
@@ -52,7 +67,19 @@
     --_btn-opacity: 0.45;
   }
 
+  // On a pill, equal padding doesn't look equal: the first and last child move by their --_edge.
+  > :first-child {
+    margin-inline-start: var(--_edge, 0px);
+  }
+
+  > :last-child {
+    margin-inline-end: var(--_edge, 0px);
+  }
+
   &__icon {
+    // 1. The icon sits in the middle of the round end: as much space beside it as above it.
+    --_edge: calc((var(--_btn-py) - var(--_btn-padding-inline)) * var(--_btn-round));
+
     inline-size: var(--_btn-icon-size);
     block-size: var(--_btn-icon-size);
     flex-shrink: 0;
@@ -66,8 +93,18 @@
   }
 
   &__label {
+    // 2. The text side gets back what the curve takes: r² × (1 − π/4) / half-height, r = half-height.
+    --_edge: calc(var(--_btn-pill) * var(--_btn-round) * var(--_btn-round) * (1 - pi / 4));
+
     min-inline-size: 0;
-    overflow: hidden;
+    // Centred on the capitals, not the line box: the font has more room above the letters than
+    // below, so the text looked low next to the icon. Older browsers keep the line box (~1px).
+    text-box: trim-both cap alphabetic;
+    // …and nudged halfway toward the lowercase middle: labels are mostly lowercase, which sits
+    // lower than the capitals, so cap-centred text still looked low (optical centre).
+    translate: 0 calc((1ex - 1cap) / 4);
+    // Clip sideways only (for the ellipsis), so trimming never cuts off descenders like g and y.
+    overflow-x: clip;
     text-overflow: ellipsis;
   }
 
@@ -122,7 +159,10 @@
 
   &--rounded {
     --_btn-radius: var(--radius-pill);
+    --_btn-round: 1;
   }
+
+
 
   &--full {
     inline-size: 100%;

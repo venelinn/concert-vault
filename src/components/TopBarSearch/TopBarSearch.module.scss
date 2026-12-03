@@ -1,4 +1,5 @@
 @use "styles/base-variables" as base;
+@use "styles/typo-mixins" as typo;
 
 .search {
   position: relative;
@@ -27,5 +28,71 @@
     translate: 0 -50%;
     color: var(--on-surface-variant);
     pointer-events: none;
+  }
+
+  // Suggestions under the box (wider than it, aligned to its end edge).
+  &__list {
+    position: absolute;
+    inset-block-start: calc(100% + var(--spacing-2));
+    inset-inline-end: 0;
+    inline-size: min(24rem, calc(100vw - 2 * var(--page-gutter)));
+    max-block-size: min(28rem, calc(100dvh - var(--topbar-height) - var(--spacing-8)));
+    margin: 0;
+    padding: var(--spacing-2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container-high);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__option {
+    --_option-bg: transparent;
+
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-3);
+    padding: var(--spacing-2) var(--spacing-3);
+    border-radius: var(--radius-sm);
+    background: var(--_option-bg);
+    color: var(--on-surface);
+    cursor: pointer;
+    @include typo.ui-body;
+
+    &:hover,
+    &[aria-selected="true"] {
+      --_option-bg: var(--chip-surface-strong);
+    }
+  }
+
+  &__option-icon {
+    inline-size: 1rem;
+    block-size: 1rem;
+    flex-shrink: 0;
+    color: var(--on-surface-variant);
+  }
+
+  &__option-text {
+    display: grid;
+    min-inline-size: 0;
+  }
+
+  &__option-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__option-meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
   }
 }

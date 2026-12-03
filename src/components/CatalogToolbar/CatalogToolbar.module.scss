@@ -2,8 +2,8 @@
 @use "styles/typo-mixins" as typo;
 @use "styles/mixins";
 
-// Sticky, blurred bar in two rows: (1) search · sort · duplicates · group/view, (2) genre chips ·
-// active filters.
+// Sticky, blurred bar: (1) search · Filters · sort · duplicates · group/view, (2) the active
+// filters as removable chips (only when something is filtered).
 .toolbar {
   position: sticky;
   inset-block-start: var(--topbar-height);
@@ -25,28 +25,6 @@
     min-inline-size: 0;
   }
 
-  &__search {
-    position: relative;
-    flex: 1 1 18rem;
-    min-inline-size: 0;
-    max-inline-size: 32rem;
-
-    input {
-      padding-inline-start: 2.5rem;
-      border-radius: var(--radius-pill);
-    }
-  }
-
-  &__icon {
-    position: absolute;
-    inset-block-start: 50%;
-    inset-inline-start: var(--spacing-3);
-    inline-size: 1.125rem;
-    block-size: 1.125rem;
-    translate: 0 -50%;
-    color: var(--on-surface-variant);
-    pointer-events: none;
-  }
 
   // A native select dressed as a pill: icon, a visible muted label, the value, a chevron.
   &__select {
@@ -119,34 +97,37 @@
     pointer-events: none;
   }
 
+  // Scoped under the toolbar so these win over the shared Button styles (same specificity otherwise,
+  // and Button's stylesheet can load later: the overrides were lost).
+  .toolbar__toggle {
+    --_btn-height: 2.5rem;
+    --_btn-radius: var(--radius-pill);
+    --_btn-round: 1;
+    --_btn-bg: transparent;
+    --_btn-bg-hover: var(--chip-surface);
+    --_btn-color: var(--on-surface-variant);
+    --_btn-border: var(--outline-variant);
+
+    // On (or the sidebar open): quiet, like a selected genre chip: bright text inside the accent outline.
+    &[aria-pressed="true"],
+    &[aria-expanded="true"] {
+      --_btn-bg: var(--chip-surface);
+      --_btn-bg-hover: var(--chip-surface-strong);
+      --_btn-color: var(--on-surface);
+      --_btn-border: var(--primary);
+    }
+  }
+
   &__view {
     display: flex;
     align-items: center;
     gap: var(--spacing-2);
     margin-inline-start: auto;
 
-    // Scoped under the toolbar so these win over the shared Button styles (same specificity otherwise,
-    // and Button's stylesheet can load later: the overrides were lost).
-    .toolbar__toggle {
-      --_btn-height: 2.5rem;
-      --_btn-radius: var(--radius-pill);
-      --_btn-bg: transparent;
-      --_btn-bg-hover: var(--chip-surface);
-      --_btn-color: var(--on-surface-variant);
-      --_btn-border: var(--outline-variant);
-
-      // On: quiet, like a selected genre chip: bright text inside the accent outline.
-      &[aria-pressed="true"] {
-        --_btn-bg: var(--chip-surface);
-        --_btn-bg-hover: var(--chip-surface-strong);
-        --_btn-color: var(--on-surface);
-        --_btn-border: var(--primary);
-      }
-    }
-
     .toolbar__segmentButton {
       --_btn-height: 2rem;
       --_btn-radius: var(--radius-pill);
+      --_btn-round: 1;
       --_btn-bg: transparent;
       --_btn-bg-hover: var(--chip-surface);
       --_btn-color: var(--on-surface-variant);
@@ -170,76 +151,38 @@
     border-radius: var(--radius-pill);
   }
 
-  // Genre chips: one row that scrolls sideways and snaps, fading out at the edges.
-  &__chips {
+  // Active filters: one chip per filter with ×, wrapping onto more lines when needed.
+  &__active {
     display: flex;
     flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--spacing-2);
     min-inline-size: 0;
-    padding-block: 2px;
-    padding-inline: 2px var(--spacing-6);
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
-    scrollbar-width: none;
-    mask-image: linear-gradient(to right, var(--color-black) calc(100% - var(--spacing-8)), transparent);
-
-    &::-webkit-scrollbar {
-      display: none;
-    }
   }
 
   &__chip {
-    @include typo.ui-caption(true);
-    @include mixins.focus-ring;
+    @include mixins.filter-chip;
 
-    --_bg: var(--chip-surface);
-    --_color: var(--on-surface-variant);
-    --_count: var(--on-surface-variant);
-    --_ring: transparent;
+    --_color: var(--on-surface);
+    --_ring: var(--outline-variant);
 
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
-    gap: var(--spacing-2);
-    padding: var(--spacing-1) var(--spacing-3);
-    border: 0;
-    border-radius: var(--radius-pill);
-    // The selected outline is an inset ring, so selecting a chip never changes its size.
-    box-shadow: inset 0 0 0 1px var(--_ring);
-    background: var(--_bg);
-    color: var(--_color);
-    white-space: nowrap;
-    cursor: pointer;
-    scroll-snap-align: start;
-
-    @media (hover: hover) {
-      &:hover {
-        --_bg: var(--chip-surface-strong);
-        --_color: var(--on-surface);
-      }
-    }
-
-    // Selected: the normal chip with bright text and an accent outline (a filled white chip shouted).
-    &[aria-pressed="true"] {
-      --_color: var(--on-surface);
-      --_count: var(--on-surface);
-      --_ring: var(--primary);
-    }
-
-    @media (prefers-reduced-motion: no-preference) {
-      transition:
-        background-color var(--motion-fast) var(--ease-out),
-        box-shadow var(--motion-fast) var(--ease-out),
-        color var(--motion-fast) var(--ease-out);
+    svg {
+      inline-size: 0.875rem;
+      block-size: 0.875rem;
     }
   }
 
-  &__chip-count {
-    @include typo.ui-small;
-
-    color: var(--_count);
-    opacity: 0.7;
+  &__filters-count {
+    display: inline-grid;
+    margin-inline-start: var(--spacing-2);
+    place-items: center;
+    min-inline-size: 1.25rem;
+    padding-inline: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--primary);
+    color: var(--on-primary);
+    font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
   }
 

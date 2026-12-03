@@ -14,8 +14,8 @@ export const SETTINGS_GROUPS: { key: "library" | "data"; items: Item[] }[] = [
   {
     key: "library",
     items: [
-      { key: "sources", href: "/settings/sources", icon: Folder, tone: 1 },
       { key: "stats", href: "/settings/stats", icon: BarChart3, tone: 2 },
+      { key: "sources", href: "/settings/sources", icon: Folder, tone: 1 },
     ],
   },
   {

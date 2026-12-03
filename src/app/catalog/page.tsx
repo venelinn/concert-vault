@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server"
 import { ListPlus, SearchX } from "lucide-react"
 import { getSources } from "@/actions/sources"
 import { CatalogHeader } from "@/components/CatalogHeader"
-import { CatalogToolbar } from "@/components/CatalogToolbar"
+import { CatalogBrowse } from "@/components/CatalogBrowse"
 import { OfflineBanner } from "@/components/OfflineBanner"
 import { myListAction } from "@/components/MyListButton"
 import { Pagination } from "@/components/Pagination"
@@ -14,7 +14,7 @@ import { SyncPanel } from "@/components/SyncPanel"
 import { EmptyState } from "@/components/ui/EmptyState"
 import { artistArtFor, postersFor } from "@/lib/artwork/repo"
 import { getDb } from "@/lib/db/connection"
-import { bestResolutionByArtist, catalogQuery } from "@/lib/db/queries"
+import { bestResolutionByArtist, catalogQuery, genresFor } from "@/lib/db/queries"
 import { listIds } from "@/lib/db/watchlist"
 import { openDuplicateCounts, openGroupCount } from "@/lib/duplicates/queries"
 import { getLatestSyncStatus } from "@/lib/scan/runner"
@@ -59,24 +59,37 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   }
 
   const resultProps = { items: page.items, posters, offlineSourceIds: offline.map((s) => s.id), backQuery: query, duplicateCounts: Object.fromEntries(openDuplicateCounts(db)) }
-  const results = state.view === "list" ? <ConcertTable {...resultProps} /> : <PosterGrid {...resultProps} action={myListAction(listIds(db))} />
+  const action = myListAction(listIds(db))
+  const genres = genresFor(db, [...new Set(page.items.map((i) => i.artistKey).filter((k): k is string => k !== null))])
+  const results = state.view === "list" ? <ConcertTable {...resultProps} genres={genres} actions={Object.fromEntries(page.items.map((i) => [i.id, action(i)]))} /> : <PosterGrid {...resultProps} action={action} />
 
   return (
     <div className={styles.page}>
-      <CatalogHeader total={page.concerts} />
-      <OfflineBanner names={offline.map((s) => s.name)} />
-      {status?.state === "running" && <SyncPanel initial={status} />}
-      <CatalogToolbar state={state} genres={page.genres} duplicates={openGroupCount(db)} myList />
-      {page.total === 0 ? (
-        state.list && !state.q ? (
-          <EmptyState icon={ListPlus} title={t("myListEmpty")} description={t("myListEmptyDescription")} action={{ label: t("browseAll"), href: "/catalog" }} bordered />
+      <CatalogBrowse
+        state={state}
+        facets={page}
+        results={page.concerts}
+        duplicates={openGroupCount(db)}
+        myList
+        header={
+          <>
+            <CatalogHeader total={page.concerts} />
+            <OfflineBanner names={offline.map((s) => s.name)} />
+            {status?.state === "running" && <SyncPanel initial={status} />}
+          </>
+        }
+      >
+        {page.total === 0 ? (
+          state.list && !state.q ? (
+            <EmptyState icon={ListPlus} title={t("myListEmpty")} description={t("myListEmptyDescription")} action={{ label: t("browseAll"), href: "/catalog" }} bordered />
+          ) : (
+            <EmptyState icon={SearchX} title={t("noMatches")} description={t("noMatchesDescription")} action={{ label: t("clear"), href: "/catalog" }} bordered />
+          )
         ) : (
-          <EmptyState icon={SearchX} title={t("noMatches")} description={t("noMatchesDescription")} action={{ label: t("clear"), href: "/catalog" }} bordered />
-        )
-      ) : (
-        results
-      )}
-      <Pagination page={page.page} pageCount={page.pageCount} hrefFor={hrefFor} />
+          results
+        )}
+        <Pagination page={page.page} pageCount={page.pageCount} hrefFor={hrefFor} />
+      </CatalogBrowse>
     </div>
   )
 }

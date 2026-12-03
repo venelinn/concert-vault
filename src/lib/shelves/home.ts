@@ -80,7 +80,7 @@ export function homeShelves(db: Db): HomeShelf[] {
       id: `genre-${genre}`,
       titleKey: "genre",
       titleValues: { genre },
-      seeAll: catalog({ genre }),
+      seeAll: catalog({ genres: [genre] }),
       items: rows(db, "EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND lower(l.genre) = lower(?))", "c.sort_date DESC", genre),
     })
   }
@@ -92,7 +92,7 @@ export function homeShelves(db: Db): HomeShelf[] {
       id: `decade-${decade}`,
       titleKey: "decade",
       titleValues: { decade },
-      seeAll: null,
+      seeAll: catalog({ decades: [decade] }),
       items: rows(db, "substr(c.sort_date, 1, 4) BETWEEN ? AND ?", "c.sort_date DESC", String(decade), String(decade + 9)),
     })
   }

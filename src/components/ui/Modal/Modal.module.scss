@@ -81,6 +81,22 @@
     }
   }
 
+  // The same drawer from the inline start (the catalog filters, which sit on the left when wide).
+  &--sheet-start {
+    --_modal-translate: -2rem 0;
+
+    margin-inline: 0 auto;
+    max-block-size: 100dvh;
+    block-size: 100dvh;
+    border-radius: 0;
+    border-block: 0;
+    border-inline-start: 0;
+
+    &[open] {
+      --_modal-translate: 0 0;
+    }
+  }
+
   &__inner {
     display: grid;
     grid-template-rows: auto 1fr auto;

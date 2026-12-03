@@ -11,6 +11,7 @@ import { formatConcertDate } from "@/lib/format-date"
 import { paletteIndex } from "@/lib/palette"
 import { splitArticle } from "@/lib/search/normalize"
 import { slugify, stripArtistPrefix } from "@/lib/slug"
+import { HeroBackdrop } from "./HeroBackdrop"
 import styles from "./ConcertHero.module.scss"
 
 type ConcertHeroProps = {
@@ -55,19 +56,8 @@ export function ConcertHero(props: ConcertHeroProps) {
   const show = stripArtistPrefix(props.title, props.artist)
 
   return (
-    <header className={styles.hero} data-palette={paletteIndex(props.artistKey)}>
-      {props.backdrop && (
-        <>
-          <img className={styles.hero__placeholder} src={props.backdrop.placeholder} alt="" aria-hidden="true" />
-          <img
-            className={styles.hero__image}
-            src={`/art/${props.backdrop.id}/lg?v=${props.backdrop.version}`}
-            alt=""
-            fetchPriority="high"
-            decoding="async"
-          />
-        </>
-      )}
+    <header className={styles.hero} data-palette={paletteIndex(props.artistKey)} data-backdrop={props.backdrop ? "true" : undefined}>
+      {props.backdrop && <HeroBackdrop className={styles.hero__image} src={`/art/${props.backdrop.id}/lg?v=${props.backdrop.version}`} />}
       <div className={styles.hero__content}>
         <Breadcrumbs
           label={t("breadcrumb")}

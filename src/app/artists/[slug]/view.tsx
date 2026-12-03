@@ -16,7 +16,15 @@ import { stmt } from "@/lib/db/statements"
 import styles from "./page.module.scss"
 
 /** The band page body, shared by the local page and the published copy (page.publish.tsx). */
-export async function BandView({ slug, actions, posterAction }: { slug: string; actions?: (band: BandSummary) => ReactNode; posterAction?: (item: CatalogItem) => ReactNode }) {
+type BandViewProps = {
+  slug: string
+  actions?: (band: BandSummary) => ReactNode
+  posterAction?: (item: CatalogItem) => ReactNode
+  /** Caption detail on each concert card in place of the source (the published copy shows the size). */
+  posterMeta?: (item: CatalogItem) => string | null
+}
+
+export async function BandView({ slug, actions, posterAction, posterMeta }: BandViewProps) {
   const db = getDb()
   const band = findBandBySlug(db, slug)
   if (!band) notFound()
@@ -36,7 +44,7 @@ export async function BandView({ slug, actions, posterAction }: { slug: string; 
       <BandHero name={band.name} artistKey={band.artistKey} concerts={band.concerts} facts={facts} backdrop={backdrop} logo={art?.logo ?? null} actions={actions?.(band)} />
       <div className={styles.band__body}>
         <Section id="band-concerts" title={t("concertsTitle", { count: concerts.length })}>
-          <PosterGrid items={concerts} posters={posters} offlineSourceIds={[]} caption="show" action={posterAction} />
+          <PosterGrid items={concerts} posters={posters} offlineSourceIds={[]} caption="show" action={posterAction} meta={posterMeta} />
         </Section>
         {info && (info.biography || info.genre) && (
           <AboutBand

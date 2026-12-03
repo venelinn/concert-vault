@@ -20,7 +20,7 @@ type ModalProps = {
   closedBy?: "any" | "closerequest" | "none"
   /** Called on Esc / request-close; return false to keep the dialog open (unsaved changes). */
   onCancel?: () => boolean
-  variant?: "center" | "sheet"
+  variant?: "center" | "sheet" | "sheet-start"
   size?: "md" | "lg" | "xl"
 }
 

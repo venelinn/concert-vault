@@ -125,6 +125,10 @@ export function PicksForm({ concerts }: PicksFormProps) {
           onChange={(e) => setNote(e.target.value)}
           error={error === "note" ? t("noteError") : undefined}
         />
+        <p className={styles.picks__total} aria-live="polite">
+          <span>{t("totalLabel")}</span>
+          <strong>{t("total", { count: available.length, total: formatSize(totalBytes(available)) })}</strong>
+        </p>
         {phase === "failed" && (
           <p className={styles.picks__failed} role="alert">
             {t("failed")}

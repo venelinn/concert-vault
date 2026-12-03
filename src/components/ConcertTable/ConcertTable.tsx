@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useFormatter, useTranslations } from "next-intl"
-import { useId } from "react"
+import { useId, type ReactNode } from "react"
 import { GeneratedPoster } from "@/components/ui/GeneratedPoster"
 import type { PosterArtwork } from "@/components/ui/Poster"
 import type { CatalogItem } from "@/lib/db/queries"
@@ -12,17 +12,25 @@ import { concertHref, slugify, stripArtistPrefix } from "@/lib/slug"
 import { resolutionTone } from "@/lib/resolution-tone"
 import styles from "./ConcertTable.module.scss"
 
-type ConcertTableProps = {
-  items: CatalogItem[]
+type ConcertTableProps<T extends CatalogItem> = {
+  items: T[]
   posters: Record<string, PosterArtwork>
   offlineSourceIds: string[]
   backQuery?: string
   duplicateCounts?: Record<string, number>
+  /** Band genre by artist key (shown as a pill). */
+  genres?: Record<string, string>
+  /** Row toggle by concert id (not on band rows): My list locally, My picks on the published copy.
+   *  Rendered ahead of time, since a function can't be passed from a server page. */
+  actions?: Record<string, ReactNode>
+  /** Extra detail by concert id for the second line, e.g. the size on the published copy. */
+  metas?: Record<string, string>
 }
 
-// Catalog list view (FR-040, guide `responsive-table`): a real table with row headers, scrollable
-// by keyboard; below 720 px of its own width each row becomes a card with inline labels.
-export function ConcertTable({ items, posters, offlineSourceIds, backQuery, duplicateCounts }: ConcertTableProps) {
+// Catalog list view (FR-040, guide `responsive-table`): a real table, styled as one framed list.
+// Each row is a link as a whole (the title link stretches over it); the row toggle sits above it.
+// Below 720 px of its own width each row becomes a compact card.
+export function ConcertTable<T extends CatalogItem>({ items, posters, offlineSourceIds, backQuery, duplicateCounts, genres, actions, metas }: ConcertTableProps<T>) {
   const t = useTranslations("ConcertTable")
   const tCommon = useTranslations("Common")
   const tPoster = useTranslations("Poster")
@@ -47,14 +55,20 @@ export function ConcertTable({ items, posters, offlineSourceIds, backQuery, dupl
         </caption>
         <thead>
           <tr>
-            <th scope="col">{t("artist")}</th>
+            <th scope="col" className={styles.table__concert}>
+              {t("concert")}
+            </th>
+            <th scope="col">{t("genre")}</th>
             <th scope="col">{t("date")}</th>
-            <th scope="col">{t("show")}</th>
-            <th scope="col">{t("city")}</th>
             <th scope="col">{t("format")}</th>
-            <th scope="col">{t("source")}</th>
-            <th scope="col">{t("duration")}</th>
-            <th scope="col">{t("status")}</th>
+            <th scope="col" className={styles.table__end}>
+              {t("length")}
+            </th>
+            {actions && (
+              <th scope="col">
+                <span className={styles.table__hidden}>{t("actions")}</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -66,50 +80,56 @@ export function ConcertTable({ items, posters, offlineSourceIds, backQuery, dupl
               ? `/artists/${slugify(item.artist ?? "")}`
               : concertHref({ id: item.id, artist: item.artist, title: item.title, venue: item.venue, date: item.date }, backQuery || undefined)
             const art = posters[item.id]
-            const show = group ? tBands("concerts", { count: group }) : (stripArtistPrefix(item.title, item.artist) ?? item.venue)
-            const badges = [
-              item.quality?.resolution ? { text: tQuality(`resolution.${item.quality.resolution}`), tone: resolutionTone(item.quality.resolution) } : null,
-              item.status === "missing" ? { text: tPoster("missing") } : null,
-              offline.has(item.sourceId) ? { text: tPoster("offline") } : null,
-              !group && duplicateCounts?.[item.id] ? { text: tPoster("copies", { count: duplicateCounts[item.id] }) } : null,
-            ].filter((b): b is { text: string; tone?: ReturnType<typeof resolutionTone> } => Boolean(b))
+            const show = group ? null : (stripArtistPrefix(item.title, item.artist) ?? item.venue)
+            // Band rows: the count is in the Length column already.
+            const detail = group ? null : [show, item.city, metas?.[item.id]].filter(Boolean).join(" · ")
+            const genre = item.artistKey ? genres?.[item.artistKey] : undefined
+            const flags = [
+              item.status === "missing" ? tPoster("missing") : null,
+              offline.has(item.sourceId) ? tPoster("offline") : null,
+              !group && duplicateCounts?.[item.id] ? tPoster("copies", { count: duplicateCounts[item.id] }) : null,
+            ].filter((f): f is string => Boolean(f))
             return (
-              <tr key={item.id}>
-                <th scope="row" className={styles.table__artist}>
-                  <Link href={href} className={styles.table__link}>
+              <tr key={item.id} className={styles.table__row}>
+                <th scope="row" className={styles.table__concert}>
+                  <span className={styles.table__main}>
                     <span className={styles.table__thumb} aria-hidden="true">
                       {art ? (
                         <>
                           <img src={art.placeholder} alt="" className={styles.table__thumbImage} />
-                          <img src={`/art/${art.id}/sm?v=${art.version}`} alt="" width={48} height={72} loading="lazy" decoding="async" className={styles.table__thumbImage} />
+                          <img src={`/art/${art.id}/sm?v=${art.version}`} alt="" width={44} height={66} loading="lazy" decoding="async" className={styles.table__thumbImage} />
                         </>
                       ) : (
                         <GeneratedPoster artist={artist} paletteKey={item.artistKey} />
                       )}
                     </span>
-                    <span className={styles.table__name}>
-                      {article && <span className={styles.table__article}>{article} </span>}
-                      {rest}
+                    <span className={styles.table__text}>
+                      <Link href={href} className={styles.table__link}>
+                        {article && <span className={styles.table__article}>{article} </span>}
+                        {rest}
+                      </Link>
+                      {detail && <span className={styles.table__detail}>{detail}</span>}
                     </span>
-                  </Link>
+                  </span>
                 </th>
-                <td data-label={t("date")}>{group ? null : (formatConcertDate(format, item.date, "short") ?? tCommon("unknownDate"))}</td>
-                <td data-label={t("show")}>{show}</td>
-                <td data-label={t("city")}>{group ? null : item.city}</td>
-                <td data-label={t("format")}>{group ? null : `${item.format} · ${t(`media.${item.mediaType}`)}`}</td>
-                <td data-label={t("source")}>{group ? null : item.sourceName}</td>
-                <td data-label={t("duration")} className={styles.table__number}>{group ? null : duration(item.durationSeconds)}</td>
-                <td data-label={t("status")}>
-                  {badges.length > 0 && (
-                    <span className={styles.table__badges}>
-                      {badges.map((b) => (
-                        <span key={b.text} className={styles.table__badge} data-resolution={b.tone}>
-                          {b.text}
-                        </span>
-                      ))}
-                    </span>
-                  )}
+                <td>{genre && <span className={styles.table__genre}>{genre}</span>}</td>
+                <td className={styles.table__muted}>{group ? null : (formatConcertDate(format, item.date, "short") ?? tCommon("unknownDate"))}</td>
+                <td>
+                  <span className={styles.table__badges}>
+                    {item.quality?.resolution && (
+                      <span className={styles.table__badge} data-resolution={resolutionTone(item.quality.resolution)}>
+                        {tQuality(`resolution.${item.quality.resolution}`)}
+                      </span>
+                    )}
+                    {flags.map((f) => (
+                      <span key={f} className={styles.table__flag}>
+                        {f}
+                      </span>
+                    ))}
+                  </span>
                 </td>
+                <td className={styles.table__end}>{group ? tBands("concerts", { count: group }) : duration(item.durationSeconds)}</td>
+                {actions && <td className={styles.table__action}>{group ? null : actions[item.id]}</td>}
               </tr>
             )
           })}

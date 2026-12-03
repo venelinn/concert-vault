@@ -22,6 +22,7 @@ export function MoreFromBand({ artist, concerts, posters, title, id = "more-from
   if (concerts.length === 0) return null
   return (
     <Shelf
+      intro
       id={id}
       title={title ?? t("moreFrom", { artist: artist ?? "" })}
       seeAllHref={title ? undefined : artist ? `/artists/${slugify(artist)}` : undefined}

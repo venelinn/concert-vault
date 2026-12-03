@@ -84,6 +84,29 @@
     @include typo.ui-small;
   }
 
+  // "Total to copy · 3 concerts · 12.4 GB", right above Send.
+  &__total {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--spacing-2) var(--spacing-4);
+    justify-self: stretch;
+    margin: 0;
+    padding: var(--spacing-4);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container-low);
+    color: var(--on-surface-variant);
+    @include typo.ui-body;
+
+    strong {
+      color: var(--on-surface);
+      font-variant-numeric: tabular-nums;
+      @include typo.h4;
+    }
+  }
+
   &__form {
     display: grid;
     gap: var(--spacing-4);

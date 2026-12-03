@@ -1,5 +1,14 @@
 @use "styles/typo-mixins" as typo;
 @use "styles/mixins" as shared;
+@use "styles/motion";
+
+@include motion.motion-keyframes;
+
+@keyframes settle {
+  from {
+    scale: 1.08;
+  }
+}
 
 .hero {
   --_from: var(--poster-7-a);
@@ -8,7 +17,7 @@
   position: relative;
   display: grid;
   align-items: end;
-  min-block-size: max(34rem, 80vh);
+  min-block-size: var(--hero-min-block-size);
   overflow: hidden;
   isolation: isolate;
   background: radial-gradient(120% 90% at 85% 10%, var(--_to), var(--_from) 70%);
@@ -45,6 +54,19 @@
     scale: 1.1;
   }
 
+  // Intro: the backdrop settles in (scale only, so the LCP image is never hidden), then the text
+  // and buttons rise one after another.
+  &__image {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: settle 1400ms var(--ease-out) both;
+    }
+  }
+
+  &__content > * {
+    @include motion.sibling-position(6);
+    @include motion.stagger-in($step: 90ms, $base: 120ms, $duration: 650ms);
+  }
+
   &__content {
     display: grid;
     gap: var(--spacing-3);
@@ -65,8 +87,10 @@
   }
 
   &__logo {
-    max-inline-size: min(30rem, 80vw);
-    max-block-size: 10rem;
+    // A fixed height reserves the logo's space before it loads (no jump); width follows the image.
+    block-size: var(--hero-logo-block-size);
+    inline-size: auto;
+    max-inline-size: min(28rem, 80vw);
     object-fit: contain;
     object-position: left bottom;
   }

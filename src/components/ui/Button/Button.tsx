@@ -25,7 +25,7 @@ type ButtonProps = {
   className?: string
 } & Pick<
   ButtonHTMLAttributes<HTMLButtonElement>,
-  "type" | "onClick" | "disabled" | "name" | "value" | "autoFocus" | "form" | "aria-describedby" | "aria-pressed"
+  "type" | "onClick" | "disabled" | "name" | "value" | "autoFocus" | "form" | "aria-describedby" | "aria-pressed" | "aria-expanded" | "aria-controls"
 >
 
 export function Button({

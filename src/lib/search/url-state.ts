@@ -3,11 +3,20 @@
 import type { MissingFilter } from "../stats/library.ts"
 
 export type CatalogSort = "date" | "artist" | "title" | "added"
+/** Picture quality tiers (ConcertQuality.resolution) and their short URL keys. */
+export const QUALITY_TIERS = ["4K", "Full HD", "HD", "SD"] as const
+export type QualityTier = (typeof QUALITY_TIERS)[number]
+const QUALITY_KEYS: Record<QualityTier, string> = { "4K": "4k", "Full HD": "fhd", HD: "hd", SD: "sd" }
 export type CatalogState = {
   q: string
   sort: CatalogSort
   dir: "asc" | "desc"
-  genre: string | null
+  /** Band genres (any of them; matched case-insensitively). */
+  genres: string[]
+  /** Picture quality (any of them). */
+  quality: QualityTier[]
+  /** Decades by first year, e.g. 1990 (any of them). */
+  decades: number[]
   media: "audio" | "video" | null
   page: number
   /** Group a band's concerts into one stacked card (default on). */
@@ -24,7 +33,7 @@ export type CatalogState = {
 
 const MISSING_FILTERS: readonly MissingFilter[] = ["artist", "date", "venue", "cover", "band", "setlist", "files", "incomplete"]
 
-export const DEFAULT_STATE: CatalogState = { q: "", sort: "date", dir: "desc", genre: null, media: null, page: 1, group: true, dups: null, view: "grid", missing: null, list: false }
+export const DEFAULT_STATE: CatalogState = { q: "", sort: "date", dir: "desc", genres: [], quality: [], decades: [], media: null, page: 1, group: true, dups: null, view: "grid", missing: null, list: false }
 
 /** Natural default direction per sort (newest first, A→Z, most recently added first). */
 export const DEFAULT_DIR: Record<CatalogSort, "asc" | "desc"> = { date: "desc", artist: "asc", title: "asc", added: "desc" }
@@ -32,6 +41,8 @@ export const DEFAULT_DIR: Record<CatalogSort, "asc" | "desc"> = { date: "desc", 
 type Params = Record<string, string | string[] | undefined>
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
+const many = (v: string | string[] | undefined) => (v === undefined ? [] : Array.isArray(v) ? v : [v])
+const unique = <T>(list: T[]) => [...new Set(list)]
 
 export function parseCatalogState(params: Params): CatalogState {
   const sortRaw = one(params.sort)
@@ -39,14 +50,18 @@ export function parseCatalogState(params: Params): CatalogState {
   const dirRaw = one(params.dir)
   const media = one(params.media)
   const page = Number(one(params.page))
-  const genre = one(params.genre)?.trim()
+  const genres = unique(many(params.genre).map((g) => g.trim().slice(0, 80)).filter(Boolean)).slice(0, 20)
+  const quality = unique(many(params.quality).flatMap((k) => QUALITY_TIERS.filter((tier) => QUALITY_KEYS[tier] === k)))
+  const decades = unique(many(params.decade).map(Number).filter((d) => Number.isInteger(d) && d >= 1900 && d <= 2100 && d % 10 === 0)).sort((a, b) => b - a)
   const dups = one(params.dups)
   const missing = one(params.missing) as MissingFilter | undefined
   return {
     q: (one(params.q) ?? "").trim().slice(0, 200),
     sort,
     dir: dirRaw === "asc" || dirRaw === "desc" ? dirRaw : DEFAULT_DIR[sort],
-    genre: genre ? genre.slice(0, 80) : null,
+    genres,
+    quality,
+    decades,
     media: media === "audio" || media === "video" ? media : null,
     page: Number.isInteger(page) && page > 1 ? page : 1,
     group: one(params.group) !== "0",
@@ -57,6 +72,11 @@ export function parseCatalogState(params: Params): CatalogState {
   }
 }
 
+/** How many filters narrow the list (for the Filters button badge). */
+export function activeFilterCount(s: CatalogState): number {
+  return s.genres.length + s.quality.length + s.decades.length + (s.media ? 1 : 0) + (s.list ? 1 : 0) + (s.missing ? 1 : 0) + (s.dups ? 1 : 0)
+}
+
 /** Query string for a state, omitting defaults (so URLs stay short and bookmarkable). */
 export function serializeCatalogState(state: Partial<CatalogState>): string {
   const s = { ...DEFAULT_STATE, ...state }
@@ -64,7 +84,9 @@ export function serializeCatalogState(state: Partial<CatalogState>): string {
   if (s.q) p.set("q", s.q)
   if (s.sort !== "date") p.set("sort", s.sort)
   if (s.dir !== DEFAULT_DIR[s.sort]) p.set("dir", s.dir)
-  if (s.genre) p.set("genre", s.genre)
+  for (const g of s.genres) p.append("genre", g)
+  for (const tier of s.quality) p.append("quality", QUALITY_KEYS[tier])
+  for (const d of s.decades) p.append("decade", String(d))
   if (s.media) p.set("media", s.media)
   if (!s.group) p.set("group", "0")
   if (s.dups) p.set("dups", s.dups)

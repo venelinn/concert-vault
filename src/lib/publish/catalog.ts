@@ -63,11 +63,15 @@ export type PublishedPage = { items: (PublishedItem & { groupCount?: number })[]
 
 export function queryPublished(all: PublishedItem[], state: CatalogState, pageSize = 60): PublishedPage {
   const words = normalizeText(state.q).split(" ").filter(Boolean).slice(0, 8)
-  const genre = state.genre ? asciiLower(state.genre) : null
+  const genres = new Set(state.genres.map(asciiLower))
+  const quality = new Set<string>(state.quality)
+  const decades = new Set(state.decades)
   const matched = all.filter(
     (i) =>
       words.every((w) => i.searchText.includes(w)) &&
-      (!genre || (i.genre !== null && i.genre === genre)) &&
+      (genres.size === 0 || (i.genre !== null && genres.has(i.genre))) &&
+      (quality.size === 0 || (i.quality?.resolution != null && quality.has(i.quality.resolution))) &&
+      (decades.size === 0 || (i.sortDate !== null && decades.has(Number(i.sortDate.slice(0, 3)) * 10))) &&
       (!state.media || i.mediaType === state.media),
   )
   const cmp = comparator(state)

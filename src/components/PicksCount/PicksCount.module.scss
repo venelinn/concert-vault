@@ -33,6 +33,12 @@
     display: var(--_label-display);
   }
 
+  &__size {
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+    @include typo.ui-caption;
+  }
+
   &__badge {
     display: inline-grid;
     place-items: center;

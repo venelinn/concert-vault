@@ -1,3 +1,4 @@
+@use "typo-mixins" as typo;
 // Shared mixins.
 
 // Visible keyboard focus ring in the accent token (FR-042).
@@ -47,5 +48,82 @@
 
   &[data-resolution="sd"] {
     --_tone: var(--chart-4);
+  }
+}
+
+/// A pill toggle (genre, quality, decade): quiet surface, accent ring when pressed; the ring is
+/// an inset shadow, so pressing never changes its size. Pair with `aria-pressed`.
+@mixin filter-chip {
+  @include typo.ui-caption(true);
+  @include focus-ring;
+
+  --_bg: var(--chip-surface);
+  --_color: var(--on-surface-variant);
+  --_count: var(--on-surface-variant);
+  --_ring: transparent;
+
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-1) var(--spacing-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  // The selected outline is an inset ring, so selecting a chip never changes its size.
+  box-shadow: inset 0 0 0 1px var(--_ring);
+  background: var(--_bg);
+  color: var(--_color);
+  white-space: nowrap;
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover {
+      --_bg: var(--chip-surface-strong);
+      --_color: var(--on-surface);
+    }
+  }
+
+  // Selected: the normal chip with bright text and an accent outline (a filled white chip shouted).
+  &[aria-pressed="true"] {
+    --_color: var(--on-surface);
+    --_count: var(--on-surface);
+    --_ring: var(--primary);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      background-color var(--motion-fast) var(--ease-out),
+      box-shadow var(--motion-fast) var(--ease-out),
+      color var(--motion-fast) var(--ease-out);
+  }
+}
+
+/// The muted count inside a filter chip.
+@mixin filter-chip-count {
+  @include typo.ui-small;
+
+  color: var(--_count);
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+// How complete something is, as a colour (clamp-playground "progress"): the whole percent comes in as
+// data-percent="0"…"100" on the element; two ranges of it mix red → amber (0–50 %) and amber → green
+// (50–100 %) into --_tone. Plain clamp() everywhere, progress() where the browser has it.
+@mixin completeness-tone {
+  --_value: 0;
+  --_low: clamp(0, var(--_value) / 50, 1);
+  --_high: clamp(0, (var(--_value) - 50) / 50, 1);
+  --_tone: color-mix(in oklch, color-mix(in oklch, var(--error), var(--warning) calc(var(--_low) * 100%)), var(--success) calc(var(--_high) * 100%));
+
+  @supports (width: calc(progress(1, 0, 2) * 1px)) {
+    --_low: progress(var(--_value), 0, 50);
+    --_high: progress(var(--_value), 50, 100);
+  }
+
+  @for $i from 0 through 100 {
+    &[data-percent="#{$i}"] {
+      --_value: #{$i};
+    }
   }
 }

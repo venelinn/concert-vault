@@ -5,8 +5,7 @@ import { PublishedCatalog } from "@/components/PublishedCatalog"
 import type { PosterArtwork } from "@/components/ui/Poster"
 import { artistArtFor, postersFor } from "@/lib/artwork/repo"
 import { getDb } from "@/lib/db/connection"
-import { catalogQuery, publishedItems } from "@/lib/db/queries"
-import { DEFAULT_STATE } from "@/lib/search/url-state"
+import { catalogFacets, publishedItems } from "@/lib/db/queries"
 import styles from "../page.module.scss"
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -22,11 +21,11 @@ export default function PublishedCatalogPage() {
   const keys = [...new Set(items.map((i) => i.artistKey).filter((k): k is string => k !== null))]
   const bandPhotos: Record<string, PosterArtwork> = {}
   for (const [key, art] of artistArtFor(db, keys)) if (art.photo) bandPhotos[key] = art.photo
-  const { genres } = catalogQuery(db, DEFAULT_STATE)
+  const facets = catalogFacets(db)
   return (
     <div className={styles.page}>
       <Suspense>
-        <PublishedCatalog items={items} posters={posters} bandPhotos={bandPhotos} genres={genres} />
+        <PublishedCatalog items={items} posters={posters} bandPhotos={bandPhotos} facets={facets} />
       </Suspense>
     </div>
   )

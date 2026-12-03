@@ -1,3 +1,7 @@
+@use "styles/motion";
+
+@include motion.motion-keyframes;
+
 .shelf {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -57,5 +61,27 @@
   &__viewport:hover &__control,
   &__control:focus-within {
     --_ctrl-opacity: 1;
+  }
+}
+
+// Entrance (Home): the title, then the posters left to right. The parent sets
+// --shelf-intro-delay so shelves follow each other; only the first ~10 posters stagger
+// (the rest are off-screen and arrive with the 10th).
+.shelf--intro {
+  .shelf__header,
+  .shelf__item {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: rise 560ms var(--ease-out) both;
+    }
+  }
+
+  .shelf__header {
+    animation-delay: var(--shelf-intro-delay, 0ms);
+  }
+
+  .shelf__item {
+    @include motion.sibling-position(10);
+
+    animation-delay: calc(var(--shelf-intro-delay, 0ms) + 80ms + (min(var(--sibling-i, 10), 10) - 1) * 55ms);
   }
 }

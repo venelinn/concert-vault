@@ -24,6 +24,9 @@
     "bands": "Bands",
     "search": "Search",
     "searchPlaceholder": "Search concerts",
+    "suggestions": "Suggestions",
+    "suggestBand": "Band · {count, plural, one {# concert} other {# concerts}}",
+    "suggestAll": "Search for “{q}”",
     "skip": "Skip to main content",
     "logoName": "Concert",
     "logoAccent": "Vault"
@@ -39,8 +42,7 @@
   "Catalog": {
     "title": "Concerts",
     "count": "{count, plural, =0 {No concerts yet} one {# concert} other {# concerts}}",
-    "searchLabel": "Search concerts",
-    "searchPlaceholder": "Search bands, shows, venues, notes…",
+    "searchValue": "“{q}”",
     "sortLabel": "Sort by",
     "sort": {
       "date-desc": "Newest concerts",
@@ -88,7 +90,21 @@
     "myListEmpty": "Your list is empty",
     "myListEmptyDescription": "Add concerts with the My list button on a concert or poster, and they'll wait for you here.",
     "browseAll": "Browse all concerts",
-    "myListFilter": "My list"
+    "myListFilter": "My list",
+    "filters": "Filters",
+    "filtersActive": "Filters, {count} active",
+    "qualityLabel": "Picture",
+    "decadeLabel": "Decade",
+    "decadeValue": "{decade}s",
+    "showResults": "Show {count, plural, =0 {no concerts} one {# concert} other {# concerts}}",
+    "clearAll": "Clear all",
+    "removeFilter": "Remove filter: {label}",
+    "quality": {
+      "uhd": "4K",
+      "fhd": "1080p",
+      "hd": "720p",
+      "sd": "SD"
+    }
   },
   "Pagination": {
     "label": "Pages",
@@ -593,20 +609,15 @@
   },
   "ConcertTable": {
     "caption": "{count, plural, one {# row} other {# rows}} on this page",
-    "artist": "Artist",
+    "poster": "Poster",
+    "concert": "Band / concert",
+    "genre": "Genre",
     "date": "Date",
-    "show": "Show / venue",
-    "city": "City",
     "format": "Format",
-    "source": "Source",
-    "duration": "Duration",
-    "status": "Status",
+    "length": "Length",
+    "actions": "Actions",
     "hours": "{hours}h {minutes}m",
-    "minutes": "{minutes}m",
-    "media": {
-      "audio": "Audio",
-      "video": "Video"
-    }
+    "minutes": "{minutes}m"
   },
   "MergeBands": {
     "open": "Same artist as…",
@@ -841,6 +852,9 @@
   "Picks": {
     "title": "My picks",
     "countLabel": "My picks, {count, plural, =0 {none yet} one {# concert} other {# concerts}}",
+    "countSizeLabel": "My picks, {count, plural, one {# concert} other {# concerts}}, {total} in total",
+    "totalLabel": "Total to copy",
+    "total": "{count, plural, one {# concert} other {# concerts}} · {total}",
     "add": "Add to my picks",
     "picked": "Picked",
     "summary": "{count, plural, one {# concert} other {# concerts}} · {total}",

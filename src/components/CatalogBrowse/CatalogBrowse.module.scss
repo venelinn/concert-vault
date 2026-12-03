@@ -1,0 +1,63 @@
+@use "styles/base-variables" as base;
+
+// Catalog body: on wide screens the filters sit in a sticky sidebar left of the toolbar and results
+// (hidden with the Filters button); on narrow screens they open in a drawer from the left instead.
+.browse {
+  display: grid;
+  gap: var(--spacing-6);
+  align-items: start;
+
+  &__sidebar {
+    display: none;
+  }
+
+  &__main {
+    display: grid;
+    gap: var(--spacing-6);
+    min-inline-size: 0;
+  }
+
+  @media (min-width: base.$breakpoint-lg) {
+    &[data-sidebar="true"] {
+      grid-template-columns: 16rem minmax(0, 1fr);
+      gap: var(--spacing-8);
+    }
+
+    // A panel of its own: a raised surface with an outline, apart from the posters. It starts at the
+    // top of the page and sticks right where it starts, so it never moves: one screen tall minus
+    // the page's top padding (above) and bottom padding (below), scrolling inside when longer.
+    &__sidebar {
+      position: sticky;
+      inset-block-start: calc(var(--topbar-height) + var(--spacing-8));
+      display: grid;
+      align-content: start;
+      gap: var(--spacing-4);
+      max-block-size: calc(100dvh - var(--topbar-height) - var(--spacing-8) - var(--spacing-16));
+      padding: var(--spacing-4) var(--spacing-5) var(--spacing-6);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--radius-lg);
+      background: var(--surface-container-low);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+  }
+
+  &__head {
+    display: flex;
+    padding-block-end: var(--spacing-3);
+    border-block-end: 1px solid var(--outline-variant);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-3);
+    min-block-size: 2.5rem;
+  }
+}
+
+// The toolbar bleeds to the page edge; next to the sidebar only to the right one.
+.browse[data-sidebar="true"] .browse__toolbar {
+  @media (min-width: base.$breakpoint-lg) {
+    margin-inline-start: 0;
+    padding-inline-start: 0;
+  }
+}

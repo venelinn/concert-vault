@@ -1,0 +1,79 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins";
+
+.filters {
+  display: grid;
+  gap: var(--spacing-6);
+  min-inline-size: 0;
+
+  &__group {
+    display: grid;
+    gap: var(--spacing-3);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-inline-size: 0;
+  }
+
+  &__legend {
+    margin-block-end: var(--spacing-3);
+    padding: 0;
+    color: var(--on-surface-variant);
+    @include typo.ui-caption(true);
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+  }
+
+  &__chip {
+    @include mixins.filter-chip;
+  }
+
+  &__chip-count {
+    @include mixins.filter-chip-count;
+  }
+
+
+  &__list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__option {
+    --_count: var(--on-surface-variant);
+
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--spacing-3);
+    padding: var(--spacing-2) var(--spacing-1);
+    border-radius: var(--radius-sm);
+    color: var(--on-surface);
+    cursor: pointer;
+    @include typo.ui-body;
+
+    &:hover {
+      background: var(--chip-surface);
+    }
+
+    input {
+      inline-size: 1.125rem;
+      block-size: 1.125rem;
+      margin: 0;
+      accent-color: var(--primary);
+    }
+  }
+
+  &__option-label {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+}

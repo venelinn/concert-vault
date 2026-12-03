@@ -41,7 +41,8 @@ function seed() {
 const STATES = [
   {}, { group: "0" }, { sort: "artist" }, { sort: "artist", dir: "desc", group: "0" }, { sort: "title" }, { sort: "title", dir: "desc", group: "0" },
   { sort: "added" }, { sort: "added", dir: "asc", group: "0" }, { sort: "date", dir: "asc" }, { q: "ghost" }, { q: "emilie" }, { q: "pink 1994", group: "0" },
-  { genre: "hard rock" }, { genre: "Progressive Rock", group: "0" }, { media: "audio" }, { media: "video", sort: "artist" }, { q: "zzz" },
+  { genre: "hard rock" }, { genre: "Progressive Rock", group: "0" }, { genre: ["Pop", "hard rock"] }, { decade: "2020" }, { decade: ["2010", "1970"], group: "0" },
+  { quality: "hd" }, { quality: ["4k", "fhd", "sd"], genre: "Pop" }, { media: "audio" }, { media: "video", sort: "artist" }, { q: "zzz" },
 ]
 
 test("the browser catalog returns the same concerts, order and group counts as the SQL query", () => {

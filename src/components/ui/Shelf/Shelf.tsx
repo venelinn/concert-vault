@@ -5,13 +5,21 @@ import { useTranslations } from "next-intl"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Button } from "../Button"
 import { Heading } from "../Heading"
+import { cx } from "@/lib/cx"
 import styles from "./Shelf.module.scss"
 
-type ShelfProps = { id: string; title: string; seeAllHref?: string; items: { key: string; node: ReactNode }[] }
+type ShelfProps = {
+  id: string
+  title: string
+  seeAllHref?: string
+  items: { key: string; node: ReactNode }[]
+  /** Entrance on load: the title, then the items left to right, after `--shelf-intro-delay` (Home). */
+  intro?: boolean
+}
 
 // Horizontal shelf (modern-web-guidance `carousel`): native scroll-snap track, finite prev/next
 // buttons updated after scrolling settles, no custom arrow keys (native Tab/scroll preserved).
-export function Shelf({ id, title, seeAllHref, items }: ShelfProps) {
+export function Shelf({ id, title, seeAllHref, items, intro }: ShelfProps) {
   const t = useTranslations("Shelf")
   const track = useRef<HTMLUListElement>(null)
   const prevBtn = useRef<HTMLDivElement>(null)
@@ -53,7 +61,7 @@ export function Shelf({ id, title, seeAllHref, items }: ShelfProps) {
   const page = (direction: 1 | -1) => track.current?.scrollBy({ left: direction * track.current.clientWidth * 0.85, behavior: "smooth" })
 
   return (
-    <section className={styles.shelf} aria-labelledby={`${id}-title`} aria-roledescription={t("roledescription")}>
+    <section className={cx(styles.shelf, intro && styles["shelf--intro"])} aria-labelledby={`${id}-title`} aria-roledescription={t("roledescription")}>
       <div className={styles.shelf__header}>
         <Heading as="h2" size="h4" id={`${id}-title`}>
           {title}

@@ -21,10 +21,13 @@ type PosterGridProps<T extends CatalogItem> = {
   /** Corner toggle on concert cards (not band groups): My list locally, My picks on the published
    *  copy. Passed in so this grid never imports a server action (the published copy is static). */
   action?: (item: T) => ReactNode
+  /** Caption detail on concert cards in place of the source name, e.g. the size on the published
+   *  copy (spec 004). */
+  meta?: (item: T) => string | null
 }
 
 // Auto-fill poster grid (contracts/ui-screens.md "Catalog").
-export function PosterGrid<T extends CatalogItem>({ items, posters, offlineSourceIds, backQuery, caption = "artist", duplicateCounts, action }: PosterGridProps<T>) {
+export function PosterGrid<T extends CatalogItem>({ items, posters, offlineSourceIds, backQuery, caption = "artist", duplicateCounts, action, meta }: PosterGridProps<T>) {
   const t = useTranslations("Common")
   const tQuality = useTranslations("Quality")
   const tBands = useTranslations("Bands")
@@ -68,7 +71,7 @@ export function PosterGrid<T extends CatalogItem>({ items, posters, offlineSourc
                     {article && <span className={styles.grid__article}>{article} </span>}
                     {rest}
                   </span>
-                  <span className={styles.grid__meta}>{concertsLabel ?? [date, item.sourceName].filter(Boolean).join(" · ")}</span>
+                  <span className={styles.grid__meta}>{concertsLabel ?? [date, meta ? meta(item) : item.sourceName].filter(Boolean).join(" · ")}</span>
                 </>
               }
             />
