@@ -13,6 +13,20 @@ export async function getPublishStatus(): Promise<PublishStatus> {
   return readPublishStatus(dataDir(), process.cwd())
 }
 
+/**
+ * The environment for the publish run, without what the running app (often `next dev`) set for
+ * itself: a production build that inherits NODE_ENV=development or the dev server's internal
+ * variables crashes ("Cannot read properties of null (reading 'useContext')").
+ */
+function buildEnv(env: NodeJS.ProcessEnv): Record<string, string | undefined> {
+  const clean: Record<string, string | undefined> = {}
+  for (const [key, value] of Object.entries(env)) {
+    if (key === "NODE_ENV" || key === "PORT" || key.startsWith("__NEXT") || key.startsWith("NEXT_PRIVATE") || key === "NEXT_RUNTIME" || key.startsWith("TURBOPACK")) continue
+    clean[key] = value
+  }
+  return clean
+}
+
 export async function startPublish(): Promise<Result> {
   const status = readPublishStatus(dataDir(), process.cwd())
   if (status.state === "running") return err("publishRunning")
@@ -22,7 +36,7 @@ export async function startPublish(): Promise<Result> {
     cwd: process.cwd(),
     detached: true,
     stdio: ["ignore", log, log],
-    env: { ...process.env, CONCERT_VAULT_DATA_DIR: dataDir() },
+    env: { ...buildEnv(process.env), CONCERT_VAULT_DATA_DIR: dataDir() } as unknown as NodeJS.ProcessEnv,
   })
   child.unref()
   return ok()

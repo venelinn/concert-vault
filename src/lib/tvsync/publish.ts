@@ -133,10 +133,22 @@ export async function publish(
 ): Promise<PublishResult & { missingPreviews: MissingPreview[] }> {
   const { catalog, files, missingPreviews } = await buildCatalog(db, mounts)
   const leaks = findLeaks(catalog, listSources(db))
-  // Notes never leave the Mac: refuse if any note's text turns up anywhere, even normalized.
+  // Notes never leave the Mac: refuse if any note's text turns up anywhere, even normalized. A note
+  // that only repeats its own concert's public details (e.g. the show's name) holds nothing private.
   const text = normalizeText(JSON.stringify(catalog))
-  const notes = (db.prepare("SELECT id, notes FROM concert WHERE length(trim(notes)) >= 8").all() as { id: string; notes: string }[])
-  for (const n of notes) if (text.includes(normalizeText(n.notes))) leaks.push({ at: `concert ${n.id}`, reason: "notes" })
+  const notes = db
+    .prepare(
+      `SELECT id, notes, COALESCE(artist_override, scanned_artist) AS artist, title, venue_override, scanned_venue,
+              city_override, scanned_city, date_override, scanned_date, plot, performers
+       FROM concert WHERE length(trim(notes)) >= 8`,
+    )
+    .all() as ({ id: string; notes: string } & Record<string, string | null>)[]
+  for (const n of notes) {
+    const note = normalizeText(n.notes)
+    if (!text.includes(note)) continue
+    const own = normalizeText(Object.entries(n).filter(([k]) => k !== "id" && k !== "notes").map(([, v]) => v ?? "").join(" \n "))
+    if (!own.includes(note)) leaks.push({ at: `concert ${n.id}`, reason: "notes" })
+  }
   if (leaks.length > 0) throw new PublishError(`snapshot not published: ${leaks.length} forbidden value(s), first at ${leaks[0].at} (${leaks[0].reason})`)
   return { ...(await writeSnapshot(folder, catalog, files, merged)), missingPreviews }
 }

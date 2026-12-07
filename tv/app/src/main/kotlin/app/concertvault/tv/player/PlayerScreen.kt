@@ -97,7 +97,6 @@ import app.concertvault.tv.data.songsOf
 import app.concertvault.tv.ui.BandTitle
 import app.concertvault.tv.ui.Chip
 import app.concertvault.tv.ui.durationLabel
-import app.concertvault.tv.ui.SongPreview
 import app.concertvault.tv.data.PlayableFile
 import app.concertvault.tv.ui.Icons
 import app.concertvault.tv.ui.theme.Palette
@@ -255,6 +254,16 @@ fun PlayerScreen(
     }
 
     val current = songAt(songs, fileIndex, position / 1000.0)
+    // One callback for the setlist's whole life: a new lambda each clock tick (250 ms) would rebuild
+    // every row of the open panel, previews included.
+    val pickSong = remember(player) {
+        { song: Song ->
+            player.seekTo(song.fileIndex, (song.startSeconds * 1000).toLong())
+            player.play()
+            setlistOpen = false
+            controls = false
+        }
+    }
     // A new song while the picture is clean: show its name for a few seconds.
     LaunchedEffect(current?.number) {
         if (current != null && !controls && !setlistOpen && position > 1500) {
@@ -474,11 +483,7 @@ fun PlayerScreen(
             enter = slideInHorizontally { it / 3 } + fadeIn(),
             exit = slideOutHorizontally { it / 3 } + fadeOut(),
         ) {
-            SetlistPanel(songs = songs, files = concert.playlist, current = current) {
-                jumpTo(it)
-                setlistOpen = false
-                controls = false
-            }
+            SetlistPanel(songs = songs, files = concert.playlist, currentNumber = current?.number, onPick = pickSong)
         }
 
         // The song that just started, while the controls are hidden.
@@ -650,13 +655,23 @@ private fun SongPill(title: String, onClick: () -> Unit) {
 }
 
 /** The songs, with the current one marked; OK on a song plays from there. */
+/** Fastest a held Up/Down steps through the setlist. */
+private const val HELD_STEP_MS = 110L
+
 @Composable
-private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, current: Song?, onPick: (Song) -> Unit) {
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = ((current?.number ?: 1) - 3).coerceAtLeast(0))
+private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, currentNumber: Int?, onPick: (Song) -> Unit) {
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = ((currentNumber ?: 1) - 3).coerceAtLeast(0))
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-    // Start times across the whole concert, so a one-file-per-song folder still reads 0:00, 4:12, …
-    val offsets = remember(files) { files.runningFold(0.0) { acc, f -> acc + (f.durationSeconds ?: 0.0) } }
+    // Start times across the whole concert, worked out once (so a one-file-per-song folder still reads
+    // 0:00, 4:12, …). No preview pictures here: text rows scroll instantly beside the playing video;
+    // the concert page shows the previews.
+    val starts = remember(songs, files) {
+        val offsets = files.runningFold(0.0) { acc, f -> acc + (f.durationSeconds ?: 0.0) }
+        songs.map { (offsets.getOrNull(it.fileIndex) ?: 0.0) + it.startSeconds }
+    }
+    // A held Up/Down moves at most ~9 rows a second, so the list never falls behind the remote.
+    var lastStep by remember { mutableLongStateOf(0L) }
 
     Column(
         Modifier
@@ -668,13 +683,21 @@ private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, current: 
             .padding(vertical = 12.dp),
     ) {
         Text(stringResource(R.string.setlist), style = MaterialTheme.typography.titleMedium, color = Palette.TextMuted, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-        LazyColumn(state = listState, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            itemsIndexed(songs, key = { _, s -> s.number }) { _, song ->
-                val isCurrent = song.number == current?.number
-                val start = (offsets.getOrNull(song.fileIndex) ?: 0.0) + song.startSeconds
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.onPreviewKeyEvent { e ->
+                val vertical = e.key == Key.DirectionDown || e.key == Key.DirectionUp
+                if (!vertical || e.type != KeyEventType.KeyDown || e.nativeKeyEvent.repeatCount == 0) return@onPreviewKeyEvent false
+                val now = android.os.SystemClock.uptimeMillis()
+                if (now - lastStep < HELD_STEP_MS) true else { lastStep = now; false }
+            },
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            itemsIndexed(songs, key = { _, s -> s.number }) { i, song ->
+                val isCurrent = song.number == currentNumber
+                val start = starts[i]
                 Surface(
                     onClick = { onPick(song) },
-                    modifier = if (isCurrent || (current == null && song.number == 1)) Modifier.focusRequester(first) else Modifier,
+                    modifier = if (isCurrent || (currentNumber == null && song.number == 1)) Modifier.focusRequester(first) else Modifier,
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                     colors = ClickableSurfaceDefaults.colors(
@@ -690,7 +713,6 @@ private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, current: 
                     val numbers = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum", fontSize = 11.sp)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("${song.number}", style = numbers, color = dim, modifier = Modifier.width(18.dp))
-                        SongPreview(songs, song, files, Modifier.width(64.dp).height(36.dp))
                         Text(song.title, style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.5.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         if (isCurrent) {
                             Text(

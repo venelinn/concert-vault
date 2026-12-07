@@ -5,6 +5,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -49,10 +50,22 @@ fun buildPlayer(context: Context, auth: (url: String) -> Map<String, String>, au
     // smb:// files straight from file shares (spec 003); everything else over HTTP.
     val dataSource = if (smb != null) SchemeDataSource.Factory(http, SmbDataSource.Factory(smb)) else http
 
+    // Buffer by size, not time: the default (up to 50 s) holds ~130 MB of a 36 Mbit/s Blu-ray remux in
+    // the app's heap, on a 2 GB device that has far less to spare. 48 MB is ~10 s of the heaviest files
+    // and minutes of ordinary ones; the files are on the home network, so refilling is quick.
+    val loadControl = DefaultLoadControl.Builder()
+        .setBufferDurationsMs(/* min = */ 15_000, /* max = */ 40_000, /* forPlayback = */ 2_000, /* afterRebuffer = */ 4_000)
+        .setTargetBufferBytes(BUFFER_BYTES)
+        .setPrioritizeTimeOverSizeThresholds(false)
+        .build()
+
     return ExoPlayer.Builder(context, renderers)
         .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
+        .setLoadControl(loadControl)
         .build()
         .apply {
+            // Diagnostics: dropped frames, rebuffering, decoders (logcat "EventLogger").
+            addAnalyticsListener(androidx.media3.exoplayer.util.EventLogger())
             // No subtitles: the player has no subtitle view, and Media3 1.9.0 crashes (NPE in
             // SampleQueue.commitSample) when an unselected track of an MKV is selected again after its
             // queue was reset; Blu-ray remuxes carry ~20 PGS tracks (spec 003 phase0-results.md).
@@ -62,3 +75,6 @@ fun buildPlayer(context: Context, auth: (url: String) -> Map<String, String>, au
                 .build()
         }
 }
+
+/** Most media the player keeps in memory ahead of the playhead. */
+private const val BUFFER_BYTES = 48 * 1024 * 1024

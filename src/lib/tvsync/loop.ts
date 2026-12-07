@@ -14,8 +14,8 @@ import { publish } from "./publish.ts"
 import type { MissingPreview } from "./snapshot.ts"
 
 export const PUBLISH_EVERY_MS = 60_000
-/** Song previews made per run, in the background; the next run publishes them. */
-export const PREVIEWS_PER_RUN = 100
+/** Song previews made in one background batch (≈ 8 a second); the batch publishes when it's done. */
+export const PREVIEWS_PER_RUN = 2000
 
 export type PublishStatus = {
   state: "off" | "idle" | "publishing" | "error"
@@ -96,7 +96,7 @@ export function publishNow(getDb: () => Db): Promise<PublishStatus> {
       // TVs' My list and progress first, so the snapshot (and its watermarks) carries them.
       const { merged } = await mergeViewing(db, settings.nas_sync_folder)
       const result = await publish(db, settings.nas_sync_folder, mounts, merged)
-      makePreviews(result.missingPreviews)
+      makePreviews(result.missingPreviews, getDb)
       s.status = { state: "idle", lastAt: new Date().toISOString(), version: result.version, concerts: result.concerts, files: result.files, error: null, detail: null }
     } catch (e) {
       s.status = { ...s.status, state: "error", error: "publishFailed", detail: e instanceof Error ? e.message : String(e) }
@@ -108,20 +108,30 @@ export function publishNow(getDb: () => Db): Promise<PublishStatus> {
   return s.running
 }
 
-/** Makes up to PREVIEWS_PER_RUN missing song previews in the background (one ffmpeg at a time). */
-function makePreviews(missing: MissingPreview[]): void {
+/**
+ * Makes up to PREVIEWS_PER_RUN missing song previews in the background (one ffmpeg at a time), then
+ * publishes at once, so the TVs get a catalog whose setlists all have pictures.
+ */
+function makePreviews(missing: MissingPreview[], getDb: () => Db): void {
   const s = state()
   if (s.previewing) return
   const batch = missing.filter((p) => !s.failedPreviews.has(`${p.fileId}-${p.second}`)).slice(0, PREVIEWS_PER_RUN)
   if (batch.length === 0) return
   s.previewing = true
   void (async () => {
+    let made = 0
     for (const p of batch) {
       if ((await chapterThumb(p.videoPath, p.fileId, p.second)) === null) s.failedPreviews.add(`${p.fileId}-${p.second}`)
+      else made++
     }
-  })().finally(() => {
-    s.previewing = false
-  })
+    return made
+  })()
+    .finally(() => {
+      s.previewing = false
+    })
+    .then((made) => {
+      if (made > 0) void publishNow(getDb)
+    })
 }
 
 /** Starts the 60-second loop once per process (and publishes right away). */

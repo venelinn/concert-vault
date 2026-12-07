@@ -16,13 +16,18 @@ import com.hierynomus.msfscc.fileinformation.FileStandardInformation
 import com.hierynomus.mssmb2.SMB2CreateDisposition
 import com.hierynomus.mssmb2.SMB2ShareAccess
 import com.hierynomus.smbj.share.File
+import com.hierynomus.smbj.share.SmbjAsync
+import com.hierynomus.mssmb2.messages.SMB2ReadResponse
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
 import java.io.IOException
 import kotlin.math.min
 
 /**
  * Media3 data source for `smb://host/share/path` (spec 003): reads a file on an SMB2/3 share with
- * smbj, at any offset (seeking), through a 1 MB read-ahead so the player's small reads don't each
- * cost a network round trip. Logins come from [shares] (one session per host and share, reused).
+ * smbj, at any offset (seeking). It reads ahead in 1 MB chunks with [DEPTH] requests in flight, so the
+ * link stays busy while answers come back (one request at a time measured ~3.5 MB/s on the TV, too
+ * slow for Blu-ray remuxes). Logins come from [shares] (one session per host and share, reused).
  */
 @OptIn(UnstableApi::class)
 class SmbDataSource(private val shares: SmbShares) : BaseDataSource(/* isNetwork= */ true) {
@@ -32,9 +37,14 @@ class SmbDataSource(private val shares: SmbShares) : BaseDataSource(/* isNetwork
     private var position = 0L
     private var remaining = 0L
     private var opened = false
-    private val buffer = ByteArray(BUFFER)
+    private var buffer = ByteArray(0)
     private var bufferStart = 0L
     private var bufferLength = 0
+    /** Reads already asked for, in file order: (offset, answer). */
+    private val ahead = ArrayDeque<Pair<Long, Future<SMB2ReadResponse>>>()
+    private var chunk = BUFFER
+    /** End of the range being read (exclusive). */
+    private var end = 0L
 
     override fun open(dataSpec: DataSpec): Long {
         uri = dataSpec.uri
@@ -56,11 +66,15 @@ class SmbDataSource(private val shares: SmbShares) : BaseDataSource(/* isNetwork
             }
         }
         file = f
+        Stats.opened()
         val size = f.getFileInformation(FileStandardInformation::class.java).endOfFile
         if (dataSpec.position > size) throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
         position = dataSpec.position
         remaining = if (dataSpec.length != C.LENGTH_UNSET.toLong()) min(dataSpec.length, size - position) else size - position
+        end = position + remaining
+        chunk = min(BUFFER, SmbjAsync.maxRead(f).coerceAtLeast(64 * 1024))
         bufferLength = 0
+        cancelAhead()
         opened = true
         transferStarted(dataSpec)
         return remaining
@@ -70,17 +84,35 @@ class SmbDataSource(private val shares: SmbShares) : BaseDataSource(/* isNetwork
         if (length == 0) return 0
         if (remaining == 0L) return C.RESULT_END_OF_INPUT
         val f = file ?: throw DataSourceException(PlaybackException.ERROR_CODE_IO_UNSPECIFIED)
-        // Serve from the read-ahead buffer; refill it at the current position when we've left it.
+        // Serve from the current chunk; when we've left it, take the next answer in line (asking for
+        // more so DEPTH stay in flight), or start over from here after a jump.
         if (position < bufferStart || position >= bufferStart + bufferLength) {
-            val n = try {
-                f.read(buffer, position, 0, min(BUFFER.toLong(), remaining).toInt())
+            if (ahead.firstOrNull()?.first != position) {
+                cancelAhead()
+                ask(f, position)
+            }
+            val (offset, pending) = ahead.removeFirst()
+            ask(f, (ahead.lastOrNull()?.first ?: offset) + chunk)
+            val started = System.nanoTime()
+            val response = try {
+                pending.get(READ_TIMEOUT_S, TimeUnit.SECONDS)
             } catch (e: Exception) {
+                cancelAhead()
                 // The player retries a failed load; make sure the retry reconnects.
                 SmbTarget.parse(uri ?: Uri.EMPTY)?.let { shares.forget(it.host) }
                 throw DataSourceException(e, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
             }
+            val status = response.header.statusCode
+            if (status == NtStatus.STATUS_END_OF_FILE.value) return C.RESULT_END_OF_INPUT
+            if (status != NtStatus.STATUS_SUCCESS.value) {
+                cancelAhead()
+                throw DataSourceException(SMBApiException(response.header, "read at $offset"), PlaybackException.ERROR_CODE_IO_UNSPECIFIED)
+            }
+            val n = response.dataLength
             if (n <= 0) return C.RESULT_END_OF_INPUT
-            bufferStart = position
+            Stats.read(n, System.nanoTime() - started)
+            buffer = response.data
+            bufferStart = offset
             bufferLength = n
         }
         val from = (position - bufferStart).toInt()
@@ -92,6 +124,21 @@ class SmbDataSource(private val shares: SmbShares) : BaseDataSource(/* isNetwork
         return count
     }
 
+    /** Asks for chunks from [from] on until DEPTH are in flight (never past the end of the range). */
+    private fun ask(f: File, from: Long) {
+        var next = from
+        while (ahead.size < DEPTH && next < end) {
+            ahead.addLast(next to SmbjAsync.readAsync(f, next, min(chunk.toLong(), end - next).toInt()))
+            next += chunk
+        }
+    }
+
+    /** Drops reads nobody needs any more (their answers are discarded when they arrive). */
+    private fun cancelAhead() {
+        ahead.forEach { it.second.cancel(false) }
+        ahead.clear()
+    }
+
     private fun openOn(target: SmbTarget): File =
         shares.share(target.host, target.share)
             .openFile(target.path, setOf(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null)
@@ -99,6 +146,8 @@ class SmbDataSource(private val shares: SmbShares) : BaseDataSource(/* isNetwork
     override fun getUri(): Uri? = uri
 
     override fun close() {
+        cancelAhead()
+        bufferLength = 0
         try {
             file?.close()
         } catch (_: Exception) {
@@ -118,5 +167,28 @@ class SmbDataSource(private val shares: SmbShares) : BaseDataSource(/* isNetwork
 
     private companion object {
         const val BUFFER = 1 shl 20
+        /** Reads in flight at once. */
+        const val DEPTH = 4
+        const val READ_TIMEOUT_S = 30L
+    }
+
+    /** Diagnostics: every 5 s, how fast the NAS delivered and how long reads waited on it (logcat "SmbRead"). */
+    private object Stats {
+        private var bytes = 0L
+        private var waitNs = 0L
+        private var opens = 0
+        private var since = System.nanoTime()
+
+        @Synchronized fun opened() { opens++ }
+
+        @Synchronized fun read(n: Int, ns: Long) {
+            bytes += n
+            waitNs += ns
+            val now = System.nanoTime()
+            val span = now - since
+            if (span < 5_000_000_000L) return
+            android.util.Log.i("SmbRead", "%.1f MB/s, waiting %d%% of the time, %d opens".format(bytes / (span / 1e9) / 1e6, waitNs * 100 / span, opens))
+            bytes = 0; waitNs = 0; opens = 0; since = now
+        }
     }
 }

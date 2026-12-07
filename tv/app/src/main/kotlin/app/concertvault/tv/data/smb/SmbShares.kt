@@ -48,6 +48,7 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
             .withTimeout(15, TimeUnit.SECONDS)
             .withSoTimeout(30, TimeUnit.SECONDS)
             .withReadBufferSize(1 shl 20)
+            .withSecurityProvider(FastSecurity())
             .build(),
     )
     private val sessions = HashMap<String, Session>()

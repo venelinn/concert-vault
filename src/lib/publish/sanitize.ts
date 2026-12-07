@@ -4,6 +4,7 @@
 import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 import type { Db } from "../db/connection.ts"
+import { recomputeDerived } from "../db/concerts.ts"
 import { trackTitle } from "../setlist.ts"
 
 /**
@@ -13,6 +14,11 @@ import { trackTitle } from "../setlist.ts"
 export function sanitizeDatabase(db: Db): void {
   db.exec("BEGIN")
   try {
+    // A file's name can also sit in a concert's text fields (a scan with nothing better uses the file
+    // name as title or venue, e.g. "50 years.the.crickets.mkv"): replace it with its cleaned title.
+    const changed = scrubFileNames(db)
+    for (const id of changed) recomputeDerived(db, id)
+
     // Media files: keep only what the setlist needs (song title, duration, chapters). Paths,
     // file names, sizes and technical details are dropped.
     const files = db.prepare("SELECT id, concert_id, rel_path FROM media_file ORDER BY concert_id, rel_path").all() as { id: string; concert_id: string; rel_path: string }[]
@@ -49,6 +55,37 @@ export function sanitizeDatabase(db: Db): void {
     throw error
   }
   db.exec("VACUUM")
+}
+
+const TEXT_FIELDS = ["title", "scanned_artist", "artist_override", "scanned_venue", "venue_override", "scanned_city", "city_override"] as const
+
+/** Replaces media file names (with extension) inside concerts' text fields; returns the concerts changed. */
+export function scrubFileNames(db: Db): string[] {
+  const files = db.prepare("SELECT concert_id, rel_path FROM media_file").all() as { concert_id: string; rel_path: string }[]
+  const byConcert = new Map<string, { name: string; clean: string }[]>()
+  for (const f of files) {
+    const name = path.posix.basename(f.rel_path)
+    const clean = trackTitle(f.rel_path).replace(/[._]+/g, " ").replace(/\s+/g, " ").trim()
+    byConcert.set(f.concert_id, [...(byConcert.get(f.concert_id) ?? []), { name, clean }])
+  }
+  const changed: string[] = []
+  for (const [id, names] of byConcert) {
+    const row = db.prepare(`SELECT ${TEXT_FIELDS.join(", ")} FROM concert WHERE id = ?`).get(id) as Record<(typeof TEXT_FIELDS)[number], string | null> | undefined
+    if (!row) continue
+    const next: Partial<Record<(typeof TEXT_FIELDS)[number], string | null>> = {}
+    for (const field of TEXT_FIELDS) {
+      const value = row[field]
+      if (!value) continue
+      let out = value
+      for (const { name, clean } of names) if (name.length >= 8) out = out.split(name).join(clean)
+      if (out !== value) next[field] = out.trim() || null
+    }
+    const keys = Object.keys(next) as (typeof TEXT_FIELDS)[number][]
+    if (keys.length === 0) continue
+    db.prepare(`UPDATE concert SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE id = ?`).run(...keys.map((k) => next[k] ?? null), id)
+    changed.push(id)
+  }
+  return changed
 }
 
 /** Values that must never appear in the published files (paths, source names, media file names). */

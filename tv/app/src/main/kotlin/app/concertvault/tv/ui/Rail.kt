@@ -95,6 +95,9 @@ fun Rail(
     inList: (ConcertSummary) -> Boolean,
     modifier: Modifier = Modifier,
     size: RailSize = RailSize.Large,
+    removable: Boolean = false,
+    /** The concert whose Play was pressed and is opening (its button reads "Loading…"). */
+    loading: String? = null,
 ) {
     val density = LocalDensity.current
     val open = animateFloatAsState(if (active) 1f else 0f, tween(320), label = "open")
@@ -136,6 +139,8 @@ fun Rail(
                         selected = if (active && i == rail.index) selected else null,
                         inList = inList(concert),
                         size = size,
+                        removable = removable,
+                        loading = concert.id == loading,
                     )
                 }
             }
@@ -162,6 +167,8 @@ private fun RailCard(
     selected: Int?,
     inList: Boolean,
     size: RailSize,
+    removable: Boolean,
+    loading: Boolean,
 ) {
     val backend = LocalBackend.current
     val wideWidth = size.open
@@ -225,8 +232,8 @@ private fun RailCard(
                         }
                         CardDetails(concert, size.open - 28.dp)
                         // The buttons show once OK is held; until then, a hint.
-                        if (selected != null) {
-                            CardButtons(concert, selected, inList)
+                        if (selected != null || loading) {
+                            CardButtons(concert, selected ?: 0, inList, removable, loading)
                         } else {
                             Text(stringResource(R.string.card_hold_hint), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.55f), maxLines = 1)
                         }
@@ -262,21 +269,28 @@ private fun RailCard(
     }
 }
 
-/** Play or Resume, My list, More info; drawn, not focusable (Home moves [selected] with the remote). */
+/**
+ * Play or Resume, My list, More info, and on Continue watching Remove; drawn, not focusable (Home
+ * moves [selected] with the remote).
+ */
 @Composable
-private fun CardButtons(concert: ConcertSummary, selected: Int?, inList: Boolean) {
+private fun CardButtons(concert: ConcertSummary, selected: Int?, inList: Boolean, removable: Boolean, loading: Boolean) {
     val resume = concert.progress?.let { !it.watched && it.playedSeconds > 0 } == true
     val labels = listOf(
         stringResource(if (resume) R.string.resume else R.string.play),
         stringResource(if (inList) R.string.in_my_list else R.string.add_to_my_list),
         stringResource(R.string.more_info),
+        stringResource(R.string.remove_from_continue),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         RoundButton(Icons.Play, labels[0], selected = selected == 0, primary = true, enabled = concert.available)
         RoundButton(if (inList) Icons.Check else Icons.Plus, labels[1], selected = selected == 1)
         RoundButton(Icons.Info, labels[2], selected = selected == 2)
+        if (removable) RoundButton(Icons.Close, labels[3], selected = selected == 3)
         // The selected button's name, as Netflix shows on hover.
-        selected?.let { Text(labels[it], style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1) }
+        // Play pressed: say so until the player opens (fetching the concert takes a moment).
+        val label = if (loading) stringResource(R.string.loading) else selected?.let { labels[it] }
+        label?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1) }
     }
 }
 

@@ -4,7 +4,7 @@
 import { existsSync } from "node:fs"
 import { access, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
-import sharp from "sharp"
+import sharp, { type Sharp } from "sharp"
 import { artworkDir } from "../db/connection.ts"
 
 export type ArtworkRole = "poster" | "backdrop" | "logo"
@@ -73,6 +73,64 @@ function hex(n: number): string {
   return Math.round(n).toString(16).padStart(2, "0")
 }
 
+/** Black bars around a picture, as fractions of each side (0 = none). */
+export type Bars = { top: number; bottom: number; left: number; right: number }
+
+/** A line counts as bar when at most 1% of its pixels are brighter than this (0–255). */
+const BAR_LUMA = 32
+
+/**
+ * Letterbox (top and bottom) or pillarbox (left and right) bars in a greyscale picture, or null.
+ * Bars come in pairs of about the same size, so one dark edge of a dark concert photo isn't cut.
+ */
+export function findBars(gray: Uint8Array, width: number, height: number): Bars | null {
+  const dark = (count: number, total: number) => count <= Math.max(1, Math.floor(total * 0.01))
+  const rowDark = (y: number) => {
+    let bright = 0
+    for (let x = 0; x < width; x++) if (gray[y * width + x] > BAR_LUMA) bright++
+    return dark(bright, width)
+  }
+  const colDark = (x: number) => {
+    let bright = 0
+    for (let y = 0; y < height; y++) if (gray[y * width + x] > BAR_LUMA) bright++
+    return dark(bright, height)
+  }
+  const run = (n: number, isDark: (i: number) => boolean) => {
+    let i = 0
+    while (i < n && isDark(i)) i++
+    return i
+  }
+  const pair = (a: number, b: number, n: number) => {
+    const min = Math.max(2, Math.round(n * 0.03))
+    if (a < min || b < min) return [0, 0]
+    if (Math.abs(a - b) > Math.max(2, 0.25 * Math.max(a, b))) return [0, 0]
+    if (n - a - b < n * 0.5) return [0, 0]
+    return [a / n, b / n]
+  }
+  const [top, bottom] = pair(run(height, rowDark), run(height, (i) => rowDark(height - 1 - i)), height)
+  const [left, right] = pair(run(width, colDark), run(width, (i) => colDark(width - 1 - i)), width)
+  return top || bottom || left || right ? { top, bottom, left, right } : null
+}
+
+/** [source] with letterbox bars (top and bottom) cut off. */
+async function withoutBars(source: Sharp, width: number, height: number): Promise<{ image: Sharp; width: number; height: number }> {
+  const sample = Math.min(320, width)
+  const { data, info } = await source.clone().greyscale().resize({ width: sample }).raw().toBuffer({ resolveWithObject: true })
+  const bars = findBars(new Uint8Array(data), info.width, info.height)
+  if (!bars) return { image: source, width, height }
+  // One sampled line further in, so no grey edge of the bar stays.
+  const inset = (fraction: number, side: number, sampled: number) => (fraction ? Math.ceil((fraction + 1 / sampled) * side) : 0)
+  const top = inset(bars.top, height, info.height)
+  const bottom = inset(bars.bottom, height, info.height)
+  if (!top && !bottom) return { image: source, width, height }
+  const left = 0
+  const right = 0
+  const box = { left, top, width: width - left - right, height: height - top - bottom }
+  // Rotated first (EXIF), then cut: extract works on the stored pixels otherwise.
+  const upright = await source.clone().png().toBuffer()
+  return { image: sharp(upright).extract(box), width: box.width, height: box.height }
+}
+
 /**
  * Resizes `input` (file path or bytes) to both sizes of `role` and writes them to the cache.
  * Posters are cropped with sharp's "attention" strategy so a 16:9 video frame keeps its subject.
@@ -80,11 +138,15 @@ function hex(n: number): string {
 /** `prefer`: force a fit (video frames are always cropped: a small 16:9 picture inside a poster looks worse). */
 export async function processImage(input: string | Uint8Array, role: ArtworkRole, cacheKey: string, prefer?: Fit): Promise<Processed> {
   await mkdir(artworkDir(), { recursive: true })
-  const source = sharp(input, { failOn: "error" }).rotate()
-  const meta = await source.metadata()
+  const rotated = sharp(input, { failOn: "error" }).rotate()
+  const meta = await rotated.metadata()
   if (!meta.width || !meta.height) throw new Error("Not an image")
   // EXIF-rotated images swap their sides.
-  const [srcW, srcH] = (meta.orientation ?? 1) >= 5 ? [meta.height, meta.width] : [meta.width, meta.height]
+  const [rotW, rotH] = (meta.orientation ?? 1) >= 5 ? [meta.height, meta.width] : [meta.width, meta.height]
+  // Letterboxed backdrops (film stills, video frames) lose their black bars, so the picture reaches the
+  // top of the screen. Posters keep theirs (often part of the design), and side bars stay (cutting a
+  // 4:3 picture to 16:9 loses a quarter of it).
+  const { image: source, width: srcW, height: srcH } = role === "backdrop" ? await withoutBars(rotated, rotW, rotH) : { image: rotated, width: rotW, height: rotH }
   const fit = fitFor(role, srcW, srcH, prefer)
 
   for (const size of ["sm", "lg"] as const) {

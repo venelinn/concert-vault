@@ -16,6 +16,7 @@ import app.concertvault.tv.data.CatalogSource
 import java.io.File
 import app.concertvault.tv.data.smb.SmbLogin
 import app.concertvault.tv.data.smb.SmbShares
+import android.app.Activity
 import android.content.Context
 import android.content.res.Resources
 import android.os.Build
@@ -60,6 +61,10 @@ import app.concertvault.tv.ui.ConcertsScreen
 import app.concertvault.tv.ui.ConcertsState
 import app.concertvault.tv.ui.ConnectScreen
 import app.concertvault.tv.ui.HomeScreen
+import app.concertvault.tv.ui.ExitDialog
+import app.concertvault.tv.ui.LocalSyncStatus
+import app.concertvault.tv.ui.SyncState
+import app.concertvault.tv.ui.CONTINUE_SHELF
 import app.concertvault.tv.ui.HomeState
 import app.concertvault.tv.ui.LocalBackend
 import app.concertvault.tv.ui.NavPage
@@ -236,8 +241,11 @@ fun App(repo: SettingsRepository) {
      */
     suspend fun syncShares(start: FileShares): SyncResult {
         syncing = true
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        fun lap(what: String) = android.util.Log.i("Sync", "$what at ${android.os.SystemClock.elapsedRealtime() - t0} ms")
         try {
             var fs = start
+            val hostsBefore = start.shareHosts
             /** Finds the server of each share the catalog needs that has none yet (one try per server). */
             suspend fun mapShares() {
                 val needed = buildSet {
@@ -256,19 +264,24 @@ fun App(repo: SettingsRepository) {
                 }
             }
             mapShares()
+            lap("shares mapped")
             val host = hostOf(fs, fs.syncShare.substringBefore('/')) ?: run {
                 repo.setNasCheck(NasCheck.NoFolder)
                 return SyncResult.Failed(NasCheck.NoFolder)
             }
             val files = SmbSyncFiles(smbShares, host, fs.syncShare)
             val result = snapshots.sync(files)
+            lap("snapshot $result")
             // A new catalog may need shares the old one didn't (e.g. a drive the Mac now shares).
             if (result == SyncResult.Updated) mapShares()
             repo.setNasCheck(if (result is SyncResult.Failed) result.check else NasCheck.Ok)
             snapshots.manifest()?.merged?.get(viewingLog.deviceId)?.let { viewingLog.dropThrough(it) }
             viewingLog.payload(deviceName(context))?.let { files.write("viewing/${viewingLog.deviceId}.json", it.toByteArray()) }
-            // A new copy, or newly found shares (concerts that can play now): show it.
-            if (result == SyncResult.Updated || result == SyncResult.UpToDate) showShares(fs)
+            lap("viewing sent")
+            // A new copy, or newly found shares (concerts that can play now): show it. An unchanged copy
+            // with the same shares is already on screen (reloading it parses the whole catalog again).
+            if (result == SyncResult.Updated || (result == SyncResult.UpToDate && fs.shareHosts != hostsBefore)) showShares(fs)
+            lap("done")
             return result
         } finally {
             syncing = false
@@ -342,6 +355,16 @@ fun App(repo: SettingsRepository) {
                         onPlay = { push(Screen.Player(it, it.resumeAt())) },
                         onPlayId = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Player(it, it.resumeAt())) } } },
                         onToggleList = { id, inList -> call { it.setInMyList(id, inList) } != null },
+                        // Off the row at once; then the progress is cleared and Home reloads (the hero may change too).
+                        onRemove = { id ->
+                            home = h.copy(shelves = h.shelves.mapNotNull { shelf ->
+                                if (shelf.id != CONTINUE_SHELF) shelf else shelf.copy(items = shelf.items.filter { it.id != id }).takeIf { it.items.isNotEmpty() }
+                            })
+                            scope.launch {
+                                call { it.clearProgress(id) }
+                                refreshHome()
+                            }
+                        },
                         onSearch = { push(Screen.Search) },
                         onConcerts = { push(Screen.Concerts) },
                         onMyList = { myListState.loadedFor = null; push(Screen.MyList) },
@@ -508,8 +531,32 @@ fun App(repo: SettingsRepository) {
         }
     }
 
+    // The sync badge beside the logo: "Syncing…" while it runs, then "Synced" or "Failed" for a few
+    // seconds. Only for the shared copy (the Mac's catalog is live).
+    val shares = s?.shares
+    val onShares = backend?.api is NasSource
+    var syncBadge by remember { mutableStateOf<SyncState?>(null) }
+    LaunchedEffect(onShares, syncing, shares?.checkedAt, shares?.error) {
+        if (!onShares) {
+            syncBadge = null
+            return@LaunchedEffect
+        }
+        if (syncing) {
+            syncBadge = SyncState.Syncing
+            return@LaunchedEffect
+        }
+        // Only right after a sync this session (not for the stored result at launch).
+        if (syncBadge == null) return@LaunchedEffect
+        val failed = shares?.error != null
+        syncBadge = if (failed) SyncState.Failed else SyncState.Synced
+        delay(if (failed) 10_000 else 4_000)
+        syncBadge = null
+    }
+
     val b = backend
-    if (b != null) CompositionLocalProvider(LocalBackend provides b) { content() } else content()
+    CompositionLocalProvider(LocalSyncStatus provides syncBadge) {
+        if (b != null) CompositionLocalProvider(LocalBackend provides b) { content() } else content()
+    }
 
     notice?.let {
         Box(Modifier.fillMaxSize().padding(48.dp), contentAlignment = Alignment.BottomCenter) {
@@ -529,5 +576,12 @@ fun App(repo: SettingsRepository) {
             pop()
             if (stack.last() == Screen.Home) refreshHome()
         }
+    }
+
+    // Back on a root screen would close the app: ask first, so a stray press doesn't quit.
+    var confirmExit by remember { mutableStateOf(false) }
+    if (stack.size == 1 && current !is Screen.Player) BackHandler { confirmExit = true }
+    if (confirmExit) {
+        ExitDialog(onStay = { confirmExit = false }, onExit = { (context as? Activity)?.finish() })
     }
 }

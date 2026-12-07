@@ -109,6 +109,8 @@ fun HomeScreen(
     /** Play (or resume) a rail concert straight from its open card. */
     onPlayId: (id: String) -> Unit,
     onToggleList: suspend (id: String, inList: Boolean) -> Boolean,
+    /** Takes a concert off Continue watching (clears its progress). */
+    onRemove: (id: String) -> Unit,
     onSearch: () -> Unit,
     onConcerts: () -> Unit,
     onMyList: () -> Unit,
@@ -150,6 +152,7 @@ fun HomeScreen(
                 onOpen = onOpen,
                 onPlayId = onPlayId,
                 onToggleList = onToggleList,
+                onRemove = onRemove,
                 onExitTop = { featured != null && runCatching { play.requestFocus() }.isSuccess },
                 modifier = Modifier.padding(top = 10.dp),
                 headerHeight = if (featured != null) HeroHeight else 0.dp,
@@ -216,14 +219,16 @@ enum class NavPage { Home, Concerts, MyList }
 fun TopNav(current: NavPage, onHome: () -> Unit, onConcerts: () -> Unit, onMyList: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 18.dp)) {
         Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BrandMark(Modifier.size(22.dp))
+            BrandMark(Modifier.size(30.dp))
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(color = Palette.Text)) { append("Concert ") }
                     withStyle(SpanStyle(color = Palette.Accent)) { append("Vault") }
                 },
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
             )
+            // The shared copy's sync, for a few seconds (beside the logo, so the header stays one line).
+            SyncBadge(LocalSyncStatus.current, Modifier.padding(start = 6.dp))
         }
         Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             NavTab(stringResource(R.string.nav_home), selected = current == NavPage.Home, onClick = onHome)

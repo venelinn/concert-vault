@@ -58,6 +58,12 @@ class RailsState {
     }
 }
 
+/** The Home shelf of concerts in progress (same id from the Mac and from the shared snapshot). */
+const val CONTINUE_SHELF = "continue"
+
+/** How long a card's "Loading…" waits for the player before going back to its buttons. */
+private const val LOADING_GIVE_UP_MS = 10_000L
+
 /** How long a card must keep focus before its buttons appear. */
 private const val ButtonsAfterMs = 4_000L
 
@@ -84,17 +90,27 @@ fun RailStack(
     onToggleList: suspend (id: String, inList: Boolean) -> Boolean,
     onExitTop: () -> Boolean,
     modifier: Modifier = Modifier,
+    /** Removes a concert from Continue watching (its card then shows a fourth button, Remove). */
+    onRemove: ((id: String) -> Unit)? = null,
     headerHeight: Dp = 0.dp,
     size: RailSize = RailSize.Large,
     header: @Composable () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    /** The card button the remote has picked (0 Play, 1 My list, 2 More info), or null. */
+    /** The card button the remote has picked (0 Play, 1 My list, 2 More info, 3 Remove), or null. */
     var selected by remember { mutableStateOf<Int?>(null) }
     // OK is being held: its release must not also open the concert.
     var held by remember { mutableStateOf(false) }
     var hasFocus by remember { mutableStateOf(false) }
+    // The concert whose Play was pressed, until the player opens (or it gives up after a while).
+    var loadingId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(loadingId) {
+        if (loadingId != null) {
+            delay(LOADING_GIVE_UP_MS)
+            loadingId = null
+        }
+    }
     // My list changes made here, shown before the page reloads.
     val listed = remember { mutableStateMapOf<String, Boolean>() }
     fun inList(c: ConcertSummary) = listed[c.id] ?: c.inMyList
@@ -113,6 +129,7 @@ fun RailStack(
     val target = with(density) { if (state.row < 0) 0f else (headerHeight + size.pitch * state.row).toPx() }
     LaunchedEffect(target) { state.y.animateTo(target, RailSlide) }
 
+    fun removable(shelf: Shelf) = onRemove != null && shelf.id == CONTINUE_SHELF
     fun step(rail: RailState, by: Int, size: Int) {
         val next = (rail.index + by).coerceIn(0, size - 1)
         if (next == rail.index) return
@@ -121,11 +138,18 @@ fun RailStack(
     }
     fun run(concert: ConcertSummary, button: Int?) {
         when (button) {
-            0 -> if (concert.available) onPlayId(concert.id)
+            0 -> if (concert.available && loadingId == null) {
+                loadingId = concert.id
+                onPlayId(concert.id)
+            }
             1 -> {
                 val next = !inList(concert)
                 listed[concert.id] = next
                 scope.launch { if (!onToggleList(concert.id, next)) listed[concert.id] = !next }
+            }
+            3 -> {
+                selected = null
+                onRemove?.invoke(concert.id)
             }
             else -> onOpen(concert.id)
         }
@@ -163,7 +187,7 @@ fun RailStack(
                 true
             }
             Key.DirectionRight -> {
-                if (sel != null && sel < 2) selected = sel + 1 else { selected = null; step(rail, 1, shelf.items.size) }
+                if (sel != null && sel < (if (removable(shelf)) 3 else 2)) selected = sel + 1 else { selected = null; step(rail, 1, shelf.items.size) }
                 true
             }
             Key.DirectionDown -> {
@@ -208,6 +232,8 @@ fun RailStack(
                                 selected = if (r == state.row) selected else null,
                                 inList = ::inList,
                                 size = size,
+                                removable = removable(shelf),
+                                loading = loadingId,
                             )
                         }
                     }

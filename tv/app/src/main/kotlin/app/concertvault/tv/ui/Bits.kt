@@ -24,6 +24,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.concertvault.tv.ui.theme.Palette
 import coil3.compose.AsyncImage
+import coil3.request.crossfade
 
 /** "#2b3a55" → Color, or null. */
 fun parseColor(hex: String?): Color? = hex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
@@ -129,18 +130,27 @@ fun IconPillButton(
     }
 }
 
+private const val PREVIEW_W = 192
+private const val PREVIEW_H = 108
+
 /**
  * A song's preview frame from the Mac (GET /thumbs), on a dark tile while it loads; audio-only
  * files keep the plain tile.
  */
 @Composable
-fun SongPreview(songs: List<Song>, song: Song, files: List<PlayableFile>, modifier: Modifier = Modifier) {
+fun SongPreview(songs: List<Song>, song: Song, files: List<PlayableFile>, modifier: Modifier = Modifier, second: Int? = null) {
     val backend = LocalBackend.current
     val file = files.getOrNull(song.fileIndex)
     Box(modifier.clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.08f))) {
         if (file != null && file.videoCodec != null) {
+            val context = coil3.compose.LocalPlatformContext.current
+            val url = backend.api.thumbUrl(file.id, second ?: previewSecond(songs, song, files))
+            // Small and fixed: decoded at tile size, no fade (lists of songs scroll fast on a TV).
+            val request = androidx.compose.runtime.remember(url) {
+                coil3.request.ImageRequest.Builder(context).data(url).size(PREVIEW_W, PREVIEW_H).crossfade(false).build()
+            }
             AsyncImage(
-                model = backend.api.thumbUrl(file.id, previewSecond(songs, song, files)),
+                model = request,
                 imageLoader = backend.images,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,

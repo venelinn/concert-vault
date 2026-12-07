@@ -47,6 +47,10 @@
     <string name="nav_my_list">My list</string>
     <string name="view_list">List</string>
     <string name="card_hold_hint">OK to open</string>
+    <string name="remove_from_continue">Remove from Continue watching</string>
+    <string name="exit_title">Exit Concert Vault?</string>
+    <string name="exit_stay">Stay</string>
+    <string name="exit_confirm">Exit</string>
     <string name="view_rails">Rows</string>
     <string name="my_list_empty">Nothing in My list yet. Press + on a concert to add it here.</string>
     <string name="in_my_list">In My list</string>
@@ -139,6 +143,10 @@
     <string name="nas_no_samples">The playback test needs the Mac.</string>
     <string name="nas_check_failed">The NAS refused the request</string>
     <string name="just_now">Just now</string>
+    <!-- Sync status under the logo -->
+    <string name="sync_syncing">Syncing…</string>
+    <string name="sync_synced">Synced</string>
+    <string name="sync_failed">Failed</string>
     <string name="minutes_ago">%1$d min ago</string>
     <string name="hours_ago">%1$d h ago</string>
     <string name="days_ago">%1$d days ago</string>

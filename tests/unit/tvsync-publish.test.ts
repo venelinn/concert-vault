@@ -110,6 +110,21 @@ test("published from a real catalog: no Mac path, source name or notes; NAS loca
   assert.equal(local.available, false)
 })
 
+test("a note that only repeats its concert's own title doesn't block publishing; a private one does", async () => {
+  const db = openDatabase(path.join(tmp("cv-db-"), "t.db"))
+  const sourceId = insertSource(db, { path: "/Volumes/Drive/Concerts", name: "Drive" })
+  const id = insertConcert(db, { source_id: sourceId, rel_path: "Mariah", kind: "folder", scanned_artist: "Mariah Carey", scanned_date: "2021", scanned_venue: "Mariah's Christmas The Magic Continues", scanned_city: null, format: "MKV", media_type: "video", total_bytes: 10, duration_seconds: 3600, quality: null, now: "2026-01-01T00:00:00.000Z" })
+  replaceMediaFiles(db, id, [{ rel_path: "Mariah/show.mkv", format: "MKV", bytes: 5, duration_seconds: 3600, quality: null as never }])
+  setNotes(db, id, "Mariah's Christmas The Magic Continues")
+  await publish(db, tmp("cv-sync-"), [])
+
+  // Another concert whose note's text turns up in the catalog (here: in the first one's show) is still refused.
+  const other = insertConcert(db, { source_id: sourceId, rel_path: "Other", kind: "folder", scanned_artist: "Other Band", scanned_date: "2020", scanned_venue: "Somewhere", scanned_city: null, format: "MKV", media_type: "video", total_bytes: 10, duration_seconds: 3600, quality: null, now: "2026-01-01T00:00:00.000Z" })
+  replaceMediaFiles(db, other, [{ rel_path: "Other/show.mkv", format: "MKV", bytes: 5, duration_seconds: 3600, quality: null as never }])
+  setNotes(db, other, "The Magic Continues")
+  await assert.rejects(publish(db, tmp("cv-sync-"), []), /forbidden value/)
+})
+
 test("the TV catalog settings can be saved (schema allows the keys)", async () => {
   const { saveSetting, getSettings } = await import("../../src/lib/db/settings.ts")
   const db = openDatabase(path.join(tmp("cv-db-"), "t.db"))
