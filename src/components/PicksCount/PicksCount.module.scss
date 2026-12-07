@@ -7,7 +7,10 @@
 
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--spacing-2);
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
   padding: var(--spacing-2) var(--spacing-3);
   border-radius: var(--radius-pill);
   color: var(--on-surface);

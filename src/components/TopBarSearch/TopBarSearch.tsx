@@ -3,7 +3,7 @@
 import { Disc3, Search, Users } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { useId, useState, type FormEvent, type KeyboardEvent } from "react"
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react"
 import { Input } from "@/components/ui/Field"
 import { suggest, type SuggestEntry } from "@/lib/search/suggest"
 import styles from "./TopBarSearch.module.scss"
@@ -31,6 +31,13 @@ export function TopBarSearch() {
   const [index, setIndex] = useState<SuggestEntry[]>([])
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
+  // Phones: the box is hidden behind a search button and opens across the top bar.
+  const [opened, setOpened] = useState(false)
+  const toggle = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (opened) document.getElementById("topbar-search")?.focus()
+  }, [opened])
 
   // The URL changed from elsewhere (a chip removed, Clear filters, leaving the catalog): follow it.
   if (urlQ !== seen) {
@@ -62,6 +69,7 @@ export function TopBarSearch() {
   const choose = (entry: SuggestEntry | null) => {
     setOpen(false)
     setActive(-1)
+    setOpened(false)
     if (entry) {
       setQ("")
       router.push(entry.href)
@@ -90,13 +98,30 @@ export function TopBarSearch() {
       event.preventDefault()
       setOpen(false)
       setActive(-1)
+    } else if (event.key === "Escape" && opened) {
+      event.preventDefault()
+      setOpened(false)
+      toggle.current?.focus()
     }
   }
 
   const optionId = (i: number) => `${listId}-${i}`
 
   return (
-    <form role="search" className={styles.search} onSubmit={submit}>
+    <>
+    <button
+      ref={toggle}
+      type="button"
+      className={styles["search-toggle"]}
+      aria-label={t("search")}
+      aria-expanded={opened}
+      aria-controls="topbar-search-form"
+      hidden={opened}
+      onClick={() => setOpened(true)}
+    >
+      <Search className={styles["search-toggle__icon"]} aria-hidden="true" />
+    </button>
+    <form id="topbar-search-form" role="search" className={styles.search} data-open={String(opened)} onSubmit={submit}>
       <Search className={styles.search__icon} aria-hidden="true" />
       <Input
         id="topbar-search"
@@ -118,7 +143,11 @@ export function TopBarSearch() {
           loadIndex().then(setIndex)
           setOpen(true)
         }}
-        onBlur={() => setOpen(false)}
+        onBlur={() => {
+          setOpen(false)
+          // Tapping away on a phone closes the box again (the text is kept).
+          setOpened(false)
+        }}
         onKeyDown={onKeyDown}
         autoComplete="off"
         enterKeyHint="search"
@@ -155,5 +184,6 @@ export function TopBarSearch() {
         ))}
       </ul>
     </form>
+    </>
   )
 }

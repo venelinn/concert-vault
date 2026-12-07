@@ -5,6 +5,11 @@
 .topbar {
   --_bar-bg: linear-gradient(to bottom, color-mix(in srgb, var(--color-black) 70%, transparent), transparent);
   --_bar-blur: none;
+  // Phones: the icons sit together on the right, 44px targets with room between them.
+  --_bar-gap: var(--spacing-2);
+  --_nav-margin: auto 0;
+  --_nav-gap: var(--spacing-2);
+  --_touch: 2.75rem;
 
   position: fixed;
   inset-block-start: 0;
@@ -12,7 +17,7 @@
   z-index: var(--z-topbar);
   display: flex;
   align-items: center;
-  gap: var(--spacing-4);
+  gap: var(--_bar-gap);
   block-size: var(--topbar-height);
   padding-inline: var(--page-gutter);
   background: var(--_bar-bg);
@@ -21,6 +26,12 @@
 
   @media (prefers-reduced-motion: no-preference) {
     transition: background var(--motion-page) var(--ease-out);
+  }
+
+  @media (min-width: base.$breakpoint-md) {
+    --_bar-gap: var(--spacing-4);
+    --_nav-margin: auto;
+    --_nav-gap: var(--spacing-1);
   }
 
   &[data-scrolled="true"] {
@@ -38,23 +49,47 @@
 
   &__nav {
     display: flex;
-    gap: var(--spacing-1);
-    margin-inline: auto;
+    gap: var(--_nav-gap);
+    margin-inline: var(--_nav-margin);
     overflow-x: auto;
     scrollbar-width: none;
   }
 
+  // Phones: round icon buttons; from md up: text pills (the icon hides).
   &__pill {
     --_pill-bg: transparent;
     --_pill-color: var(--on-surface-variant);
+    --_pill-padding: var(--spacing-2);
+    --_pill-min-block: var(--_touch);
+    --_pill-display: inline-flex;
 
-    padding: var(--spacing-2) var(--spacing-4);
+    position: relative;
+    display: var(--_pill-display);
+    align-items: center;
+    justify-content: center;
+    min-inline-size: var(--_touch);
+    min-block-size: var(--_pill-min-block);
+    padding: var(--_pill-padding);
     border-radius: var(--radius-pill);
     background: var(--_pill-bg);
     color: var(--_pill-color);
     white-space: nowrap;
     @include typo.ui-body($bold: true);
     @include shared.focus-ring;
+
+    // Phones: no Home icon, the logo goes home.
+    &[data-home="true"] {
+      --_pill-display: none;
+    }
+
+    @media (min-width: base.$breakpoint-md) {
+      --_pill-padding: var(--spacing-2) var(--spacing-4);
+      --_pill-min-block: auto;
+
+      &[data-home="true"] {
+        --_pill-display: inline-flex;
+      }
+    }
 
     @media (prefers-reduced-motion: no-preference) {
       transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
@@ -67,6 +102,24 @@
     &[aria-current="page"] {
       --_pill-bg: var(--chip-surface-strong);
       --_pill-color: var(--on-surface);
+    }
+  }
+
+  &__icon {
+    --_icon-display: block;
+
+    display: var(--_icon-display);
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+
+    @media (min-width: base.$breakpoint-md) {
+      --_icon-display: none;
+    }
+  }
+
+  &__label {
+    @media (max-width: base.$breakpoint-md-max) {
+      @include shared.visually-hidden;
     }
   }
 

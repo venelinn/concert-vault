@@ -1,17 +1,79 @@
 @use "styles/base-variables" as base;
 @use "styles/typo-mixins" as typo;
 
-.search {
-  position: relative;
-  display: none;
+@use "styles/mixins" as shared;
+
+// Phones: only the button shows; it opens the box across the whole top bar.
+.search-toggle {
+  --_toggle-display: inline-flex;
+
+  display: var(--_toggle-display);
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  @include shared.focus-ring;
+
+  &:hover {
+    color: var(--on-surface);
+  }
+
+  &[hidden] {
+    --_toggle-display: none;
+  }
 
   @media (min-width: base.$breakpoint-md) {
-    display: block;
-    inline-size: 15rem;
+    --_toggle-display: none;
+  }
+
+  &__icon {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+}
+
+.search {
+  --_search-display: none;
+  --_search-position: relative;
+  --_search-inset: auto;
+  --_search-size: auto;
+  --_search-top: auto;
+  --_search-bg: transparent;
+  --_search-height: 2.25rem;
+
+  position: var(--_search-position);
+  inset-block-start: var(--_search-top);
+  inset-inline: var(--_search-inset);
+  border-radius: var(--radius-pill);
+  background: var(--_search-bg);
+  display: var(--_search-display);
+  inline-size: var(--_search-size);
+
+  @media (max-width: base.$breakpoint-md-max) {
+    &[data-open="true"] {
+      --_search-display: block;
+      --_search-position: absolute;
+      --_search-inset: var(--page-gutter);
+      --_search-height: 2.5rem;
+      --_search-top: calc((var(--topbar-height) - var(--_search-height)) / 2);
+      // Solid, so the logo and menu underneath don't show through the box.
+      --_search-bg: var(--surface-container-high);
+    }
+  }
+
+  @media (min-width: base.$breakpoint-md) {
+    --_search-display: block;
+    --_search-size: 15rem;
   }
 
   input {
-    block-size: 2.25rem;
+    block-size: var(--_search-height);
     padding-inline-start: 2.25rem;
     border-radius: var(--radius-pill);
     background: color-mix(in srgb, var(--color-black) 45%, transparent);

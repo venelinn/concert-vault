@@ -1,5 +1,6 @@
 "use client"
 
+import { Bookmark, Copy, House, List, Settings, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -7,14 +8,15 @@ import { Suspense, useEffect, useState, type ReactNode } from "react"
 import { Logo } from "@/components/ui/Logo"
 import styles from "./TopBar.module.scss"
 
+// On phones the pills show only their icon (the name stays as the link's accessible name).
 const NAV_ITEMS = [
-  { key: "home", href: "/" },
-  { key: "catalog", href: "/catalog" },
+  { key: "home", href: "/", icon: House },
+  { key: "catalog", href: "/catalog", icon: List },
   // The catalog filtered to My list (spec 002 FR-023, same as the TV's My list tab).
-  { key: "myList", href: "/catalog?list=1" },
-  { key: "duplicates", href: "/duplicates" },
-  { key: "settings", href: "/settings" },
-] as const
+  { key: "myList", href: "/catalog?list=1", icon: Bookmark },
+  { key: "duplicates", href: "/duplicates", icon: Copy },
+  { key: "settings", href: "/settings", icon: Settings },
+] as const satisfies readonly { key: string; href: string; icon: LucideIcon }[]
 
 type NavKey = (typeof NAV_ITEMS)[number]["key"]
 
@@ -72,9 +74,11 @@ function NavLinks({ items, duplicates = 0, list }: NavLinksProps) {
       key={item.key}
       href={item.href}
       className={styles.topbar__pill}
+      data-home={String(item.key === "home")}
       aria-current={isActive(item.key, item.href) ? "page" : undefined}
     >
-      {t(item.key)}
+      <item.icon className={styles.topbar__icon} aria-hidden="true" />
+      <span className={styles.topbar__label}>{t(item.key)}</span>
       {item.key === "duplicates" && <span className={styles.topbar__count}>{duplicates}</span>}
     </Link>
   ))
