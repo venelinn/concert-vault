@@ -20,7 +20,8 @@
     "publish:site": "node --no-warnings=ExperimentalWarning scripts/publish.ts",
     "preview:site": "node --no-warnings=ExperimentalWarning scripts/preview-site.ts",
     "brand:icons": "node --no-warnings=ExperimentalWarning scripts/brand-icons.ts",
-    "tv:install": "cd tv && JAVA_HOME=\"${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}\" ./gradlew installRelease"
+    "tv:install": "cd tv && JAVA_HOME=\"${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}\" ./gradlew installRelease",
+    "tv:release": "scripts/tv-release.sh"
   },
   "dependencies": {
     "lucide-react": "1.84.0",
