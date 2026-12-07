@@ -64,8 +64,6 @@ fun buildPlayer(context: Context, auth: (url: String) -> Map<String, String>, au
         .setLoadControl(loadControl)
         .build()
         .apply {
-            // Diagnostics: dropped frames, rebuffering, decoders (logcat "EventLogger").
-            addAnalyticsListener(androidx.media3.exoplayer.util.EventLogger())
             // No subtitles: the player has no subtitle view, and Media3 1.9.0 crashes (NPE in
             // SampleQueue.commitSample) when an unselected track of an MKV is selected again after its
             // queue was reset; Blu-ray remuxes carry ~20 PGS tracks (spec 003 phase0-results.md).

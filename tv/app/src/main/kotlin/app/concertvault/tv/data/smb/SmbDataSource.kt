@@ -1,6 +1,7 @@
 package app.concertvault.tv.data.smb
 
 import android.net.Uri
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
@@ -83,37 +84,25 @@ class SmbDataSource(private val shares: SmbShares) : BaseDataSource(/* isNetwork
     override fun read(target: ByteArray, offset: Int, length: Int): Int {
         if (length == 0) return 0
         if (remaining == 0L) return C.RESULT_END_OF_INPUT
-        val f = file ?: throw DataSourceException(PlaybackException.ERROR_CODE_IO_UNSPECIFIED)
-        // Serve from the current chunk; when we've left it, take the next answer in line (asking for
-        // more so DEPTH stay in flight), or start over from here after a jump.
+        if (file == null) throw DataSourceException(PlaybackException.ERROR_CODE_IO_UNSPECIFIED)
         if (position < bufferStart || position >= bufferStart + bufferLength) {
-            if (ahead.firstOrNull()?.first != position) {
-                cancelAhead()
-                ask(f, position)
-            }
-            val (offset, pending) = ahead.removeFirst()
-            ask(f, (ahead.lastOrNull()?.first ?: offset) + chunk)
-            val started = System.nanoTime()
-            val response = try {
-                pending.get(READ_TIMEOUT_S, TimeUnit.SECONDS)
+            // After a long pause the server may have closed the share ("DiskShare has already been
+            // closed") or dropped the socket: reconnect, reopen the file and carry on from here, once.
+            val more = try {
+                fill(file!!)
             } catch (e: Exception) {
-                cancelAhead()
-                // The player retries a failed load; make sure the retry reconnects.
-                SmbTarget.parse(uri ?: Uri.EMPTY)?.let { shares.forget(it.host) }
-                throw DataSourceException(e, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
+                Log.i("SmbRead", "read at $position failed (${e.javaClass.simpleName}: ${e.message}), reconnecting")
+                try {
+                    reopen()
+                    fill(file!!)
+                } catch (e2: Exception) {
+                    cancelAhead()
+                    // The player retries a failed load; make sure the retry reconnects.
+                    SmbTarget.parse(uri ?: Uri.EMPTY)?.let { shares.forget(it.host) }
+                    throw e2 as? DataSourceException ?: DataSourceException(e2, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
+                }
             }
-            val status = response.header.statusCode
-            if (status == NtStatus.STATUS_END_OF_FILE.value) return C.RESULT_END_OF_INPUT
-            if (status != NtStatus.STATUS_SUCCESS.value) {
-                cancelAhead()
-                throw DataSourceException(SMBApiException(response.header, "read at $offset"), PlaybackException.ERROR_CODE_IO_UNSPECIFIED)
-            }
-            val n = response.dataLength
-            if (n <= 0) return C.RESULT_END_OF_INPUT
-            Stats.read(n, System.nanoTime() - started)
-            buffer = response.data
-            bufferStart = offset
-            bufferLength = n
+            if (!more) return C.RESULT_END_OF_INPUT
         }
         val from = (position - bufferStart).toInt()
         val count = min(min(length.toLong(), remaining), (bufferLength - from).toLong()).toInt()
@@ -122,6 +111,52 @@ class SmbDataSource(private val shares: SmbShares) : BaseDataSource(/* isNetwork
         remaining -= count
         bytesTransferred(count)
         return count
+    }
+
+    /**
+     * Loads the chunk holding [position]: the next answer in line (asking for more so DEPTH stay in
+     * flight), or a fresh start from here after a jump. False at the end of the file.
+     */
+    private fun fill(f: File): Boolean {
+        if (ahead.firstOrNull()?.first != position) {
+            cancelAhead()
+            ask(f, position)
+        }
+        val (offset, pending) = ahead.removeFirst()
+        ask(f, (ahead.lastOrNull()?.first ?: offset) + chunk)
+        val started = System.nanoTime()
+        val response = try {
+            pending.get(READ_TIMEOUT_S, TimeUnit.SECONDS)
+        } catch (e: Exception) {
+            cancelAhead()
+            throw e
+        }
+        val status = response.header.statusCode
+        if (status == NtStatus.STATUS_END_OF_FILE.value) return false
+        if (status != NtStatus.STATUS_SUCCESS.value) {
+            cancelAhead()
+            throw SMBApiException(response.header, "read at $offset")
+        }
+        val n = response.dataLength
+        if (n <= 0) return false
+        Stats.read(n, System.nanoTime() - started)
+        buffer = response.data
+        bufferStart = offset
+        bufferLength = n
+        return true
+    }
+
+    /** Drops the dead connection to this file's server and opens the file again on a new one. */
+    private fun reopen() {
+        cancelAhead()
+        runCatching { file?.close() }
+        file = null
+        val target = SmbTarget.parse(uri ?: Uri.EMPTY) ?: throw IOException("No file to reopen")
+        shares.forget(target.host)
+        val f = openOn(target)
+        file = f
+        chunk = min(BUFFER, SmbjAsync.maxRead(f).coerceAtLeast(64 * 1024))
+        Stats.opened()
     }
 
     /** Asks for chunks from [from] on until DEPTH are in flight (never past the end of the range). */
