@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Concert Vault Setup Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+img{max-width:100%}
+/* VOICE everyday: a friendly how-to for a friend, in the app's own dark look
+   IDEA the app's own screens: steps hang off a numbered rail like a setlist
+   PICTURE a flow drawing: Mac makes the catalog -> shared folder on the NAS -> TV plays from the NAS
+   COLOUR app ground #0b0b0d, panels #16161a, ink #f5f5f7, brand red #e5484d, muted #a1a1aa; light: white, near-black, same red
+   TYPE Figtree 800 titles + Figtree text (the TV app's face)
+   LAYOUT laptop: title + flow drawing full width, then parts as rows of text beside screenshot; phone: stacked, picture after title */
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f7,#0b0b0d);--panel:light-dark(#fff,#16161a);--ink:light-dark(#111114,#f5f5f7);--muted:light-dark(#5b5b66,#a1a1aa);--line:light-dark(#dedee3,#2e2e35);--red:#e5484d;--redsoft:light-dark(#fde8e8,#3a1416);--green:light-dark(#11804d,#3dd68c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16.5px/1.6 Figtree,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin-inline:auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;font-weight:800}
+h2{font-size:clamp(26px,3.2vw,34px);line-height:1.1;letter-spacing:-.02em;margin:0 0 6px;font-weight:800}
+h3{font-size:19px;margin:0 0 4px;font-weight:700}
+p{margin:0 0 10px}
+.lead{font-size:19px;color:var(--muted);max-width:60ch}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;margin-bottom:28px}
+.brand b{color:var(--red)}
+.draft{display:inline-block;background:var(--redsoft);color:var(--ink);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600;margin-bottom:18px}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:30px;background:var(--panel);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.node{padding:22px 24px;position:relative}
+.node+.node{border-left:1px solid var(--line)}
+.node svg{width:54px;height:54px;display:block;margin-bottom:12px}
+.node h3{font-size:18px}
+.node p{color:var(--muted);font-size:15px;margin:0}
+.node .tag{display:inline-block;margin-top:10px;font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;background:var(--redsoft)}
+.node:not(:last-child)::after{content:"";position:absolute;right:-13px;top:46px;width:24px;height:24px;border-radius:50%;background:var(--red);z-index:1;clip-path:polygon(30% 22%,74% 50%,30% 78%);}
+.needs{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px;margin-top:20px}
+.need{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.need strong{display:block}
+.need span{color:var(--muted);font-size:15px}
+.part{border-top:1px solid var(--line)}
+.parthead{display:flex;align-items:baseline;gap:16px;margin-bottom:22px}
+.parthead .num{font-size:clamp(44px,6vw,64px);font-weight:800;color:var(--red);line-height:1;font-variant-numeric:tabular-nums}
+.parthead p{color:var(--muted);margin:0}
+.step{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(18px,3vw,40px);align-items:start;padding-block:20px}
+.step+.step{border-top:1px dashed var(--line)}
+.step.solo{grid-template-columns:minmax(0,1fr)}
+.step ol,.step ul{margin:6px 0 10px;padding-left:22px}
+.step li{margin-bottom:5px}
+.shot{margin:0;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#0b0b0d}
+.shot img{display:block;width:100%;height:auto}
+figcaption{font-size:14px;color:var(--muted);padding:8px 12px;background:var(--panel)}
+.ui{font-weight:700;white-space:nowrap}
+code{font:14px/1.5 ui-monospace,Menlo,monospace;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1px 6px;overflow-wrap:anywhere}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;overflow-x:auto;margin:8px 0 12px}
+pre code{border:0;padding:0;background:none}
+.note{border-left:3px solid var(--red);padding:8px 14px;background:var(--panel);border-radius:0 10px 10px 0;font-size:15px;margin:10px 0}
+.todo{border:1px dashed var(--line);border-radius:14px;padding:28px 18px;text-align:center;color:var(--muted);font-size:15px;background:var(--panel)}
+.fix{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 24px}
+.fix div{padding:12px 0;border-bottom:1px solid var(--line)}
+.fix .msg{font-weight:600}
+.fix .what{color:var(--muted)}
+footer{color:var(--muted);font-size:14px}
+@media(max-width:820px){.step{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:minmax(0,1fr)}.node+.node{border-left:0;border-top:1px solid var(--line)}.node:not(:last-child)::after{right:auto;left:30px;top:auto;bottom:-13px;transform:rotate(90deg)}.fix{grid-template-columns:minmax(0,1fr)}.fix .msg{border-bottom:0;padding-bottom:0}}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><g stroke-linecap="round" stroke-width="2.4" stroke="currentColor"><line x1="3" y1="12" x2="3" y2="18"/><line x1="8" y1="8" x2="8" y2="22"/><line x1="18" y1="7" x2="18" y2="23"/><line x1="23" y1="10" x2="23" y2="20"/><line x1="28" y1="13" x2="28" y2="17"/></g><line x1="13" y1="2" x2="13" y2="28" stroke="#e5484d" stroke-width="2.6" stroke-linecap="round"/></svg>
+      <span>Concert <b>Vault</b></span>
+    </div>
+    <span class="draft">Draft · how it works today</span>
+    <h1>Watch your concerts on Google TV</h1>
+    <p class="lead">Your Mac builds a catalog of your concerts, copies it to a shared folder on your NAS, and the TV app plays everything straight from the NAS. Set it up once; after that the Mac can be off.</p>
+
+    <div class="flow" role="img" aria-label="Mac publishes the catalog to a shared folder on the NAS; the TV syncs the catalog and plays the files from the NAS.">
+      <div class="node">
+        <svg viewBox="0 0 54 54" aria-hidden="true"><rect x="5" y="8" width="44" height="29" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"/><rect x="10" y="13" width="34" height="19" rx="1.5" fill="#e5484d" opacity=".85"/><path d="M20 37l-3 8h20l-3-8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg>
+        <h3>1 · Mac makes the catalog</h3>
+        <p>Concert Vault reads your concert folders and adds names, dates, posters and setlists.</p>
+        <span class="tag">Once, then on changes</span>
+      </div>
+      <div class="node">
+        <svg viewBox="0 0 54 54" aria-hidden="true"><rect x="9" y="6" width="36" height="42" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"/><line x1="15" y1="16" x2="39" y2="16" stroke="currentColor" stroke-width="2.5"/><line x1="15" y1="26" x2="39" y2="26" stroke="currentColor" stroke-width="2.5"/><circle cx="35" cy="38" r="3.2" fill="#e5484d"/></svg>
+        <h3>2 · NAS holds it all</h3>
+        <p>Your concerts and a small shared folder with the catalog copy, artwork and previews.</p>
+        <span class="tag">Always on</span>
+      </div>
+      <div class="node">
+        <svg viewBox="0 0 54 54" aria-hidden="true"><rect x="4" y="9" width="46" height="30" rx="3" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M23 18v12l10-6z" fill="#e5484d"/><line x1="18" y1="46" x2="36" y2="46" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+        <h3>3 · TV plays</h3>
+        <p>The TV app syncs the catalog every 15 minutes and streams the files from the NAS.</p>
+        <span class="tag">Mac can be off</span>
+      </div>
+    </div>
+
+    <div class="needs">
+      <div class="need"><strong>A Mac</strong><span>with Node.js 22.18 or newer and pnpm. ffmpeg is optional but gives quality badges and song previews.</span></div>
+      <div class="need"><strong>A NAS or shared folder</strong><span>that holds the concerts, reachable over SMB on your home network.</span></div>
+      <div class="need"><strong>A Google TV</strong><span>Chromecast with Google TV or any Android TV 9 or newer.</span></div>
+    </div>
+  </div>
+</header>
+
+<section class="band part">
+  <div class="wrap">
+    <div class="parthead"><span class="num">1</span><div><h2>Build your catalog on the Mac</h2><p>About 10 minutes, plus the first sync.</p></div></div>
+
+    <div class="step">
+      <div>
+        <h3>Install and start Concert Vault</h3>
+        <p>In Terminal, in the Concert Vault folder:</p>
+        <pre><code>pnpm install
+pnpm build &amp;&amp; pnpm start</code></pre>
+        <p>Open <code>http://localhost:3031</code> in your browser. Use <code>pnpm start</code> (not <code>pnpm dev</code>) if a TV will connect to the Mac directly.</p>
+      </div>
+      <div class="todo">The app opens on an empty Home with one button: <span class="ui">Add your first source</span>.</div>
+    </div>
+
+    <div class="step">
+      <div>
+        <h3>Add your concert folders</h3>
+        <ol>
+          <li>Go to <span class="ui">Settings → Sources</span> and press <span class="ui">Add your first source</span>.</li>
+          <li>Pick the folder that holds your concerts, or paste its full path and press Enter. A NAS share works too: mount it first in Finder (<span class="ui">Go → Connect to Server</span>).</li>
+          <li>Press <span class="ui">Add and sync</span>.</li>
+        </ol>
+        <p class="note">Concert Vault only reads your folders. It never renames, moves or changes your files.</p>
+      </div>
+      <figure class="shot"><img src="img/mac-add-source.jpg" alt="The Add a source folder dialog with a Concerts folder selected and its concert sub-folders listed." loading="lazy"><figcaption>Each sub-folder like “Artist - 2008-11-21 - Venue” becomes one concert.</figcaption></figure>
+    </div>
+
+    <div class="step">
+      <div>
+        <h3>Let the first sync finish</h3>
+        <p>The sync finds every concert, reads names and dates from folder names and any Kodi <code>.nfo</code> files, and picks up <code>poster.jpg</code> and <code>fanart.jpg</code> next to the media.</p>
+        <p>Later, press <span class="ui">Sync</span> on a source (or <span class="ui">Sync all</span>) after adding concerts.</p>
+      </div>
+      <figure class="shot"><img src="img/mac-sources-synced.jpg" alt="Sources page after a sync: Last sync done, 6 added, and the list of concerts found." loading="lazy"><figcaption>“Last sync” lists what was added.</figcaption></figure>
+    </div>
+
+    <div class="step">
+      <div>
+        <h3>Browse, and add posters if you like</h3>
+        <p>Your concerts are now under <span class="ui">Concerts</span>. Concerts without artwork get a generated poster.</p>
+        <p>For real posters and band photos, turn on <span class="ui">Settings → Posters &amp; band info</span>. It is off by default; when on, it sends only the artist, title and year to TMDb, MusicBrainz and TheAudioDB. TMDb needs your own free key.</p>
+        <p>A wrong name or poster? Open the concert and use <span class="ui">Fix details &amp; artwork</span>.</p>
+      </div>
+      <figure class="shot"><img src="img/mac-catalog.jpg" alt="The Concerts page with six concerts, filters on the left and generated posters." loading="lazy"><figcaption>Sample library: generated posters until you add artwork.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band part">
+  <div class="wrap">
+    <div class="parthead"><span class="num">2</span><div><h2>Publish the catalog for the TV</h2><p>Once. After that the Mac keeps the copy up to date by itself.</p></div></div>
+
+    <div class="step">
+      <div>
+        <h3>Make a folder for the TV copy</h3>
+        <ol>
+          <li>On the NAS, create a shared folder, for example <code>ConcertVaultTV</code>.</li>
+          <li>Give your TV's NAS user read and write access to it (the TV saves My list and progress there), and read access to your concert shares.</li>
+          <li>On the Mac, mount it in Finder: <span class="ui">Go → Connect to Server</span>.</li>
+        </ol>
+        <h3 style="margin-top:16px">Turn on publishing</h3>
+        <ol>
+          <li>Open <span class="ui">Settings → TV</span> and find <span class="ui">TV catalog</span>.</li>
+          <li>Enter the folder in <span class="ui">Shared folder</span>, for example <code>/Volumes/ConcertVaultTV</code>, and press <span class="ui">Save</span>.</li>
+          <li>Switch on <span class="ui">Publish to the shared folder</span>. <span class="ui">Last update</span> shows the number of concerts copied.</li>
+        </ol>
+        <p class="note">The copy has no notes, folder paths or keys. It refreshes within a minute of any change while Concert Vault is running.</p>
+      </div>
+      <figure class="shot"><img src="img/mac-settings-tv.jpg" alt="Settings, TV page: TV access and pairing at the top, TV catalog with Shared folder and Publish to the shared folder below." loading="lazy"><figcaption>You only need the bottom group, <b>TV catalog</b>. TV access is for streaming from the Mac.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band part">
+  <div class="wrap">
+    <div class="parthead"><span class="num">3</span><div><h2>Set up the TV app</h2><p>About 5 minutes with the remote.</p></div></div>
+
+    <div class="step">
+      <div>
+        <h3>Install the app</h3>
+        <ol>
+          <li>On the TV, install <span class="ui">Downloader</span> from the Play Store.</li>
+          <li>In TV settings, allow Downloader to install unknown apps (<span class="ui">Settings → System → About</span>, click <span class="ui">Android TV OS build</span> 7 times, then <span class="ui">Apps → Security &amp; restrictions → Unknown sources</span>).</li>
+          <li>Open Downloader, enter the link you were given, and install <span class="ui">Concert Vault</span>.</li>
+        </ol>
+        <p class="note">The download link comes with the first release. Until then the app is installed from a Mac with <code>pnpm tv:install</code>.</p>
+      </div>
+      <div class="todo">TV screenshot to come: Downloader with the install link.</div>
+    </div>
+
+    <div class="step">
+      <div>
+        <h3>Connect it to your NAS</h3>
+        <ol>
+          <li>On first start, the app asks to <span class="ui">Connect to Concert Vault</span>. Today this one-time pairing with the Mac is needed to reach Settings: on the Mac, turn on <span class="ui">Allow TVs on my home network</span>, press <span class="ui">Show pairing code</span>, and type the address and code on the TV.</li>
+          <li>On the TV open <span class="ui">Settings → Connection → Add a file server</span>. Enter the NAS address, your NAS user and password, press <span class="ui">Test</span>, then <span class="ui">Save</span>.</li>
+          <li>Choose <span class="ui">Catalog folder</span>, open your server and the <code>ConcertVaultTV</code> folder, and press <span class="ui">Use this folder</span>.</li>
+          <li>Press <span class="ui">Sync now</span>. The <span class="ui">Shares</span> list should show every share with your server's name, not “Not found”.</li>
+        </ol>
+        <p class="note">From now on the TV opens straight into your catalog, even with the Mac off.</p>
+      </div>
+      <div class="todo">TV screenshots to come: Connect screen, Add a file server, Catalog folder picker.</div>
+    </div>
+  </div>
+</section>
+
+<section class="band part">
+  <div class="wrap">
+    <div class="parthead"><span class="num">4</span><div><h2>Watching</h2><p>What the remote does.</p></div></div>
+    <div class="step">
+      <div>
+        <ul>
+          <li><b>Home</b> starts with Continue watching and My list.</li>
+          <li><b>Setlist:</b> while playing, open the setlist button to jump to any song, or use the previous and next buttons.</li>
+          <li><b>Pause and resume</b> whenever you like; the app reconnects to the NAS by itself.</li>
+          <li><b>Continue watching:</b> select a card and choose the <span class="ui">×</span> button to remove it.</li>
+          <li><b>Back</b> on Home asks before closing the app.</li>
+          <li>The <b>sync dot</b> next to the logo shows <span class="ui">Syncing…</span>, then <span class="ui">Synced</span> or <span class="ui">Failed</span>.</li>
+        </ul>
+      </div>
+      <figure class="shot"><img src="img/tv-now.jpg" alt="The TV player paused on a concert, showing the band logo, current song 37 of 52, quality badges and a song-by-song progress bar." loading="lazy"><figcaption>Paused: the bar is split into songs; the current one is named below it.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band part">
+  <div class="wrap">
+    <div class="parthead"><span class="num">?</span><div><h2>If something doesn’t work</h2></div></div>
+    <div class="fix">
+      <div class="msg">“Login refused: wrong user or password…”</div><div class="what">Check the NAS user and password, and that SMB is allowed for that user. The app never retries a wrong password, so your NAS won’t lock you out.</div>
+      <div class="msg">“Nothing published yet…”</div><div class="what">On the Mac, switch on <span class="ui">Publish to the shared folder</span> and wait for <span class="ui">Last update</span>.</div>
+      <div class="msg">A share shows “Not found”</div><div class="what">The TV's NAS user can't open that share. Give it read access on the NAS, then <span class="ui">Sync now</span>.</div>
+      <div class="msg">“This concert is on a drive attached to the Mac…”</div><div class="what">The files are on a drive the TV can't reach. Share that drive from the Mac (File Sharing) or move the concert to the NAS.</div>
+      <div class="msg">New concerts don’t appear</div><div class="what">Sync the source on the Mac, keep Concert Vault running a minute so it republishes, then <span class="ui">Sync now</span> on the TV.</div>
+    </div>
+  </div>
+</section>
+
+<footer class="band part">
+  <div class="wrap">
+    <p><b>Coming next:</b> the TV app will work with just a NAS, no Mac needed: add your NAS, pick your folders, and it builds the library itself. The Mac then becomes an optional upgrade, and this guide will start there.</p>
+    <p>Screens shown use a sample library.</p>
+  </div>
+</footer>
+
+</body>
+</html>

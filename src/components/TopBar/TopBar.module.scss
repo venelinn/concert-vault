@@ -9,7 +9,7 @@
   --_bar-gap: var(--spacing-2);
   --_nav-margin: auto 0;
   --_nav-gap: var(--spacing-2);
-  --_touch: 2.75rem;
+  --_touch: 3rem;
 
   position: fixed;
   inset-block-start: 0;
@@ -40,6 +40,11 @@
   }
 
   &__logo {
+    // Narrow phones: just the waveform mark, so the icons fit (the link keeps its name).
+    @media (max-width: 29.9375rem) {
+      --logo-text-display: none;
+    }
+
     display: inline-flex;
     flex-shrink: 0;
     border-radius: var(--radius-sm);

@@ -3,8 +3,10 @@
 import { Disc3, Search, Users } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react"
+import { useEffect, useId, useState, type FormEvent, type KeyboardEvent } from "react"
+import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Field"
+import { cx } from "@/lib/cx"
 import { suggest, type SuggestEntry } from "@/lib/search/suggest"
 import styles from "./TopBarSearch.module.scss"
 
@@ -33,7 +35,6 @@ export function TopBarSearch() {
   const [active, setActive] = useState(-1)
   // Phones: the box is hidden behind a search button and opens across the top bar.
   const [opened, setOpened] = useState(false)
-  const toggle = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (opened) document.getElementById("topbar-search")?.focus()
@@ -101,7 +102,8 @@ export function TopBarSearch() {
     } else if (event.key === "Escape" && opened) {
       event.preventDefault()
       setOpened(false)
-      toggle.current?.focus()
+      // Back to the search button once it shows again.
+      requestAnimationFrame(() => document.getElementById("topbar-search-toggle")?.focus())
     }
   }
 
@@ -109,18 +111,18 @@ export function TopBarSearch() {
 
   return (
     <>
-    <button
-      ref={toggle}
-      type="button"
-      className={styles["search-toggle"]}
-      aria-label={t("search")}
+    <Button
+      id="topbar-search-toggle"
+      icon={Search}
+      variant="ghost"
+      size="lg"
+      isRounded
+      ariaLabel={t("search")}
       aria-expanded={opened}
       aria-controls="topbar-search-form"
-      hidden={opened}
+      className={cx(styles["search-toggle"], opened && styles["search-toggle--hidden"])}
       onClick={() => setOpened(true)}
-    >
-      <Search className={styles["search-toggle__icon"]} aria-hidden="true" />
-    </button>
+    />
     <form id="topbar-search-form" role="search" className={styles.search} data-open={String(opened)} onSubmit={submit}>
       <Search className={styles.search__icon} aria-hidden="true" />
       <Input

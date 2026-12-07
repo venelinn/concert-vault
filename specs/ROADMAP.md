@@ -5,6 +5,8 @@ is planned work yet. Newest first.
 
 ## TV app builds its own catalog
 
+*Moved to `specs/005-standalone-tv/` on 2026-12-07.*
+
 *Added 2026-12-01.* When there's no catalog folder, the TV doesn't just index folders (spec 003 US6) but
 creates a real catalog of its own: scans the picked folders, looks up missing details and artwork online
 (TMDb, MusicBrainz, fanart.tv, as the Mac does, opt-in), lets the owner fix names and pick artwork with the

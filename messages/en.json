@@ -29,7 +29,8 @@
     "suggestAll": "Search for “{q}”",
     "skip": "Skip to main content",
     "logoName": "Concert",
-    "logoAccent": "Vault"
+    "logoAccent": "Vault",
+    "guide": "Guide"
   },
   "Poster": {
     "missing": "Missing",
@@ -803,7 +804,8 @@
       "online": "Posters & band info",
       "backup": "Backup & export",
       "publish": "Publish to the web",
-      "tv": "TV"
+      "tv": "TV",
+      "install": "Setup guide"
     },
     "hint": {
       "sources": "Folders Concert Vault reads",
@@ -811,7 +813,8 @@
       "online": "Official posters, photos and bios",
       "backup": "Download or restore your catalog",
       "publish": "A read-only copy online",
-      "tv": "Watch on your Google TV"
+      "tv": "Watch on your Google TV",
+      "install": "Install Concert Vault and the TV app"
     },
     "lead": {
       "online": "Concert Vault works fully offline. Turn this on to look up official posters, band photos, bios and genres when you ask for them.",
@@ -987,5 +990,190 @@
     "open": "Open {name}",
     "before": "Before",
     "after": "After"
+  },
+  "Guide": {
+    "title": "Setup guide",
+    "badge": "How it works today",
+    "heading": "Watch your concerts on Google TV",
+    "lead": "Your Mac builds a catalog of your concerts, copies it to a shared folder on your NAS, and the TV app plays everything straight from the NAS. Set it up once; after that the Mac can be off.",
+    "flowLabel": "How it fits together",
+    "flow": {
+      "mac": {
+        "title": "Mac makes the catalog",
+        "text": "Concert Vault reads your concert folders and adds names, dates, posters and setlists.",
+        "tag": "Once, then on changes"
+      },
+      "nas": {
+        "title": "NAS holds it all",
+        "text": "Your concerts, plus a small shared folder with the catalog copy, artwork and previews.",
+        "tag": "Always on"
+      },
+      "tv": {
+        "title": "TV plays",
+        "text": "The TV app syncs the catalog every 15 minutes and streams the files from the NAS.",
+        "tag": "Mac can be off"
+      }
+    },
+    "needsLabel": "What you need",
+    "needs": {
+      "mac": {
+        "title": "A Mac",
+        "text": "With Node.js 22.18 or newer and pnpm. ffmpeg is optional; it adds quality badges and song previews."
+      },
+      "nas": {
+        "title": "A NAS or shared folder",
+        "text": "Holding the concerts, reachable over SMB on your home network."
+      },
+      "tv": {
+        "title": "A Google TV",
+        "text": "A Chromecast with Google TV, or any Android TV 9 or newer."
+      }
+    },
+    "parts": {
+      "mac": {
+        "title": "Build your catalog on the Mac",
+        "meta": "About 10 minutes, plus the first sync.",
+        "steps": {
+          "install": {
+            "title": "Install and start Concert Vault",
+            "body": {
+              "a": "Get the code from <repo>GitHub</repo>, then in Terminal:"
+            },
+            "code": "git clone https://github.com/venelinn/concert-vault.git\ncd concert-vault\npnpm install\npnpm build && pnpm start",
+            "after": {
+              "a": "Open <code>http://localhost:3031</code> in your browser. Use <code>pnpm start</code> (not <code>pnpm dev</code>) if a TV will connect to the Mac directly."
+            },
+            "aside": "New to Terminal? Install <code>git</code> and <code>Node.js</code> first; <code>corepack enable</code> gives you pnpm."
+          },
+          "sources": {
+            "title": "Add your concert folders",
+            "list": {
+              "a": "Go to <ui>Settings → Sources</ui> and press <ui>Add your first source</ui>.",
+              "b": "Pick the folder that holds your concerts, or paste its full path and press Enter. A NAS share works too: mount it first in Finder (<ui>Go → Connect to Server</ui>).",
+              "c": "Press <ui>Add and sync</ui>."
+            },
+            "note": "Concert Vault only reads your folders. It never renames, moves or changes your files.",
+            "alt": "The Add a source folder dialog with a Concerts folder selected and its concert sub-folders listed.",
+            "caption": "Each sub-folder like “Artist - 2008-11-21 - Venue” becomes one concert."
+          },
+          "sync": {
+            "title": "Let the first sync finish",
+            "body": {
+              "a": "The sync finds every concert, reads names and dates from folder names and any Kodi <code>.nfo</code> files, and picks up <code>poster.jpg</code> and <code>fanart.jpg</code> next to the media.",
+              "b": "Later, press <ui>Sync</ui> on a source (or <ui>Sync all</ui>) after adding concerts."
+            },
+            "alt": "The Sources page after a sync: Last sync done, 6 added, and the list of concerts found.",
+            "caption": "“Last sync” lists what was added."
+          },
+          "browse": {
+            "title": "Browse, and add posters if you like",
+            "body": {
+              "a": "Your concerts are now under <ui>Concerts</ui>. Concerts without artwork get a generated poster.",
+              "b": "For real posters and band photos, turn on <ui>Settings → Posters & band info</ui>. It is off by default; when on, it sends only the artist, title and year to TMDb, MusicBrainz and TheAudioDB. TMDb needs your own free key.",
+              "c": "A wrong name or poster? Open the concert and use <ui>Fix details & artwork</ui>."
+            },
+            "alt": "The Concerts page with six concerts, filters on the left and generated posters.",
+            "caption": "A sample library: generated posters until you add artwork."
+          }
+        }
+      },
+      "publish": {
+        "title": "Publish the catalog for the TV",
+        "meta": "Once. After that the Mac keeps the copy up to date by itself.",
+        "steps": {
+          "folder": {
+            "title": "Make a folder for the TV copy",
+            "list": {
+              "a": "On the NAS, create a shared folder, for example <code>ConcertVaultTV</code>.",
+              "b": "Give your TV's NAS user read and write access to it (the TV saves My list and progress there), and read access to your concert shares.",
+              "c": "On the Mac, mount it in Finder: <ui>Go → Connect to Server</ui>."
+            }
+          },
+          "switch": {
+            "title": "Turn on publishing",
+            "list": {
+              "a": "Open <ui>Settings → TV</ui> and find <ui>TV catalog</ui>.",
+              "b": "Enter the folder in <ui>Shared folder</ui>, for example <code>/Volumes/ConcertVaultTV</code>, and press <ui>Save</ui>.",
+              "c": "Switch on <ui>Publish to the shared folder</ui>. <ui>Last update</ui> shows how many concerts were copied."
+            },
+            "note": "The copy has no notes, folder paths or keys. It refreshes within a minute of any change while Concert Vault is running.",
+            "alt": "Settings, TV page: TV access and pairing at the top, TV catalog with Shared folder and Publish to the shared folder below.",
+            "caption": "You only need the bottom group, TV catalog. TV access is for streaming from the Mac."
+          }
+        }
+      },
+      "tv": {
+        "title": "Set up the TV app",
+        "meta": "About 5 minutes with the remote.",
+        "steps": {
+          "install": {
+            "title": "Install the app",
+            "list": {
+              "a": "On the TV, install <ui>Downloader</ui> from the Play Store.",
+              "b": "Allow Downloader to install apps: in <ui>Settings → System → About</ui>, click <ui>Android TV OS build</ui> 7 times, then turn it on under <ui>Apps → Security & restrictions → Unknown sources</ui>.",
+              "c": "Open Downloader, enter the APK link from the <releases>Concert Vault releases page</releases> on GitHub, and install <ui>Concert Vault</ui>."
+            },
+            "note": "The first release with the APK is coming. Until then the app is installed from a Mac with <code>pnpm tv:install</code>.",
+            "aside": "Screenshot to come: Downloader with the install link."
+          },
+          "connect": {
+            "title": "Connect it to your NAS",
+            "list": {
+              "a": "On first start the app asks to <ui>Connect to Concert Vault</ui>. Today this one-time pairing with the Mac is needed to reach Settings: on the Mac, turn on <ui>Allow TVs on my home network</ui>, press <ui>Show pairing code</ui>, and type the address and code on the TV.",
+              "b": "On the TV, open <ui>Settings → Connection → Add a file server</ui>. Enter the NAS address, your NAS user and password, press <ui>Test</ui>, then <ui>Save</ui>.",
+              "c": "Choose <ui>Catalog folder</ui>, open your server and the <code>ConcertVaultTV</code> folder, and press <ui>Use this folder</ui>.",
+              "d": "Press <ui>Sync now</ui>. The <ui>Shares</ui> list should show each share with your server's name, not “Not found”."
+            },
+            "note": "From now on the TV opens straight into your catalog, even with the Mac off.",
+            "aside": "Screenshots to come: Connect screen, Add a file server, Catalog folder."
+          }
+        }
+      },
+      "watch": {
+        "title": "Watching",
+        "meta": "What the remote does.",
+        "steps": {
+          "remote": {
+            "title": "On the TV",
+            "bullets": {
+              "a": "<b>Home</b> starts with Continue watching and My list.",
+              "b": "<b>Setlist:</b> while playing, open the setlist button to jump to any song, or use the previous and next buttons.",
+              "c": "<b>Pause and resume</b> whenever you like; the app reconnects to the NAS by itself.",
+              "d": "<b>Continue watching:</b> select a card and choose the <ui>×</ui> button to remove it.",
+              "e": "<b>Back</b> on Home asks before closing the app.",
+              "f": "The <b>sync dot</b> next to the logo shows <ui>Syncing…</ui>, then <ui>Synced</ui> or <ui>Failed</ui>."
+            },
+            "alt": "The TV player paused on a concert: band logo, current song 37 of 52, quality badges and a song-by-song progress bar.",
+            "caption": "Paused: the bar is split into songs, and the current one is named below it."
+          }
+        }
+      }
+    },
+    "fixTitle": "If something doesn’t work",
+    "fix": {
+      "login": {
+        "msg": "“Login refused: wrong user or password…”",
+        "what": "Check the NAS user and password, and that SMB is allowed for that user. The app never retries a wrong password, so your NAS won’t lock you out."
+      },
+      "nothing": {
+        "msg": "“Nothing published yet…”",
+        "what": "On the Mac, switch on <ui>Publish to the shared folder</ui> and wait for <ui>Last update</ui>."
+      },
+      "share": {
+        "msg": "A share shows “Not found”",
+        "what": "The TV's NAS user can't open that share. Give it read access on the NAS, then press <ui>Sync now</ui>."
+      },
+      "drive": {
+        "msg": "“This concert is on a drive attached to the Mac…”",
+        "what": "The files are on a drive the TV can't reach. Share that drive from the Mac (File Sharing) or move the concert to the NAS."
+      },
+      "new": {
+        "msg": "New concerts don’t appear",
+        "what": "Sync the source on the Mac, keep Concert Vault running for a minute so it updates the TV copy, then press <ui>Sync now</ui> on the TV."
+      }
+    },
+    "next": "<b>Coming next:</b> the TV app will work with just a NAS, no Mac needed: add your NAS, pick your folders, and it builds the library itself. The Mac then becomes an optional upgrade, and this guide will start there.",
+    "sample": "Screens show a sample library.",
+    "repo": "Source code and releases: <repo>github.com/venelinn/concert-vault</repo>"
   }
 }

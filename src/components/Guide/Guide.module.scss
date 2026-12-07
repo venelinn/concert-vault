@@ -1,0 +1,289 @@
+@use "styles/base-variables" as base;
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins" as shared;
+
+// Setup guide (published copy): intro + three-stop flow, then numbered parts of text beside screenshots.
+.guide {
+  --_tint: color-mix(in srgb, var(--primary) 18%, transparent);
+
+  display: grid;
+  gap: var(--spacing-10);
+  max-inline-size: 74rem;
+  margin-inline: auto;
+  inline-size: 100%;
+
+  &__intro {
+    display: grid;
+    justify-items: start;
+    gap: var(--spacing-3);
+    max-inline-size: 48rem;
+  }
+
+  &__badge,
+  &__tag {
+    padding: var(--spacing-1) var(--spacing-3);
+    border-radius: var(--radius-pill);
+    background: var(--_tint);
+    color: var(--on-surface);
+    @include typo.ui-caption($bold: true);
+  }
+
+  &__lead {
+    margin: 0;
+    color: var(--on-surface-variant);
+    font-size: 1.1875rem;
+    line-height: 1.55;
+  }
+
+  &__muted {
+    margin: 0;
+    color: var(--on-surface-variant);
+  }
+
+  // Mac → NAS → TV, one row on wide screens, stacked on phones.
+  &__flow {
+    --_flow-columns: 1fr;
+
+    display: grid;
+    grid-template-columns: var(--_flow-columns);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container);
+    overflow: hidden;
+
+    @media (min-width: base.$breakpoint-md) {
+      --_flow-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  &__node {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: var(--spacing-2);
+    padding: var(--spacing-6);
+    border-block-start: 1px solid var(--outline-variant);
+
+    &:first-child {
+      border-block-start: 0;
+    }
+
+    @media (min-width: base.$breakpoint-md) {
+      border-block-start: 0;
+      border-inline-start: 1px solid var(--outline-variant);
+
+      &:first-child {
+        border-inline-start: 0;
+      }
+    }
+  }
+
+  &__step {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: var(--radius-pill);
+    background: var(--primary);
+    color: var(--on-primary);
+    font-variant-numeric: tabular-nums;
+    @include typo.ui-body($bold: true);
+  }
+
+  &__needs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: var(--spacing-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__need {
+    display: grid;
+    gap: var(--spacing-1);
+    padding: var(--spacing-4);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container);
+  }
+
+  &__part {
+    display: grid;
+    gap: var(--spacing-2);
+    padding-block-start: var(--spacing-8);
+    border-block-start: 1px solid var(--outline-variant);
+  }
+
+  &__head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--spacing-4);
+  }
+
+  &__num {
+    color: var(--primary);
+    font-size: clamp(2.75rem, 6vw, 4rem);
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  // Text beside its screenshot; a step with nothing beside it uses the full width.
+  &__row {
+    --_row-columns: minmax(0, 1fr);
+
+    display: grid;
+    grid-template-columns: var(--_row-columns);
+    align-items: start;
+    gap: var(--spacing-6);
+    padding-block: var(--spacing-6);
+
+    & + & {
+      border-block-start: 1px dashed var(--outline-variant);
+    }
+
+    @media (min-width: base.$breakpoint-lg) {
+      --_row-columns: minmax(0, 5fr) minmax(0, 7fr);
+
+      &[data-solo="true"] {
+        --_row-columns: minmax(0, 1fr);
+      }
+    }
+  }
+
+  &__text {
+    display: grid;
+    gap: var(--spacing-3);
+    max-inline-size: 42rem;
+
+    p {
+      margin: 0;
+    }
+  }
+
+  &__list {
+    display: grid;
+    gap: var(--spacing-2);
+    margin: 0;
+    padding-inline-start: var(--spacing-6);
+    list-style: decimal;
+
+    li::marker {
+      color: var(--primary);
+      font-weight: 700;
+    }
+  }
+
+  &__list--bullets {
+    list-style: disc;
+  }
+
+  &__note {
+    padding: var(--spacing-2) var(--spacing-4);
+    border-inline-start: 3px solid var(--primary);
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+    background: var(--surface-container);
+  }
+
+  &__aside {
+    padding: var(--spacing-6) var(--spacing-4);
+    border: 1px dashed var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container);
+    color: var(--on-surface-variant);
+    text-align: center;
+  }
+
+  &__shot {
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container);
+
+    img {
+      display: block;
+      inline-size: 100%;
+      block-size: auto;
+    }
+
+    figcaption {
+      padding: var(--spacing-2) var(--spacing-3);
+      color: var(--on-surface-variant);
+      @include typo.ui-caption;
+    }
+  }
+
+  &__ui {
+    font-weight: 700;
+  }
+
+  &__code {
+    padding: 0 var(--spacing-1);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-sm);
+    background: var(--surface-container);
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 0.875em;
+    overflow-wrap: anywhere;
+  }
+
+  &__pre {
+    margin: 0;
+    padding: var(--spacing-3) var(--spacing-4);
+    overflow-x: auto;
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container);
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 0.875rem;
+  }
+
+  &__link {
+    color: var(--primary);
+    text-underline-offset: 3px;
+    @include shared.focus-ring;
+  }
+
+  &__fixes {
+    display: grid;
+    margin: 0;
+  }
+
+  &__fix {
+    --_fix-columns: minmax(0, 1fr);
+
+    display: grid;
+    grid-template-columns: var(--_fix-columns);
+    gap: var(--spacing-1) var(--spacing-6);
+    padding-block: var(--spacing-3);
+    border-block-end: 1px solid var(--outline-variant);
+
+    @media (min-width: base.$breakpoint-md) {
+      --_fix-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+
+    dt {
+      font-weight: 600;
+    }
+
+    dd {
+      margin: 0;
+    }
+  }
+
+  &__footer {
+    display: grid;
+    gap: var(--spacing-2);
+    padding-block-start: var(--spacing-6);
+    border-block-start: 1px solid var(--outline-variant);
+
+    p {
+      margin: 0;
+    }
+  }
+}

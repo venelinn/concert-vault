@@ -221,7 +221,7 @@ concert folder; the concerts in it appear with names, posters and setlists from 
   up, the owner picks the route in Connection settings (NAS by default); the choice takes effect at once,
   without restarting the app.
 
-**Folders without a catalog (US6)**
+**Folders without a catalog (US6)** — *superseded by `specs/005-standalone-tv/` (2026-12-07); not built here.*
 
 - **FR-019**: The owner MUST be able to pick concert folders on any file server (folder picker), and
   remove them; with no catalog folder set, the TV builds its list from them.

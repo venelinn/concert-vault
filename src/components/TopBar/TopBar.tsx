@@ -1,6 +1,6 @@
 "use client"
 
-import { Bookmark, Copy, House, List, Settings, type LucideIcon } from "lucide-react"
+import { BookOpen, Bookmark, Copy, House, List, Settings, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -16,6 +16,8 @@ const NAV_ITEMS = [
   { key: "myList", href: "/catalog?list=1", icon: Bookmark },
   { key: "duplicates", href: "/duplicates", icon: Copy },
   { key: "settings", href: "/settings", icon: Settings },
+  // The setup guide exists in the published copy only.
+  { key: "guide", href: "/guide", icon: BookOpen },
 ] as const satisfies readonly { key: string; href: string; icon: LucideIcon }[]
 
 type NavKey = (typeof NAV_ITEMS)[number]["key"]

@@ -28,6 +28,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
         <NextIntlClientProvider>
           <SkipLink />
           <TopBar
+            items={["home", "catalog", "myList", "duplicates", "settings"]}
             duplicates={openGroupCount(getDb())}
             actions={
               <Suspense>

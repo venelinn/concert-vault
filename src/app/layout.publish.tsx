@@ -26,7 +26,7 @@ export default function PublishedLayout({ children }: { children: ReactNode }) {
         <NextIntlClientProvider>
           <SkipLink />
           <TopBar
-            items={["home", "catalog"]}
+            items={["home", "catalog", "guide"]}
             actions={
               <>
                 <Suspense>
