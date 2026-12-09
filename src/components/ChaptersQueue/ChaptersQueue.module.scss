@@ -1,0 +1,76 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins" as shared;
+
+.queue {
+  display: grid;
+  gap: var(--spacing-3);
+
+  &__list {
+    display: grid;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-3);
+    padding-block: var(--spacing-2);
+    border-block-end: 1px solid var(--outline-variant);
+
+    &:last-child {
+      border-block-end: 0;
+    }
+  }
+
+  // The concert's name: opens the concert, starts nothing.
+  &__link {
+    --_link-columns: minmax(0, 1fr);
+    --_artist-color: var(--on-surface);
+
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: var(--_link-columns);
+    align-items: baseline;
+    gap: 0 var(--spacing-3);
+    min-inline-size: 0;
+    border-radius: var(--radius-sm);
+    @include shared.focus-ring;
+
+    &:hover {
+      --_artist-color: var(--primary);
+    }
+
+    @media (width >= 48rem) {
+      --_link-columns: minmax(0, 14rem) minmax(0, 1fr);
+    }
+  }
+
+  &__artist {
+    @include typo.ui-body($bold: true);
+
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    color: var(--_artist-color);
+  }
+
+  &__show {
+    @include typo.ui-caption;
+
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    color: var(--on-surface-variant);
+  }
+
+  &__time {
+    @include typo.ui-caption;
+
+    flex: 0 0 auto;
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__more {
+    @include typo.ui-caption;
+
+    color: var(--on-surface-variant);
+  }
+}

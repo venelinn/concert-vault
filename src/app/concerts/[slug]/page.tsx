@@ -21,6 +21,7 @@ import { listBands } from "@/lib/db/bands"
 import { RemoveConcertButton } from "@/components/RemoveConcertButton"
 import { MoreFromBand } from "@/components/MoreFromBand"
 import { Setlist } from "@/components/Setlist"
+import { mainVideo } from "@/lib/chapters/tool"
 import { buildSetlist } from "@/lib/setlist"
 import { artistLogo, postersFor, resolveConcertArt } from "@/lib/artwork/repo"
 import { coverSearchQuery, stripArtistPrefix } from "@/lib/slug"
@@ -73,7 +74,8 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
   }
   const e = effective(concert)
   const performers = parsePerformers(concert.performers)
-  const setlist = buildSetlist(listMediaFiles(db, concert.id))
+  const files = listMediaFiles(db, concert.id)
+  const setlist = buildSetlist(files)
   // Performers that are bands in the catalog link to their page.
   const bandSlugs = performers.length ? Object.fromEntries(listBands(db, "name").map((b) => [b.artistKey, b.slug])) : {}
   const source = getSource(db, concert.source_id)
@@ -125,6 +127,7 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
               onlineEnabled={online}
               coverQuery={coverSearchQuery(e.artist, concert.title, e.venue, Boolean(concert.venue_override))}
               artist={e.artist ?? ""}
+              chaptersHref={concert.content_type !== "film" && mainVideo(files) ? `/settings/chapters/${canonical}` : undefined}
             />
           )
         }

@@ -50,8 +50,16 @@ enhancement (the page must work without them). No polyfill packages.
   didn't write (tracked in `sidecar_file`).
   TV song previews (`src/lib/tv/thumbs.ts`) are ffmpeg frames cached in `<data>/thumbs/`.
 
+- Chapters: drafting is done by the owner's separate `concert-chapters` app (folder beside this one, or
+  `CONCERT_CHAPTERS_HOME`). `src/lib/chapters/tool.ts` starts it for one video (dev only, needs
+  `online_artwork`; it gets artist/date/venue/city) and `/settings/chapters/<slug>` frames its page
+  beside the Settings menu (`/concerts/<slug>/chapters` redirects there). Nothing starts until the
+  owner presses "Fix chapters". Its drafts stay in its own `out/vault/`; "Done: save chapters"
+  (`src/actions/chapters.ts`) writes `<video>.chapters.txt` through `writeChapterFile`, and chapters
+  the app writes into the video are read back from the file. `/settings/chapters` lists videos without songs.
+
 - Routes: Settings is one area (`src/app/settings/layout.tsx` + `SettingsNav`): `/settings/sources`,
-  `stats`, `online`, `backup`, `publish`; `/sources` and `/stats` redirect (next.config.ts).
+  `stats`, `chapters`, `online`, `backup`, `publish`; `/sources` and `/stats` redirect (next.config.ts).
 - Shared helpers: `src/styles/_motion.scss` (`sibling-position`, `sibling-tint`, `tone-tint`,
   `stagger-in`, `wipe-in`, `reveal-on-scroll`; keyframes per module via `motion-keyframes`),
   `resolution-tone` in `_mixins.scss` + `src/lib/resolution-tone.ts` (4K · HD · SD),

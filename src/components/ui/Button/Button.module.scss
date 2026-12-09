@@ -166,6 +166,21 @@
     }
   }
 
+  // An action to notice in a row of text (start work on one list item): the look of the status
+  // chips ("Ready", "On"), a muted tint of the accent with accent text, a little stronger on hover.
+  &--accent {
+    --_btn-bg: color-mix(in srgb, var(--primary) 14%, transparent);
+    --_btn-bg-hover: color-mix(in srgb, var(--primary) 26%, transparent);
+    // a touch lighter than the accent itself, so small text stays readable on the tint
+    --_btn-color: color-mix(in srgb, var(--primary) 75%, var(--color-white));
+    --_btn-border: transparent;
+    --_btn-height: 1.75rem;
+    --_btn-padding-inline: var(--spacing-3);
+    --_btn-icon-size: 0.875rem;
+
+    @include typo.ui-small($bold: true);
+  }
+
   &--sm {
     --_btn-height: 2rem;
     --_btn-padding-inline: var(--spacing-3);

@@ -1,13 +1,33 @@
 @use "styles/typo-mixins" as typo;
 
+// With the menu as icons only (SettingsNav sets data-collapsed), its column shrinks to the icons.
+@mixin icons-only {
+  --_nav-width: 3rem;
+  --_gap: var(--spacing-6);
+}
+
 .settings {
+  --_nav-width: 15rem;
+  --_gap: var(--spacing-10);
+
   display: grid;
   gap: var(--spacing-6);
 
   @media (width >= 62rem) {
-    grid-template-columns: 15rem minmax(0, 1fr);
+    grid-template-columns: var(--_nav-width) minmax(0, 1fr);
     align-items: start;
-    gap: var(--spacing-10);
+    gap: var(--_gap);
+
+    &:has(> nav[data-collapsed="true"]) {
+      @include icons-only;
+    }
+  }
+
+  // "auto": icons only below the width where the menu and a wide page still fit side by side.
+  @media (62rem <= width < 100rem) {
+    &:has(> nav[data-collapsed="auto"]) {
+      @include icons-only;
+    }
   }
 
   &__content {

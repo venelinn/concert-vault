@@ -1,0 +1,26 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { mainVideo, pageUrl, toolArgs } from "../../src/lib/chapters/tool.ts"
+
+test("the longest video long enough to be a concert is the one to chapter", () => {
+  const files = [
+    { rel_path: "Show/extras.mkv", duration_seconds: 1500 },
+    { rel_path: "Show/concert.mkv", duration_seconds: 6000 },
+    { rel_path: "Show/album.flac", duration_seconds: 9000 },
+  ]
+  assert.equal(mainVideo(files), "Show/concert.mkv")
+  assert.equal(mainVideo([{ rel_path: "clip.mp4", duration_seconds: 240 }]), null)
+  assert.equal(mainVideo([{ rel_path: "unknown.mkv", duration_seconds: null }]), null)
+})
+
+test("the tool is started with the video and only the details it may look up", () => {
+  const args = toolArgs({ concertId: "abc", videoPath: "/media/Band - Show.mkv", artist: " Band ", date: "2001-09", venue: null, city: "Dublin" })
+  assert.deepEqual(args, ["app", "/media/Band - Show.mkv", "--no-open", "--out", "out/vault/abc", "--artist", "Band", "--date", "2001", "--city", "Dublin"])
+  assert.deepEqual(toolArgs({ concertId: "abc", videoPath: "/v.mkv", artist: null, date: "2001-09-01", venue: null, city: null }).slice(5), ["--date", "2001-09-01"])
+})
+
+test("the page address is read from the tool's output, local addresses only", () => {
+  assert.equal(pageUrl("Drafting…\nPage: http://127.0.0.1:50937/?k=0cdf9a00\nChanges are saved"), "http://127.0.0.1:50937/?k=0cdf9a00")
+  assert.equal(pageUrl("Page: http://example.com/?k=abc\n"), null)
+  assert.equal(pageUrl("still starting"), null)
+})

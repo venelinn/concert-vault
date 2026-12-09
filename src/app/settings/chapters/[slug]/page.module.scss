@@ -1,0 +1,14 @@
+@use "styles/typo-mixins" as typo;
+
+.chapters {
+  &__header {
+    display: grid;
+    gap: var(--spacing-2);
+  }
+
+  &__show {
+    @include typo.ui-body;
+
+    color: var(--on-surface-variant);
+  }
+}

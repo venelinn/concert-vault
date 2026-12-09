@@ -3,10 +3,25 @@
 @use "styles/motion";
 
 $wide: 62rem;
+$roomy: 100rem; // below this (a laptop), "auto" shows icons only; SettingsNav.tsx uses the same limit
+
+// Icons only: headings and texts go, the links shrink to their icon.
+@mixin icons-only {
+  --_heading-display: none;
+  --_text-display: none;
+  --_link-padding: var(--spacing-2);
+  --_link-shift: 0;
+}
 
 // Narrow: one sideways-scrolling row of chips, snapping to each (no group headings).
 // Wide: a sticky side menu with group headings, icons and a one-line hint per page.
 .nav {
+  --_heading-display: none;
+  --_text-display: grid;
+  --_toggle-display: none;
+  --_link-padding: var(--spacing-2) var(--spacing-4) var(--spacing-2) var(--spacing-2);
+  --_link-shift: 2px;
+
   display: flex;
   gap: var(--spacing-2);
   margin-inline: calc(-1 * var(--page-gutter));
@@ -25,6 +40,20 @@ $wide: 62rem;
     margin: 0;
     padding: 0;
     overflow: visible;
+
+    --_heading-display: block;
+    --_toggle-display: flex;
+    --_link-padding: var(--spacing-2) var(--spacing-3);
+
+    &[data-collapsed="true"] {
+      @include icons-only;
+    }
+  }
+
+  @media ($wide <= width < $roomy) {
+    &[data-collapsed="auto"] {
+      @include icons-only;
+    }
   }
 
   &__group {
@@ -39,16 +68,12 @@ $wide: 62rem;
   &__heading {
     @include typo.ui-small(true);
 
-    display: none;
+    display: var(--_heading-display);
     margin: 0;
     padding-inline: var(--spacing-3);
     color: var(--on-surface-variant);
     text-transform: uppercase;
     letter-spacing: 0.08em;
-
-    @media (width >= $wide) {
-      display: block;
-    }
   }
 
   &__list {
@@ -81,7 +106,7 @@ $wide: 62rem;
     display: flex;
     align-items: center;
     gap: var(--spacing-3);
-    padding: var(--spacing-2) var(--spacing-4) var(--spacing-2) var(--spacing-2);
+    padding: var(--_link-padding);
     border-radius: var(--radius-pill);
     background: var(--_bg);
     color: var(--_color);
@@ -91,7 +116,6 @@ $wide: 62rem;
     @media (width >= $wide) {
       --_bg: transparent;
 
-      padding: var(--spacing-2) var(--spacing-3);
       border-radius: var(--radius-lg);
       white-space: normal;
     }
@@ -100,7 +124,7 @@ $wide: 62rem;
       &:hover {
         --_bg: var(--chip-surface);
         --_color: var(--on-surface);
-        --_shift: 2px;
+        --_shift: var(--_link-shift);
       }
     }
 
@@ -146,8 +170,46 @@ $wide: 62rem;
   }
 
   &__text {
-    display: grid;
+    display: var(--_text-display);
     min-inline-size: 0;
+  }
+
+  // "Collapse" at the foot of the side menu (wide screens only); it looks like a quiet menu line.
+  &__toggle {
+    @include mixins.focus-ring;
+
+    --_bg: transparent;
+    --_color: var(--on-surface-variant);
+    --_icon-bg: transparent;
+    --_tint: currentcolor;
+    --_shift: 0;
+
+    display: var(--_toggle-display);
+    align-items: center;
+    gap: var(--spacing-3);
+    padding: var(--_link-padding);
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--_bg);
+    color: var(--_color);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+
+    @media (hover: hover) {
+      &:hover {
+        --_bg: var(--chip-surface);
+        --_color: var(--on-surface);
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        background-color var(--motion-fast) var(--ease-out),
+        color var(--motion-fast) var(--ease-out);
+    }
   }
 
   &__label {

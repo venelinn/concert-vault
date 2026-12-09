@@ -1,6 +1,6 @@
 "use client"
 
-import { CircleAlert, CircleCheck, CloudDownload, FolderDown, LoaderCircle, Wrench, type LucideIcon } from "lucide-react"
+import { CircleAlert, CircleCheck, CloudDownload, FolderDown, ListMusic, LoaderCircle, Wrench, type LucideIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useState, useTransition } from "react"
@@ -11,15 +11,22 @@ import { Button } from "@/components/ui/Button"
 import type { OnlineJob } from "@/lib/online/fetch"
 import styles from "./ConcertActions.module.scss"
 
-type ConcertActionsProps = { concertId: string; onlineEnabled: boolean; coverQuery: string; artist: string }
+type ConcertActionsProps = {
+  concertId: string
+  onlineEnabled: boolean
+  coverQuery: string
+  artist: string
+  /** The concert's Chapters page, when it has a video long enough to split into songs. */
+  chaptersHref?: string
+}
 
 /** Result line after an action: working (spinner), done (green ✓), nothing found (amber), failed (red). */
 type Tone = "busy" | "success" | "warning" | "error"
 type Message = { tone: Tone; text: string }
 const TONE_ICON: Record<Tone, LucideIcon> = { busy: LoaderCircle, success: CircleCheck, warning: CircleAlert, error: CircleAlert }
 
-// Hero actions: "Find cover & info" (FR-050/FR-053) and "Save to folder" (FR-055).
-export function ConcertActions({ concertId, onlineEnabled, coverQuery, artist }: ConcertActionsProps) {
+// Hero actions: "Find cover & info" (FR-050/FR-053), "Save to folder" (FR-055) and "Chapters".
+export function ConcertActions({ concertId, onlineEnabled, coverQuery, artist, chaptersHref }: ConcertActionsProps) {
   const t = useTranslations("Concert")
   const tErr = useTranslations("Errors")
   const router = useRouter()
@@ -75,6 +82,7 @@ export function ConcertActions({ concertId, onlineEnabled, coverQuery, artist }:
       <Button icon={CloudDownload} label={t("findOnline")} variant="outline" size="sm" isRounded loading={running === "find"} disabled={!onlineEnabled || pending} onClick={find} />
       <Button icon={FolderDown} label={t("saveToFolder")} variant="outline" size="sm" isRounded loading={running === "save"} disabled={pending} onClick={save} />
       <Button icon={Wrench} label={t("fix")} variant="outline" size="sm" isRounded onClick={() => setFixOpen(true)} />
+      {chaptersHref && <Button icon={ListMusic} label={t("chapters")} variant="outline" size="sm" isRounded href={chaptersHref} />}
       {fixOpen && (
         <FixModal concertId={concertId} open={fixOpen} onClose={() => setFixOpen(false)} onlineEnabled={onlineEnabled} coverQuery={coverQuery} artist={artist} />
       )}

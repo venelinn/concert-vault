@@ -1,0 +1,94 @@
+@use "styles/typo-mixins" as typo;
+
+.workspace {
+  display: grid;
+  gap: var(--spacing-3);
+  min-inline-size: 0;
+
+  &__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2);
+  }
+
+  // Result of starting or saving: a small pill tinted by outcome (same look as ConcertActions).
+  &__note {
+    --_note-color: var(--on-surface-variant);
+
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-1);
+    color: var(--_note-color);
+    @include typo.ui-small($bold: true);
+
+    // Empty, it stays in the page (a live region must exist before it announces) but takes no room.
+    &:not(:empty) {
+      padding: var(--spacing-1) var(--spacing-3);
+      border: 1px solid color-mix(in srgb, var(--_note-color) 40%, transparent);
+      border-radius: var(--radius-pill);
+      background: color-mix(in srgb, var(--_note-color) 12%, transparent);
+    }
+
+    &[data-tone="success"] {
+      --_note-color: var(--success);
+    }
+
+    &[data-tone="error"] {
+      --_note-color: var(--error);
+    }
+  }
+
+  &__note-icon {
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+    flex-shrink: 0;
+
+    @media (prefers-reduced-motion: no-preference) {
+      [data-tone="busy"] > & {
+        animation: workspace-spin 0.9s linear infinite;
+      }
+    }
+  }
+
+  // Before anything runs: what starting will do, and the one button that starts it.
+  &__start {
+    display: grid;
+    justify-items: start;
+    gap: var(--spacing-3);
+    max-inline-size: 44rem;
+    padding: var(--spacing-6);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container-low);
+  }
+
+  &__start-text {
+    @include typo.ui-body;
+
+    max-inline-size: 65ch;
+    color: var(--on-surface-variant);
+  }
+
+  &__hint {
+    @include typo.ui-caption;
+
+    max-inline-size: 75ch;
+    color: var(--on-surface-variant);
+  }
+
+  // The app's own page. Tall enough to keep its video and chapter list side by side in view.
+  &__frame {
+    inline-size: 100%;
+    block-size: max(40rem, 100dvh - var(--topbar-height) - var(--spacing-8));
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container-low);
+  }
+}
+
+@keyframes workspace-spin {
+  to {
+    rotate: 1turn;
+  }
+}
