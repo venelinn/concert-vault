@@ -13,7 +13,8 @@ export function videosWithoutSongs(db: Db): QueueItem[] {
   const rows = stmt(
     db,
     `SELECT * FROM concert
-     WHERE media_type = 'video' AND status <> 'missing' AND content_type IS NULL AND duration_seconds >= ?
+     WHERE media_type = 'video' AND status <> 'missing' AND content_type IS NULL
+       AND (duration_seconds >= ? OR EXISTS (SELECT 1 FROM media_file m WHERE m.concert_id = concert.id AND m.chapters IS NOT NULL))
      ORDER BY sort_artist, sort_date`,
   ).all(MIN_VIDEO_SECONDS) as ConcertRow[]
   const out: QueueItem[] = []

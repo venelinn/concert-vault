@@ -32,9 +32,13 @@ export async function toolInstalled(): Promise<boolean> {
   }
 }
 
-/** The video to chapter: the concert's longest video file, if it is long enough to be a concert. */
-export function mainVideo(files: { rel_path: string; duration_seconds: number | null }[]): string | null {
-  const videos = files.filter((f) => classify(f.rel_path) === "video" && (f.duration_seconds ?? 0) >= MIN_VIDEO_SECONDS)
+/**
+ * The video to chapter: the concert's longest video file, if it is long enough to be a concert or
+ * already has chapters of its own (a short film cut into "Episode 1, 2, 3" still wants their names).
+ */
+export function mainVideo(files: { rel_path: string; duration_seconds: number | null; chapters?: unknown }[]): string | null {
+  const hasChapters = (chapters: unknown) => (typeof chapters === "string" ? chapters.length > 2 : Array.isArray(chapters) && chapters.length > 0)
+  const videos = files.filter((f) => classify(f.rel_path) === "video" && ((f.duration_seconds ?? 0) >= MIN_VIDEO_SECONDS || hasChapters(f.chapters)))
   if (videos.length === 0) return null
   return videos.reduce((a, b) => ((b.duration_seconds ?? 0) > (a.duration_seconds ?? 0) ? b : a)).rel_path
 }

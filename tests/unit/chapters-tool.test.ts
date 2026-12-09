@@ -13,6 +13,13 @@ test("the longest video long enough to be a concert is the one to chapter", () =
   assert.equal(mainVideo([{ rel_path: "unknown.mkv", duration_seconds: null }]), null)
 })
 
+test("a short video that already has chapters can have them named", () => {
+  const chapters = JSON.stringify([{ start: 0, end: 200, title: "Епизод 01" }, { start: 200, end: 400, title: "Епизод 02" }])
+  assert.equal(mainVideo([{ rel_path: "promo.mkv", duration_seconds: 960, chapters }]), "promo.mkv")
+  assert.equal(mainVideo([{ rel_path: "promo.mkv", duration_seconds: 960, chapters: null }]), null)
+  assert.equal(mainVideo([{ rel_path: "promo.mkv", duration_seconds: 960, chapters: "[]" }]), null)
+})
+
 test("the tool is started with the video and only the details it may look up", () => {
   const args = toolArgs({ concertId: "abc", videoPath: "/media/Band - Show.mkv", artist: " Band ", date: "2001-09", venue: null, city: "Dublin" })
   assert.deepEqual(args, ["app", "/media/Band - Show.mkv", "--no-open", "--out", "out/vault/abc", "--artist", "Band", "--date", "2001", "--city", "Dublin"])

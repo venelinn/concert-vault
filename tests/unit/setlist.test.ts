@@ -28,6 +28,8 @@ test("named chapters become the setlist; unnamed or generic ones don't", () => {
   assert.deepEqual(s?.parts[0].entries.slice(0, 2), [{ title: "The Best", start: 0, duration: 240 }, { title: "Nutbush City Limits", start: 240, duration: 240 }])
   assert.equal(buildSetlist([{ rel_path: "x.mkv", duration_seconds: 1, chapters: ch([null, null]) }]), null)
   assert.equal(buildSetlist([{ rel_path: "x.mkv", duration_seconds: 1, chapters: ch(["Chapter 01", "Chapter 02", "Chapter 03"]) }]), null)
+  assert.equal(buildSetlist([{ rel_path: "x.mkv", duration_seconds: 1, chapters: ch(["Епизод 01", "Епизод 02", "Епизод 03"]) }]), null)
+  assert.equal(buildSetlist([{ rel_path: "x.mkv", duration_seconds: 1, chapters: ch(["Episode 1", "episode 2", "Part 3"]) }]), null)
 })
 
 test("one file per song: numbered files in order, with durations", () => {
