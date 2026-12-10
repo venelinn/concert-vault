@@ -40,11 +40,12 @@ Backdrop quality follows as a full-width card.
   how many you kept. Not part of the Stats "Fully detailed" headline (spec 006 FR-012).
 - **FR-007** Editing builds measure unmeasured images in use when the page opens (about 2.4 s for 423
   the first time, then only new or re-made images). Read-only builds never write and show no actions.
-- **FR-008** One section per band (most concerts to fix first) with the tiles of the chosen grade. A
-  tile is one image in use (or none): the picture with its grade and size, the concert on a dark fade
-  at the bottom (or "Band image, behind N concerts" with the list), a "Band image" or "Kept" flag,
-  the reasons as chips, "Fix artwork" (Fix details & artwork, opened on Artwork) and "Keep this one"
-  (kept ones show under Good with "Undo keep").
+- **FR-008** One section per band (most concerts to fix first) with the images of the chosen grade,
+  styled like the catalog's posters: the picture is the card (lifts and glows on hover), its size in
+  the corner, a 3 px line under it in the grade's colour (the grade in words for screen readers), then
+  the concert and, muted, why in short sentences. Clicking the picture opens Fix details & artwork on
+  Artwork. "Keep this one" / "Undo keep" is a round button in the corner, shown on hover or focus
+  (always on touch screens). A band image behind several concerts lists them, each with its own fix.
 - **FR-009** "Band images" per band (the band page's modal): your own band backdrop shows behind
   every concert of the band without a backdrop of its own.
 - **FR-010** When the band has a good backdrop of its own, "Use the band backdrop for N concerts" sets

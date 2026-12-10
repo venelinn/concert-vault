@@ -11,7 +11,6 @@ import { FixModal } from "@/components/FixModal"
 import { InfoTip } from "@/components/InfoTip"
 import { Button } from "@/components/ui/Button"
 import { EmptyState } from "@/components/ui/EmptyState"
-import { GradeBadge } from "@/components/ui/GradeBadge"
 import { Heading } from "@/components/ui/Heading"
 import type { BackdropGrade } from "@/lib/artwork/backdrop-grade"
 import type { BackdropBand, BackdropConcert, BackdropItem, BackdropReport } from "@/lib/stats/backdrops"
@@ -69,50 +68,65 @@ export function BackdropQuality({ report, onlineEnabled, editable }: BackdropQua
     .map((band) => ({ band, items: band.items.filter((i) => inFilter(i.grade, filter)) }))
     .filter((b) => b.items.length > 0)
 
-  const fixButton = (concert: BackdropConcert, variant: "secondary" | "ghost") => (
-    <Button icon={Wrench} label={t("fix")} ariaLabel={t("fixFor", { concert: concert.label })} size="sm" variant={variant} disabled={pending} onClick={() => setFixing(concert)} />
-  )
-
   const tile = (item: BackdropItem) => {
     const single = item.concerts.length === 1 ? item.concerts[0] : null
     const keepKey = `keep:${item.key}`
-    return (
-      <li key={item.key} className={styles.backdrops__cell}>
-        <article className={styles.tile} data-grade={item.grade}>
-          <div className={styles.tile__media}>
-            {item.artwork ? (
+    // Each reason is a short sentence ("Black bars at the sides. Smaller than Full HD.").
+    const reasons = item.reasons.map((r) => `${t(`reason.${r}`)}.`).join(" ")
+    const picture = (
+      <>
+        {item.artwork ? (
+          <>
+            <img className={styles.tile__glow} src={item.artwork.placeholder} alt="" aria-hidden="true" />
+            <span className={styles.tile__frame}>
               <img src={`/art/${item.artwork.id}/sm?v=${item.artwork.version}`} alt="" className={styles.tile__img} loading="lazy" />
-            ) : (
-              <div className={styles.tile__empty}>
-                <ImageOff aria-hidden="true" />
-              </div>
-            )}
-            <GradeBadge
-              grade={item.grade}
-              text={item.artwork ? t("size", { width: item.artwork.width, height: item.artwork.height }) : t("gradeShort.none")}
-              label={t(`grade.${item.grade}`)}
-              className={styles.tile__grade}
+              <span className={styles.tile__size}>{t("size", { width: item.artwork.width, height: item.artwork.height })}</span>
+            </span>
+          </>
+        ) : (
+          <span className={styles.tile__frame}>
+            <span className={styles.tile__empty}>
+              <ImageOff aria-hidden="true" />
+            </span>
+          </span>
+        )}
+      </>
+    )
+    return (
+      <li key={item.key} className={styles.tile} data-grade={item.grade}>
+        {editable && single ? (
+          <button type="button" className={styles.tile__picture} aria-label={t("fixFor", { concert: single.label })} disabled={pending} onClick={() => setFixing(single)}>
+            {picture}
+          </button>
+        ) : (
+          <div className={styles.tile__picture}>{picture}</div>
+        )}
+        {editable && item.artwork && (item.kept || item.grade !== "good") && (
+          <div className={styles.tile__actions}>
+            <Button
+              icon={item.kept ? Undo2 : Check}
+              ariaLabel={item.kept ? t("undoKeep") : t("keep")}
+              size="sm"
+              variant="overlay"
+              isRounded
+              loading={busy === keepKey}
+              disabled={pending}
+              onClick={() =>
+                run(keepKey, () => keepBackdrop({ artworkId: item.artwork!.id, kept: !item.kept }), () => (item.kept ? t("unkept") : t("kept")))
+              }
             />
-            {(item.kept || item.owner === "band") && <span className={styles.tile__flag}>{item.kept ? t("keptFlag") : t("bandFlag")}</span>}
-            <div className={styles.tile__caption}>
-              {single ? (
-                <Link href={single.href} className={styles.tile__title}>
-                  {single.label}
-                </Link>
-              ) : (
-                <span className={styles.tile__title}>{t("owner.band", { count: item.concerts.length })}</span>
-              )}
-            </div>
           </div>
-          {item.reasons.length > 0 && (
-            <ul className={styles.tile__reasons} aria-label={t("why")}>
-              {item.reasons.map((r) => (
-                <li key={r} className={styles.tile__reason} data-severity={item.kept ? "kept" : item.grade}>
-                  {t(`reason.${r}`)}
-                </li>
-              ))}
-            </ul>
+        )}
+        <div className={styles.tile__caption}>
+          <span className={styles.tile__grade}>{t(`grade.${item.grade}`)}</span>
+          {single ? (
+            <Link href={single.href} className={styles.tile__title}>
+              {single.label}
+            </Link>
+          ) : (
+            <span className={styles.tile__title}>{t("owner.band", { count: item.concerts.length })}</span>
           )}
+          <p className={styles.tile__why}>{item.kept ? t("keptWhy", { reasons }) : reasons || t("allGood")}</p>
           {!single && (
             <details className={styles.tile__more}>
               <summary className={styles.tile__toggle}>{t("concerts", { count: item.concerts.length })}</summary>
@@ -122,40 +136,15 @@ export function BackdropQuality({ report, onlineEnabled, editable }: BackdropQua
                     <Link href={c.href} className={styles.tile__concert}>
                       {c.label}
                     </Link>
-                    {editable && fixButton(c, "ghost")}
+                    {editable && (
+                      <Button icon={Wrench} ariaLabel={t("fixFor", { concert: c.label })} size="sm" variant="ghost" isRounded disabled={pending} onClick={() => setFixing(c)} />
+                    )}
                   </li>
                 ))}
               </ul>
             </details>
           )}
-          {editable && (single || item.artwork) && (
-            <footer className={styles.tile__actions}>
-              {single && fixButton(single, "secondary")}
-              {item.artwork && item.kept && (
-                <Button
-                  icon={Undo2}
-                  label={t("undoKeep")}
-                  size="sm"
-                  variant="ghost"
-                  loading={busy === keepKey}
-                  disabled={pending}
-                  onClick={() => run(keepKey, () => keepBackdrop({ artworkId: item.artwork!.id, kept: false }), () => t("unkept"))}
-                />
-              )}
-              {item.artwork && !item.kept && item.grade !== "good" && (
-                <Button
-                  icon={Check}
-                  label={t("keep")}
-                  size="sm"
-                  variant="ghost"
-                  loading={busy === keepKey}
-                  disabled={pending}
-                  onClick={() => run(keepKey, () => keepBackdrop({ artworkId: item.artwork!.id, kept: true }), () => t("kept"))}
-                />
-              )}
-            </footer>
-          )}
-        </article>
+        </div>
       </li>
     )
   }

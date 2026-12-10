@@ -1309,11 +1309,6 @@
       "poor": "Poor backdrop",
       "none": "No backdrop"
     },
-    "gradeShort": {
-      "soft": "Soft",
-      "poor": "Poor",
-      "none": "Missing"
-    },
     "reason": {
       "missing": "No backdrop at all",
       "poster": "A poster stands in for the backdrop",
@@ -1331,7 +1326,6 @@
     "unknownBand": "No band",
     "openBand": "Open {name}",
     "concerts": "{count, plural, one {Show the concert} other {Show # concerts}}",
-    "fix": "Fix artwork",
     "fixFor": "Fix artwork for {concert}",
     "keep": "Keep this one",
     "kept": "Kept. It counts as good now.",
@@ -1356,11 +1350,10 @@
       "good": "No good backdrops yet",
       "all": "No concerts yet"
     },
-    "keptFlag": "Kept",
-    "bandFlag": "Band image",
-    "why": "Why",
     "undoKeep": "Undo keep",
     "unkept": "No longer kept.",
-    "bandCount": "{count, plural, one {# concert} other {# concerts}}"
+    "bandCount": "{count, plural, one {# concert} other {# concerts}}",
+    "keptWhy": "Kept by you. {reasons}",
+    "allGood": "Full HD or larger, sharp and well lit."
   }
 }
