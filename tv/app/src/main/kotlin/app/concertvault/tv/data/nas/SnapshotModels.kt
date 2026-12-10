@@ -2,6 +2,7 @@ package app.concertvault.tv.data.nas
 
 import app.concertvault.tv.data.Chapter
 import app.concertvault.tv.data.GenreCount
+import app.concertvault.tv.data.SoundCount
 import app.concertvault.tv.data.Progress
 import app.concertvault.tv.data.Resume
 import kotlinx.serialization.Serializable
@@ -63,6 +64,8 @@ data class ConcertNas(
     val sortArtist: String? = null,
     val artistKey: String? = null,
     val genres: List<String> = emptyList(),
+    /** Sound filter tags (Atmos / DTS:X, 7.1, 5.1, stereo, lossless, hi-res). */
+    val sound: List<String> = emptyList(),
     val searchText: String = "",
     val progressAt: String? = null,
     val listedAt: String? = null,
@@ -79,6 +82,7 @@ data class NasShelf(val id: String, val title: String, val ids: List<String>)
 data class NasCatalog(
     val featuredId: String? = null,
     val genres: List<GenreCount> = emptyList(),
+    val sounds: List<SoundCount> = emptyList(),
     val shelves: List<NasShelf> = emptyList(),
     val concerts: List<ConcertNas> = emptyList(),
 )

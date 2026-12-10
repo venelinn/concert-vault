@@ -142,6 +142,7 @@ class Api(
             add("dir=${filters.sort.dir}")
             if (filters.list) add("list=1")
             if (!filters.group) add("group=0")
+            filters.sound.forEach { add("sound=${it.urlKey}") }
         }
         return decode(get("browse?" + q.joinToString("&")))
     }

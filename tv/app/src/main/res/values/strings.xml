@@ -53,6 +53,12 @@
     <string name="loading">Loading…</string>
     <string name="unavailable">Unavailable</string>
     <string name="audio_track_label">Audio track</string>
+    <string name="sound_immersive">Atmos / DTS:X</string>
+    <string name="sound_71">7.1</string>
+    <string name="sound_51">5.1</string>
+    <string name="sound_stereo">Stereo</string>
+    <string name="sound_lossless">Lossless</string>
+    <string name="sound_hires">Hi-Res</string>
     <string name="audio_track_best">Best available</string>
     <string name="audio_track_best_hint">Surround (5.1, 7.1) when your sound system plays it, else the best stereo track</string>
     <string name="audio_track_stereo">Stereo first</string>

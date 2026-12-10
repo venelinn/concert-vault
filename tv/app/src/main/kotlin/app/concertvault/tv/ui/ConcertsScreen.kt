@@ -41,6 +41,7 @@ import androidx.tv.material3.Text
 import app.concertvault.tv.R
 import app.concertvault.tv.data.Browse
 import app.concertvault.tv.data.BrowseFilters
+import app.concertvault.tv.data.SoundTag
 import app.concertvault.tv.data.BrowseSort
 
 /** Kept by the caller, so Back from a concert returns to the same filters and card. */
@@ -136,6 +137,17 @@ fun ConcertsScreen(
                     set(filters.copy(list = !filters.list))
                 }
             }
+            // Sound (any of the picked tags), like the web's Sound filter.
+            val sounds = data?.sounds.orEmpty().mapNotNull { SoundTag.of(it.sound) }
+            if (sounds.isNotEmpty()) {
+                Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(20.dp).background(Color.White.copy(alpha = 0.2f)))
+                for (tag in sounds) {
+                    val on = tag in filters.sound
+                    FilterChip(soundLabel(tag), selected = on) {
+                        set(filters.copy(sound = if (on) filters.sound - tag else filters.sound + tag))
+                    }
+                }
+            }
             Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(20.dp).background(Color.White.copy(alpha = 0.2f)))
             FilterChip(
                 stringResource(R.string.all_genres),
@@ -225,3 +237,15 @@ private fun FilterChip(
         }
     }
 }
+
+@Composable
+private fun soundLabel(tag: SoundTag): String = stringResource(
+    when (tag) {
+        SoundTag.Immersive -> R.string.sound_immersive
+        SoundTag.Ch71 -> R.string.sound_71
+        SoundTag.Ch51 -> R.string.sound_51
+        SoundTag.Stereo -> R.string.sound_stereo
+        SoundTag.Lossless -> R.string.sound_lossless
+        SoundTag.HiRes -> R.string.sound_hires
+    },
+)

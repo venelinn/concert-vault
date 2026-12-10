@@ -189,6 +189,10 @@ class NasSource(
     override suspend fun browse(filters: BrowseFilters): ApiResult<Browse> {
         var list = catalog.concerts.asSequence()
         filters.genre?.let { g -> list = list.filter { c -> c.genres.any { it.equals(g, ignoreCase = true) } } }
+        if (filters.sound.isNotEmpty()) {
+            val tags = filters.sound.map { it.tag }.toSet()
+            list = list.filter { c -> c.sound.any { it in tags } }
+        }
         if (filters.list) list = list.filter(::inList)
         val sorted = sortBy(list.toList(), filters.sort)
         val rails = if (filters.group && !filters.list) {
@@ -199,7 +203,7 @@ class NasSource(
         } else {
             sorted.chunked(RAIL_SIZE).mapIndexed { i, items -> Shelf("row-$i", "", items.map(::summary)) }
         }
-        return ApiResult.Ok(Browse(genres = catalog.genres, total = sorted.size, rails = rails))
+        return ApiResult.Ok(Browse(genres = catalog.genres, total = sorted.size, rails = rails, sounds = catalog.sounds))
     }
 
     override suspend fun concert(id: String): ApiResult<ConcertDetail> =

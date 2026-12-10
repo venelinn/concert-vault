@@ -70,7 +70,7 @@ test("URL state: the documentary / movie filter round-trips", () => {
 
 test("URL state omits defaults and ignores junk", () => {
   assert.equal(serializeCatalogState(parseCatalogState({ sort: "artist", dir: "asc", q: " ghost " })), "q=ghost&sort=artist")
-  assert.deepEqual(parseCatalogState({ sort: "drop table", media: "x", type: "x", page: "-3", dups: "all", missing: "x" }), { q: "", sort: "date", dir: "desc", genres: [], quality: [], decades: [], media: null, type: null, page: 1, group: true, dups: null, view: "grid", missing: null, list: false })
+  assert.deepEqual(parseCatalogState({ sort: "drop table", media: "x", type: "x", page: "-3", dups: "all", missing: "x" }), { q: "", sort: "date", dir: "desc", genres: [], quality: [], sound: [], decades: [], media: null, type: null, page: 1, group: true, dups: null, view: "grid", missing: null, list: false })
 })
 
 test("grouped mode: one card per band with a count; ungrouped lists every concert", () => {
@@ -99,4 +99,22 @@ test("My list filter combines with search and sort, is never grouped, and round-
   assert.deepEqual(names(catalogQuery(db, parseCatalogState({ list: "1", q: "ghost", sort: "date", dir: "asc" }))), ["Ghost 2019", "Ghost 2024"])
   assert.equal(serializeCatalogState(parseCatalogState({ list: "1", q: "x" })), "q=x&list=1")
   assert.equal(parseCatalogState({ list: "yes" }).list, false)
+})
+
+test("sound filter: any picked tag matches, with counts per tag (Atmos / 7.1 / 5.1 / stereo / lossless / hi-res)", () => {
+  const db = seed()
+  const q = (channels: string, extra: Record<string, unknown> = {}) =>
+    JSON.stringify({ resolution: "Full HD", hdr: null, atmos: false, dtsx: false, channels, lossless: false, hiRes: false, bitDepth: null, sampleRate: null, ...extra })
+  db.prepare("UPDATE concert SET quality = ? WHERE scanned_artist = 'Adele'").run(q("7.1", { atmos: true, lossless: true }))
+  db.prepare("UPDATE concert SET quality = ? WHERE scanned_artist = 'Ghost' AND scanned_date = '2024'").run(q("5.1"))
+  db.prepare("UPDATE concert SET quality = ? WHERE scanned_artist = 'The Rolling Stones'").run(q("Stereo", { lossless: true, hiRes: true }))
+  assert.deepEqual(names(catalogQuery(db, flat({ sound: "atmos" }))), ["Adele 2021"])
+  assert.deepEqual(names(catalogQuery(db, flat({ sound: ["51", "71"], sort: "artist" }))), ["Adele 2021", "Ghost 2024"])
+  assert.deepEqual(names(catalogQuery(db, flat({ sound: "hires" }))), ["The Rolling Stones 1972-07-26"])
+  const facets = catalogQuery(db, flat({})).sounds
+  assert.deepEqual(facets, [
+    { sound: "immersive", count: 1 }, { sound: "7.1", count: 1 }, { sound: "5.1", count: 1 }, { sound: "stereo", count: 1 },
+    { sound: "lossless", count: 2 }, { sound: "hires", count: 1 },
+  ])
+  assert.equal(serializeCatalogState(parseCatalogState({ sound: ["51", "junk", "atmos"] })), "sound=51&sound=atmos")
 })

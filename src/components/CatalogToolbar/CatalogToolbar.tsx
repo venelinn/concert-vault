@@ -3,7 +3,7 @@
 import { ArrowDownUp, ChevronDown, Copy, LayoutGrid, Layers, List, SlidersHorizontal, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useCatalogGo } from "@/components/CatalogBrowse/use-catalog-go"
-import { QUALITY_LABEL_KEYS } from "@/components/CatalogFilters"
+import { QUALITY_LABEL_KEYS, SOUND_LABEL_KEYS } from "@/components/CatalogFilters"
 import { Button } from "@/components/ui/Button"
 import { cx } from "@/lib/cx"
 import { activeFilterCount, type CatalogSort, type CatalogState } from "@/lib/search/url-state"
@@ -44,6 +44,7 @@ export function CatalogToolbar({ state, filtersOpen, onFilters, className, dupli
     ...(state.media ? [{ key: "media", label: t(`media.${state.media}`), remove: { media: null } }] : []),
     ...state.quality.map((q) => ({ key: `q-${q}`, label: t(`quality.${QUALITY_LABEL_KEYS[q]}`), remove: { quality: state.quality.filter((x) => x !== q) } })),
     ...(state.type ? [{ key: "type", label: t(`type.${state.type}`), remove: { type: null } }] : []),
+    ...state.sound.map((s) => ({ key: `s-${s}`, label: t(`sound.${SOUND_LABEL_KEYS[s]}`), remove: { sound: state.sound.filter((x) => x !== s) } })),
     ...state.decades.map((d) => ({ key: `d-${d}`, label: t("decadeValue", { decade: d }), remove: { decades: state.decades.filter((x) => x !== d) } })),
     ...state.genres.map((g) => ({ key: `g-${g}`, label: g, remove: { genres: state.genres.filter((x) => x !== g) } })),
     ...(state.missing
@@ -149,7 +150,7 @@ export function CatalogToolbar({ state, filtersOpen, onFilters, className, dupli
             size="sm"
             variant="ghost"
             isRounded
-            onClick={() => go({ q: "", genres: [], quality: [], decades: [], media: null, type: null, dups: null, missing: null, list: false })}
+            onClick={() => go({ q: "", genres: [], quality: [], sound: [], decades: [], media: null, type: null, dups: null, missing: null, list: false })}
           />
         </div>
       )}

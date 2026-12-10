@@ -2,6 +2,7 @@
 // (FR-061). Mirrors `catalogQuery` in src/lib/db/queries.ts exactly (tests/unit/publish.test.ts).
 
 import type { CatalogItem } from "../db/queries.ts"
+import { soundTags } from "../scan/quality.ts"
 import { normalizeText } from "../search/normalize.ts"
 import type { CatalogState } from "../search/url-state.ts"
 
@@ -65,12 +66,14 @@ export function queryPublished(all: PublishedItem[], state: CatalogState, pageSi
   const words = normalizeText(state.q).split(" ").filter(Boolean).slice(0, 8)
   const genres = new Set(state.genres.map(asciiLower))
   const quality = new Set<string>(state.quality)
+  const sound = new Set<string>(state.sound)
   const decades = new Set(state.decades)
   const matched = all.filter(
     (i) =>
       words.every((w) => i.searchText.includes(w)) &&
       (genres.size === 0 || (i.genre !== null && genres.has(i.genre))) &&
       (quality.size === 0 || (i.quality?.resolution != null && quality.has(i.quality.resolution))) &&
+      (sound.size === 0 || soundTags(i.quality).some((tag) => sound.has(tag))) &&
       (decades.size === 0 || (i.sortDate !== null && decades.has(Number(i.sortDate.slice(0, 3)) * 10))) &&
       (!state.media || i.mediaType === state.media),
   )

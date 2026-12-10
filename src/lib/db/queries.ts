@@ -3,7 +3,7 @@
 
 import { artistKey as artistKeyOf } from "../duplicates/keys.ts"
 import { parsePerformers } from "../various.ts"
-import type { ConcertQuality } from "../scan/quality.ts"
+import { SOUND_TAGS, soundTagSql, type ConcertQuality, type SoundTag } from "../scan/quality.ts"
 import { normalizeText } from "../search/normalize.ts"
 import { QUALITY_TIERS, type CatalogState, type QualityTier } from "../search/url-state.ts"
 import { TITLE_SQL, ensureDerivedUpToDate } from "./concerts.ts"
@@ -142,6 +142,7 @@ export function catalogQuery(
     where.push(`json_extract(c.quality, '$.resolution') IN (${marks(state.quality.length)})`)
     args.push(...state.quality)
   }
+  if (state.sound.length) where.push(`(${state.sound.map((tag) => soundTagSql(tag)).join(" OR ")})`)
   if (state.decades.length) {
     where.push(`c.sort_date IS NOT NULL AND CAST(substr(c.sort_date, 1, 3) AS INTEGER) * 10 IN (${marks(state.decades.length)})`)
     args.push(...state.decades)
@@ -217,6 +218,8 @@ export function catalogQuery(
 export type CatalogFacets = {
   genres: { genre: string; count: number }[]
   qualities: { quality: QualityTier; count: number }[]
+  /** Sound tags that some concert has, with how many. */
+  sounds: { sound: SoundTag; count: number }[]
   decades: { decade: number; count: number }[]
   /** How many concert recordings and documentaries / movies (the Type filter shows only with both). */
   types: { concert: number; film: number }
@@ -234,12 +237,14 @@ export function catalogFacets(db: Db): CatalogFacets {
     ),
   )
   const qualities = QUALITY_TIERS.filter((q) => byTier.has(q)).map((quality) => ({ quality, count: byTier.get(quality) ?? 0 }))
+  const soundCounts = stmt(db, `SELECT ${SOUND_TAGS.map((tag, i) => `SUM(${soundTagSql(tag, "quality")}) AS s${i}`).join(", ")} FROM concert WHERE quality IS NOT NULL`).get() as Record<string, number | null>
+  const sounds = SOUND_TAGS.map((sound, i) => ({ sound, count: soundCounts[`s${i}`] ?? 0 })).filter((s) => s.count > 0)
   const decades = stmt(
     db,
     "SELECT CAST(substr(sort_date, 1, 3) AS INTEGER) * 10 AS decade, COUNT(*) AS count FROM concert WHERE sort_date IS NOT NULL GROUP BY decade ORDER BY decade DESC",
   ).all() as { decade: number; count: number }[]
   const types = stmt(db, "SELECT SUM(content_type IS NULL) AS concert, SUM(content_type = 'film') AS film FROM concert").get() as { concert: number | null; film: number | null }
-  return { genres: genres.map((g) => ({ ...g })), qualities, decades: decades.map((d) => ({ ...d })), types: { concert: types.concert ?? 0, film: types.film ?? 0 } }
+  return { genres: genres.map((g) => ({ ...g })), qualities, sounds, decades: decades.map((d) => ({ ...d })), types: { concert: types.concert ?? 0, film: types.film ?? 0 } }
 }
 
 /** All concerts of one band, newest first (band page). */

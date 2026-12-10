@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl"
 import { Switch } from "@/components/ui/Switch"
 import type { CatalogFacets } from "@/lib/db/queries"
+import type { SoundTag } from "@/lib/scan/quality"
 import type { CatalogState, QualityTier } from "@/lib/search/url-state"
 import styles from "./CatalogFilters.module.scss"
 
@@ -18,6 +19,9 @@ type CatalogFiltersProps = {
 
 /** Message keys for the picture tiers (Catalog.quality.*). */
 export const QUALITY_LABEL_KEYS: Record<QualityTier, string> = { "4K": "uhd", "Full HD": "fhd", HD: "hd", SD: "sd" }
+
+/** Message keys for the sound tags (Catalog.sound.*). */
+export const SOUND_LABEL_KEYS: Record<SoundTag, string> = { immersive: "immersive", "7.1": "s71", "5.1": "s51", stereo: "stereo", lossless: "lossless", hires: "hires" }
 
 const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
 
@@ -56,6 +60,17 @@ export function CatalogFilters({ idPrefix, state, facets, myList = false, onChan
           <div className={styles.filters__chips}>
             {facets.qualities.map((q) =>
               chip(t(`quality.${QUALITY_LABEL_KEYS[q.quality]}`), state.quality.includes(q.quality), () => onChange({ quality: toggle<QualityTier>(state.quality, q.quality) }), q.count),
+            )}
+          </div>
+        </fieldset>
+      )}
+
+      {facets.sounds.length > 0 && (
+        <fieldset className={styles.filters__group}>
+          <legend className={styles.filters__legend}>{t("soundLabel")}</legend>
+          <div className={styles.filters__chips}>
+            {facets.sounds.map((s) =>
+              chip(t(`sound.${SOUND_LABEL_KEYS[s.sound]}`), state.sound.includes(s.sound), () => onChange({ sound: toggle<SoundTag>(state.sound, s.sound) }), s.count),
             )}
           </div>
         </fieldset>

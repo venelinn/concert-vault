@@ -12,7 +12,7 @@ import type { NasCatalog } from "../../src/lib/tvsync/snapshot.ts"
 
 const tmp = (p: string) => mkdtempSync(path.join(tmpdir(), p))
 const manifestOf = (dir: string) => JSON.parse(readFileSync(path.join(dir, "manifest.json"), "utf8")) as Manifest
-const catalog = (n: number): NasCatalog => ({ featuredId: null, genres: [], shelves: [], concerts: Array.from({ length: n }, (_, i) => ({ id: `c${i}` })) as never })
+const catalog = (n: number): NasCatalog => ({ featuredId: null, genres: [], sounds: [], shelves: [], concerts: Array.from({ length: n }, (_, i) => ({ id: `c${i}` })) as never })
 
 function sources() {
   const dir = tmp("cv-src-")

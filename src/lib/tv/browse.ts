@@ -1,6 +1,7 @@
 // The TV's Concerts tab (contracts/tv-api.md `GET /browse`): the whole filtered catalog as rails,
 // one per band when grouped (like the web's stacked band cards), else rows of RAIL_SIZE in order.
 
+import type { SoundTag } from "../scan/quality.ts"
 import type { Db } from "../db/connection.ts"
 import { catalogQuery, type CatalogItem } from "../db/queries.ts"
 import type { CatalogState } from "../search/url-state.ts"
@@ -39,6 +40,8 @@ export function railsOf(items: Pick<CatalogItem, "id" | "artist" | "artistKey">[
 
 export type Browse = {
   genres: { genre: string; count: number }[]
+  /** Sound filter tags some concert has (Concerts tab chips). */
+  sounds: { sound: SoundTag; count: number }[]
   total: number
   rails: { id: string; title: string; items: ConcertSummary[] }[]
 }
@@ -52,5 +55,5 @@ export function loadBrowse(db: Db, state: CatalogState): Browse {
     title: r.title,
     items: r.ids.map((id) => summaries.get(id)).filter((s): s is ConcertSummary => s !== undefined),
   }))
-  return { genres: page.genres, total: page.total, rails }
+  return { genres: page.genres, sounds: page.sounds, total: page.total, rails }
 }

@@ -1,12 +1,15 @@
 // Catalog URL state (contracts/url-state.md, FR-014–FR-018, FR-057). Invalid values are ignored.
 
 import type { MissingFilter } from "../stats/library.ts"
+import { SOUND_TAGS, type SoundTag } from "../scan/quality.ts"
 
 export type CatalogSort = "date" | "artist" | "title" | "added"
 /** Picture quality tiers (ConcertQuality.resolution) and their short URL keys. */
 export const QUALITY_TIERS = ["4K", "Full HD", "HD", "SD"] as const
 export type QualityTier = (typeof QUALITY_TIERS)[number]
 const QUALITY_KEYS: Record<QualityTier, string> = { "4K": "4k", "Full HD": "fhd", HD: "hd", SD: "sd" }
+/** Sound tags' short URL keys (?sound=51). */
+const SOUND_KEYS: Record<SoundTag, string> = { immersive: "atmos", "7.1": "71", "5.1": "51", stereo: "stereo", lossless: "lossless", hires: "hires" }
 export type CatalogState = {
   q: string
   sort: CatalogSort
@@ -15,6 +18,8 @@ export type CatalogState = {
   genres: string[]
   /** Picture quality (any of them). */
   quality: QualityTier[]
+  /** Sound (any of them): Atmos / DTS:X, 7.1, 5.1, stereo, lossless, hi-res. */
+  sound: SoundTag[]
   /** Decades by first year, e.g. 1990 (any of them). */
   decades: number[]
   media: "audio" | "video" | null
@@ -35,7 +40,7 @@ export type CatalogState = {
 
 const MISSING_FILTERS: readonly MissingFilter[] = ["artist", "date", "venue", "cover", "band", "setlist", "files", "incomplete"]
 
-export const DEFAULT_STATE: CatalogState = { q: "", sort: "date", dir: "desc", genres: [], quality: [], decades: [], media: null, type: null, page: 1, group: true, dups: null, view: "grid", missing: null, list: false }
+export const DEFAULT_STATE: CatalogState = { q: "", sort: "date", dir: "desc", genres: [], quality: [], sound: [], decades: [], media: null, type: null, page: 1, group: true, dups: null, view: "grid", missing: null, list: false }
 
 /** Natural default direction per sort (newest first, A→Z, most recently added first). */
 export const DEFAULT_DIR: Record<CatalogSort, "asc" | "desc"> = { date: "desc", artist: "asc", title: "asc", added: "desc" }
@@ -54,6 +59,7 @@ export function parseCatalogState(params: Params): CatalogState {
   const page = Number(one(params.page))
   const genres = unique(many(params.genre).map((g) => g.trim().slice(0, 80)).filter(Boolean)).slice(0, 20)
   const quality = unique(many(params.quality).flatMap((k) => QUALITY_TIERS.filter((tier) => QUALITY_KEYS[tier] === k)))
+  const sound = unique(many(params.sound).flatMap((k) => SOUND_TAGS.filter((tag) => SOUND_KEYS[tag] === k)))
   const decades = unique(many(params.decade).map(Number).filter((d) => Number.isInteger(d) && d >= 1900 && d <= 2100 && d % 10 === 0)).sort((a, b) => b - a)
   const dups = one(params.dups)
   const type = one(params.type)
@@ -64,6 +70,7 @@ export function parseCatalogState(params: Params): CatalogState {
     dir: dirRaw === "asc" || dirRaw === "desc" ? dirRaw : DEFAULT_DIR[sort],
     genres,
     quality,
+    sound,
     decades,
     media: media === "audio" || media === "video" ? media : null,
     type: type === "concert" || type === "film" ? type : null,
@@ -78,7 +85,7 @@ export function parseCatalogState(params: Params): CatalogState {
 
 /** How many filters narrow the list (for the Filters button badge). */
 export function activeFilterCount(s: CatalogState): number {
-  return s.genres.length + s.quality.length + s.decades.length + (s.media ? 1 : 0) + (s.type ? 1 : 0) + (s.list ? 1 : 0) + (s.missing ? 1 : 0) + (s.dups ? 1 : 0)
+  return s.genres.length + s.quality.length + s.sound.length + s.decades.length + (s.media ? 1 : 0) + (s.type ? 1 : 0) + (s.list ? 1 : 0) + (s.missing ? 1 : 0) + (s.dups ? 1 : 0)
 }
 
 /** Query string for a state, omitting defaults (so URLs stay short and bookmarkable). */
@@ -90,6 +97,7 @@ export function serializeCatalogState(state: Partial<CatalogState>): string {
   if (s.dir !== DEFAULT_DIR[s.sort]) p.set("dir", s.dir)
   for (const g of s.genres) p.append("genre", g)
   for (const tier of s.quality) p.append("quality", QUALITY_KEYS[tier])
+  for (const tag of s.sound) p.append("sound", SOUND_KEYS[tag])
   for (const d of s.decades) p.append("decade", String(d))
   if (s.media) p.set("media", s.media)
   if (s.type) p.set("type", s.type)

@@ -174,6 +174,42 @@ export function summarizeQuality(files: { bytes: number; quality: FileQuality }[
   }
 }
 
+/** Sound filter tags (Catalog → Sound, TV Concerts tab), from a concert's best audio track. */
+export const SOUND_TAGS = ["immersive", "7.1", "5.1", "stereo", "lossless", "hires"] as const
+export type SoundTag = (typeof SOUND_TAGS)[number]
+
+/** The sound tags of a concert: Atmos / DTS:X, its channel layout, lossless and hi-res. */
+export function soundTags(q: ConcertQuality | null | undefined): SoundTag[] {
+  if (!q) return []
+  const out: SoundTag[] = []
+  if (q.atmos || q.dtsx) out.push("immersive")
+  if (q.channels === "7.1") out.push("7.1")
+  else if (q.channels === "5.1") out.push("5.1")
+  else if (q.channels === "Stereo" || q.channels === "Mono") out.push("stereo")
+  if (q.lossless) out.push("lossless")
+  if (q.hiRes) out.push("hires")
+  return out
+}
+
+/** SQL (SQLite JSON) that is true when the concert's quality column has [tag]. */
+export function soundTagSql(tag: SoundTag, column = "c.quality"): string {
+  const j = (path: string) => `json_extract(${column}, '$.${path}')`
+  switch (tag) {
+    case "immersive":
+      return `(${j("atmos")} = 1 OR ${j("dtsx")} = 1)`
+    case "7.1":
+      return `${j("channels")} = '7.1'`
+    case "5.1":
+      return `${j("channels")} = '5.1'`
+    case "stereo":
+      return `${j("channels")} IN ('Stereo', 'Mono')`
+    case "lossless":
+      return `${j("lossless")} = 1`
+    case "hires":
+      return `${j("hiRes")} = 1`
+  }
+}
+
 export type Badge =
   | { key: "resolution"; value: NonNullable<ConcertQuality["resolution"]> }
   | { key: "dolbyVision" }

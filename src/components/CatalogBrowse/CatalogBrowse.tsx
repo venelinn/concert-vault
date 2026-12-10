@@ -36,7 +36,7 @@ const subscribeWide = (onChange: () => void) => {
   query.addEventListener("change", onChange)
   return () => query.removeEventListener("change", onChange)
 }
-const CLEARED: Partial<CatalogState> = { genres: [], quality: [], decades: [], media: null, type: null, list: false, missing: null, dups: null }
+const CLEARED: Partial<CatalogState> = { genres: [], quality: [], sound: [], decades: [], media: null, type: null, list: false, missing: null, dups: null }
 
 export function CatalogBrowse({ state, facets, results, duplicates = 0, missingCount, myList = false, header, children }: CatalogBrowseProps) {
   const t = useTranslations("Catalog")

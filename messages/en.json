@@ -96,6 +96,15 @@
     "filters": "Filters",
     "filtersActive": "Filters, {count} active",
     "qualityLabel": "Picture",
+    "soundLabel": "Sound",
+    "sound": {
+      "immersive": "Atmos / DTS:X",
+      "s71": "7.1",
+      "s51": "5.1",
+      "stereo": "Stereo",
+      "lossless": "Lossless",
+      "hires": "Hi-Res"
+    },
     "decadeLabel": "Decade",
     "decadeValue": "{decade}s",
     "showResults": "Show {count, plural, =0 {no concerts} one {# concert} other {# concerts}}",

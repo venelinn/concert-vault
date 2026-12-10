@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { qualityBadges, qualityFromAudioFormat, qualityFromProbe, resolutionClass, summarizeQuality } from "../../src/lib/scan/quality.ts"
+import { soundTags, qualityBadges, qualityFromAudioFormat, qualityFromProbe, resolutionClass, summarizeQuality } from "../../src/lib/scan/quality.ts"
 
 // Real stream data from the owner's "Def Leppard - Diamond Star Heroes" MKV (ffprobe).
 const defLeppard = {
@@ -59,4 +59,12 @@ test("audio files: Lossless / Hi-Res labels", () => {
   assert.equal(cd.hiRes, false)
   const mp3 = summarizeQuality([{ bytes: 1, quality: qualityFromAudioFormat({ codec: "MPEG 1 Layer 3", lossless: false, sampleRate: 44100, numberOfChannels: 2, bitrate: 320000 }) }])
   assert.deepEqual(qualityBadges(mp3), [])
+})
+
+test("sound tags: immersive, layout, lossless and hi-res", () => {
+  const base = { resolution: null, hdr: null, atmos: false, dtsx: false, channels: null, lossless: false, hiRes: false, bitDepth: null, sampleRate: null } as const
+  assert.deepEqual(soundTags({ ...base, atmos: true, channels: "7.1", lossless: true }), ["immersive", "7.1", "lossless"])
+  assert.deepEqual(soundTags({ ...base, channels: "Mono" }), ["stereo"])
+  assert.deepEqual(soundTags({ ...base, channels: "Stereo", lossless: true, hiRes: true }), ["stereo", "lossless", "hires"])
+  assert.deepEqual(soundTags(null), [])
 })

@@ -8,7 +8,8 @@ import { existingCachePath } from "../artwork/process.ts"
 import { getArtwork } from "../artwork/repo.ts"
 import { ensureDerivedUpToDate, listMediaFiles } from "../db/concerts.ts"
 import type { Db } from "../db/connection.ts"
-import { catalogQuery } from "../db/queries.ts"
+import { catalogQuery, parseQuality } from "../db/queries.ts"
+import { soundTags, type SoundTag } from "../scan/quality.ts"
 import { normalizeText } from "../search/normalize.ts"
 import { DEFAULT_STATE } from "../search/url-state.ts"
 import { featuredConcertId, homeShelves } from "../shelves/home.ts"
@@ -35,6 +36,8 @@ export type ConcertNas = Omit<ConcertDetail, "playlist"> & {
   sortArtist: string | null
   artistKey: string | null
   genres: string[]
+  /** Sound filter tags (Concerts tab): Atmos / DTS:X, 7.1, 5.1, stereo, lossless, hi-res. */
+  sound: SoundTag[]
   searchText: string
   /** When the Mac last recorded progress / added it to My list, for ordering those shelves on the TV. */
   progressAt: string | null
@@ -49,6 +52,7 @@ export type ConcertNas = Omit<ConcertDetail, "playlist"> & {
 export type NasCatalog = {
   featuredId: string | null
   genres: { genre: string; count: number }[]
+  sounds: { sound: SoundTag; count: number }[]
   shelves: { id: string; title: string; ids: string[] }[]
   concerts: ConcertNas[]
 }
@@ -91,7 +95,7 @@ function snapshotArt(db: Db, url: string | null, files: Map<string, string>): st
   return name
 }
 
-type Row = { id: string; status: string; progress_at: string | null; listed_at: string | null; added_at: string; sort_date: string | null; sort_artist: string | null; artist_key: string | null; source_path: string; genre: string | null }
+type Row = { id: string; status: string; progress_at: string | null; listed_at: string | null; added_at: string; sort_date: string | null; sort_artist: string | null; artist_key: string | null; source_path: string; genre: string | null; quality: string | null }
 
 /** The catalog JSON and its files, from the live database (read-only). */
 export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCatalog> {
@@ -102,7 +106,7 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
   const plays = playCounts(db)
   const rows = db
     .prepare(
-      `SELECT c.id, c.status, p.updated_at AS progress_at, w.added_at AS listed_at, c.added_at, c.sort_date, c.sort_artist, c.artist_key, s.path AS source_path, l.genre
+      `SELECT c.id, c.status, p.updated_at AS progress_at, w.added_at AS listed_at, c.added_at, c.sort_date, c.sort_artist, c.artist_key, c.quality, s.path AS source_path, l.genre
        FROM concert c JOIN source s ON s.id = c.source_id LEFT JOIN artist_lookup l ON l.artist_key = c.artist_key
        LEFT JOIN playback_progress p ON p.concert_id = c.id LEFT JOIN watchlist_entry w ON w.concert_id = c.id
        ORDER BY (c.sort_date IS NULL), c.sort_date DESC, c.sort_artist, c.id`,
@@ -148,6 +152,7 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
       sortArtist: row.sort_artist,
       artistKey: row.artist_key,
       genres: row.genre ? [row.genre] : [],
+      sound: soundTags(parseQuality(row.quality)),
       // Not the Mac's search_text: that one includes the owner's notes, which never leave the Mac.
       present: row.status === "present",
       progressAt: row.progress_at,
@@ -172,6 +177,6 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
   const shelves = homeShelves(db)
     .filter((s) => !TV_SHELVES.has(s.id))
     .map((s) => ({ id: s.id, title: shelfTitle(s.titleKey, s.titleValues), ids: s.items.map((i) => i.id) }))
-  const genres = catalogQuery(db, { ...DEFAULT_STATE, group: false }, 1).genres
-  return { catalog: { featuredId: featuredConcertId(db), genres, shelves, concerts }, files, missingPreviews }
+  const { genres, sounds } = catalogQuery(db, { ...DEFAULT_STATE, group: false }, 1)
+  return { catalog: { featuredId: featuredConcertId(db), genres, sounds, shelves, concerts }, files, missingPreviews }
 }
