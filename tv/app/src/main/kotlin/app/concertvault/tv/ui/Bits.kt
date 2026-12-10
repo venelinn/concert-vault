@@ -108,24 +108,27 @@ fun IconPillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    size: androidx.compose.ui.unit.Dp = 36.dp,
+    /** Highlighted while something is on (e.g. the mic listening). */
+    active: Boolean = false,
 ) {
     androidx.tv.material3.Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.size(36.dp),
+        modifier = modifier.size(size),
         shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
         scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
-            containerColor = Palette.Text.copy(alpha = 0.14f),
+            containerColor = if (active) Palette.Accent else Palette.Text.copy(alpha = 0.14f),
             contentColor = Palette.Text,
-            focusedContainerColor = Palette.Text,
-            focusedContentColor = Palette.Background,
+            focusedContainerColor = if (active) Palette.Accent else Palette.Text,
+            focusedContentColor = if (active) Palette.Text else Palette.Background,
             disabledContainerColor = Palette.Text.copy(alpha = 0.06f),
             disabledContentColor = Palette.TextMuted,
         ),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            androidx.tv.material3.Icon(icon, contentDescription = label, modifier = Modifier.size(16.dp))
+            androidx.tv.material3.Icon(icon, contentDescription = label, modifier = Modifier.size(size * 0.45f))
         }
     }
 }

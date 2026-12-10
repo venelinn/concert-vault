@@ -3,6 +3,38 @@
 Ideas the owner wants later. Each becomes a spec (`/speckit-specify`) when it's picked up; nothing here
 is planned work yet. Newest first.
 
+## Watching stats
+
+*Added 2026-12-09.* The owner watches on the TV and wants to see what has been watched. Today
+`playback_progress` keeps one row per concert, last write wins (spec 002 US5), so there is no history:
+not when, how often, or which songs. In the order worth building:
+
+1. A watch history: each viewing as its own entry (concert, when, how long). Everything below needs it,
+   and it only counts from the day it's added.
+2. A "Watching" block on the Stats page: hours per week, month and year, most-watched artists and
+   genres, finished versus abandoned.
+3. "Never watched" and "not watched in a year" filters in the catalog, and a matching shelf on the TV.
+4. Most-played songs, by matching the TV's position to the concert's chapters.
+
+Open questions: viewing data is owner data that changes in production (constitution 3.1.0) — the history
+must follow the same rules as `playback_progress` (in backups, wiped from the published copy, merged
+from TVs that play without the Mac, spec 003).
+
+## TV experience ideas
+
+*Added 2026-12-09.* Not checked against what the TV app already does.
+
+- Song list on the TV with jump-to-song, using chapters (spec 006 makes most concerts have them).
+- "Play this song across concerts": every concert version of one song.
+- A shuffle or "surprise me" shelf, weighted towards concerts not watched yet.
+- A rating or favourite from the remote.
+- A "watched" mark on posters, on the TV and in the web catalog.
+
+## Keep a concert's entry when its folder gains a second video
+
+*Added 2026-12-09.* See spec 006, Open Questions: the rescan turns one folder concert into file concerts
+and the old entry (with notes and corrections) goes missing.
+
 ## TV app builds its own catalog
 
 *Moved to `specs/005-standalone-tv/` on 2026-12-07.*

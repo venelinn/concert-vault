@@ -26,7 +26,14 @@ import app.concertvault.tv.data.smb.SmbShares
  *   passthrough but play it badly).
  */
 @OptIn(UnstableApi::class)
-fun buildPlayer(context: Context, auth: (url: String) -> Map<String, String>, audioMode: AudioMode, smb: SmbShares? = null): ExoPlayer {
+fun buildPlayer(
+    context: Context,
+    auth: (url: String) -> Map<String, String>,
+    audioMode: AudioMode,
+    smb: SmbShares? = null,
+    /** Picks the audio track (Settings → Playback → Audio track); the default selector when null. */
+    trackSelector: PreferringTrackSelector? = null,
+): ExoPlayer {
     val renderers = DefaultRenderersFactory(context)
         .setExtensionRendererMode(
             when (audioMode) {
@@ -60,6 +67,7 @@ fun buildPlayer(context: Context, auth: (url: String) -> Map<String, String>, au
         .build()
 
     return ExoPlayer.Builder(context, renderers)
+        .apply { trackSelector?.let { setTrackSelector(it) } }
         .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
         .setLoadControl(loadControl)
         .build()

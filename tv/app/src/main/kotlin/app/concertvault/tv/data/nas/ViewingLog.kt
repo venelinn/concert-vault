@@ -4,6 +4,7 @@ import java.io.File
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import app.concertvault.tv.data.history.Session
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -25,6 +26,8 @@ class ViewingLog(private val file: File) {
         val played: Double? = null,
         val duration: Double? = null,
         val watched: Boolean? = null,
+        /** kind "session": one viewing (spec 007 contracts/viewing-sessions.md). */
+        val session: Session? = null,
     )
 
     data class ListState(val inList: Boolean, val at: String)
@@ -61,6 +64,17 @@ class ViewingLog(private val file: File) {
         add(Change(id, "progress", now(), fileId = fileId, position = position, played = played, duration = duration, watched = watched))
 
     fun clearProgress(id: String) = add(Change(id, "clear", now()))
+
+    /** Viewings per concert still waiting for the Mac to merge them (not in the snapshot's counts yet). */
+    @Synchronized fun pendingSessionCounts(): Map<String, Int> =
+        changes.filter { it.kind == "session" }.groupingBy { it.concertId }.eachCount()
+
+    /** Adds a viewing for the Mac, once per id; `at` is its end, so the watermark drops it after merging. */
+    @Synchronized fun addSession(session: Session) {
+        if (changes.any { it.kind == "session" && it.session?.id == session.id }) return
+        changes.add(Change(session.concertId, "session", session.endedAt, session = session.copy(delivered = false)))
+        save()
+    }
 
     /** This TV's id in the sync folder (`viewing/<deviceId>.json`), made once. */
     val deviceId: String = File(file.path + ".id").let { idFile ->

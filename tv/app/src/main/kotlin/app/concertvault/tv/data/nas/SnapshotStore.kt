@@ -51,40 +51,69 @@ class SnapshotStore(private val dir: File) {
     }
 
     /** Fetches the manifest and downloads missing files (4 at a time). Never two at once. */
-    suspend fun sync(client: SyncFiles): SyncResult = lock.withLock {
+    /**
+     * Fetches the manifest, then the catalog file, and switches to the new copy at once ([onReady]: the
+     * screens can show it). Artwork and song previews follow in the background, 4 at a time; [onProgress]
+     * gets (bytes on the TV, bytes of the whole copy). A copy with files still missing isn't "up to date",
+     * so the next sync fetches the rest. Never two syncs at once.
+     */
+    suspend fun sync(
+        client: SyncFiles,
+        onReady: suspend () -> Unit = {},
+        onProgress: (done: Long, total: Long) -> Unit = { _, _ -> },
+    ): SyncResult = lock.withLock {
         val (text, check) = client.text("manifest.json")
         if (text == null) return SyncResult.Failed(check)
         val manifest = runCatching { json.decodeFromString<Manifest>(text) }.getOrNull() ?: return SyncResult.Failed(NasCheck.BadFormat)
         if (manifest.format != SNAPSHOT_FORMAT) return SyncResult.Failed(NasCheck.BadFormat)
         val have = manifest()
-        if (have?.version == manifest.version && File(files, manifest.catalog).exists()) return SyncResult.UpToDate
+        fun present(f: SnapshotFile) = File(files, f.path).let { it.exists() && it.length() == f.size }
+        val missing = withContext(Dispatchers.IO) { manifest.files.filterNot(::present) }
+        if (have?.version == manifest.version && File(files, manifest.catalog).exists() && missing.isEmpty()) return SyncResult.UpToDate
 
-        val ok = coroutineScope {
-            val gate = Semaphore(4)
-            manifest.files.map { f ->
-                async(Dispatchers.IO) {
-                    gate.withPermit {
-                        val target = File(files, f.path)
-                        if (!target.canonicalPath.startsWith(files.canonicalPath + File.separator)) return@withPermit false
-                        (target.exists() && target.length() == f.size) || (client.download(f.path, target) && target.length() == f.size)
-                    }
-                }
-            }.awaitAll().all { it }
+        fun inside(target: File) = target.canonicalPath.startsWith(files.canonicalPath + File.separator)
+        suspend fun fetch(f: SnapshotFile): Boolean = withContext(Dispatchers.IO) {
+            val target = File(files, f.path)
+            inside(target) && (present(f) || (client.download(f.path, target) && target.length() == f.size))
         }
-        if (!ok) return SyncResult.Failed(NasCheck.Failed)
 
+        // 1. The catalog itself (about a megabyte): then the new copy can be shown.
+        val catalogFile = manifest.files.firstOrNull { it.path == manifest.catalog }
+        if (catalogFile != null && !fetch(catalogFile)) return SyncResult.Failed(NasCheck.Failed)
         withContext(Dispatchers.IO) {
             dir.mkdirs()
             val tmp = File(dir, "manifest.json.tmp")
             tmp.writeText(text)
             tmp.renameTo(manifestFile)
-            // Files neither the new nor the previous manifest uses (and leftovers from older layouts).
+        }
+        onReady()
+
+        // 2. Artwork and previews, while the screens are already usable.
+        val total = manifest.files.sumOf { it.size }
+        val done = java.util.concurrent.atomic.AtomicLong(total - missing.sumOf { it.size })
+        onProgress(done.get(), total)
+        val ok = coroutineScope {
+            val gate = Semaphore(4)
+            missing.filter { it.path != manifest.catalog }.map { f ->
+                async(Dispatchers.IO) {
+                    gate.withPermit {
+                        val got = fetch(f)
+                        onProgress(done.addAndGet(f.size), total)
+                        got
+                    }
+                }
+            }.awaitAll().all { it }
+        }
+
+        // 3. Files neither the new nor the previous manifest uses (and leftovers from older layouts).
+        withContext(Dispatchers.IO) {
             val keep = (manifest.files.map { it.path } + (have?.files?.map { it.path } ?: emptyList())).toSet()
             files.walkBottomUp().filter { it.isFile }.forEach { f ->
                 if (f.relativeTo(files).invariantSeparatorsPath !in keep) f.delete()
             }
             listOf("current", "staging", "old").forEach { File(dir, it).deleteRecursively() }
         }
+        if (!ok) android.util.Log.w("Sync", "some artwork or previews didn't arrive; the next sync fetches them")
         SyncResult.Updated
     }
 

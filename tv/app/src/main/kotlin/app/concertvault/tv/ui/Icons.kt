@@ -97,4 +97,15 @@ object Icons {
         moveTo(18.5f, 5f); lineTo(9.5f, 12f); lineTo(18.5f, 19f); close()
         moveTo(5.5f, 5f); lineTo(8f, 5f); lineTo(8f, 19f); lineTo(5.5f, 19f); close()
     }
+    /** A speaker with sound waves: the audio track. */
+    val Audio = icon("audio", filled = false) {
+        moveTo(4f, 9.5f); lineTo(7.5f, 9.5f); lineTo(12f, 5.5f); lineTo(12f, 18.5f); lineTo(7.5f, 14.5f); lineTo(4f, 14.5f); close()
+        moveTo(15.5f, 9f); curveTo(17f, 10.5f, 17f, 13.5f, 15.5f, 15f)
+        moveTo(18.5f, 6.5f); curveTo(21.5f, 9.5f, 21.5f, 14.5f, 18.5f, 17.5f)
+    }
+    val Mic = icon("mic", filled = false) {
+        moveTo(9f, 6f); curveTo(9f, 3.5f, 15f, 3.5f, 15f, 6f); lineTo(15f, 12f); curveTo(15f, 14.5f, 9f, 14.5f, 9f, 12f); close()
+        moveTo(6f, 11.5f); curveTo(6f, 18f, 18f, 18f, 18f, 11.5f)
+        moveTo(12f, 16.8f); lineTo(12f, 20.5f); moveTo(9f, 20.5f); lineTo(15f, 20.5f)
+    }
 }

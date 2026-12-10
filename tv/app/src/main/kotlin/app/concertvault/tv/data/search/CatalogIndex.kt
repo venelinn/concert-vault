@@ -1,0 +1,42 @@
+package app.concertvault.tv.data.search
+
+import app.concertvault.tv.data.nas.ConcertNas
+import kotlinx.serialization.Serializable
+
+/** A song of a concert: file index [f], start [s] and end [e] seconds (null: to the file's end), title [t]. */
+@Serializable
+data class IndexSong(val f: Int, val s: Double, val e: Double? = null, val t: String)
+
+/** One concert as the TV searches it (spec 007 contracts/viewing-sessions.md `GET /index`). */
+@Serializable
+data class IndexConcert(
+    val id: String,
+    val artist: String? = null,
+    val title: String? = null,
+    val date: String? = null,
+    val venue: String? = null,
+    val city: String? = null,
+    val poster: String? = null,
+    val playCount: Int = 0,
+    val lastPlayedAt: String? = null,
+    val songs: List<IndexSong> = emptyList(),
+)
+
+/** The whole index with the Mac's version (ETag), cached on the TV when paired. */
+@Serializable
+data class CatalogIndexFile(val version: String, val concerts: List<IndexConcert>)
+
+/** The same index from the NAS snapshot (spec 003), so search works with the Mac off. */
+fun ConcertNas.toIndex(): IndexConcert = IndexConcert(
+    id = id, artist = artist, title = title, date = date, venue = venue, city = city, poster = poster,
+    playCount = playCount, lastPlayedAt = lastPlayedAt,
+    songs = buildList {
+        playlist.forEachIndexed { f, file ->
+            if (file.chapters.isNotEmpty()) {
+                file.chapters.forEachIndexed { i, c -> add(IndexSong(f, c.start, file.chapters.getOrNull(i + 1)?.start ?: file.durationSeconds, c.title)) }
+            } else if (file.title != null) {
+                add(IndexSong(f, 0.0, file.durationSeconds, file.title))
+            }
+        }
+    },
+)

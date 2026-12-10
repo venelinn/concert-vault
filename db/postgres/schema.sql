@@ -192,6 +192,35 @@ CREATE TABLE IF NOT EXISTS nas_device (
   last_change_at timestamptz
 );
 
+-- Spec 007: one row per TV viewing; no FK to concert (history outlives a removed concert).
+CREATE TABLE IF NOT EXISTS watch_session (
+  id uuid PRIMARY KEY,
+  device_id text NOT NULL CHECK (length(device_id) BETWEEN 8 AND 64),
+  concert_id text NOT NULL,
+  artist text,
+  title text,
+  concert_date text,
+  started_at timestamptz NOT NULL,
+  ended_at timestamptz NOT NULL,
+  played_seconds double precision NOT NULL CHECK (played_seconds >= 30),
+  furthest_seconds double precision NOT NULL CHECK (furthest_seconds >= 0),
+  duration_seconds double precision,
+  finished boolean NOT NULL DEFAULT false,
+  source text NOT NULL CHECK (source IN ('nas', 'paired')),
+  CHECK (ended_at >= started_at)
+);
+CREATE INDEX IF NOT EXISTS watch_session_started_at ON watch_session (started_at);
+CREATE INDEX IF NOT EXISTS watch_session_concert ON watch_session (concert_id);
+
+CREATE TABLE IF NOT EXISTS watch_session_song (
+  session_id uuid NOT NULL REFERENCES watch_session (id) ON DELETE CASCADE,
+  position bigint NOT NULL CHECK (position >= 1),
+  title text NOT NULL,
+  song_key text NOT NULL,
+  UNIQUE (session_id, position)
+);
+CREATE INDEX IF NOT EXISTS watch_session_song_key ON watch_session_song (song_key);
+
 CREATE TABLE IF NOT EXISTS paired_device (
   id uuid PRIMARY KEY,
   name text NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 60),

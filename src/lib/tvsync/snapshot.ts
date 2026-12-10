@@ -17,6 +17,7 @@ import type { ConcertDetail, PlayableFile } from "../tv/present.ts"
 import { thumbPath } from "../tv/thumbs.ts"
 import { nasLocation, type SmbMount } from "./nas-paths.ts"
 import { previewsFor } from "./preview-second.ts"
+import { playCounts } from "../history/sessions.ts"
 
 /** Snapshot format version (contract `manifest.format`). */
 export const SNAPSHOT_FORMAT = 1
@@ -38,6 +39,9 @@ export type ConcertNas = Omit<ConcertDetail, "playlist"> & {
   /** When the Mac last recorded progress / added it to My list, for ordering those shelves on the TV. */
   progressAt: string | null
   listedAt: string | null
+  /** Viewings across all TVs and the newest one (spec 007): "Most played", "Recently watched". */
+  playCount: number
+  lastPlayedAt: string | null
   /** The last scan found the files: a concert not on the NAS can still play through the Mac. */
   present: boolean
 }
@@ -95,6 +99,7 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
   const files = new Map<string, string>()
   const missingPreviews: MissingPreview[] = []
   const viewing = viewingData(db)
+  const plays = playCounts(db)
   const rows = db
     .prepare(
       `SELECT c.id, c.status, p.updated_at AS progress_at, w.added_at AS listed_at, c.added_at, c.sort_date, c.sort_artist, c.artist_key, s.path AS source_path, l.genre
@@ -147,6 +152,8 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
       present: row.status === "present",
       progressAt: row.progress_at,
       listedAt: row.listed_at,
+      playCount: plays.get(row.id)?.playCount ?? 0,
+      lastPlayedAt: plays.get(row.id)?.lastPlayedAt ?? null,
       searchText: normalizeText([detail.artist, detail.title, detail.venue, detail.city, detail.date].filter(Boolean).join(" ")),
     })
   }

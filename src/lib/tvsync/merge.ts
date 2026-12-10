@@ -9,12 +9,13 @@ import path from "node:path"
 import type { Db } from "../db/connection.ts"
 import { stmt } from "../db/statements.ts"
 import { recordRemoval, removedAt } from "../db/viewing-removal.ts"
+import { parseSession, storeSession } from "../history/sessions.ts"
 
 const DEVICE_ID = /^[A-Za-z0-9-]{8,64}$/
 
 export type ViewingChange = {
   concertId: string
-  kind: "list" | "progress" | "watched" | "clear"
+  kind: "list" | "progress" | "watched" | "clear" | "session"
   at: string
   inList?: boolean
   fileId?: string | null
@@ -22,6 +23,8 @@ export type ViewingChange = {
   played?: number
   duration?: number | null
   watched?: boolean
+  /** kind "session": one viewing (spec 007 contracts/viewing-sessions.md). */
+  session?: unknown
 }
 
 export type MergeReport = {
@@ -29,6 +32,8 @@ export type MergeReport = {
   merged: Record<string, string>
   applied: number
   skipped: number
+  /** New viewings stored (spec 007). */
+  sessions: number
   /** Viewing files that couldn't be read (left alone). */
   badFiles: string[]
 }
@@ -40,7 +45,7 @@ function parseChanges(raw: unknown): ViewingChange[] {
   if (!Array.isArray(raw)) return []
   return raw.filter(
     (c): c is ViewingChange =>
-      c !== null && typeof c === "object" && typeof c.concertId === "string" && ["list", "progress", "watched", "clear"].includes(c.kind) && isTime(c.at),
+      c !== null && typeof c === "object" && typeof c.concertId === "string" && ["list", "progress", "watched", "clear", "session"].includes(c.kind) && isTime(c.at),
   )
 }
 
@@ -48,6 +53,7 @@ type ProgressRow = { updated_at: string; watched: number; watched_at: string | n
 
 /** Applies one change if it is newer than what the catalog has. Returns whether it changed anything. */
 export function applyChange(db: Db, c: ViewingChange): boolean {
+  if (c.kind === "session") return false
   const known = stmt(db, "SELECT 1 FROM concert WHERE id = ?").get(c.concertId)
   if (!known) return false
 
@@ -111,7 +117,7 @@ export function applyChange(db: Db, c: ViewingChange): boolean {
 
 /** Merges every TV's viewing file in [folder]/viewing. Never throws for a bad file. */
 export async function mergeViewing(db: Db, folder: string): Promise<MergeReport> {
-  const report: MergeReport = { merged: {}, applied: 0, skipped: 0, badFiles: [] }
+  const report: MergeReport = { merged: {}, applied: 0, skipped: 0, sessions: 0, badFiles: [] }
   for (const row of stmt(db, "SELECT id, merged_through FROM nas_device WHERE merged_through IS NOT NULL").all() as { id: string; merged_through: string }[]) {
     report.merged[row.id] = row.merged_through
   }
@@ -143,7 +149,12 @@ export async function mergeViewing(db: Db, folder: string): Promise<MergeReport>
     db.exec("BEGIN")
     try {
       for (const c of changes) {
-        if (applyChange(db, c)) report.applied++
+        if (c.kind === "session") {
+          // History is kept whole: stored once per id, outside the newest-wins rules.
+          const session = parseSession(c.session)
+          if (session && storeSession(db, deviceId, session, "nas")) report.sessions++
+          else report.skipped++
+        } else if (applyChange(db, c)) report.applied++
         else report.skipped++
       }
       const newest = changes[changes.length - 1].at

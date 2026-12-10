@@ -1,0 +1,55 @@
+// Stats → Watching (spec 007): header, headline tiles, then the shared stats grid of cards.
+.watching {
+  display: grid;
+  gap: var(--spacing-4);
+  margin-block-start: var(--spacing-6);
+
+  &__header {
+    display: grid;
+    gap: var(--spacing-1);
+  }
+
+  &__lead,
+  &__description {
+    margin: 0;
+    color: var(--on-surface-variant);
+  }
+
+  &__description {
+    margin-block-end: var(--spacing-3);
+  }
+
+  &__empty {
+    margin: 0;
+    padding: var(--spacing-6);
+    border: 1px dashed var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container-low);
+    color: var(--on-surface-variant);
+  }
+
+  &__tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: var(--spacing-3);
+    margin: 0;
+  }
+
+  &__card {
+    min-inline-size: 0;
+  }
+
+  &__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-3);
+  }
+
+  &__years {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+  }
+}

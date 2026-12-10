@@ -46,7 +46,9 @@ import androidx.tv.material3.Text
 import app.concertvault.tv.data.API_VERSION
 import app.concertvault.tv.data.Api
 import app.concertvault.tv.data.ApiResult
+import app.concertvault.tv.data.CatalogPage
 import app.concertvault.tv.data.AudioMode
+import app.concertvault.tv.player.AudioTrackPref
 import app.concertvault.tv.data.ConcertDetail
 import app.concertvault.tv.data.Home
 import app.concertvault.tv.data.SettingsRepository
@@ -79,6 +81,16 @@ import app.concertvault.tv.ui.imageLoaderFor
 import app.concertvault.tv.ui.theme.Palette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import app.concertvault.tv.data.history.SessionStore
+import app.concertvault.tv.player.VersionsPlayer
+import app.concertvault.tv.ui.SongVersionsScreen
+import app.concertvault.tv.data.search.Suggestion
+import app.concertvault.tv.data.search.SongHit
+import app.concertvault.tv.data.search.SearchIndex
+import app.concertvault.tv.data.backup.SettingsBackup
+import app.concertvault.tv.ui.RestoreScreen
+import app.concertvault.tv.ui.SyncProgress
+import app.concertvault.tv.ui.LocalSyncPercent
 
 private sealed interface Screen {
     data object Loading : Screen
@@ -87,6 +99,12 @@ private sealed interface Screen {
     data object Home : Screen
     data class Concert(val detail: ConcertDetail) : Screen
     data object Search : Screen
+    /** Every concert where a song is played (spec 007 US3/US8). */
+    data class Song(val song: Suggestion) : Screen
+    /** Settings saved in the catalog folder, offered for restoring (spec 007). */
+    data class Restore(val backup: SettingsBackup) : Screen
+    /** Song versions played back to back (spec 007 US8). */
+    data class Versions(val hits: List<SongHit>, val title: String) : Screen
     data object Concerts : Screen
     data object MyList : Screen
     data object Settings : Screen
@@ -132,6 +150,7 @@ fun App(repo: SettingsRepository) {
     var home by remember { mutableStateOf<Home?>(null) }
     val homeState = remember { HomeState() }
     val searchState = remember { SearchState() }
+    var backupStatus by remember { mutableStateOf<String?>(null) }
     val concertsState = remember { ConcertsState() }
     val myListState = remember { ConcertsState() }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -165,7 +184,7 @@ fun App(repo: SettingsRepository) {
     /** Opens the catalog with a saved token. */
     suspend fun open(address: String, token: String): ApiResult<*> {
         val base = apiBase(address) ?: return ApiResult.NotConcertVault
-        val api = Api(base, token)
+        val api = Api(base, token, File(context.filesDir, "index.json"))
         val info = api.checkInfo()
         if (info !is ApiResult.Ok) return info
         val loaded = api.home()
@@ -212,23 +231,42 @@ fun App(repo: SettingsRepository) {
     val nasDir = remember { File(context.filesDir, "nas") }
     val snapshots = remember { SnapshotStore(nasDir) }
     val viewingLog = remember { ViewingLog(File(context.filesDir, "nas-viewing.json")) }
+    // This TV's viewings (spec 007): local history, and the queue for the Mac.
+    val sessionStore = remember { SessionStore(File(context.filesDir, "sessions.json")) }
     // SMB logins by server: the saved servers, plus any typed in the SMB test.
     val smbLogins = remember { mutableMapOf<String, SmbLogin>() }
     val smbShares = remember {
         SmbShares { host -> smbLogins[host] ?: settings?.shares?.serverByHost(host)?.let { SmbLogin(it.user, it.password) } }
     }
-    val shelfTitles = NasSource.ShelfTitles(stringResource(R.string.shelf_continue_watching), stringResource(R.string.shelf_my_list))
+    val shelfTitles = NasSource.ShelfTitles(
+        stringResource(R.string.shelf_continue_watching),
+        stringResource(R.string.shelf_my_list),
+        recentlyWatched = stringResource(R.string.shelf_recently_watched),
+        onThisDay = stringResource(R.string.shelf_on_this_day),
+        mostPlayed = stringResource(R.string.shelf_most_played),
+    )
     var syncing by remember { mutableStateOf(false) }
+    // (bytes on the TV, bytes of the whole copy) while a sync downloads, for the progress bar.
+    var syncProgress by remember { mutableStateOf<Pair<Long, Long>?>(null) }
 
     /** The server host that serves [share], from the remembered mapping. */
     fun hostOf(fs: FileShares, share: String): String? = fs.server(fs.shareHosts[share])?.host
+
+    fun backupOf(fs: FileShares) = SettingsBackup.of(fs, settings?.audioMode ?: AudioMode.Auto, settings?.address.orEmpty(), deviceName(context), audioTrack = settings?.audioTrack)
+
+    /** The catalog folder's files on its server, or null when it isn't set up. */
+    fun catalogFiles(fs: FileShares): SmbSyncFiles? =
+        fs.syncShare.takeIf { it.isNotBlank() }?.let { share -> hostOf(fs, share.substringBefore('/'))?.let { SmbSyncFiles(smbShares, it, share) } }
+
+    /** The settings copy in the catalog folder, if there is one. */
+    suspend fun readBackup(fs: FileShares): SettingsBackup? = catalogFiles(fs)?.let { SettingsBackup.parse(it.text(SettingsBackup.FILE_NAME).first) }
 
     /** Shows the copy we have as the catalog; false if there's none yet. */
     suspend fun showShares(fs: FileShares): Boolean {
         val catalog = snapshots.catalog() ?: return false
         // Reads the current share map, so shares found after this (e.g. by a later sync) count at once.
         val media = { location: String -> hostOf(settings?.shares ?: fs, location.substringBefore('/'))?.let { SmbTarget.uri(it, location) } }
-        val source = NasSource(catalog, snapshots, media, viewingLog, shelfTitles)
+        val source = NasSource(catalog, snapshots, media, viewingLog, shelfTitles, sessionStore)
         backend = Backend(source, imageLoaderFor(context, source))
         (source.home() as? ApiResult.Ok)?.let { home = it.value }
         return true
@@ -270,7 +308,18 @@ fun App(repo: SettingsRepository) {
                 return SyncResult.Failed(NasCheck.NoFolder)
             }
             val files = SmbSyncFiles(smbShares, host, fs.syncShare)
-            val result = snapshots.sync(files)
+            val result = try {
+                snapshots.sync(
+                    files,
+                    // The catalog is in: show it now; artwork keeps arriving behind it.
+                    onReady = {
+                        if (showShares(fs) && stack.lastOrNull() == Screen.Syncing) root(Screen.Home)
+                    },
+                    onProgress = { done, total -> syncProgress = done to total },
+                )
+            } finally {
+                syncProgress = null
+            }
             lap("snapshot $result")
             // A new catalog may need shares the old one didn't (e.g. a drive the Mac now shares).
             if (result == SyncResult.Updated) mapShares()
@@ -278,6 +327,13 @@ fun App(repo: SettingsRepository) {
             snapshots.manifest()?.merged?.get(viewingLog.deviceId)?.let { viewingLog.dropThrough(it) }
             viewingLog.payload(deviceName(context))?.let { files.write("viewing/${viewingLog.deviceId}.json", it.toByteArray()) }
             lap("viewing sent")
+            // Keep the settings copy current (spec 007), unless the copy there knows servers this TV doesn't
+            // (a fresh TV that hasn't restored yet must not overwrite a good copy).
+            if (result !is SyncResult.Failed) {
+                val there = SettingsBackup.parse(files.text(SettingsBackup.FILE_NAME).first)
+                val missing = there?.servers.orEmpty().any { b -> fs.servers.none { it.host.equals(b.host, ignoreCase = true) && it.user == b.user } }
+                if (!missing) files.write(SettingsBackup.FILE_NAME, backupOf(fs).encode().toByteArray())
+            }
             // A new copy, or newly found shares (concerts that can play now): show it. An unchanged copy
             // with the same shares is already on screen (reloading it parses the whole catalog again).
             if (result == SyncResult.Updated || (result == SyncResult.UpToDate && fs.shareHosts != hostsBefore)) showShares(fs)
@@ -299,18 +355,24 @@ fun App(repo: SettingsRepository) {
         // syncShares shows the new copy itself, with the shares it just found (don't show it again
         // with [fs], which predates them).
         val result = syncShares(fs)
-        if (result is SyncResult.Failed || backend?.api !is NasSource) return false
+        if (result is SyncResult.Failed || backend?.api !is NasSource) {
+            // Never leave "Getting the catalog…" up after a failure: Settings shows why, with Sync now.
+            if (stack.lastOrNull() == Screen.Syncing) root(Screen.Settings)
+            return false
+        }
         root(Screen.Home)
         return true
     }
 
-    // First launch: the shared catalog when file shares are set up (spec 003), else the Mac pairing, else pair.
+    // First launch: the shared catalog when file shares are set up (spec 003), else the Mac pairing, else set up.
     LaunchedEffect(settings == null) {
         val s: TvSettings = settings ?: return@LaunchedEffect
         if (stack.lastOrNull() != Screen.Loading) return@LaunchedEffect
         if (s.shares.configured && openShares(s.shares)) return@LaunchedEffect
+        // Nothing set up yet: start with the file server (the NAS catalog needs no Mac); pairing with a
+        // Mac is offered there as the other way.
         if (!s.isConnected) {
-            root(Screen.Connect())
+            root(Screen.Settings)
             return@LaunchedEffect
         }
         val result = open(s.address, s.token)
@@ -318,6 +380,18 @@ fun App(repo: SettingsRepository) {
     }
 
     // While the shared catalog is in use: sync every 15 minutes (spec 003 FR-011).
+    // The TV's own search index (spec 007 US3): rebuilt for each catalog, and when Search opens (paired:
+    // the Mac's catalog may have changed; an unchanged one costs one small request).
+    var searchIndex by remember { mutableStateOf<SearchIndex?>(null) }
+    val searching = stack.lastOrNull() == Screen.Search
+    LaunchedEffect(backend?.api, searching) {
+        val api = backend?.api ?: return@LaunchedEffect
+        if (searchIndex != null && !searching) return@LaunchedEffect
+        (api.catalogIndex() as? ApiResult.Ok)?.let { r -> searchIndex = withContext(Dispatchers.Default) { SearchIndex(r.value) } }
+    }
+
+    // Viewings that didn't reach the Mac last time (Mac off, offline) go again when a catalog opens.
+    LaunchedEffect(backend?.api) { backend?.api?.let { deliverSessions(it, sessionStore) } }
     val usingShares = backend?.api is NasSource
     LaunchedEffect(usingShares) {
         while (usingShares) {
@@ -331,9 +405,9 @@ fun App(repo: SettingsRepository) {
     val content: @Composable () -> Unit = {
         when (current) {
             Screen.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.loading)) }
-            Screen.Syncing -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.nas_syncing)) }
+            Screen.Syncing -> SyncProgress(syncProgress)
             is Screen.Connect -> key(current) {
-                ConnectScreen(initialAddress = s?.address ?: "", initialError = current.error, onConnect = ::pairAndOpen)
+                ConnectScreen(initialAddress = s?.address ?: "", initialError = current.error, onConnect = ::pairAndOpen, onUseFileServer = { push(Screen.Settings) })
             }
             is Screen.Offline -> OfflineScreen(
                 message = res.getString(R.string.error_unreachable, current.address),
@@ -392,9 +466,40 @@ fun App(repo: SettingsRepository) {
             )
             Screen.Search -> SearchScreen(
                 state = searchState,
-                onSearch = { q -> call { it.search(q) } },
+                onSearch = { q ->
+                    // The TV's index first: typos, songs and every field, ranked; the source's own search otherwise.
+                    val idx = searchIndex
+                    val ids = idx?.searchConcerts(q)
+                    val cards = ids?.let { (backend?.api?.summaries(it) as? ApiResult.Ok)?.value }
+                    if (!cards.isNullOrEmpty()) CatalogPage(items = cards, total = cards.size, page = 1, pageCount = 1) else call { it.search(q) }
+                },
                 onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
+                index = searchIndex,
+                onSong = { push(Screen.Song(it)) },
             )
+            is Screen.Song -> SongVersionsScreen(
+                song = current.song,
+                concerts = searchIndex?.concerts.orEmpty(),
+                onPlay = { hit -> scope.launch { call { it.concert(hit.concertId) }?.let { push(Screen.Player(it, StartAt(hit.fileIndex, hit.start))) } } },
+                onPlayAll = { hits -> push(Screen.Versions(hits, current.song.label)) },
+            )
+            is Screen.Versions -> {
+                val b = backend
+                if (b == null || s == null) pop() else VersionsPlayer(
+                    api = b.api,
+                    hits = current.hits,
+                    title = current.title,
+                    concerts = searchIndex?.concerts.orEmpty(),
+                    audioMode = s.audioMode,
+                    audioTrack = s.audioTrack,
+                    smb = smbShares,
+                    onSession = { session ->
+                        sessionStore.add(session)
+                        scope.launch { deliverSessions(b.api, sessionStore) }
+                    },
+                    onBack = { pop() },
+                )
+            }
             // My list reloads each time it's opened from the top bar or Back lands on it (see pop).
             // Tabs over Home: switching tabs replaces the top screen, so Back always returns Home.
             Screen.Concerts, Screen.MyList -> ConcertsScreen(
@@ -418,6 +523,8 @@ fun App(repo: SettingsRepository) {
                 syncing = syncing,
                 audioMode = s?.audioMode ?: AudioMode.Auto,
                 onAudioMode = { mode -> scope.launch { repo.setAudioMode(mode) } },
+                audioTrack = s?.audioTrack ?: AudioTrackPref.Best,
+                onAudioTrack = { pref -> scope.launch { repo.setAudioTrack(pref) } },
                 onAddServer = { push(Screen.Server(null)) },
                 onEditServer = { push(Screen.Server(it)) },
                 onEditSyncShare = { push(Screen.SyncShare) },
@@ -440,6 +547,32 @@ fun App(repo: SettingsRepository) {
                 },
                 onPlaybackTest = { scope.launch { call { it.samples() }?.let { push(Screen.Samples(it.items)) } } },
                 onNasTest = { push(Screen.NasTest) },
+                onSaveBackup = {
+                    val fs = settings?.shares
+                    if (fs != null) scope.launch {
+                        val ok = catalogFiles(fs)?.write(SettingsBackup.FILE_NAME, backupOf(fs).encode().toByteArray()) == true
+                        backupStatus = res.getString(if (ok) R.string.settings_backup_saved else R.string.settings_backup_failed)
+                    }
+                },
+                onRestoreBackup = {
+                    val fs = settings?.shares
+                    if (fs != null) scope.launch {
+                        val backup = readBackup(fs)
+                        if (backup != null) push(Screen.Restore(backup)) else backupStatus = res.getString(R.string.settings_backup_none)
+                    }
+                },
+                backupStatus = backupStatus,
+            )
+            is Screen.Restore -> RestoreScreen(
+                backup = current.backup,
+                onRestore = {
+                    scope.launch {
+                        repo.restore(current.backup)
+                        backupStatus = null
+                        pop()
+                    }
+                },
+                onSkip = { pop() },
             )
             is Screen.Server -> ServerScreen(
                 current = s?.shares?.server(current.id),
@@ -472,8 +605,15 @@ fun App(repo: SettingsRepository) {
                 onPick = { server, folder ->
                     scope.launch {
                         repo.setSyncShare(folder)
-                        repo.setShareHosts((settings?.shares?.shareHosts.orEmpty()) + (folder.substringBefore('/') to server.id))
+                        val hosts = (settings?.shares?.shareHosts.orEmpty()) + (folder.substringBefore('/') to server.id)
+                        repo.setShareHosts(hosts)
                         pop()
+                        // Settings saved there by this or another TV (spec 007): offer them when they know more servers.
+                        val fs = (settings?.shares ?: FileShares()).copy(syncShare = folder, shareHosts = hosts)
+                        readBackup(fs)?.let { backup ->
+                            val more = backup.servers.any { b -> fs.servers.none { it.host.equals(b.host, ignoreCase = true) && it.user == b.user } }
+                            if (more) push(Screen.Restore(backup))
+                        }
                     }
                 },
                 onBack = { pop() },
@@ -506,7 +646,16 @@ fun App(repo: SettingsRepository) {
                         // Saved in the background; a failed report is simply replaced by the next one.
                         // A NAS test saves nothing, and its 401 is the NAS login, never this TV's pairing.
                         onProgress = { report -> if (!current.test) scope.launch { b.api.reportProgress(current.concert.id, report) } },
+                        onSession = { session ->
+                            if (!current.test) {
+                                sessionStore.add(session)
+                                scope.launch { deliverSessions(b.api, sessionStore) }
+                            }
+                        },
                         onUnpaired = { if (!current.test && b.api is Api) scope.launch { afterFailure(s.address, ApiResult.Unauthorized) } },
+                        audioTrack = s.audioTrack,
+                        rememberedAudio = s.audioChoices[current.concert.id],
+                        onAudioChoice = { sig -> if (!current.test) scope.launch { repo.setAudioChoice(current.concert.id, sig) } },
                         onBack = {
                             pop()
                             // Back on the concert's page: reload it once the last report is in, so Resume is current.
@@ -554,7 +703,10 @@ fun App(repo: SettingsRepository) {
     }
 
     val b = backend
-    CompositionLocalProvider(LocalSyncStatus provides syncBadge) {
+    CompositionLocalProvider(
+        LocalSyncStatus provides syncBadge,
+        LocalSyncPercent provides syncProgress?.let { (d, t) -> if (t > 0) (d * 100 / t).toInt() else null },
+    ) {
         if (b != null) CompositionLocalProvider(LocalBackend provides b) { content() } else content()
     }
 
@@ -583,5 +735,15 @@ fun App(repo: SettingsRepository) {
     if (stack.size == 1 && current !is Screen.Player) BackHandler { confirmExit = true }
     if (confirmExit) {
         ExitDialog(onStay = { confirmExit = false }, onExit = { (context as? Activity)?.finish() })
+    }
+}
+
+/** Hands undelivered viewings to the Mac (spec 007); the rest wait for the next try. */
+suspend fun deliverSessions(source: CatalogSource, store: SessionStore) {
+    val pending = store.pending()
+    if (pending.isEmpty()) return
+    for (batch in pending.chunked(50)) {
+        val r = source.deliverSessions(batch)
+        if (r is ApiResult.Ok) store.markDelivered(r.value) else return
     }
 }

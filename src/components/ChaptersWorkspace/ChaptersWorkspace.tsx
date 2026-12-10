@@ -131,11 +131,8 @@ export function ChaptersWorkspace({ concertId, backHref, frameTitle, autoStart }
   return (
     <div className={styles.workspace}>
       <div className={styles.workspace__bar}>
-        {/* The two ways to finish sit together: red keeps the video as it is, the outline changes it. */}
-        <Button icon={Check} label={t("save")} variant="primary" isRounded loading={running === "save"} disabled={(!url && !hasDraft) || pending} onClick={save} />
-        <Button icon={Film} label={t("embed")} variant="outline" isRounded disabled={!draftOpen || pending} onClick={embed} />
         {/* To check which recording this is, outside the frame. */}
-        <PlayButton concertId={concertId} available variant="outline" />
+        <PlayButton concertId={concertId} available />
         {/* Always mounted, so screen readers announce each new result. */}
         <span className={styles.workspace__note} data-tone={message?.tone} role="status">
           {message && Icon && (
@@ -145,6 +142,11 @@ export function ChaptersWorkspace({ concertId, backHref, frameTitle, autoStart }
             </>
           )}
         </span>
+        {/* The two ways to finish sit apart, at the end: the red-tinted one writes into the video (the usual last step), the quiet one keeps the video as it is. */}
+        <div className={styles.workspace__finish}>
+          <Button icon={Check} label={t("save")} variant="outline" isRounded loading={running === "save"} disabled={(!url && !hasDraft) || pending} onClick={save} />
+          <Button icon={Film} label={t("embed")} variant="tinted" isRounded disabled={!draftOpen || pending} onClick={embed} />
+        </div>
       </div>
       <p className={styles.workspace__hint}>{t("hint")}</p>
       {phase === "idle" && (

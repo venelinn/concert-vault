@@ -12,6 +12,14 @@
     gap: var(--spacing-2);
   }
 
+  // Finishing is kept away from Play, at the far end of the bar (and on its own line when it wraps).
+  &__finish {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+    margin-inline-start: auto;
+  }
+
   // Result of starting or saving: a small pill tinted by outcome (same look as ConcertActions).
   &__note {
     --_note-color: var(--on-surface-variant);

@@ -9,6 +9,7 @@ import { MeterList, type MeterItem } from "@/components/MeterList"
 import { SegmentedBar, type Segment } from "@/components/SegmentedBar"
 import { InfoTip } from "@/components/InfoTip"
 import { StatTile } from "@/components/StatTile"
+import { WatchingStats } from "@/components/WatchingStats"
 import { Button } from "@/components/ui/Button"
 import { Heading } from "@/components/ui/Heading"
 import { Section } from "@/components/ui/Section"
@@ -19,6 +20,7 @@ import { VARIOUS_KEY } from "@/lib/various"
 import { serializeCatalogState } from "@/lib/search/url-state"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
 import { concertSuggestions, suggestionCount, venueFixCount } from "@/lib/fix/suggestions"
+import { watchingStats } from "@/lib/history/stats"
 import { COMPLETE_KEYS, libraryStats, type MissingFilter, type MissingKey } from "@/lib/stats/library"
 import page from "../settings.module.scss"
 import styles from "./stats.module.scss"
@@ -42,7 +44,11 @@ export default async function StatsPage() {
   const db = getDb()
   const stats = libraryStats(db)
   // Various Artists (multi-artist events) isn't a band, so it isn't ranked with them.
-  const topArtists = listBands(db, "concerts").filter((b) => b.artistKey !== VARIOUS_KEY).slice(0, 8)
+  const bands = listBands(db, "concerts")
+  const topArtists = bands.filter((b) => b.artistKey !== VARIOUS_KEY).slice(0, 8)
+  // What the TVs' viewings add up to (spec 007 US2).
+  const watching = watchingStats(db)
+  const slugs = Object.fromEntries(bands.map((b) => [b.artistKey, b.slug]))
   if (stats.sources === 0 && stats.concerts === 0) redirect("/settings/sources")
   const t = await getTranslations("Stats")
   const format = await getFormatter()
@@ -55,6 +61,12 @@ export default async function StatsPage() {
       : format.number(stats.bytes / 1e9, { style: "unit", unit: "gigabyte", maximumFractionDigits: 0 })
   const hours = format.number(stats.seconds / 3600, { style: "unit", unit: "hour", unitDisplay: "long", maximumFractionDigits: 0 })
   const incomplete = stats.concerts - stats.complete
+  // The headline: the share of all details filled in, the setlist included. Rounded down, so it
+  // reads 100% only when nothing at all is left to do.
+  const slots = stats.concerts * (COMPLETE_KEYS.length + 1)
+  const gaps = [...COMPLETE_KEYS, "setlist" as const].reduce((sum, key) => sum + stats.missing[key], 0)
+  const score = slots ? Math.floor(((slots - gaps) / slots) * 100) : 0
+  const scoreText = format.number(score / 100, { style: "percent", maximumFractionDigits: 0 })
 
   // Biggest gap first, so the list reads as a to-do list; the optional setlist always goes last.
   const detailKeys: Exclude<MissingKey, "files">[] = [...COMPLETE_KEYS].sort((a, b) => stats.missing[b] - stats.missing[a]) as Exclude<MissingKey, "files">[]
@@ -100,16 +112,22 @@ export default async function StatsPage() {
 
       <div className={styles.stats__overview}>
         {/* The whole percent drives the card's colour in CSS (red → amber → green). */}
-        <section className={styles.stats__hero} aria-labelledby="stats-hero-label" data-percent={stats.concerts ? Math.floor((stats.complete / stats.concerts) * 100) : 0}>
+        <section className={styles.stats__hero} aria-labelledby="stats-hero-label" data-percent={score}>
           <div className={styles["stats__hero-top"]}>
             <p id="stats-hero-label" className={styles["stats__hero-label"]}>
               {t("hero.label")}
             </p>
             <InfoTip label={t("info.label", { topic: t("hero.label") })}>{t("info.hero")}</InfoTip>
           </div>
-          <p className={styles["stats__hero-value"]}>{percent(stats.complete)}</p>
-          <progress className={styles.stats__meter} max={stats.concerts} value={stats.complete} aria-label={t("hero.meter")} aria-valuetext={percent(stats.complete)} />
-          <p className={styles["stats__hero-summary"]}>{incomplete > 0 ? t("hero.summary", { complete: stats.complete, total: stats.concerts }) : t("hero.allDone")}</p>
+          <p className={styles["stats__hero-value"]}>{scoreText}</p>
+          <progress className={styles.stats__meter} max={slots} value={slots - gaps} aria-label={t("hero.meter")} aria-valuetext={scoreText} />
+          <p className={styles["stats__hero-summary"]}>
+            {incomplete > 0
+              ? t("hero.summary", { complete: stats.complete, total: stats.concerts })
+              : stats.missing.setlist > 0
+                ? t("hero.setlistLeft", { count: stats.missing.setlist })
+                : t("hero.allDone")}
+          </p>
           {incomplete > 0 && <Button href={missingHref("incomplete")} variant="primary" isRounded label={t("hero.fix", { count: incomplete })} />}
         </section>
 
@@ -217,6 +235,8 @@ export default async function StatsPage() {
           </Section>
         )}
       </div>
+
+      <WatchingStats stats={watching} slugs={slugs} cardClassName={cx(styles.stats__card, styles["stats__card--tinted"])} gridClassName={styles.stats__grid} />
     </div>
   )
 }

@@ -125,3 +125,31 @@ test("20 mixed changes from two TVs and the Mac: the newest of each wins, nothin
     if (lastProgress) assert.equal(getProgress(db, id)?.position_seconds, lastProgress.position, `progress for ${id}`)
   }
 })
+
+test("viewings in the viewing file are stored once, and the watermark still advances (spec 007)", async () => {
+  const { db, ids, folder } = seed()
+  const session = {
+    id: "0b6f3c1e-2a4d-4b5c-8d9e-0f1a2b3c4d5e",
+    concertId: ids[0],
+    startedAt: t(1),
+    endedAt: t(9),
+    played: 470,
+    furthest: 480,
+    duration: 3600,
+    finished: false,
+    songs: [{ n: 1, title: "Opening Song" }],
+  }
+  const change: ViewingChange = { concertId: ids[0], kind: "session", at: t(9), session }
+  writeTv(folder, TV1, [{ concertId: ids[0], kind: "progress", fileId: null, position: 480, played: 470, duration: 3600, at: t(8) }, change])
+  const r = await mergeViewing(db, folder)
+  assert.equal(r.sessions, 1)
+  assert.equal(r.applied, 1)
+  assert.deepEqual(r.merged, { [TV1]: t(9) })
+
+  // The TV re-sends it with a newer change before it saw the watermark: still one viewing.
+  writeTv(folder, TV1, [change, { ...change, at: t(10) }])
+  const again = await mergeViewing(db, folder)
+  assert.equal(again.sessions, 0)
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM watch_session").get() as { n: number }).n, 1)
+  assert.equal((db.prepare("SELECT device_id FROM watch_session").get() as { device_id: string }).device_id, TV1)
+})

@@ -4,6 +4,10 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import app.concertvault.tv.data.history.Session
+import app.concertvault.tv.data.search.CatalogIndexFile
+import app.concertvault.tv.data.search.IndexConcert
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
 import okhttp3.HttpUrl
@@ -45,7 +49,12 @@ fun apiBase(address: String): HttpUrl? {
     return url.newBuilder().port(port).encodedPath("/api/tv/v1/").build()
 }
 
-class Api(val base: HttpUrl, private val token: String?) : CatalogSource {
+class Api(
+    val base: HttpUrl,
+    private val token: String?,
+    /** Where GET /index is cached between starts (spec 007); null: not cached. */
+    private val indexFile: java.io.File? = null,
+) : CatalogSource {
 
     override val authHeader: Map<String, String> get() = token?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()
 
@@ -168,6 +177,59 @@ class Api(val base: HttpUrl, private val token: String?) : CatalogSource {
         is ApiResult.CodeInvalid -> r
         is ApiResult.TooManyAttempts -> r
         is ApiResult.Failed -> r
+    }
+
+    @Serializable
+    private data class SessionsRequest(val sessions: List<Session>)
+
+    @Serializable
+    private data class SessionsResponse(val stored: List<String> = emptyList())
+
+    /** POST /sessions (spec 007): the Mac answers with every id it now holds. */
+    override suspend fun deliverSessions(sessions: List<Session>): ApiResult<List<String>> {
+        if (sessions.isEmpty()) return ApiResult.Ok(emptyList())
+        return when (val r = decode<SessionsResponse>(send("sessions", json.encodeToString(SessionsRequest(sessions.take(50))), "POST"))) {
+            is ApiResult.Ok -> ApiResult.Ok(r.value.stored)
+            is ApiResult.Unreachable -> r
+            is ApiResult.NotConcertVault -> r
+            is ApiResult.VersionMismatch -> r
+            is ApiResult.Unauthorized -> r
+            is ApiResult.CodeInvalid -> r
+            is ApiResult.TooManyAttempts -> r
+            is ApiResult.Failed -> r
+        }
+    }
+
+    private var index: CatalogIndexFile? = null
+
+    /** GET /index with the cached version's ETag: an unchanged catalog costs one small request. */
+    override suspend fun catalogIndex(): ApiResult<List<IndexConcert>> = withContext(Dispatchers.IO) {
+        val cached = index ?: indexFile?.let { f -> runCatching { json.decodeFromString<CatalogIndexFile>(f.readText()) }.getOrNull() }
+        val request = Request.Builder().url(resolve("index")).apply {
+            authHeader.forEach { (k, v) -> header(k, v) }
+            cached?.let { header("If-None-Match", "\"${it.version}\"") }
+        }.build()
+        try {
+            httpClient.newCall(request).execute().use { response ->
+                when {
+                    response.code == 304 && cached != null -> ApiResult.Ok(cached.concerts.also { index = cached })
+                    response.code == 401 -> ApiResult.Unauthorized
+                    response.isSuccessful -> {
+                        val body = response.body.string()
+                        val fresh = json.decodeFromString<CatalogIndexFile>(body)
+                        index = fresh
+                        indexFile?.let { f -> runCatching { f.parentFile?.mkdirs(); f.writeText(body) } }
+                        ApiResult.Ok(fresh.concerts)
+                    }
+                    cached != null -> ApiResult.Ok(cached.concerts)
+                    else -> ApiResult.Failed("HTTP ${response.code}")
+                }
+            }
+        } catch (e: IOException) {
+            cached?.let { ApiResult.Ok(it.concerts) } ?: ApiResult.Unreachable
+        } catch (e: kotlinx.serialization.SerializationException) {
+            ApiResult.Failed(e.message ?: "bad index")
+        }
     }
 
     /** Phase 0 playback test (research T15). */

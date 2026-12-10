@@ -155,7 +155,8 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
         }
     } catch (e: SMBApiException) {
         null to if (e.status == NtStatus.STATUS_OBJECT_NAME_NOT_FOUND || e.status == NtStatus.STATUS_OBJECT_PATH_NOT_FOUND) NasCheck.NoCatalog else NasCheck.NoFolder
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        android.util.Log.w("SmbShares", "read $share/$path on $host: ${e.javaClass.name}: ${e.message}; cause ${rootCause(e).javaClass.name}: ${rootCause(e).message}")
         forget(host)
         null to NasCheck.Unreachable
     }

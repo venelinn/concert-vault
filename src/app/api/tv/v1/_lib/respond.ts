@@ -36,4 +36,10 @@ export function requireDevice(request: Request): Response | null {
   return verifyToken(getDb(), token) ? null : apiError("unauthorized")
 }
 
+/** The paired device making the request, or null when the token is missing or invalid. */
+export function deviceOf(request: Request): { id: string } | null {
+  const token = bearer(request)
+  return token ? verifyToken(getDb(), token) : null
+}
+
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/

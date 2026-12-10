@@ -31,7 +31,13 @@ import kotlinx.coroutines.launch
  * returns an error message or null. [initialError] explains why we're here (e.g. unpaired).
  */
 @Composable
-fun ConnectScreen(initialAddress: String, initialError: String? = null, onConnect: suspend (address: String, code: String) -> String?) {
+fun ConnectScreen(
+    initialAddress: String,
+    initialError: String? = null,
+    onConnect: suspend (address: String, code: String) -> String?,
+    /** Set up a file server (NAS) instead of pairing with the Mac (spec 003): opens Settings. */
+    onUseFileServer: (() -> Unit)? = null,
+) {
     var address by remember { mutableStateOf(initialAddress) }
     var token by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -78,6 +84,10 @@ fun ConnectScreen(initialAddress: String, initialError: String? = null, onConnec
                 enabled = !busy && address.isNotBlank() && token.length == 6,
             )
             error?.let { Text(it, color = Palette.Error, style = MaterialTheme.typography.bodyLarge) }
+            onUseFileServer?.let { open ->
+                Text(stringResource(R.string.connect_or_nas), style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted)
+                PillButton(stringResource(R.string.connect_use_nas), onClick = open, icon = Icons.Nas)
+            }
         }
     }
 }

@@ -611,7 +611,7 @@ name or file name appears anywhere in the published files.
 
 - **FR-065**: A concert page MUST show its setlist when one can be read without modifying media:
   named chapters inside its video files (song titles with start times; unnamed or "Chapter 01"
-  style chapters are ignored), or, for folders holding one file per song ("01. Title.mkv"), the
+  style chapters are ignored, in any language: see spec 006 FR-002), or, for folders holding one file per song ("01. Title.mkv"), the
   files in order with their durations. The published copy shows it too (titles and times only).
 - **FR-066**: "Save to folder" (and opted-in sync) MUST also write each video's named chapters as an
   OGM chapter file `<video name>.chapters.txt`, and append the setlist to the NFO plot (Kodi and
@@ -622,6 +622,9 @@ name or file name appears anywhere in the published files.
   extras, decade, genre, most-collected artists and source. A concert is complete when it has an
   artist, a date, a venue, a cover (not a video frame) and matched band info; a setlist is counted
   separately. Concerts whose files are missing and open duplicate groups are called out.
+  *Amended 2026-12-09 (spec 006 FR-012)*: the headline percentage is the share of all details filled
+  in, the setlist included, rounded down; "complete" above still decides the "Fix the N that need work"
+  link.
 - **FR-068**: Every "missing" count on the Stats page MUST link to the catalog list of exactly those
   concerts (`missing=` in the catalog URL), and the catalog MUST show that filter with a way to clear it.
 - **FR-069**: A concert page MUST offer "Play in VLC" on this Mac (works in production too; not in the

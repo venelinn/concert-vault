@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +73,10 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.common.C
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.TrackGroup
+import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -101,6 +106,9 @@ import app.concertvault.tv.data.PlayableFile
 import app.concertvault.tv.ui.Icons
 import app.concertvault.tv.ui.theme.Palette
 import kotlinx.coroutines.delay
+import android.os.SystemClock
+import app.concertvault.tv.data.history.Session
+import app.concertvault.tv.data.history.SessionTracker
 
 private const val HIDE_AFTER_MS = 5_000L
 private const val SEEK_STEP_MS = 10_000L
@@ -129,7 +137,14 @@ fun PlayerScreen(
     /** The saved name of a file server by its address, for the Info panel. */
     serverName: (String) -> String? = { null },
     onProgress: (ProgressReport) -> Unit = {},
+    /** One finished viewing (spec 007): at least 30 s actually played. */
+    onSession: (Session) -> Unit = {},
     onUnpaired: () -> Unit = {},
+    /** Settings → Playback → Audio track, and the track chosen for this concert before (its signature). */
+    audioTrack: AudioTrackPref = AudioTrackPref.Best,
+    rememberedAudio: String? = null,
+    /** A track was chosen in the Audio panel (null: back to automatic). */
+    onAudioChoice: (String?) -> Unit = {},
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -142,8 +157,13 @@ fun PlayerScreen(
     val passthrough = stringResource(R.string.player_audio_passthrough)
     val decoded = stringResource(R.string.player_audio_decoded)
 
+    val selector = remember {
+        PreferringTrackSelector(context, audioTrack, AudioOutput.info(context).surround).also { it.remembered = rememberedAudio }
+    }
+    var audioOptions by remember { mutableStateOf<List<AudioOption>>(emptyList()) }
+    var audioChosen by remember { mutableStateOf(rememberedAudio) }
     val player = remember {
-        buildPlayer(context, headers, audioMode, smb).apply {
+        buildPlayer(context, headers, audioMode, smb, selector).apply {
             setMediaItems(concert.playlist.map { MediaItem.Builder().setMediaId(it.id).setUri(api.resolve(it.url)).build() })
             if (startAt != null) seekTo(startAt.fileIndex, (startAt.seconds * 1000).toLong())
             prepare()
@@ -157,17 +177,22 @@ fun PlayerScreen(
     var fileIndex by remember { mutableStateOf(startAt?.fileIndex ?: 0) }
     var controls by remember { mutableStateOf(false) }
     var setlistOpen by remember { mutableStateOf(false) }
+    var audioOpen by remember { mutableStateOf(false) }
     var stats by remember { mutableStateOf(false) }
     var lastInput by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var toast by remember { mutableStateOf<Song?>(null) }
     var controlsFocused by remember { mutableStateOf(false) }
     // Seeking: Left/Right move a target; playback jumps there once the presses stop.
     var scrubTarget by remember { mutableStateOf<Long?>(null) }
+    // A Left/Right press waiting for its release: -1/1, or 0 (spec 007 US6).
+    var tapPending by remember { mutableIntStateOf(0) }
     var scrubTick by remember { mutableLongStateOf(0L) }
     val scope = rememberCoroutineScope()
 
     // Progress for resume and Continue watching (FR-020): every 15 s while playing, on pause, at the end, on leaving.
     val total = remember(concert.id) { concert.totalSeconds() }
+    // The viewing for the watch history (spec 007 research R1), fed by the clock below.
+    val tracker = remember(concert.id) { SessionTracker(concert.id, songs, concert.playlist.map { it.durationSeconds }, total) }
     fun report() {
         val index = player.currentMediaItemIndex
         val file = concert.playlist.getOrNull(index) ?: return
@@ -189,6 +214,10 @@ fun PlayerScreen(
                 // Paused (by any key, the remote's or the on-screen one): show the controls with the concert's details.
                 if (!isPlaying && player.playbackState == Player.STATE_READY && !player.playWhenReady) controls = true
                 if (!isPlaying && player.playbackState == Player.STATE_READY) report()
+            }
+
+            override fun onTracksChanged(tracks: Tracks) {
+                audioOptions = audioOptionsOf(tracks)
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -229,6 +258,8 @@ fun PlayerScreen(
         player.addAnalyticsListener(analytics)
         onDispose {
             report()
+            tracker.tick(player.currentMediaItemIndex, player.currentPosition / 1000.0, player.isPlaying, SystemClock.elapsedRealtime())
+            tracker.finish()?.let(onSession)
             player.removeListener(listener)
             player.removeAnalyticsListener(analytics)
             player.release()
@@ -248,7 +279,8 @@ fun PlayerScreen(
             position = player.currentPosition
             duration = player.duration.takeIf { it > 0 } ?: ((concert.playlist.getOrNull(player.currentMediaItemIndex)?.durationSeconds ?: 0.0) * 1000).toLong()
             fileIndex = player.currentMediaItemIndex
-            if ((controls || setlistOpen) && playing && System.currentTimeMillis() - lastInput > HIDE_AFTER_MS && !setlistOpen) controls = false
+            tracker.tick(fileIndex, position / 1000.0, player.isPlaying, SystemClock.elapsedRealtime())
+            if (controls && playing && System.currentTimeMillis() - lastInput > HIDE_AFTER_MS && !(setlistOpen || audioOpen)) controls = false
             delay(250)
         }
     }
@@ -266,7 +298,7 @@ fun PlayerScreen(
     }
     // A new song while the picture is clean: show its name for a few seconds.
     LaunchedEffect(current?.number) {
-        if (current != null && !controls && !setlistOpen && position > 1500) {
+        if (current != null && !controls && !(setlistOpen || audioOpen) && position > 1500) {
             toast = current
             delay(4_000)
             toast = null
@@ -319,6 +351,7 @@ fun PlayerScreen(
         when {
             scrubTarget != null -> scrubTarget = null
             setlistOpen -> setlistOpen = false
+            audioOpen -> audioOpen = false
             stats -> stats = false
             controls -> controls = false
             else -> onBack()
@@ -328,9 +361,9 @@ fun PlayerScreen(
     val root = remember { FocusRequester() }
     val bar = remember { FocusRequester() }
     val playPause = remember { FocusRequester() }
-    LaunchedEffect(controls, setlistOpen) {
-        if (!controls && !setlistOpen) runCatching { root.requestFocus() }
-        if (controls && !setlistOpen) runCatching { bar.requestFocus() }
+    LaunchedEffect(controls, setlistOpen, audioOpen) {
+        if (!controls && !(setlistOpen || audioOpen)) runCatching { root.requestFocus() }
+        if (controls && !(setlistOpen || audioOpen)) runCatching { bar.requestFocus() }
     }
 
     // Fallback if a key ever reaches the activity instead of Compose; normally Back is handled below.
@@ -348,6 +381,28 @@ fun PlayerScreen(
                     if (e.type == KeyEventType.KeyUp) back()
                     return@onPreviewKeyEvent true
                 }
+                // Clean picture, concert with songs (spec 007 US6, research R8): a short press of Left/Right
+                // jumps a song when released; holding it scrubs as before.
+                val sideways = e.key == Key.DirectionLeft || e.key == Key.DirectionRight
+                if (sideways && songs.isNotEmpty() && (tapPending != 0 || (!controls && !(setlistOpen || audioOpen)))) {
+                    val direction = if (e.key == Key.DirectionRight) 1 else -1
+                    when {
+                        e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 && tapPending == 0 -> tapPending = direction
+                        e.type == KeyEventType.KeyDown && tapPending == direction -> {
+                            // Held: scrub from the first repeat on.
+                            controls = true
+                            scrub(direction, e.nativeKeyEvent.repeatCount)
+                        }
+                        e.type == KeyEventType.KeyUp && tapPending == direction -> {
+                            if (!controls) step(direction)
+                            tapPending = 0
+                        }
+                        e.type == KeyEventType.KeyUp -> tapPending = 0
+                        else -> {}
+                    }
+                    lastInput = System.currentTimeMillis()
+                    return@onPreviewKeyEvent true
+                }
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 lastInput = System.currentTimeMillis()
                 when (e.key) {
@@ -357,10 +412,10 @@ fun PlayerScreen(
                     Key.MediaNext -> { step(1); true }
                     Key.MediaPrevious -> { step(-1); true }
                     // Controls showing but nothing focused (e.g. keys pressed mid-fade): put focus on the bar.
-                    else -> if (controls && !setlistOpen && !controlsFocused) {
+                    else -> if (controls && !(setlistOpen || audioOpen) && !controlsFocused) {
                         runCatching { bar.requestFocus() }
                         true
-                    } else if (controls || setlistOpen) false else when (e.key) {
+                    } else if (controls || (setlistOpen || audioOpen)) false else when (e.key) {
                         Key.DirectionCenter, Key.Enter -> { togglePlay(); controls = true; true }
                         Key.DirectionLeft -> { controls = true; scrub(-1, e.nativeKeyEvent.repeatCount); true }
                         Key.DirectionRight -> { controls = true; scrub(1, e.nativeKeyEvent.repeatCount); true }
@@ -390,7 +445,7 @@ fun PlayerScreen(
         }
 
         // Controls: title at the top left, transport and progress at the bottom.
-        AnimatedVisibility(controls || setlistOpen, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(controls || (setlistOpen || audioOpen), enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.35f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
                 // Paused: dim the picture from the left so the details read.
@@ -410,7 +465,7 @@ fun PlayerScreen(
                         )
                     }
                     // Paused: when and where, the picture and sound, and the plot.
-                    AnimatedVisibility(!playing && !setlistOpen, enter = fadeIn(), exit = fadeOut()) {
+                    AnimatedVisibility(!playing && !(setlistOpen || audioOpen), enter = fadeIn(), exit = fadeOut()) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                             if (concert.metaLine.isNotBlank()) Text(concert.metaLine, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -422,7 +477,7 @@ fun PlayerScreen(
                         }
                     }
                 }
-                if (!setlistOpen) {
+                if (!(setlistOpen || audioOpen)) {
                     Column(
                         Modifier.align(Alignment.BottomStart).fillMaxWidth().onFocusChanged { controlsFocused = it.hasFocus }.padding(horizontal = 40.dp, vertical = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -468,6 +523,7 @@ fun PlayerScreen(
                                     IconControl(Icons.Next, stringResource(R.string.player_next_song)) { step(1) }
                                     IconControl(Icons.Setlist, stringResource(R.string.setlist)) { setlistOpen = true }
                                 }
+                                if (audioOptions.size > 1) IconControl(Icons.Audio, stringResource(R.string.player_audio)) { audioOpen = true }
                                 IconControl(Icons.Info, stringResource(R.string.player_stats), selected = stats) { stats = !stats }
                             }
                         }
@@ -486,8 +542,32 @@ fun PlayerScreen(
             SetlistPanel(songs = songs, files = concert.playlist, currentNumber = current?.number, onPick = pickSong)
         }
 
+        // Audio tracks, on the right like the setlist.
+        AnimatedVisibility(
+            audioOpen,
+            modifier = Modifier.align(Alignment.CenterEnd),
+            enter = slideInHorizontally { it / 3 } + fadeIn(),
+            exit = slideOutHorizontally { it / 3 } + fadeOut(),
+        ) {
+            AudioPanel(
+                options = audioOptions,
+                chosen = audioChosen,
+                onPick = { option ->
+                    selector.remembered = option?.signature
+                    audioChosen = option?.signature
+                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply {
+                        if (option == null) clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                        else setOverrideForType(TrackSelectionOverride(option.group, option.index))
+                    }.build()
+                    onAudioChoice(option?.signature)
+                    audioOpen = false
+                    controls = false
+                },
+            )
+        }
+
         // The song that just started, while the controls are hidden.
-        AnimatedVisibility(toast != null && !controls && !setlistOpen, modifier = Modifier.align(Alignment.BottomStart), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(toast != null && !controls && !(setlistOpen || audioOpen), modifier = Modifier.align(Alignment.BottomStart), enter = fadeIn(), exit = fadeOut()) {
             toast?.let {
                 Row(
                     Modifier.padding(32.dp).background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(24.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -726,6 +806,81 @@ private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, currentNu
                     }
                 }
             }
+        }
+    }
+}
+
+/** One playable audio track of the current file. */
+data class AudioOption(val group: TrackGroup, val index: Int, val label: String, val signature: String, val selected: Boolean)
+
+@OptIn(UnstableApi::class)
+private fun audioOptionsOf(tracks: Tracks): List<AudioOption> {
+    val out = mutableListOf<AudioOption>()
+    for (g in tracks.groups) {
+        if (g.type != C.TRACK_TYPE_AUDIO) continue
+        for (i in 0 until g.length) {
+            if (!g.isTrackSupported(i)) continue
+            val f = g.getTrackFormat(i)
+            out += AudioOption(g.mediaTrackGroup, i, AudioChoice.label(f).ifBlank { "Track ${out.size + 1}" }, AudioChoice.signature(f), g.isTrackSelected(i))
+        }
+    }
+    // Two tracks that read the same get a number, so they can be told apart.
+    val counts = out.groupingBy { it.label }.eachCount()
+    val seen = HashMap<String, Int>()
+    return out.map { o -> if ((counts[o.label] ?: 0) > 1) o.copy(label = "${o.label} (${seen.merge(o.label, 1, Int::plus)})") else o }
+}
+
+/** The audio tracks: Automatic (Settings → Playback) first, then each track, the playing one marked. */
+@Composable
+private fun AudioPanel(options: List<AudioOption>, chosen: String?, onPick: (AudioOption?) -> Unit) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    Column(
+        Modifier
+            .fillMaxHeight()
+            .width(420.dp)
+            .padding(vertical = 16.dp, horizontal = 16.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.Black.copy(alpha = 0.62f))
+            .padding(vertical = 12.dp, horizontal = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(stringResource(R.string.player_audio), style = MaterialTheme.typography.titleMedium, color = Palette.TextMuted, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+        AudioRow(stringResource(R.string.player_audio_auto), stringResource(R.string.player_audio_auto_hint), marked = chosen == null, Modifier.focusRequester(first)) { onPick(null) }
+        for (o in options) {
+            AudioRow(o.label, null, marked = chosen != null && o.selected, Modifier, current = o.selected) { onPick(o) }
+        }
+    }
+}
+
+@Composable
+private fun AudioRow(title: String, hint: String?, marked: Boolean, modifier: Modifier, current: Boolean = false, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (marked) Color.White.copy(alpha = 0.07f) else Color.Transparent,
+            focusedContainerColor = Color.White.copy(alpha = 0.16f),
+            contentColor = Color.White,
+            focusedContentColor = Color.White,
+        ),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                hint?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+            if (current) {
+                Text(
+                    stringResource(R.string.player_audio_playing),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White,
+                    modifier = Modifier.background(Palette.Progress, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
+                )
+            }
+            if (marked) Icon(Icons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
         }
     }
 }

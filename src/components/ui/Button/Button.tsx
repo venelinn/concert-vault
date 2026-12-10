@@ -4,7 +4,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react"
 import { cx } from "@/lib/cx"
 import styles from "./Button.module.scss"
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "overlay" | "dark" | "outline" | "accent"
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "overlay" | "dark" | "outline" | "accent" | "tinted"
 export type ButtonSize = "sm" | "md" | "lg"
 
 type ButtonProps = {

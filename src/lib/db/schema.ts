@@ -267,6 +267,43 @@ export const TABLES: Table[] = [
     ],
   },
   {
+    // One viewing on a TV (spec 007 data-model.md watch_session). No FK to concert: history outlives a
+    // removed concert, so artist/title/date are copied in. Exported in backups, wiped when publishing.
+    name: "watch_session",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "device_id", type: "text", check: "length(device_id) BETWEEN 8 AND 64" },
+      { name: "concert_id", type: "text" },
+      { name: "artist", type: "text", nullable: true },
+      { name: "title", type: "text", nullable: true },
+      { name: "concert_date", type: "text", nullable: true },
+      { name: "started_at", type: "timestamp" },
+      { name: "ended_at", type: "timestamp" },
+      { name: "played_seconds", type: "real", check: "played_seconds >= 30" },
+      { name: "furthest_seconds", type: "real", check: "furthest_seconds >= 0" },
+      { name: "duration_seconds", type: "real", nullable: true },
+      bool("finished", "0"),
+      { name: "source", type: "text", check: "source IN ('nas', 'paired')" },
+    ],
+    checks: ["ended_at >= started_at"],
+    indexes: [
+      { name: "watch_session_started_at", columns: "started_at" },
+      { name: "watch_session_concert", columns: "concert_id" },
+    ],
+  },
+  {
+    // Songs reached in a viewing (spec 007 data-model.md watch_session_song); song_key groups performances.
+    name: "watch_session_song",
+    columns: [
+      { name: "session_id", type: "uuid", references: { table: "watch_session", column: "id", onDelete: "CASCADE" } },
+      { name: "position", type: "integer", check: "position >= 1" },
+      { name: "title", type: "text" },
+      { name: "song_key", type: "text" },
+    ],
+    uniques: [["session_id", "position"]],
+    indexes: [{ name: "watch_session_song_key", columns: "song_key" }],
+  },
+  {
     // TVs allowed to use the TV API (spec 002, data-model.md paired_device). Never exported (FR-022).
     name: "paired_device",
     columns: [

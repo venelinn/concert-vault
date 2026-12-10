@@ -42,6 +42,8 @@ export function sanitizeDatabase(db: Db): void {
       DELETE FROM viewing_removal;
       DELETE FROM nas_device;
       DELETE FROM playback_progress;
+      DELETE FROM watch_session_song;
+      DELETE FROM watch_session;
       DELETE FROM sync_source;
       DELETE FROM sync_run;
       UPDATE source SET path = '/published/' || id, name = 'Library ' || substr(id, 1, 8);

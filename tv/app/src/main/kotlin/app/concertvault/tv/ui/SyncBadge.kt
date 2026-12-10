@@ -31,6 +31,9 @@ enum class SyncState { Syncing, Synced, Failed }
 /** Set by the app shell while the badge should show; null hides it. */
 val LocalSyncStatus = compositionLocalOf<SyncState?> { null }
 
+/** How far the running sync's downloads are (0–100), or null. */
+val LocalSyncPercent = compositionLocalOf<Int?> { null }
+
 private val SyncedDot = Color(0xFF3DD68C)
 private val BusyDot = Color(0xFFFFC857)
 
@@ -43,7 +46,7 @@ fun SyncBadge(state: SyncState?, modifier: Modifier = Modifier) {
     AnimatedVisibility(state != null, modifier = modifier, enter = fadeIn(), exit = fadeOut()) {
         val s = shown ?: return@AnimatedVisibility
         val (dot, text) = when (s) {
-            SyncState.Syncing -> BusyDot to stringResource(R.string.sync_syncing)
+            SyncState.Syncing -> BusyDot to (LocalSyncPercent.current?.let { stringResource(R.string.sync_syncing_percent, it) } ?: stringResource(R.string.sync_syncing))
             SyncState.Synced -> SyncedDot to stringResource(R.string.sync_synced)
             SyncState.Failed -> Palette.Error to stringResource(R.string.sync_failed)
         }

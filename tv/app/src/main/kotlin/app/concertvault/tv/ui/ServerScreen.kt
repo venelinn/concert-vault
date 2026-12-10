@@ -45,6 +45,8 @@ fun ServerScreen(
     var password by remember { mutableStateOf(current?.password ?: "") }
     var testing by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<NasCheck?>(null) }
+    // Why Test can't run yet (a field is empty): said instead of a silent, disabled button.
+    var missing by remember { mutableStateOf<Int?>(null) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 
@@ -55,23 +57,38 @@ fun ServerScreen(
         Text(stringResource(if (current == null) R.string.settings_add_server else R.string.server_edit_title), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.server_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted, modifier = Modifier.width(720.dp))
         TvTextField(stringResource(R.string.server_name), name, { name = it }, modifier = Modifier.focusRequester(first))
-        TvTextField(stringResource(R.string.smb_test_server), host, { host = it; result = null }, placeholder = "10.0.1.12")
-        TvTextField(stringResource(R.string.nas_test_user), user, { user = it; result = null })
-        TvTextField(stringResource(R.string.nas_test_password), password, { password = it; result = null }, secret = true)
-        result?.let {
-            Text(stringResource(nasCheckMessage(it)), style = MaterialTheme.typography.bodyMedium, color = if (it == NasCheck.Ok) Palette.Text else Palette.Error)
+        TvTextField(stringResource(R.string.smb_test_server), host, { host = it; result = null; missing = null }, placeholder = stringResource(R.string.server_address_hint))
+        TvTextField(stringResource(R.string.nas_test_user), user, { user = it; result = null; missing = null })
+        TvTextField(stringResource(R.string.nas_test_password), password, { password = it; result = null; missing = null }, secret = true)
+        when {
+            testing -> Text(stringResource(R.string.server_testing, host.trim()), style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted)
+            missing != null -> Text(stringResource(missing!!), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
+            result != null -> Text(
+                stringResource(if (result == NasCheck.Ok) R.string.server_test_ok else nasCheckMessage(result!!)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (result == NasCheck.Ok) Palette.Text else Palette.Error,
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PillButton(
                 stringResource(if (testing) R.string.nas_checking else R.string.server_test),
                 onClick = {
-                    testing = true
-                    scope.launch {
-                        result = onTest(server())
-                        testing = false
+                    missing = when {
+                        host.isBlank() -> R.string.server_missing_address
+                        user.isBlank() -> R.string.server_missing_user
+                        password.isEmpty() -> R.string.server_missing_password
+                        else -> null
+                    }
+                    if (missing == null && !testing) {
+                        result = null
+                        testing = true
+                        scope.launch {
+                            result = onTest(server())
+                            testing = false
+                        }
                     }
                 },
-                enabled = complete && !testing,
+                enabled = !testing,
             )
             PillButton(stringResource(R.string.server_save), onClick = { onSave(server()) }, primary = true, enabled = complete)
             if (current != null) PillButton(stringResource(R.string.nas_remove), onClick = { onRemove(current.id) })

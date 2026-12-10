@@ -42,11 +42,14 @@ import androidx.tv.material3.Text
 import app.concertvault.tv.BuildConfig
 import app.concertvault.tv.R
 import app.concertvault.tv.data.AudioMode
+import app.concertvault.tv.player.AudioChoice
+import app.concertvault.tv.player.AudioOutput
+import app.concertvault.tv.player.AudioTrackPref
 import app.concertvault.tv.data.NasCheck
 import app.concertvault.tv.data.FileShares
 import app.concertvault.tv.ui.theme.Palette
 
-private enum class Section { Connection, Playback, Tests }
+private enum class Section { Connection, Playback, Backup, Tests }
 
 private val Ok = Color(0xFF3DD68C)
 
@@ -65,6 +68,8 @@ fun SettingsScreen(
     syncing: Boolean,
     audioMode: AudioMode,
     onAudioMode: (AudioMode) -> Unit,
+    audioTrack: AudioTrackPref,
+    onAudioTrack: (AudioTrackPref) -> Unit,
     onAddServer: () -> Unit,
     onEditServer: (id: String) -> Unit,
     onEditSyncShare: () -> Unit,
@@ -73,6 +78,11 @@ fun SettingsScreen(
     onUnpair: () -> Unit,
     onPlaybackTest: () -> Unit,
     onNasTest: () -> Unit,
+    /** Settings backup in the catalog folder (spec 007): save now / restore; null hides the rows. */
+    onSaveBackup: (() -> Unit)? = null,
+    onRestoreBackup: (() -> Unit)? = null,
+    /** The last save/restore attempt's result, shown next to the rows. */
+    backupStatus: String? = null,
 ) {
     var section by rememberSaveable { mutableStateOf(Section.Connection) }
     val first = remember { FocusRequester() }
@@ -84,6 +94,7 @@ fun SettingsScreen(
             Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 14.dp, bottom = 22.dp))
             SectionTab(stringResource(R.string.settings_connection), section == Section.Connection, Modifier.focusRequester(first)) { section = Section.Connection }
             SectionTab(stringResource(R.string.settings_playback), section == Section.Playback) { section = Section.Playback }
+            SectionTab(stringResource(R.string.settings_backup), section == Section.Backup) { section = Section.Backup }
             SectionTab(stringResource(R.string.settings_tests), section == Section.Tests) { section = Section.Tests }
             Spacer(Modifier.weight(1f))
             Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = Palette.TextMuted, modifier = Modifier.padding(start = 14.dp))
@@ -96,7 +107,9 @@ fun SettingsScreen(
                     Heading(stringResource(R.string.settings_servers))
                     for (server in shares.servers) {
                         val serves = shares.shareHosts.filterValues { it == server.id }.keys.sorted()
-                        SourceRow(Icons.Nas, server.name, server.host, serves.takeIf { it.isNotEmpty() }?.let { Status(it.joinToString(" · "), Ok) }) { onEditServer(server.id) }
+                        val status = if (server.password.isEmpty()) Status(stringResource(R.string.settings_password_needed), Palette.Error)
+                            else serves.takeIf { it.isNotEmpty() }?.let { Status(it.joinToString(" · "), Ok) }
+                        SourceRow(Icons.Nas, server.name, "${server.host} · ${server.user}", status) { onEditServer(server.id) }
                     }
                     SourceRow(Icons.Plus, stringResource(R.string.settings_add_server), null, null, onAddServer)
                     Spacer(Modifier.height(14.dp))
@@ -134,10 +147,42 @@ fun SettingsScreen(
                     }
                 }
                 Section.Playback -> {
+                    // Which track plays when a file has several, and what the sound system says it plays.
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    val output = remember { AudioOutput.info(context) }
+                    Heading(stringResource(R.string.audio_track_label))
+                    for (pref in AudioTrackPref.entries) {
+                        val (title, hint) = when (pref) {
+                            AudioTrackPref.Best -> R.string.audio_track_best to R.string.audio_track_best_hint
+                            AudioTrackPref.Stereo -> R.string.audio_track_stereo to R.string.audio_track_stereo_hint
+                            AudioTrackPref.FileDefault -> R.string.audio_track_file to R.string.audio_track_file_hint
+                        }
+                        SourceRow(null, stringResource(title), stringResource(hint), if (pref == audioTrack) Status(stringResource(R.string.settings_selected), Ok) else null) { onAudioTrack(pref) }
+                    }
+                    Text(
+                        if (output.surround) {
+                            stringResource(R.string.audio_output_surround, AudioChoice.channelsLabel(output.maxChannels) ?: "${output.maxChannels} ch", output.formats.joinToString(", ").ifEmpty { "PCM" })
+                        } else {
+                            stringResource(R.string.audio_output_stereo)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Palette.TextMuted,
+                        modifier = Modifier.padding(start = 14.dp, top = 4.dp, bottom = 10.dp),
+                    )
                     Heading(stringResource(R.string.audio_mode_label))
                     for (mode in AudioMode.entries) {
                         val label = stringResource(if (mode == AudioMode.Auto) R.string.audio_mode_auto else R.string.audio_mode_decode)
                         SourceRow(null, label, null, if (mode == audioMode) Status(stringResource(R.string.settings_selected), Ok) else null) { onAudioMode(mode) }
+                    }
+                }
+                // Settings backup (spec 007 FR-025–FR-028); room for more import/export later.
+                Section.Backup -> {
+                    Heading(stringResource(R.string.settings_backup))
+                    if (shares.configured && onSaveBackup != null && onRestoreBackup != null) {
+                        SourceRow(Icons.Check, stringResource(R.string.settings_backup_save), stringResource(R.string.settings_backup_save_hint), backupStatus?.let { Status(it, Ok) }, onSaveBackup)
+                        SourceRow(Icons.Folder, stringResource(R.string.settings_backup_restore), null, null, onRestoreBackup)
+                    } else {
+                        Text(stringResource(R.string.settings_backup_needs_folder), style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted)
                     }
                 }
                 Section.Tests -> {

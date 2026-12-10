@@ -23,3 +23,15 @@ test("a file name used as a concert's title or venue never reaches the published
   assert.equal(row.venue_override, "50 години")
   assert.ok(row.search_text.includes("50 години"))
 })
+
+test("watch history never reaches the published copy (spec 007 FR-006)", async () => {
+  const { storeSessions } = await import("../../src/lib/history/sessions.ts")
+  const db = openDatabase(path.join(mkdtempSync(path.join(tmpdir(), "cv-pub-")), "t.db"))
+  const s = insertSource(db, { path: "/Volumes/disk/Music", name: "Music" })
+  const id = insertConcert(db, { source_id: s, rel_path: "A", kind: "folder", scanned_artist: "A", scanned_date: null, scanned_venue: null, scanned_city: null, format: "MKV", media_type: "video", total_bytes: 1, duration_seconds: 600, quality: null })
+  storeSessions(db, "tv-living-room", [{ id: "00000000-0000-4000-8000-000000000001", concertId: id, startedAt: "2026-12-09T20:00:00.000Z", endedAt: "2026-12-09T20:10:00.000Z", played: 600, furthest: 600, duration: 600, finished: true, songs: [{ n: 1, title: "Song" }] }], "nas")
+  sanitizeDatabase(db)
+  for (const table of ["watch_session", "watch_session_song"]) {
+    assert.equal((db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n, 0, table)
+  }
+})

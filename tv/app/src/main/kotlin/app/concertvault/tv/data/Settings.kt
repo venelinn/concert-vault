@@ -1,5 +1,8 @@
 package app.concertvault.tv.data
 
+import app.concertvault.tv.player.AudioChoice
+import app.concertvault.tv.player.AudioTrackPref
+
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -41,7 +44,17 @@ data class FileShares(
 }
 
 /** What the app remembers between launches: the Mac pairing, audio mode, the file shares. */
-data class TvSettings(val address: String, val token: String, val audioMode: AudioMode, val shares: FileShares = FileShares(), val smbTest: List<String> = emptyList()) {
+data class TvSettings(
+    val address: String,
+    val token: String,
+    val audioMode: AudioMode,
+    val shares: FileShares = FileShares(),
+    val smbTest: List<String> = emptyList(),
+    /** Which audio track plays when a file has several. */
+    val audioTrack: AudioTrackPref = AudioTrackPref.Best,
+    /** Audio tracks chosen in the player, per concert ([AudioChoice.signature]). */
+    val audioChoices: Map<String, String> = emptyMap(),
+) {
     val isConnected get() = address.isNotBlank() && token.isNotBlank()
 }
 
@@ -50,6 +63,8 @@ private val Context.store by preferencesDataStore(name = "settings")
 private val ADDRESS = stringPreferencesKey("address")
 private val TOKEN = stringPreferencesKey("token")
 private val AUDIO_MODE = stringPreferencesKey("audio_mode")
+private val AUDIO_TRACK = stringPreferencesKey("audio_track")
+private val AUDIO_CHOICES = stringPreferencesKey("audio_choices")
 // File-share logins stay in this app-private store on the TV only (constitution: home file shares).
 private val SERVERS = stringPreferencesKey("smb_servers")
 private val SYNC_SHARE = stringPreferencesKey("sync_share")
@@ -83,6 +98,8 @@ class SettingsRepository(private val context: Context) {
                 error = p[NAS_ERROR]?.let { e -> runCatching { NasCheck.valueOf(e) }.getOrNull() },
             ),
             smbTest = p[SMB_TEST]?.split('\u0000') ?: emptyList(),
+            audioTrack = runCatching { AudioTrackPref.valueOf(p[AUDIO_TRACK] ?: "") }.getOrDefault(AudioTrackPref.Best),
+            audioChoices = p[AUDIO_CHOICES]?.let { runCatching { settingsJson.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: emptyMap(),
         )
 
     suspend fun saveConnection(address: String, token: String) {
@@ -131,6 +148,30 @@ class SettingsRepository(private val context: Context) {
     /** Remembers the SMB test's server, user, password and path. */
     suspend fun saveSmbTest(host: String, user: String, password: String, path: String) {
         context.store.edit { it[SMB_TEST] = listOf(host, user, password, path).joinToString("\u0000") }
+    }
+
+    /** Restores a settings backup (spec 007): servers without passwords, shares, catalog folder, audio mode. */
+    suspend fun restore(backup: app.concertvault.tv.data.backup.SettingsBackup) {
+        editShares { backup.restoreOnto(it) }
+        context.store.edit { p ->
+            p[AUDIO_MODE] = backup.audio.name
+            backup.track?.let { t -> p[AUDIO_TRACK] = t.name }
+            // The Mac's address only pre-fills pairing; the pairing itself is never in a backup.
+            if ((p[ADDRESS] ?: "").isBlank() && backup.macAddress.isNotBlank()) p[ADDRESS] = backup.macAddress
+        }
+    }
+
+    suspend fun setAudioTrack(pref: AudioTrackPref) {
+        context.store.edit { it[AUDIO_TRACK] = pref.name }
+    }
+
+    /** Remembers (or with null forgets) the audio track chosen for a concert; the newest 500 are kept. */
+    suspend fun setAudioChoice(concertId: String, signature: String?) {
+        context.store.edit { p ->
+            val now = settingsOf(p).audioChoices - concertId
+            val next = if (signature == null) now else (now + (concertId to signature))
+            p[AUDIO_CHOICES] = settingsJson.encodeToString(next.entries.toList().takeLast(500).associate { it.key to it.value })
+        }
     }
 
     suspend fun setAudioMode(mode: AudioMode) {

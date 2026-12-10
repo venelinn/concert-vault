@@ -181,6 +181,15 @@
     @include typo.ui-small($bold: true);
   }
 
+  // A main action that shouldn't shout (finishing step next to a filled button): full-size, accent
+  // border and text on a muted accent tint.
+  &--tinted {
+    --_btn-bg: color-mix(in srgb, var(--primary) 14%, transparent);
+    --_btn-bg-hover: color-mix(in srgb, var(--primary) 26%, transparent);
+    --_btn-color: color-mix(in srgb, var(--primary) 75%, var(--color-white));
+    --_btn-border: color-mix(in srgb, var(--primary) 55%, transparent);
+  }
+
   &--sm {
     --_btn-height: 2rem;
     --_btn-padding-inline: var(--spacing-3);

@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server"
 import { getDb } from "@/lib/db/connection"
 import { featuredConcertId, homeShelves } from "@/lib/shelves/home"
+import { mostPlayedIds, onThisDayIds, recentlyWatchedIds } from "@/lib/history/shelves"
 import { loadDetail, loadSummaries, viewingData } from "@/lib/tv/catalog"
 import { apiJson, requireDevice } from "../_lib/respond"
 
@@ -21,5 +22,15 @@ export async function GET(request: Request) {
     title: t(`shelves.${s.titleKey}`, s.titleValues),
     items: loadSummaries(db, s.items.map((i) => i.id), viewing),
   }))
-  return apiJson({ featured, shelves })
+  // Spec 007: viewing rows after Continue watching and My list.
+  const viewingShelves = [
+    { id: "recently-watched", title: t("shelves.recentlyWatched"), ids: recentlyWatchedIds(db) },
+    { id: "on-this-day", title: t("shelves.onThisDay"), ids: onThisDayIds(db) },
+    { id: "most-played", title: t("shelves.mostPlayed"), ids: mostPlayedIds(db) },
+  ]
+    .map((s) => ({ id: s.id, title: s.title, items: loadSummaries(db, s.ids, viewing) }))
+    .filter((s) => s.items.length > 0)
+  const at = shelves.findIndex((s) => s.id !== "continue" && s.id !== "my-list")
+  shelves.splice(at < 0 ? shelves.length : at, 0, ...viewingShelves)
+  return apiJson({ featured, shelves: shelves.filter((s) => s.items.length > 0) })
 }

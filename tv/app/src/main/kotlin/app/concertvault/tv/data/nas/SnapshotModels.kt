@@ -66,6 +66,9 @@ data class ConcertNas(
     val searchText: String = "",
     val progressAt: String? = null,
     val listedAt: String? = null,
+    /** Viewings across all TVs and the newest one (spec 007). */
+    val playCount: Int = 0,
+    val lastPlayedAt: String? = null,
     val present: Boolean = false,
 )
 

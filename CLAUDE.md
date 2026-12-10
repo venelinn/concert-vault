@@ -8,7 +8,10 @@ TV API for paired LAN devices via `server.ts`, Kotlin Google TV app under `tv/`;
 SMB and plays from the owner's file shares with the Mac off; research N1–N13, contract
 `contracts/nas-snapshot.md`); active: `specs/004-friend-picks/` (published copy only: friends pick
 concerts in `localStorage` and send the list via Netlify Forms, `__forms.html` skeleton written by
-`scripts/publish.ts`; research F1–F6, contract `contracts/picks-form.md`). Later ideas: `specs/ROADMAP.md`.
+`scripts/publish.ts`; research F1–F6, contract `contracts/picks-form.md`); `specs/006-chapters/` (spec only, written after the work: Settings →
+Chapters and the separate Concert Chapters app); `specs/007-watch-history-search/` (TV viewings →
+`watch_session` history and Stats → Watching; TV search suggestions incl. songs, voice, Watch Next,
+On this day, song versions; contracts `viewing-sessions.md`, `song-key.md`, `tv-links.md`). Later ideas: `specs/ROADMAP.md`.
 
 ## Before any UI work (components, pages, SCSS)
 
@@ -57,6 +60,11 @@ enhancement (the page must work without them). No polyfill packages.
   owner presses "Fix chapters". Its drafts stay in its own `out/vault/`; "Done: save chapters"
   (`src/actions/chapters.ts`) writes `<video>.chapters.txt` through `writeChapterFile`, and chapters
   the app writes into the video are read back from the file. `/settings/chapters` lists videos without songs.
+  A video qualifies when it is 20 minutes or longer or already has chapters of its own (`mainVideo`);
+  placeholder chapter names in any language ("Chapter 01", "Епизод 02") count as unnamed (`GENERIC` in
+  `src/lib/setlist.ts`). Bar order: Play in VLC, then Done (`outline`) and Put chapters into the video
+  (`tinted`, a full-size accent-tinted `Button` variant).
+- Stats headline: share of all details filled in, the setlist included, rounded down (spec 006 FR-012).
 
 - Routes: Settings is one area (`src/app/settings/layout.tsx` + `SettingsNav`): `/settings/sources`,
   `stats`, `chapters`, `online`, `backup`, `publish`; `/sources` and `/stats` redirect (next.config.ts).

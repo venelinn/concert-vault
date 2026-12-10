@@ -16,6 +16,11 @@ import app.concertvault.tv.data.ProgressReport
 import app.concertvault.tv.data.Resume
 import app.concertvault.tv.data.Samples
 import app.concertvault.tv.data.Shelf
+import app.concertvault.tv.data.history.Session
+import app.concertvault.tv.data.history.SessionStore
+import java.time.LocalDate
+import app.concertvault.tv.data.search.IndexConcert
+import app.concertvault.tv.data.search.toIndex
 import java.text.Normalizer
 
 /** Played share at which a concert counts as watched, and the least that counts as started (Mac's progress.ts). */
@@ -23,6 +28,7 @@ private const val WATCHED_SHARE = 0.9
 private const val MIN_PROGRESS_SECONDS = 30.0
 private const val SHELF_LIMIT = 24
 private const val RAIL_SIZE = 7
+private const val VIEWING_LIMIT = 20
 
 /**
  * The catalog from the TV's copy of the shared snapshot (spec 003 research N7): the same answers the
@@ -36,10 +42,20 @@ class NasSource(
     private val media: (location: String) -> String?,
     private val viewing: ViewingLog,
     private val titles: ShelfTitles,
+    /** This TV's own viewings (spec 007): rows include what the Mac hasn't merged yet. */
+    private val history: SessionStore? = null,
+    /** Today, for "On this day". */
+    private val today: () -> LocalDate = { LocalDate.now() },
 ) : CatalogSource {
 
-    /** The two shelves the TV builds itself, in the app's language. */
-    data class ShelfTitles(val continueWatching: String, val myList: String)
+    /** The shelves the TV builds itself, in the app's language. */
+    data class ShelfTitles(
+        val continueWatching: String,
+        val myList: String,
+        val recentlyWatched: String = "",
+        val onThisDay: String = "",
+        val mostPlayed: String = "",
+    )
 
     private val byId = catalog.concerts.associateBy { it.id }
 
@@ -123,6 +139,7 @@ class NasSource(
         val shelves = buildList {
             if (continueIds.isNotEmpty()) add(Shelf("continue", titles.continueWatching, continueIds.take(SHELF_LIMIT).map(::summary)))
             if (listed.isNotEmpty()) add(Shelf("my-list", titles.myList, listed.take(SHELF_LIMIT).map(::summary)))
+            addAll(viewingShelves())
             for (s in catalog.shelves) {
                 val items = s.ids.mapNotNull { byId[it] }.map(::summary)
                 if (items.isNotEmpty()) add(Shelf(s.id, s.title, items))
@@ -131,11 +148,43 @@ class NasSource(
         return ApiResult.Ok(Home(featured = catalog.featuredId?.let { byId[it] }?.let(::detail), shelves = shelves))
     }
 
+    /** Recently watched, On this day and Most played (spec 007), as the Mac's GET /home has them. */
+    private fun viewingShelves(): List<Shelf> {
+        val ownLast = history?.lastPlayed().orEmpty()
+        val ownNew = viewing.pendingSessionCounts()
+        val recent = catalog.concerts
+            .mapNotNull { c -> listOfNotNull(ownLast[c.id], c.lastPlayedAt).maxOrNull()?.let { c to it } }
+            .sortedByDescending { it.second }
+            .take(VIEWING_LIMIT)
+            .map { summary(it.first) }
+        val day = today()
+        val md = "%02d-%02d".format(day.monthValue, day.dayOfMonth)
+        val onThisDay = catalog.concerts
+            .filter { c -> val d = c.date; d != null && d.length == 10 && d.substring(5) == md && (d.take(4).toIntOrNull() ?: Int.MAX_VALUE) < day.year }
+            .sortedByDescending { it.date }
+            .take(VIEWING_LIMIT)
+            .map(::summary)
+        val mostPlayed = catalog.concerts
+            .map { c -> c to c.playCount + (ownNew[c.id] ?: 0) }
+            .filter { it.second >= 2 }
+            .sortedWith(compareByDescending<Pair<ConcertNas, Int>> { it.second }.thenByDescending { it.first.lastPlayedAt ?: "" })
+            .take(VIEWING_LIMIT)
+            .map { summary(it.first) }
+        return buildList {
+            if (recent.isNotEmpty() && titles.recentlyWatched.isNotEmpty()) add(Shelf("recently-watched", titles.recentlyWatched, recent))
+            if (onThisDay.isNotEmpty() && titles.onThisDay.isNotEmpty()) add(Shelf("on-this-day", titles.onThisDay, onThisDay))
+            if (mostPlayed.isNotEmpty() && titles.mostPlayed.isNotEmpty()) add(Shelf("most-played", titles.mostPlayed, mostPlayed))
+        }
+    }
+
     override suspend fun search(query: String): ApiResult<CatalogPage> {
         val words = normalize(query).split(' ').filter { it.isNotEmpty() }.take(8)
         val items = catalog.concerts.filter { c -> words.all { it in c.searchText } }.map(::summary)
         return ApiResult.Ok(CatalogPage(items = items, total = items.size, page = 1, pageCount = 1))
     }
+
+    override suspend fun summaries(ids: List<String>): ApiResult<List<ConcertSummary>> =
+        ApiResult.Ok(ids.mapNotNull { byId[it] }.map(::summary))
 
     override suspend fun browse(filters: BrowseFilters): ApiResult<Browse> {
         var list = catalog.concerts.asSequence()
@@ -173,6 +222,15 @@ class NasSource(
     override suspend fun clearProgress(concertId: String): ApiResult<Unit> {
         viewing.clearProgress(concertId)
         return ApiResult.Ok(Unit)
+    }
+
+    /** From the snapshot itself, so search works with the Mac off. */
+    override suspend fun catalogIndex(): ApiResult<List<IndexConcert>> = ApiResult.Ok(catalog.concerts.map { it.toIndex() })
+
+    /** Viewings go into the viewing file, kept on the TV until the Mac has merged it (spec 007). */
+    override suspend fun deliverSessions(sessions: List<Session>): ApiResult<List<String>> {
+        sessions.forEach(viewing::addSession)
+        return ApiResult.Ok(sessions.map { it.id })
     }
 
     override suspend fun samples(): ApiResult<Samples> = ApiResult.Ok(Samples(emptyList()))

@@ -54,7 +54,8 @@
     @include typo.ui-caption(true);
 
     margin: 0;
-    color: var(--on-primary-container);
+    // The card's own tone (red → amber → green), lightened enough to read as small text.
+    color: color-mix(in oklch, var(--_tone) 75%, var(--on-surface));
     text-transform: uppercase;
     letter-spacing: 0.08em;
   }

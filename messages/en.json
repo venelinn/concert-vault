@@ -413,7 +413,10 @@
       "uhd": "4K & HDR",
       "genre": "{genre}",
       "decade": "The {decade}s",
-      "incomplete": "Needs details"
+      "incomplete": "Needs details",
+      "recentlyWatched": "Recently watched",
+      "onThisDay": "On this day",
+      "mostPlayed": "Most played"
     }
   },
   "Notes": {
@@ -705,8 +708,9 @@
       "label": "Fully detailed",
       "summary": "{complete, plural, one {# of {total} concerts has} other {# of {total} concerts have}} everything a concert page needs: artist, date, venue, poster and band info.",
       "allDone": "Every concert has all its details. Nice work.",
+      "setlistLeft": "{count, plural, one {Every concert has its main details. # still has no setlist.} other {Every concert has its main details. # still have no setlist.}}",
       "fix": "{count, plural, one {Fix the # that needs work} other {Fix the # that need work}}",
-      "meter": "Concerts with every detail"
+      "meter": "Details filled in"
     },
     "tile": {
       "concerts": "Concerts",
@@ -791,11 +795,69 @@
     "openGenre": "Show {genre} concerts",
     "info": {
       "label": "About {topic}",
-      "hero": "A concert is fully detailed when it has an artist, a date, a venue, a poster and band info. A poster counts only when it's real artwork (found online, added by you, or picked by you), not a frame grabbed from the video. The setlist doesn't count, because many concerts have no chapters.",
+      "hero": "The share of details filled in across all concerts: artist, date, venue, poster, band info and setlist. It reaches 100% only when nothing is missing. A poster counts only when it's real artwork (found online, added by you, or picked by you), not a frame grabbed from the video.",
       "work": "Fix one concert with “Fix details & artwork” on its page. Posters and band info for the whole library come from Settings → Posters & band info. A setlist comes from the video's chapters or from one file per song.",
       "resolution": "From each concert's best video file: 4K is about 2160 lines, HD is 720 to 1080 lines (Full HD counts as HD), SD anything smaller. Audio-only concerts aren't counted.",
       "highlights": "Lossless audio means FLAC, ALAC, PCM, Dolby TrueHD or DTS-HD Master Audio. One concert can have several of these, so the rows don't add up to the total.",
       "genres": "Each artist's main genre from their band info. Concerts by artists without band info aren't counted."
+    },
+    "watching": {
+      "title": "Watching",
+      "lead": "What you've watched on your TVs. Recorded on the TV and kept on this Mac only.",
+      "empty": "Nothing recorded yet. Every concert you play for at least 30 seconds on a TV with app 0.4.0 or later shows up here after the TV's next sync.",
+      "tile": {
+        "time": "Time watched",
+        "viewings": "Viewings",
+        "seen": "Concerts seen",
+        "seenShare": "{percent} of the library"
+      },
+      "weeks": {
+        "title": "Last 12 weeks",
+        "label": "Time watched per week, last 12 weeks"
+      },
+      "months": {
+        "title": "Last 12 months",
+        "label": "Time watched per month, last 12 months"
+      },
+      "weekOf": "Week of {week}: {time}",
+      "monthOf": "{month}: {time}",
+      "artists": {
+        "title": "Most watched artists"
+      },
+      "concerts": {
+        "title": "Most watched concerts"
+      },
+      "songs": {
+        "title": "Most watched songs"
+      },
+      "unfinished": {
+        "title": "Started, not finished",
+        "description": "The last viewing stopped part way and the concert can still be resumed."
+      },
+      "viewingsTime": "{count, plural, one {# viewing} other {# viewings}} · {time}",
+      "reached": "{count, plural, one {# viewing} other {# viewings}}",
+      "songBy": "{song} — {artist}",
+      "percentIn": "{percent} in",
+      "gone": "no longer in the library",
+      "unknown": "Unknown concert",
+      "openArtist": "Open {name}",
+      "openConcert": "Open {name}",
+      "years": {
+        "label": "Years in concerts",
+        "link": "Your {year} in concerts"
+      },
+      "clear": "Clear watch history",
+      "clearTitle": "Clear watch history?",
+      "clearBody": "Every recorded viewing is removed from this Mac. My list and where each concert stopped stay. This can't be undone, except by restoring a backup."
+    },
+    "year": {
+      "title": "Your {year} in concerts",
+      "fallback": "Your year in concerts",
+      "lead": "{count, plural, one {# concert} other {# concerts}} watched on your TVs.",
+      "concerts": "Concerts",
+      "decade": "Favourite decade",
+      "longest": "Longest viewing",
+      "breadcrumbs": "Breadcrumbs"
     }
   },
   "SettingsNav": {
@@ -919,7 +981,7 @@
     "notReachableLabel": "TVs can't connect right now",
     "notReachable": "This window runs Concert Vault for this Mac only. Start it with “pnpm start” (or “pnpm dev:tv” while developing) so TVs can reach it.",
     "addressLabel": "Address to type on the TV",
-    "addressHint": "Enter this in the TV app's “Mac address” field. If it changes after a restart, give this Mac a fixed address in your router.",
+    "addressHint": "Enter this in the TV app's “The Mac’s network address” field. If it changes after a restart, give this Mac a fixed address in your router.",
     "noAddress": "This Mac isn't on a network right now.",
     "pairLabel": "Pair a TV",
     "pairHint": "Show a code, then type it in the TV app. It works once and lasts 5 minutes.",

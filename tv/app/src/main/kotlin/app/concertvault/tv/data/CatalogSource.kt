@@ -1,5 +1,8 @@
 package app.concertvault.tv.data
 
+import app.concertvault.tv.data.history.Session
+import app.concertvault.tv.data.search.IndexConcert
+
 /**
  * Where the screens get the catalog (spec 003 research N7): the paired Mac (`Api`, spec 002) or the
  * synced NAS copy (`NasSource`). Same calls and shapes either way, so the screens don't change.
@@ -19,10 +22,22 @@ interface CatalogSource {
 
     suspend fun home(): ApiResult<Home>
     suspend fun search(query: String): ApiResult<CatalogPage>
+
+    /** These concerts as cards, in this order (for the TV's own search); unsupported by default. */
+    suspend fun summaries(ids: List<String>): ApiResult<List<ConcertSummary>> = ApiResult.Failed("unsupported")
     suspend fun browse(filters: BrowseFilters): ApiResult<Browse>
     suspend fun concert(id: String): ApiResult<ConcertDetail>
     suspend fun setInMyList(id: String, inList: Boolean): ApiResult<Unit>
     suspend fun reportProgress(concertId: String, report: ProgressReport): ApiResult<Unit>
     suspend fun clearProgress(concertId: String): ApiResult<Unit>
     suspend fun samples(): ApiResult<Samples>
+
+    /**
+     * Hands this TV's viewings to the Mac (spec 007): the ids that are now safe there (paired: stored on
+     * the Mac; NAS: in the viewing file, which is kept until the Mac has merged it).
+     */
+    suspend fun deliverSessions(sessions: List<Session>): ApiResult<List<String>>
+
+    /** The catalog as the TV searches it (spec 007): artists, places, dates and songs of every concert. */
+    suspend fun catalogIndex(): ApiResult<List<IndexConcert>>
 }

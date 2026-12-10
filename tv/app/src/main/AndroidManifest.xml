@@ -2,7 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Google TV home "Continue watching" row (Watch Next programs, spec 003 research N12). -->
+    <!-- Voice search: the remote's microphone, only while the app's mic button is listening. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Voice search (spec 007 US4): the system speech recogniser, started only from the mic button. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <!-- A TV app: no touchscreen; Leanback is declared optional so it also installs on Google TV builds
          that don't advertise it. -->

@@ -9,7 +9,7 @@ export type Setlist = { source: "chapters" | "files"; parts: SetlistPart[] }
 type FileIn = { rel_path: string; duration_seconds: number | null; chapters: string | Chapter[] | null }
 
 // "Chapter 01", "Епизод 02", "12", and chapters named after their own start time ("00:03:59.439").
-const GENERIC = /^(?:(?:chapter|chapitre|kapitel|capitulo|capítulo|capitolo|scene|track|episode|épisode|episodio|епизод|глава|part)?\s*#?\s*\d{1,3}|\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d+)?)$/i
+export const GENERIC = /^(?:(?:chapter|chapitre|kapitel|capitulo|capítulo|capitolo|scene|track|episode|épisode|episodio|епизод|глава|part)?\s*#?\s*\d{1,3}|\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d+)?)$/i
 
 /** "01. Love Will Set You Free .mkv" → "Love Will Set You Free". */
 export function trackTitle(fileName: string): string {
