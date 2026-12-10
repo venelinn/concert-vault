@@ -2,7 +2,7 @@
 
 import { Pause, Play } from "lucide-react"
 import { useTranslations } from "next-intl"
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import styles from "./FeaturedCarousel.module.scss"
 
 type FeaturedCarouselProps = {
@@ -10,20 +10,20 @@ type FeaturedCarouselProps = {
   slides: { key: string; name: string; node: ReactNode }[]
 }
 
-// "Featured tonight" on Home, like the Google TV hero (modern-web-guidance "carousel"): a natively
-// scrollable track that snaps to one concert at a time (swipe, trackpad or the pills), advancing by
-// itself. The pill of the shown concert is wider and fills up over the interval; when it's full the next
-// concert slides in. Hovering, focusing inside or the pause button stops it, and so does reduced motion.
-// The fill animation is the timer (9 s, in the SCSS), so a pause is just paused CSS.
+/** A horizontal swipe longer than this (px) moves to the next or previous concert. */
+const SWIPE = 48
+
+// "Featured tonight" on Home, like the Google TV hero: the concerts lie on top of each other and the
+// shown one fades in while its backdrop slowly zooms in. Pills bottom left choose one; the shown pill is
+// wider and fills up over 9 s (in the SCSS), and when it's full the next concert fades in. The fill
+// animation is the timer, so hovering, focusing inside, the pause button and reduced motion simply
+// pause it. Arrow keys and a swipe move to the next or previous concert. Hidden slides are inert.
 export function FeaturedCarousel({ slides }: FeaturedCarouselProps) {
   const t = useTranslations("Home")
-  const trackRef = useRef<HTMLDivElement>(null)
   const [current, setCurrent] = useState(0)
   const [paused, setPaused] = useState(false)
   const [status, setStatus] = useState("")
-  /** The slide a click or the timer is scrolling to, so the pills follow the decision, not the scroll. */
-  const target = useRef<number | null>(null)
-  const userMoved = useRef(false)
+  const swipeFrom = useRef<number | null>(null)
   const count = slides.length
 
   // Reduced motion: nothing moves by itself.
@@ -35,79 +35,35 @@ export function FeaturedCarousel({ slides }: FeaturedCarouselProps) {
     return () => media.removeEventListener("change", sync)
   }, [])
 
-  // Which slide is in view: live while scrolling (one update per frame), announced once it settles.
-  useEffect(() => {
-    const track = trackRef.current
-    if (!track) return
-    let frame = 0
-    const nearest = () => Math.round(track.scrollLeft / Math.max(1, track.clientWidth))
-    const onScroll = () => {
-      if (target.current !== null || frame) return
-      frame = requestAnimationFrame(() => {
-        frame = 0
-        setCurrent(Math.min(count - 1, Math.max(0, nearest())))
-      })
-    }
-    let settleTimer = 0
-    const settle = () => {
-      const index = Math.min(count - 1, Math.max(0, nearest()))
-      if (target.current !== null && index !== target.current) return
-      target.current = null
-      setCurrent(index)
-      if (userMoved.current) setStatus(t("featuredStatus", { index: index + 1, count, name: slides[index].name }))
-      userMoved.current = false
-    }
-    const supportsEnd = "onscrollend" in window
-    const onScrollForSettle = () => {
-      window.clearTimeout(settleTimer)
-      settleTimer = window.setTimeout(settle, 120)
-    }
-    track.addEventListener("scroll", onScroll, { passive: true })
-    if (supportsEnd) track.addEventListener("scrollend", settle)
-    else track.addEventListener("scroll", onScrollForSettle, { passive: true })
-    // A swipe or trackpad scroll by the person counts as moving it themselves.
-    const byHand = () => (userMoved.current = true)
-    track.addEventListener("pointerdown", byHand)
-    track.addEventListener("wheel", byHand, { passive: true })
-    track.addEventListener("keydown", byHand)
-    return () => {
-      cancelAnimationFrame(frame)
-      window.clearTimeout(settleTimer)
-      track.removeEventListener("scroll", onScroll)
-      track.removeEventListener("scrollend", settle)
-      track.removeEventListener("scroll", onScrollForSettle)
-      track.removeEventListener("pointerdown", byHand)
-      track.removeEventListener("wheel", byHand)
-      track.removeEventListener("keydown", byHand)
-    }
-  }, [count, slides, t])
-
   const go = (index: number, byPerson: boolean) => {
-    const track = trackRef.current
-    if (!track) return
     const next = (index + count) % count
-    target.current = next
-    userMoved.current = byPerson
     setCurrent(next)
-    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    // Wrapping from the last concert to the first jumps under a quick fade instead of rewinding past every slide.
-    if (next === 0 && current === count - 1 && smooth) {
-      track.dataset.wrapping = "true"
-      window.setTimeout(() => {
-        track.scrollTo({ left: 0, behavior: "instant" })
-        delete track.dataset.wrapping
-      }, 250)
-      return
-    }
-    track.scrollTo({ left: next * track.clientWidth, behavior: smooth ? "smooth" : "instant" })
+    // Announced only when the person moved it, so the timer doesn't keep talking.
+    if (byPerson) setStatus(t("featuredStatus", { index: next + 1, count, name: slides[next].name }))
   }
 
   if (count === 0) return null
   if (count === 1) return <section aria-label={t("featured")}>{slides[0].node}</section>
 
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return
+    if ((e.target as HTMLElement).closest("input, textarea, select")) return
+    e.preventDefault()
+    go(current + (e.key === "ArrowRight" ? 1 : -1), true)
+  }
+  const onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse") swipeFrom.current = e.clientX
+  }
+  const onPointerUp = (e: PointerEvent) => {
+    if (swipeFrom.current === null) return
+    const dx = e.clientX - swipeFrom.current
+    swipeFrom.current = null
+    if (Math.abs(dx) > SWIPE) go(current + (dx < 0 ? 1 : -1), true)
+  }
+
   return (
-    <section className={styles.featured} aria-roledescription={t("carousel")} aria-label={t("featured")} data-paused={paused}>
-      <div ref={trackRef} className={styles.featured__track} tabIndex={0} role="group" aria-label={t("featuredSlides")}>
+    <section className={styles.featured} aria-roledescription={t("carousel")} aria-label={t("featured")} data-paused={paused} onKeyDown={onKeyDown}>
+      <div className={styles.featured__stage} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (swipeFrom.current = null)}>
         {slides.map((slide, i) => (
           <div
             key={slide.key}
@@ -116,6 +72,7 @@ export function FeaturedCarousel({ slides }: FeaturedCarouselProps) {
             aria-roledescription={t("slide")}
             aria-label={t("slideOf", { index: i + 1, count })}
             data-active={i === current}
+            inert={i !== current}
           >
             {slide.node}
           </div>

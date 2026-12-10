@@ -4,14 +4,14 @@
 
 @include motion.motion-keyframes;
 
-// The shown slide's backdrop drifts in slowly while it's on screen (Google TV's slow push-in).
+// The shown slide's backdrop zooms in a little while it's on screen (a slow push-in).
 @keyframes drift {
   from {
-    scale: 1.06;
+    scale: 1;
   }
 
   to {
-    scale: 1;
+    scale: 1.08;
   }
 }
 
@@ -59,14 +59,19 @@
     scale: 1.1;
   }
 
-  // Each time a slide of the featured carousel comes into view (`data-active` on its slide, set by
-  // FeaturedCarousel): the backdrop pushes in slowly (scale only, so the LCP image is never hidden),
-  // then the text and buttons rise one after another. Slides off screen keep their text hidden, so it
-  // rises again when they return. Without the script every slide simply shows.
+  // Each time a slide of the featured carousel is shown (`data-active` on its slide, set by
+  // FeaturedCarousel): it fades in while the backdrop zooms in a little (scale only, so the LCP image
+  // is never hidden), then the text and buttons rise one after another. Hidden slides keep their text
+  // hidden, so it rises again when they return. Without the script the first slide simply shows.
   &__image {
     @media (prefers-reduced-motion: no-preference) {
+      // A slide fading out keeps its zoomed-in size, so it doesn't jump back under the next one.
+      [data-active="false"] & {
+        scale: 1.08;
+      }
+
       [data-active="true"] & {
-        animation: drift 9s var(--ease-out) both;
+        animation: drift 12s cubic-bezier(0.3, 0, 0.4, 1) both;
       }
     }
   }
