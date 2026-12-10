@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { getTranslations } from "next-intl/server"
 import { BandTile, type BandCard } from "@/components/BandGrid"
 import { ConcertShelf } from "@/components/ConcertShelf"
+import { FeaturedCarousel } from "@/components/FeaturedCarousel"
 import { HomeHero } from "@/components/HomeHero"
 import { Shelf } from "@/components/ui/Shelf"
 import { artistArtFor, onlyCached, postersFor, resolveConcertArt } from "@/lib/artwork/repo"
@@ -12,7 +13,7 @@ import { getSource, isOnline } from "@/lib/db/sources"
 import { parseQuality, type CatalogItem } from "@/lib/db/queries"
 import { progressMap } from "@/lib/db/progress"
 import { qualityBadges } from "@/lib/scan/quality"
-import { featuredConcertId, homeShelves } from "@/lib/shelves/home"
+import { featuredConcertIds, homeShelves } from "@/lib/shelves/home"
 import { concertHref, slugify, stripArtistPrefix } from "@/lib/slug"
 import styles from "./home.module.scss"
 
@@ -30,8 +31,10 @@ export async function HomeView({ play, shelfAction }: HomeViewProps) {
   const t = await getTranslations("Home")
   const tCommon = await getTranslations("Common")
 
-  const featuredId = featuredConcertId(db)
-  const featured = featuredId ? getConcert(db, featuredId) : undefined
+  const featured = featuredConcertIds(db).flatMap((id) => {
+    const c = getConcert(db, id)
+    return c ? [c] : []
+  })
   const shelves = homeShelves(db)
   // Bars only for concerts in progress (watched ones need no bar).
   const progress = new Map(
@@ -44,29 +47,38 @@ export async function HomeView({ play, shelfAction }: HomeViewProps) {
   const bandFallbacks = postersFor(db, bands.map((b) => b.latestConcertId))
   const bandCards: BandCard[] = bands.map((b) => ({ ...b, image: bandArt.get(b.artistKey)?.photo ?? bandFallbacks.get(b.latestConcertId) ?? null }))
 
-  let hero = null
-  if (featured) {
-    const e = effective(featured)
-    const art = resolveConcertArt(db, featured)
-    const source = play ? getSource(db, featured.source_id) : undefined
-    const featuredOnline = source ? await isOnline(source.path) : false
-    const artistArt = featured.artist_key ? artistArtFor(db, [featured.artist_key]).get(featured.artist_key) : undefined
-    hero = (
-      <HomeHero
-        artist={e.artist ?? tCommon("unknownArtist")}
-        artistKey={featured.artist_key}
-        show={stripArtistPrefix(featured.title, e.artist) ?? e.venue}
-        date={e.date}
-        plot={featured.plot}
-        badges={qualityBadges(parseQuality(featured.quality))}
-        backdrop={onlyCached(art.backdrop)}
-        logo={artistArt?.logo ?? null}
-        href={concertHref({ id: featured.id, artist: e.artist, title: featured.title, venue: e.venue, date: e.date })}
-        bandHref={e.artist ? `/artists/${slugify(e.artist)}` : null}
-        play={play?.(featured.id, featuredOnline && featured.status !== "missing")}
-      />
-    )
-  }
+  // "Featured tonight": a few concerts with good backdrops, one slide each (spec 009 FR-012).
+  const slides = await Promise.all(
+    featured.map(async (concert, i) => {
+      const e = effective(concert)
+      const art = resolveConcertArt(db, concert)
+      const source = play ? getSource(db, concert.source_id) : undefined
+      const online = source ? await isOnline(source.path) : false
+      const artistArt = concert.artist_key ? artistArtFor(db, [concert.artist_key]).get(concert.artist_key) : undefined
+      const artist = e.artist ?? tCommon("unknownArtist")
+      return {
+        key: concert.id,
+        name: artist,
+        node: (
+          <HomeHero
+            first={i === 0}
+            artist={artist}
+            artistKey={concert.artist_key}
+            show={stripArtistPrefix(concert.title, e.artist) ?? e.venue}
+            date={e.date}
+            plot={concert.plot}
+            badges={qualityBadges(parseQuality(concert.quality))}
+            backdrop={onlyCached(art.backdrop)}
+            logo={artistArt?.logo ?? null}
+            href={concertHref({ id: concert.id, artist: e.artist, title: concert.title, venue: e.venue, date: e.date })}
+            bandHref={e.artist ? `/artists/${slugify(e.artist)}` : null}
+            play={play?.(concert.id, online && concert.status !== "missing")}
+          />
+        ),
+      }
+    }),
+  )
+  const hero = slides.length > 0 ? <FeaturedCarousel slides={slides} /> : null
 
   // My list (when not empty) and "Recently added" come first, then the bands shelf.
   const split = shelves.findIndex((s) => s.id === "recent") + 1

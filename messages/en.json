@@ -426,7 +426,16 @@
       "recentlyWatched": "Recently watched",
       "onThisDay": "On this day",
       "mostPlayed": "Most played"
-    }
+    },
+    "carousel": "carousel",
+    "featuredSlides": "Featured concerts",
+    "slide": "slide",
+    "slideOf": "{index} of {count}",
+    "chooseFeatured": "Choose a featured concert",
+    "showFeatured": "Show {name}",
+    "pauseFeatured": "Pause the featured concerts",
+    "playFeatured": "Play the featured concerts",
+    "featuredStatus": "{index} of {count}: {name}"
   },
   "Notes": {
     "title": "Your notes",

@@ -1,0 +1,177 @@
+@use "styles/mixins";
+
+// Featured carousel: a full-bleed scroll-snap track (one concert per view), Google TV–style pills
+// bottom left under the text, and a pause button. The shown pill is wider (not only brighter) and fills
+// over 9 s; when the fill ends, the script moves on. Hover, focus inside or pause stops the fill.
+.featured {
+  --_interval: 9s;
+  --_fill-state: running;
+
+  position: relative;
+
+  &:hover,
+  &:focus-within,
+  &[data-paused="true"] {
+    --_fill-state: paused;
+  }
+
+  &__track {
+    --_track-opacity: 1;
+    --_scrollbar: none;
+
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: var(--_scrollbar);
+    touch-action: pan-x pan-y;
+    opacity: var(--_track-opacity);
+    outline: none;
+
+    @supports not (scrollbar-width: none) {
+      --_scrollbar: auto;
+
+      &::-webkit-scrollbar {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      scroll-behavior: smooth;
+      transition: opacity 250ms var(--ease-out);
+    }
+
+    // Wrapping from the last concert back to the first: a quick fade instead of rewinding.
+    &[data-wrapping="true"] {
+      --_track-opacity: 0;
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring-width) solid var(--primary);
+      outline-offset: calc(-1 * var(--focus-ring-width) * 2);
+    }
+  }
+
+  &__slide {
+    flex: 0 0 100%;
+    min-inline-size: 0;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+
+  &__controls {
+    position: absolute;
+    z-index: 1;
+    inset-block-end: var(--spacing-8);
+    inset-inline-start: var(--page-gutter);
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-3);
+  }
+
+  &__pills {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-1);
+  }
+
+  // The button is 24 px tall (target size); the visible pill is the 4 px bar inside it.
+  &__pill {
+    @include mixins.focus-ring;
+
+    --_pill-width: 0.75rem;
+    --_pill-bg: color-mix(in srgb, var(--color-white) 45%, transparent);
+
+    position: relative;
+    display: grid;
+    align-items: center;
+    inline-size: calc(var(--_pill-width) + var(--spacing-2));
+    block-size: 1.5rem;
+    padding: 0 var(--spacing-1);
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: none;
+    cursor: pointer;
+    touch-action: manipulation;
+
+    &::before {
+      content: "";
+      grid-area: 1 / 1;
+      block-size: 0.25rem;
+      border-radius: var(--radius-pill);
+      background: var(--_pill-bg);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        --_pill-bg: color-mix(in srgb, var(--color-white) 75%, transparent);
+      }
+    }
+
+    // The shown concert: a long pill that fills up.
+    &[aria-current="true"] {
+      --_pill-width: 2.5rem;
+      --_fill-width: 100%;
+      --_pill-bg: color-mix(in srgb, var(--color-white) 30%, transparent);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: inline-size var(--motion-page) var(--ease-out);
+    }
+  }
+
+  &__fill {
+    grid-area: 1 / 1;
+    inline-size: var(--_fill-width, 0);
+    block-size: 0.25rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-white);
+
+    @media (prefers-reduced-motion: no-preference) {
+      [aria-current="true"] > & {
+        animation: fill var(--_interval) linear both;
+        animation-play-state: var(--_fill-state);
+      }
+    }
+  }
+
+  &__pause {
+    @include mixins.focus-ring;
+
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--color-white) 40%, transparent);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--color-black) 45%, transparent);
+    color: var(--color-white);
+    cursor: pointer;
+
+    svg {
+      inline-size: 0.875rem;
+      block-size: 0.875rem;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background: color-mix(in srgb, var(--color-black) 70%, transparent);
+      }
+    }
+  }
+
+  &__status {
+    @include mixins.visually-hidden;
+  }
+}
+
+@keyframes fill {
+  from {
+    inline-size: 0;
+  }
+
+  to {
+    inline-size: 100%;
+  }
+}

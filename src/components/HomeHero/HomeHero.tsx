@@ -23,23 +23,32 @@ type HomeHeroProps = {
   bandHref: string | null
   /** The main action ("Play in VLC"), first in the row; absent where playing isn't possible. */
   play?: ReactNode
+  /** First slide of the featured carousel: the page's h1 and its image loads first (LCP). */
+  first?: boolean
 }
 
-// Featured concert of the day (FR-038): full-bleed backdrop, logo or name, plot, two actions.
+// One featured concert (FR-038), a slide of the Home carousel: full-bleed backdrop, logo or name, plot, actions.
 export function HomeHero(props: HomeHeroProps) {
   const t = useTranslations("Home")
   const format = useFormatter()
   return (
-    <header className={styles.hero} data-palette={paletteIndex(props.artistKey)}>
+    <div className={styles.hero} data-palette={paletteIndex(props.artistKey)}>
       {props.backdrop && (
         <>
           <img className={styles.hero__placeholder} src={props.backdrop.placeholder} alt="" aria-hidden="true" />
-          <img className={styles.hero__image} src={`/art/${props.backdrop.id}/lg?v=${props.backdrop.version}`} alt="" fetchPriority="high" decoding="async" />
+          <img
+            className={styles.hero__image}
+            src={`/art/${props.backdrop.id}/lg?v=${props.backdrop.version}`}
+            alt=""
+            fetchPriority={props.first ? "high" : "low"}
+            loading={props.first ? undefined : "lazy"}
+            decoding="async"
+          />
         </>
       )}
       <div className={styles.hero__content}>
         <p className={styles.hero__eyebrow}>{t("featured")}</p>
-        <Heading as="h1" size="hero" className={styles.hero__title}>
+        <Heading as={props.first ? "h1" : "h2"} size="hero" className={styles.hero__title}>
           {props.logo ? <img className={styles.hero__logo} src={`/art/${props.logo.id}/lg?v=${props.logo.version}`} alt={props.artist} /> : props.artist}
         </Heading>
         <div className={styles.hero__meta}>
@@ -54,6 +63,6 @@ export function HomeHero(props: HomeHeroProps) {
           {props.bandHref && <Button icon={Users} label={t("band")} variant="overlay" isRounded href={props.bandHref} />}
         </div>
       </div>
-    </header>
+    </div>
   )
 }

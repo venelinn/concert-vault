@@ -4,9 +4,14 @@
 
 @include motion.motion-keyframes;
 
-@keyframes settle {
+// The shown slide's backdrop drifts in slowly while it's on screen (Google TV's slow push-in).
+@keyframes drift {
   from {
-    scale: 1.08;
+    scale: 1.06;
+  }
+
+  to {
+    scale: 1;
   }
 }
 
@@ -54,17 +59,31 @@
     scale: 1.1;
   }
 
-  // Intro: the backdrop settles in (scale only, so the LCP image is never hidden), then the text
-  // and buttons rise one after another.
+  // Each time a slide of the featured carousel comes into view (`data-active` on its slide, set by
+  // FeaturedCarousel): the backdrop pushes in slowly (scale only, so the LCP image is never hidden),
+  // then the text and buttons rise one after another. Slides off screen keep their text hidden, so it
+  // rises again when they return. Without the script every slide simply shows.
   &__image {
     @media (prefers-reduced-motion: no-preference) {
-      animation: settle 1400ms var(--ease-out) both;
+      [data-active="true"] & {
+        animation: drift 9s var(--ease-out) both;
+      }
     }
   }
 
   &__content > * {
     @include motion.sibling-position(6);
-    @include motion.stagger-in($step: 90ms, $base: 120ms, $duration: 650ms);
+
+    @media (prefers-reduced-motion: no-preference) {
+      [data-active="false"] & {
+        opacity: 0;
+      }
+
+      [data-active="true"] & {
+        animation: rise 650ms var(--ease-out) both;
+        animation-delay: calc(120ms + (var(--sibling-i) - 1) * 90ms);
+      }
+    }
   }
 
   &__content {
@@ -72,7 +91,8 @@
     gap: var(--spacing-3);
     justify-items: start;
     max-inline-size: 46rem;
-    padding: calc(var(--topbar-height) + var(--spacing-8)) var(--page-gutter) var(--spacing-12);
+    // Room at the bottom for the carousel's pills.
+    padding: calc(var(--topbar-height) + var(--spacing-8)) var(--page-gutter) calc(var(--spacing-12) + var(--spacing-8));
   }
 
   &__eyebrow {

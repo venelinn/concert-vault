@@ -32,25 +32,67 @@ const catalog = (state: Parameters<typeof serializeCatalogState>[0]) => {
   return q ? `/catalog?${q}` : "/catalog"
 }
 
+/** How many concerts the Home hero rotates through (web and TV). */
+export const FEATURED_COUNT = 4
+
+/** A small seeded random generator (mulberry32), so the day's picks are the same everywhere. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
 /**
- * Featured concert of the day ("Featured tonight", web and TV): picked by a date seed so it changes
- * daily, among concerts whose backdrop, the one the hero actually shows, is graded good (spec 009: a
- * real backdrop, Full HD or larger, not a video frame, a poster or a cover on blur, no side bars, not
- * nearly black or blurry). A backdrop you kept despite a lower grade doesn't count. If none qualify:
- * soft backdrops, then any backdrop of the concert's own, then the newest concert.
+ * Featured concerts of the day ("Featured tonight", web and TV): up to `count`, shuffled by a date seed
+ * so they change daily and are the same on every screen, among concerts whose backdrop, the one the
+ * hero actually shows, is graded good (spec 009: a real backdrop, Full HD or larger, not a video frame,
+ * a poster or a cover on blur, no side bars, not nearly black or blurry). A backdrop kept despite a
+ * lower grade doesn't count. Different bands first. If too few are good: soft backdrops, then any
+ * backdrop of the concert's own, then the newest concert.
  */
-export function featuredConcertId(db: Db, today = new Date()): string | null {
-  const seed = Number(today.toISOString().slice(0, 10).replace(/-/g, ""))
-  const pick = (ids: string[]) => (ids.length ? ids[seed % ids.length] : null)
+export function featuredConcertIds(db: Db, today = new Date(), count = FEATURED_COUNT): string[] {
+  const random = seeded(Number(today.toISOString().slice(0, 10).replace(/-/g, "")))
+  const shuffle = <T>(list: T[]): T[] => {
+    const out = [...list]
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[out[i], out[j]] = [out[j], out[i]]
+    }
+    return out
+  }
   const { list } = resolvedBackdrops(db)
-  const graded = (grade: BackdropGrade) => list.filter((b) => b.graded.grade === grade).map((b) => b.concert.id)
-  return (
-    pick(graded("good")) ??
-    pick(graded("soft")) ??
-    pick((db.prepare(`SELECT c.id FROM concert c WHERE EXISTS (SELECT 1 FROM artwork a WHERE a.concert_id = c.id AND a.role = 'backdrop') ORDER BY c.id`).all() as { id: string }[]).map((r) => r.id)) ??
-    (db.prepare("SELECT id FROM concert ORDER BY added_at DESC LIMIT 1").get() as { id: string } | undefined)?.id ??
-    null
-  )
+  const picked: string[] = []
+  const bands = new Set<string>()
+  const take = (candidates: { id: string; band: string | null }[], newBandOnly: boolean) => {
+    for (const c of candidates) {
+      if (picked.length >= count) return
+      if (picked.includes(c.id) || (newBandOnly && c.band !== null && bands.has(c.band))) continue
+      picked.push(c.id)
+      if (c.band) bands.add(c.band)
+    }
+  }
+  const tier = (grade: BackdropGrade) => shuffle(list.filter((b) => b.graded.grade === grade).map((b) => ({ id: b.concert.id, band: b.concert.artist_key })))
+  const good = tier("good")
+  const soft = tier("soft")
+  take(good, true)
+  take(soft, true)
+  take(good, false)
+  take(soft, false)
+  if (picked.length > 0) return picked
+  const own = (db.prepare(`SELECT c.id FROM concert c WHERE EXISTS (SELECT 1 FROM artwork a WHERE a.concert_id = c.id AND a.role = 'backdrop') ORDER BY c.id`).all() as { id: string }[]).map((r) => r.id)
+  if (own.length > 0) return shuffle(own).slice(0, count)
+  const newest = (db.prepare("SELECT id FROM concert ORDER BY added_at DESC LIMIT 1").get() as { id: string } | undefined)?.id
+  return newest ? [newest] : []
+}
+
+/** The first featured concert (kept for callers that show one). */
+export function featuredConcertId(db: Db, today = new Date()): string | null {
+  return featuredConcertIds(db, today, 1)[0] ?? null
 }
 
 export function homeShelves(db: Db): HomeShelf[] {
