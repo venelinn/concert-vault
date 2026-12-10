@@ -233,3 +233,8 @@
     }
   }
 }
+
+// "Fix N backdrops" under the Backdrop quality bar: its own width, not the card's.
+.stats__fix {
+  justify-self: start;
+}

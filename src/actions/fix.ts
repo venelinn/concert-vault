@@ -4,6 +4,7 @@
 
 import { MAX_IMAGE_BYTES } from "@/lib/upload-limits"
 import { revalidatePath } from "next/cache"
+import { backdropQuality, byGrade, type BackdropQuality } from "@/lib/artwork/backdrop-grade"
 import { artistLogo, listArtworkFor, onlyCached, resolveConcertArt, toView, type ArtworkView } from "@/lib/artwork/repo"
 import { effective, getConcert } from "@/lib/db/concerts"
 import { getDb } from "@/lib/db/connection"
@@ -102,7 +103,7 @@ export async function pickBand(input: { concertId: string; musicbrainzId: string
  * `chosen`: the owner pinned it; `inUse`: it's what the concert shows now (pinned or picked automatically).
  * `reuseOf`: one of your images from the other use, offered here too; choosing it crops it for this use.
  */
-export type ArtworkOption = ArtworkView & { owner: "concert" | "band"; chosen: boolean; inUse: boolean; removable: boolean; reuseOf?: string }
+export type ArtworkOption = ArtworkView & { owner: "concert" | "band"; chosen: boolean; inUse: boolean; removable: boolean; reuseOf?: string; backdrop?: BackdropQuality }
 
 type ArtRole = "poster" | "backdrop"
 const ART_ROLES: readonly ArtRole[] = ["poster", "backdrop"]
@@ -125,7 +126,10 @@ export async function listArtwork(concertId: string): Promise<Result<{ options: 
       chosen: row.id === concert.poster_artwork_id || row.id === concert.backdrop_artwork_id,
       inUse: row.id === current.poster?.id || row.id === current.backdrop?.id,
       removable: row.origin === "manual",
+      backdrop: row.role === "backdrop" ? backdropQuality(row) : undefined,
     }))
+    // Backdrops: best grade first (spec 009).
+    .sort((a, b) => (a.backdrop && b.backdrop ? byGrade(a.backdrop, b.backdrop) : 0))
   // Your images from one use, offered in the other use too (unless already there).
   const manual = options.filter((o) => o.origin === "manual" && o.owner === "concert" && (o.role === "poster" || o.role === "backdrop"))
   const refOf = new Map(listArtworkFor(db, concert.id, null).map((r) => [r.id, r.source_ref]))

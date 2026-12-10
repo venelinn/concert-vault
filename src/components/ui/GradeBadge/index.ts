@@ -1,0 +1,1 @@
+export { GradeBadge } from "./GradeBadge"

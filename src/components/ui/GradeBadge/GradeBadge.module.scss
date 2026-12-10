@@ -1,0 +1,39 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins";
+
+.grade {
+  --_grade-dot: var(--success);
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding: 2px var(--spacing-2);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-black) 65%, transparent);
+  color: var(--color-white);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  @include typo.ui-small(true);
+
+  &[data-grade="soft"] {
+    --_grade-dot: var(--warning);
+  }
+
+  &[data-grade="poor"],
+  &[data-grade="none"] {
+    --_grade-dot: var(--error);
+  }
+
+  &__dot {
+    flex-shrink: 0;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    border-radius: 50%;
+    background: var(--_grade-dot);
+  }
+
+  &__label {
+    @include mixins.visually-hidden;
+  }
+}

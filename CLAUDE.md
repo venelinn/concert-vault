@@ -9,7 +9,7 @@ SMB and plays from the owner's file shares with the Mac off; research N1–N13, 
 `contracts/nas-snapshot.md`); active: `specs/004-friend-picks/` (published copy only: friends pick
 concerts in `localStorage` and send the list via Netlify Forms, `__forms.html` skeleton written by
 `scripts/publish.ts`; research F1–F6, contract `contracts/picks-form.md`); `specs/006-chapters/` (spec only, written after the work: Settings →
-Chapters and the separate Concert Chapters app); `specs/008-tv-screensaver/` (spec only: idle screensaver on the TV, Settings → Screensaver, `isAmbientBackdrop` in `src/lib/artwork/ambient.ts`); `specs/007-watch-history-search/` (TV viewings →
+Chapters and the separate Concert Chapters app); `specs/008-tv-screensaver/` (spec only: idle screensaver on the TV, Settings → Screensaver, `isAmbientBackdrop` in `src/lib/artwork/ambient.ts`); `specs/009-backdrop-quality/` (spec only: Stats → Backdrop quality, fix queue `/settings/stats/backdrops`, grades in `src/lib/artwork/backdrop-grade.ts`); `specs/007-watch-history-search/` (TV viewings →
 `watch_session` history and Stats → Watching; TV search suggestions incl. songs, voice, Watch Next,
 On this day, song versions; contracts `viewing-sessions.md`, `song-key.md`, `tv-links.md`). Later ideas: `specs/ROADMAP.md`.
 

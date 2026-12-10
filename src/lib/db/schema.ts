@@ -198,6 +198,10 @@ export const TABLES: Table[] = [
       { name: "fit", type: "text", nullable: true, check: "fit IS NULL OR fit IN ('crop', 'fill')" },
       { name: "rank", type: "integer" },
       { name: "created_at", type: "timestamp" },
+      /** How the image looks as a backdrop (spec 009): `{ v, sharpness, brightness, bars }`, measured from the cached image; `v` is the image version it was measured on. NULL = not measured. */
+      { name: "backdrop_check", type: "json", nullable: true },
+      /** The owner kept this image as a backdrop although its grade is low (spec 009 "Keep this one"). */
+      bool("kept_backdrop", "0"),
     ],
     checks: [
       "(concert_id IS NULL) <> (artist_key IS NULL)",
@@ -404,6 +408,8 @@ export const ADDED_COLUMNS: { table: string; column: string }[] = [
   { table: "artist_lookup", column: "photo_artwork_id" },
   { table: "artist_lookup", column: "backdrop_artwork_id" },
   { table: "artwork", column: "fit" },
+  { table: "artwork", column: "backdrop_check" },
+  { table: "artwork", column: "kept_backdrop" },
   { table: "concert", column: "performers" },
   { table: "concert", column: "content_type" },
 ]

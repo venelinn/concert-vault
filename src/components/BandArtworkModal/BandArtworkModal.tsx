@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useEffect, useId, useMemo, useState, useTransition, type DragEvent } from "react"
 import { chooseBandArtwork, listBandArtwork, removeBandArtwork, uploadBandArtwork, type BandArtOption } from "@/actions/band-art"
-import { Button } from "@/components/ui/Button"
+import { Button, type ButtonVariant } from "@/components/ui/Button"
+import { GradeBadge } from "@/components/ui/GradeBadge"
 import { Modal } from "@/components/ui/Modal"
 import { cx } from "@/lib/cx"
 import { MAX_IMAGE_BYTES } from "@/lib/upload-limits"
@@ -17,9 +18,17 @@ type Outcome = { ok: boolean; error?: string; values?: Record<string, string | n
 
 // "Band images" (dev only): pick the band card photo (catalog band card, Bands list, About) and the band
 // page backdrop from the band's own images or its concerts' images, or add your own once for both.
-export function BandArtworkModal({ artistKey, name }: { artistKey: string; name: string }) {
+type BandArtworkModalProps = {
+  artistKey: string
+  name: string
+  /** The trigger's look: over the band hero by default. */
+  triggerVariant?: ButtonVariant
+}
+
+export function BandArtworkModal({ artistKey, name, triggerVariant = "overlay" }: BandArtworkModalProps) {
   const t = useTranslations("BandArt")
   const tErr = useTranslations("Errors")
+  const tGrade = useTranslations("Backdrops")
   const router = useRouter()
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -86,7 +95,7 @@ export function BandArtworkModal({ artistKey, name }: { artistKey: string; name:
 
   return (
     <>
-      <Button icon={Images} label={t("open")} variant="overlay" size="sm" isRounded onClick={() => setOpen(true)} />
+      <Button icon={Images} label={t("open")} variant={triggerVariant} size="sm" isRounded onClick={() => setOpen(true)} />
       {open && (
         <Modal id={`band-art-${id}`} open={open} onClose={() => setOpen(false)} title={t("title", { name })} size="xl">
           <div className={styles.band}>
@@ -179,6 +188,14 @@ export function BandArtworkModal({ artistKey, name }: { artistKey: string; name:
                             >
                               <img src={`/art/${o.id}/sm?v=${o.version}`} alt="" className={cx(styles.band__img, styles[`band__img--${use}`])} loading="lazy" />
                               <span className={styles.band__label}>{o.from === "band" ? t("fromBand") : o.concertLabel}</span>
+                              {o.backdrop && (
+                                <GradeBadge
+                                  grade={o.backdrop.grade}
+                                  text={tGrade("size", { width: o.backdrop.width, height: o.backdrop.height })}
+                                  label={tGrade(`grade.${o.backdrop.grade}`)}
+                                  className={styles.band__grade}
+                                />
+                              )}
                               {o.inUse && (
                                 <span className={styles.band__badge}>
                                   <Check aria-hidden="true" />

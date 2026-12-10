@@ -18,6 +18,9 @@ export type ArtworkRow = ArtworkRef & {
   created_at: string
   /** How the source was fitted to its slot; null for images stored before this existed. */
   fit: "crop" | "fill" | null
+  /** Spec 009: the measurement of the cached image as a backdrop (JSON), and the owner's "keep this one". */
+  backdrop_check: string | null
+  kept_backdrop: number
 }
 
 /** What the UI needs to render an image without layout shift. */

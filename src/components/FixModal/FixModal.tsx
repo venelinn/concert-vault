@@ -18,15 +18,24 @@ import styles from "./FixModal.module.scss"
 type Tab = "cover" | "band" | "artwork" | "files"
 type Outcome = { ok: boolean; error?: string; values?: Record<string, string | number> } | void
 const TAB_ICONS: Record<Tab, LucideIcon> = { cover: Ticket, band: MicVocal, artwork: Images, files: FolderSync }
-type FixModalProps = { concertId: string; open: boolean; onClose: () => void; onlineEnabled: boolean; coverQuery: string; artist: string }
+type FixModalProps = {
+  concertId: string
+  open: boolean
+  onClose: () => void
+  onlineEnabled: boolean
+  coverQuery: string
+  artist: string
+  /** The tab it opens on (the backdrop queue opens Artwork). */
+  initialTab?: Tab
+}
 
 // Kodi-style "Fix details & artwork" (FR-044–FR-049): identify the concert cover, identify the band,
 // choose/upload artwork, refresh from files, rename the artist everywhere.
-export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, artist }: FixModalProps) {
+export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, artist, initialTab }: FixModalProps) {
   const t = useTranslations("Fix")
   const tErr = useTranslations("Errors")
   const router = useRouter()
-  const [tab, setTab] = useState<Tab>(onlineEnabled ? "cover" : "artwork")
+  const [tab, setTab] = useState<Tab>(initialTab ?? (onlineEnabled ? "cover" : "artwork"))
   const [message, setMessage] = useState<{ text: string; kind: "done" | "error" } | null>(null)
   const done = (text: string) => setMessage({ text, kind: "done" })
   const fail = (text: string) => setMessage({ text, kind: "error" })

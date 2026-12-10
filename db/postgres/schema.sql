@@ -130,6 +130,8 @@ CREATE TABLE IF NOT EXISTS artwork (
   fit text CHECK (fit IS NULL OR fit IN ('crop', 'fill')),
   rank bigint NOT NULL,
   created_at timestamptz NOT NULL,
+  backdrop_check jsonb,
+  kept_backdrop boolean NOT NULL DEFAULT false,
   CHECK ((concert_id IS NULL) <> (artist_key IS NULL)),
   CHECK (role <> 'logo' OR artist_key IS NOT NULL),
   UNIQUE (concert_id, origin, source_ref, role)

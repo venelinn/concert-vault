@@ -6,6 +6,7 @@ import { useEffect, useId, useMemo, useState, type DragEvent } from "react"
 import { artworkFromUrl, chooseArtwork, onlineArtworkOptions, removeArtwork, reuseArtwork, uploadArtwork, pickOnlineArtwork, type ArtworkOption, type OnlineSourceNote } from "@/actions/fix"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Field"
+import { GradeBadge } from "@/components/ui/GradeBadge"
 import { Skeleton } from "@/components/ui/Skeleton"
 import { cx } from "@/lib/cx"
 import type { OnlineImage } from "@/lib/online/providers"
@@ -35,6 +36,7 @@ const ROLES: readonly Role[] = ["poster", "backdrop"]
 export function ArtworkPicker({ concertId, options, onlineEnabled, pending, busy, run, onInvalid }: ArtworkPickerProps) {
   const t = useTranslations("Fix")
   const tErr = useTranslations("Errors")
+  const tGrade = useTranslations("Backdrops")
   const id = useId()
   const [file, setFile] = useState<File | null>(null)
   const [roles, setRoles] = useState<Role[]>(["poster", "backdrop"])
@@ -305,6 +307,14 @@ export function ArtworkPicker({ concertId, options, onlineEnabled, pending, busy
                       >
                         <img src={`/art/${a.reuseOf ?? a.id}/sm?v=${a.version}`} alt="" className={cx(styles.picker__img, styles[`picker__img--${role}`])} loading="lazy" />
                         <span className={styles.picker__origin}>{a.owner === "band" ? t("band") : t(`origin.${a.origin}`)}</span>
+                        {a.backdrop && (
+                          <GradeBadge
+                            grade={a.backdrop.grade}
+                            text={tGrade("size", { width: a.backdrop.width, height: a.backdrop.height })}
+                            label={tGrade(`grade.${a.backdrop.grade}`)}
+                            className={styles.picker__grade}
+                          />
+                        )}
                         {a.inUse && (
                           <span className={styles.picker__badge}>
                             <Check aria-hidden="true" />

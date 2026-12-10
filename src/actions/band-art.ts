@@ -6,6 +6,7 @@
 
 import { randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
+import { backdropQuality, byGrade, type BackdropQuality } from "@/lib/artwork/backdrop-grade"
 import { processImage, removeCached, saveOriginal } from "@/lib/artwork/process"
 import { artistArtFor, onlyCached, toView, upsertArtistArtwork, type ArtworkRow, type ArtworkView } from "@/lib/artwork/repo"
 import { getDb, nowIso, type Db } from "@/lib/db/connection"
@@ -29,6 +30,8 @@ export type BandArtOption = ArtworkView & {
   inUse: boolean
   chosen: boolean
   removable: boolean
+  /** Backdrops only: grade and size (spec 009). */
+  backdrop?: BackdropQuality
 }
 
 function refresh() {
@@ -78,7 +81,9 @@ export async function listBandArtwork(artistKey: string): Promise<Result<{ photo
         inUse: row.id === (use === "photo" ? current?.photo?.id : current?.backdrop?.id),
         chosen: row.id === (use === "photo" ? picks?.photo_artwork_id : picks?.backdrop_artwork_id),
         removable: row.origin === "manual" && row.artist_key !== null,
+        backdrop: use === "backdrop" ? backdropQuality(row) : undefined,
       }))
+      .sort((a, b) => (a.backdrop && b.backdrop ? byGrade(a.backdrop, b.backdrop) : 0))
   return ok({ photo: options("photo"), backdrop: options("backdrop") })
 }
 
