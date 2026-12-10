@@ -1,0 +1,180 @@
+package app.concertvault.tv.ui
+
+import android.text.format.DateFormat
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.Animatable
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import app.concertvault.tv.R
+import app.concertvault.tv.data.Ambient
+import app.concertvault.tv.data.sameShow
+import app.concertvault.tv.data.search.IndexConcert
+import app.concertvault.tv.ui.theme.Palette
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import kotlinx.coroutines.delay
+import java.util.Date
+
+/** How long each concert stays on screen. */
+private const val SLIDE_MS = 20_000L
+private const val FADE_MS = 1_800
+
+/**
+ * The screensaver (spec 008), like Google TV's ambient mode: one concert's backdrop at a time, slowly
+ * drifting, with what it is and how it sounds, and the time. Keys are handled by the caller (any key
+ * leaves, OK opens the concert shown, Play plays it); [onShowing] reports the concert on screen.
+ */
+@Composable
+fun Screensaver(concerts: List<IndexConcert>, onShowing: (IndexConcert) -> Unit) {
+    val backend = LocalBackend.current
+    val context = LocalContext.current
+    var index by remember { mutableIntStateOf(0) }
+    val current = concerts[index % concerts.size]
+    LaunchedEffect(current.id) { onShowing(current) }
+    LaunchedEffect(concerts) {
+        while (true) {
+            // Fetch the next picture while this one shows, so the change is a clean fade.
+            val next = concerts[(index + 1) % concerts.size]
+            next.ambient?.let { backend.images.enqueue(ImageRequest.Builder(context).data(backend.api.resolve(it)).build()) }
+            delay(SLIDE_MS)
+            index = (index + 1) % concerts.size
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        AnimatedContent(
+            targetState = current,
+            transitionSpec = { fadeIn(tween(FADE_MS)) togetherWith fadeOut(tween(FADE_MS)) },
+            contentKey = { it.id },
+            label = "screensaver",
+        ) { concert ->
+            Slide(concert, index)
+        }
+        Clock(Modifier.align(Alignment.TopEnd).padding(top = 36.dp, end = 48.dp))
+    }
+}
+
+@Composable
+private fun Slide(concert: IndexConcert, n: Int) {
+    val backend = LocalBackend.current
+    // Ken Burns: a slow zoom, panning one way or the other per slide.
+    val drift = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { drift.animateTo(1f, tween((SLIDE_MS + FADE_MS * 2).toInt(), easing = LinearEasing)) }
+    // Fixed when the slide appears: the outgoing slide must keep its direction while it fades out
+    // (reading the live counter flipped it at the change, a jump sideways).
+    val dir = remember { if (n % 2 == 0) 1f else -1f }
+    Box(Modifier.fillMaxSize()) {
+        AsyncImage(
+            model = concert.ambient?.let(backend.api::resolve),
+            imageLoader = backend.images,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().clipToBounds().graphicsLayer {
+                val s = 1.04f + 0.08f * drift.value
+                scaleX = s
+                scaleY = s
+                translationX = dir * (drift.value - 0.5f) * size.width * 0.03f
+            },
+        )
+        // Shade under the text (bottom left) and the clock (top right).
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.55f), 0.5f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.45f), 0.22f to Color.Transparent)))
+        Details(concert, Modifier.align(Alignment.BottomStart).padding(start = 56.dp, bottom = 44.dp))
+    }
+}
+
+@Composable
+private fun Details(concert: IndexConcert, modifier: Modifier) {
+    val backend = LocalBackend.current
+    val show = concert.title ?: concert.venue
+    val place = concert.venue?.takeIf { t -> concert.title != null && !sameShow(t, concert.title) }
+    val meta = listOfNotNull(concert.date, listOfNotNull(place, concert.city).joinToString(", ").ifBlank { null }).joinToString(" · ")
+    val tagLabels = mapOf(
+        "immersive" to stringResource(R.string.screensaver_sound_immersive),
+        "7.1" to "7.1",
+        "5.1" to "5.1",
+        "lossless" to stringResource(R.string.screensaver_sound_lossless),
+        "hires" to stringResource(R.string.screensaver_sound_hires),
+    )
+    val badges = Ambient.soundBadges(concert) { tagLabels[it] }
+    Column(modifier.widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val logo = concert.logo
+        if (logo != null) {
+            AsyncImage(
+                model = backend.api.resolve(logo),
+                imageLoader = backend.images,
+                contentDescription = concert.artist,
+                contentScale = ContentScale.Fit,
+                alignment = Alignment.CenterStart,
+                modifier = Modifier.height(72.dp).widthIn(max = 320.dp).padding(vertical = 4.dp),
+            )
+        } else {
+            Text(concert.artist ?: show.orEmpty(), style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (show != null && show != concert.artist) {
+            Text(show, style = MaterialTheme.typography.titleMedium, color = Palette.Text.copy(alpha = 0.75f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        // Date, place and sound on one line.
+        if (meta.isNotBlank() || badges.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).padding(end = 4.dp))
+                for (b in badges) {
+                    Text(
+                        b,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.border(1.dp, Palette.Text.copy(alpha = 0.45f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
+        }
+        Text(stringResource(R.string.screensaver_hint), style = MaterialTheme.typography.labelSmall, color = Palette.TextMuted, modifier = Modifier.padding(top = 10.dp))
+    }
+}
+
+@Composable
+private fun Clock(modifier: Modifier) {
+    val context = LocalContext.current
+    var now by remember { mutableStateOf(Date()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = Date()
+            delay(60_000L - System.currentTimeMillis() % 60_000L)
+        }
+    }
+    Text(DateFormat.getTimeFormat(context).format(now), style = MaterialTheme.typography.displaySmall, color = Palette.Text.copy(alpha = 0.9f), modifier = modifier)
+}

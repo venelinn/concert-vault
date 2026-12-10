@@ -91,6 +91,12 @@ import app.concertvault.tv.data.backup.SettingsBackup
 import app.concertvault.tv.ui.RestoreScreen
 import app.concertvault.tv.ui.SyncProgress
 import app.concertvault.tv.ui.LocalSyncPercent
+import app.concertvault.tv.ui.Screensaver
+import app.concertvault.tv.data.Ambient
+import app.concertvault.tv.data.search.IndexConcert
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalView
+import android.view.KeyEvent
 
 private sealed interface Screen {
     data object Loading : Screen
@@ -139,7 +145,7 @@ private fun deviceName(context: Context): String {
 }
 
 @Composable
-fun App(repo: SettingsRepository) {
+fun App(repo: SettingsRepository, idle: IdleWatch) {
     val res = LocalResources.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -400,8 +406,62 @@ fun App(repo: SettingsRepository) {
         }
     }
 
+    // ---- Screensaver (spec 008): concerts with a sharp backdrop, after a quiet while or from Settings.
+    var screensaver by remember { mutableStateOf<List<IndexConcert>?>(null) }
+    var onScreen by remember { mutableStateOf<IndexConcert?>(null) }
+    fun screensaverPool() = Ambient.pool(searchIndex?.concerts?.values?.toList().orEmpty(), settings?.screensaverBetterSound == true)
+    /** Starts it; false when no concert has a good enough backdrop (or the catalog isn't in yet). */
+    fun startScreensaver(): Boolean {
+        val pool = screensaverPool()
+        if (pool.isEmpty()) return false
+        onScreen = null
+        screensaver = Ambient.order(pool)
+        android.util.Log.i("Screensaver", "start: ${pool.size} concerts")
+        return true
+    }
+
     val s = settings
     val current = stack.last()
+    // Not over playback, typing or set-up screens.
+    val idleAllowed = backend != null && (current == Screen.Home || current is Screen.Concert || current == Screen.Concerts ||
+        current == Screen.MyList || current == Screen.Search || current is Screen.Song || current == Screen.Settings)
+    LaunchedEffect(s?.screensaverMinutes, idleAllowed, screensaver == null, searchIndex) {
+        val minutes = s?.screensaverMinutes ?: 0
+        if (!idleAllowed || minutes <= 0 || screensaver != null) return@LaunchedEffect
+        // Sleeps until the quiet time is up, checking again if a key came meanwhile.
+        while (true) {
+            val wait = minutes * 60_000L - (android.os.SystemClock.elapsedRealtime() - idle.lastInput)
+            if (wait <= 0) break
+            delay(wait)
+        }
+        // No catalog with sharp backdrops: try again after the next quiet while.
+        if (!startScreensaver()) delay(minutes * 60_000L)
+    }
+    // While it shows it takes every key (volume aside): OK opens the concert shown, Play plays it, any
+    // other key (Back too) leaves. Acting on key up, and only for a key pressed while it showed, so
+    // the press that started it (Settings → Start now) doesn't end it.
+    val showingSaver = screensaver != null
+    DisposableEffect(showingSaver) {
+        var pressed: Int? = null
+        idle.intercept = if (!showingSaver) null else intercept@{ ev ->
+            if (ev.keyCode in setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)) return@intercept false
+            if (ev.action == KeyEvent.ACTION_DOWN) {
+                if (ev.repeatCount == 0) pressed = ev.keyCode
+                return@intercept true
+            }
+            if (ev.action != KeyEvent.ACTION_UP || pressed != ev.keyCode) return@intercept true
+            val shown = onScreen
+            screensaver = null
+            when (ev.keyCode) {
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
+                    shown?.let { c -> scope.launch { call { it.concert(c.id) }?.let { push(Screen.Concert(it)) } } }
+                KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ->
+                    shown?.let { c -> scope.launch { call { it.concert(c.id) }?.let { push(Screen.Player(it, it.resumeAt())) } } }
+            }
+            true
+        }
+        onDispose { idle.intercept = null }
+    }
     val content: @Composable () -> Unit = {
         when (current) {
             Screen.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.loading)) }
@@ -476,6 +536,7 @@ fun App(repo: SettingsRepository) {
                 onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
                 index = searchIndex,
                 onSong = { push(Screen.Song(it)) },
+                onPlaySong = { hit -> scope.launch { call { it.concert(hit.concertId) }?.let { push(Screen.Player(it, StartAt(hit.fileIndex, hit.start))) } } },
             )
             is Screen.Song -> SongVersionsScreen(
                 song = current.song,
@@ -525,6 +586,12 @@ fun App(repo: SettingsRepository) {
                 onAudioMode = { mode -> scope.launch { repo.setAudioMode(mode) } },
                 audioTrack = s?.audioTrack ?: AudioTrackPref.Best,
                 onAudioTrack = { pref -> scope.launch { repo.setAudioTrack(pref) } },
+                screensaverMinutes = s?.screensaverMinutes ?: 0,
+                onScreensaverMinutes = { m -> scope.launch { repo.setScreensaverMinutes(m) } },
+                screensaverBetterSound = s?.screensaverBetterSound == true,
+                onScreensaverBetterSound = { on -> scope.launch { repo.setScreensaverBetterSound(on) } },
+                screensaverCount = searchIndex?.let { screensaverPool().size },
+                onStartScreensaver = { if (!startScreensaver()) notice = res.getString(R.string.screensaver_none) },
                 onAddServer = { push(Screen.Server(null)) },
                 onEditServer = { push(Screen.Server(it)) },
                 onEditSyncShare = { push(Screen.SyncShare) },
@@ -721,6 +788,23 @@ fun App(repo: SettingsRepository) {
     }
 
     if (intro) Intro(ready = current != Screen.Loading, onDone = { intro = false })
+
+    val saver = screensaver
+    if (saver != null && b != null) {
+        // The screen stays on while it shows, for two hours at most; then the TV may sleep as usual.
+        val view = LocalView.current
+        DisposableEffect(Unit) {
+            view.keepScreenOn = true
+            onDispose { view.keepScreenOn = false }
+        }
+        LaunchedEffect(Unit) {
+            delay(2 * 60 * 60 * 1000L)
+            view.keepScreenOn = false
+        }
+        CompositionLocalProvider(LocalBackend provides b) {
+            Screensaver(saver, onShowing = { onScreen = it })
+        }
+    }
 
     // Back walks the history; going back to Home refreshes it (My list may have changed).
     if (stack.size > 1 && current !is Screen.Player) {

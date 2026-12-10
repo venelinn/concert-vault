@@ -44,11 +44,15 @@ fun PosterCard(
     width: Dp = 104.dp,
     showCaption: Boolean = true,
     onFocus: () -> Unit = {},
+    /** A song this card plays from (search by song): shown under the caption. */
+    song: String? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val backend = LocalBackend.current
     Column(modifier.width(width), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Card(
             onClick = onClick,
+            onLongClick = onLongClick,
             modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).onFocusChanged { if (it.isFocused) onFocus() },
             glow = CardDefaults.glow(focusedGlow = Glow(elevationColor = parseColor(concert.color) ?: Palette.Accent, elevation = 12.dp)),
             shape = CardDefaults.shape(shape),
@@ -116,5 +120,8 @@ fun PosterCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        if (song != null) {
+            Text("▶ $song", style = MaterialTheme.typography.labelSmall, color = Palette.Accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }

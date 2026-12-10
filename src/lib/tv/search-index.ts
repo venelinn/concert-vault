@@ -5,6 +5,10 @@ import { createHash } from "node:crypto"
 import type { Db } from "../db/connection.ts"
 import type { MediaFileRow } from "../db/concerts.ts"
 import { stmt } from "../db/statements.ts"
+import { parseQuality } from "../db/queries.ts"
+import { artIdOf, isAmbientBackdrop } from "../artwork/ambient.ts"
+import { getArtwork } from "../artwork/repo.ts"
+import { soundTags, type SoundTag } from "../scan/quality.ts"
 import { playCounts } from "../history/sessions.ts"
 import { tvPlaylist } from "./playlist.ts"
 import { toPlayableFile, type ConcertSummary, type PlayableFile } from "./present.ts"
@@ -21,6 +25,12 @@ export type IndexConcert = {
   playCount: number
   lastPlayedAt: string | null
   songs: IndexSong[]
+  /** The large backdrop, only when it's good enough for the screensaver (spec 008); else null. */
+  ambient: string | null
+  logo: string | null
+  sound: SoundTag[]
+  /** The first file's audio codec as ffprobe names it ("dts", "truehd", "ac3"…). */
+  audioCodec: string | null
 }
 export type CatalogIndex = { version: string; concerts: IndexConcert[] }
 
@@ -46,6 +56,11 @@ export function buildIndex(db: Db, summaries: ConcertSummary[]): CatalogIndex {
     else byConcert.set(f.concert_id, [f])
   }
   const plays = playCounts(db)
+  const quality = new Map((stmt(db, "SELECT id, quality FROM concert").all() as { id: string; quality: string | null }[]).map((r) => [r.id, r.quality]))
+  const ambientOf = (backdrop: string | null): string | null => {
+    const id = artIdOf(backdrop)
+    return id && isAmbientBackdrop(getArtwork(db, id)) ? backdrop!.replace(/\/sm\?/, "/lg?") : null
+  }
   const concerts = summaries.map((c): IndexConcert => {
     const rows = tvPlaylist(byConcert.get(c.id) ?? [])
     const playlist = rows.map((f) => toPlayableFile(f, rows.length > 1))
@@ -60,6 +75,10 @@ export function buildIndex(db: Db, summaries: ConcertSummary[]): CatalogIndex {
       playCount: plays.get(c.id)?.playCount ?? 0,
       lastPlayedAt: plays.get(c.id)?.lastPlayedAt ?? null,
       songs: indexSongs(playlist),
+      ambient: ambientOf(c.backdrop),
+      logo: c.logo,
+      sound: soundTags(parseQuality(quality.get(c.id) ?? null)),
+      audioCodec: playlist[0]?.audioCodec ?? null,
     }
   })
   const version = createHash("sha256").update(JSON.stringify(concerts)).digest("hex").slice(0, 16)

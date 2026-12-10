@@ -20,6 +20,13 @@ data class IndexConcert(
     val playCount: Int = 0,
     val lastPlayedAt: String? = null,
     val songs: List<IndexSong> = emptyList(),
+    /** The large backdrop when it's good enough for the screensaver (spec 008), else null. */
+    val ambient: String? = null,
+    val logo: String? = null,
+    /** Sound filter tags (immersive, 7.1, 5.1, stereo, lossless, hires). */
+    val sound: List<String> = emptyList(),
+    /** The first file's audio codec as ffprobe names it ("dts", "truehd", "ac3"…). */
+    val audioCodec: String? = null,
 )
 
 /** The whole index with the Mac's version (ETag), cached on the TV when paired. */
@@ -30,6 +37,8 @@ data class CatalogIndexFile(val version: String, val concerts: List<IndexConcert
 fun ConcertNas.toIndex(): IndexConcert = IndexConcert(
     id = id, artist = artist, title = title, date = date, venue = venue, city = city, poster = poster,
     playCount = playCount, lastPlayedAt = lastPlayedAt,
+    ambient = backdrop?.takeIf { ambient }, logo = logo, sound = sound,
+    audioCodec = playlist.firstOrNull()?.audioCodec,
     songs = buildList {
         playlist.forEachIndexed { f, file ->
             if (file.chapters.isNotEmpty()) {

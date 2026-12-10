@@ -61,4 +61,7 @@ Request `{ "sessions": Session[] }` (≤ 50). `200 { "stored": ["<id>", …] }` 
 
 - `songs`: from named chapters or one-file-per-song titles (same rules as `src/lib/setlist.ts`); `f` file
   index in the playlist, `s`/`e` start/end seconds (`e` null when unknown).
+- Screensaver fields (spec 008, additive): `ambient` (large backdrop URL `art/<id>/lg?v=…`, only when
+  `isAmbientBackdrop` passes, else null), `logo`, `sound` (sound filter tags) and `audioCodec` (the
+  first file's codec as ffprobe names it).
 - Never: paths, source names, notes, keys (spec 002 FR-010).

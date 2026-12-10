@@ -38,6 +38,8 @@ class SearchIndex(concerts: List<IndexConcert>) {
     private val postings = HashMap<String, MutableList<Int>>()
     /** Word → concerts containing it, with how much the field counts (artist 3 … song 1). */
     private val concertPostings = HashMap<String, HashMap<Int, Double>>()
+    /** Word → concerts with it in their own fields (artist, title, place, year), songs left out. */
+    private val fieldPostings = HashMap<String, MutableSet<Int>>()
     /** Every known word by length, for typo matching. */
     private val byLength = HashMap<Int, MutableList<String>>()
     private val list: List<IndexConcert> = concerts
@@ -58,10 +60,11 @@ class SearchIndex(concerts: List<IndexConcert>) {
             a.ids += concertId
             hit?.let { a.hits += it }
         }
-        fun index(i: Int, text: String?, weight: Double) {
+        fun index(i: Int, text: String?, weight: Double, song: Boolean = false) {
             for (t in tokens(text)) {
                 val m = concertPostings.getOrPut(t) { HashMap() }
                 if ((m[i] ?: 0.0) < weight) m[i] = weight
+                if (!song) fieldPostings.getOrPut(t) { HashSet() }.add(i)
             }
         }
         val artists = concerts.mapNotNull { normalize(it.artist).ifEmpty { null } }.toSet()
@@ -83,7 +86,7 @@ class SearchIndex(concerts: List<IndexConcert>) {
             for (s in c.songs) {
                 val name = songName(s.t, artists)
                 add(SuggestionKind.Song, SongKey.of(name), name, c.id, SongHit(c.id, s.f, s.s, s.e, name))
-                if (SongKey.of(name) != null) index(i, name, 1.0)
+                if (SongKey.of(name) != null) index(i, name, 1.0, song = true)
             }
         }
         entries = acc.values.map { a ->
@@ -122,6 +125,32 @@ class SearchIndex(concerts: List<IndexConcert>) {
                     .thenBy { list[it.key].date.orEmpty() },
             )
             .map { list[it.key].id }
+    }
+
+    /**
+     * For concerts found through one of their songs: where that song is played, by concert id, so choosing
+     * the concert plays the song. A concert whose own artist, title, place or year already matches every
+     * typed word ("paris" for a concert in Paris) isn't in it, even with a song of that name.
+     */
+    fun songHits(query: String): Map<String, SongHit> {
+        val words = tokens(query)
+        val songs = combine(words) { token ->
+            postings[token].orEmpty().filter { entries[it].suggestion.kind == SuggestionKind.Song }.associateWith { 1.0 }
+        } ?: return emptyMap()
+        // Concerts whose own fields match every typed word.
+        var byFields: Set<Int>? = null
+        words.forEachIndexed { i, w ->
+            val here = matches(w, last = i == words.lastIndex).keys.flatMapTo(HashSet()) { fieldPostings[it].orEmpty() }
+            byFields = byFields?.intersect(here) ?: here
+        }
+        val explained = byFields.orEmpty().mapTo(HashSet()) { list[it].id }
+        val out = LinkedHashMap<String, SongHit>()
+        for ((e, _) in songs.entries.sortedByDescending { it.value }) {
+            for (hit in entries[e].suggestion.hits) {
+                if (hit.concertId !in out && hit.concertId !in explained) out[hit.concertId] = hit
+            }
+        }
+        return out
     }
 
     /**

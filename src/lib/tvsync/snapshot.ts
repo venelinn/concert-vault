@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { existingCachePath } from "../artwork/process.ts"
 import { getArtwork } from "../artwork/repo.ts"
+import { artIdOf, isAmbientBackdrop } from "../artwork/ambient.ts"
 import { ensureDerivedUpToDate, listMediaFiles } from "../db/concerts.ts"
 import type { Db } from "../db/connection.ts"
 import { catalogQuery, parseQuality } from "../db/queries.ts"
@@ -38,6 +39,8 @@ export type ConcertNas = Omit<ConcertDetail, "playlist"> & {
   genres: string[]
   /** Sound filter tags (Concerts tab): Atmos / DTS:X, 7.1, 5.1, stereo, lossless, hi-res. */
   sound: SoundTag[]
+  /** The backdrop is a real picture, Full HD or more, filling the frame: shown by the TV screensaver (spec 008). */
+  ambient: boolean
   searchText: string
   /** When the Mac last recorded progress / added it to My list, for ordering those shelves on the TV. */
   progressAt: string | null
@@ -153,6 +156,8 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
       artistKey: row.artist_key,
       genres: row.genre ? [row.genre] : [],
       sound: soundTags(parseQuality(row.quality)),
+      // The backdrop is good enough for the TV screensaver (spec 008).
+      ambient: isAmbientBackdrop(getArtwork(db, artIdOf(detail.backdrop) ?? "")),
       // Not the Mac's search_text: that one includes the owner's notes, which never leave the Mac.
       present: row.status === "present",
       progressAt: row.progress_at,

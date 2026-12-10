@@ -65,6 +65,8 @@ A reader that loaded the previous manifest can still finish downloading its file
     `progressAt` and `listedAt` (when the Mac last saved progress / added to My list: shelf order),
     `searchText` (artist, show, venue, city and date, normalized like the Mac's search: NFD, marks
     removed, lower case, single spaces; never the Mac's `search_text`, which includes notes).
+  - `ambient` (boolean, spec 008, additive; absent = false): the backdrop is good enough for the TV
+    screensaver (`isAmbientBackdrop` in `src/lib/artwork/ambient.ts`).
 - MUST NOT contain: Mac folder paths (any source path, `/Volumes/`), source or drive names, notes,
   API keys, pairing tokens, device credentials (SC-007; enforced by `src/lib/tvsync/scan.ts`).
 

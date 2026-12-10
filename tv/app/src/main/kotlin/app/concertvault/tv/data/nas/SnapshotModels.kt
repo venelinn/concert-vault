@@ -66,6 +66,8 @@ data class ConcertNas(
     val genres: List<String> = emptyList(),
     /** Sound filter tags (Atmos / DTS:X, 7.1, 5.1, stereo, lossless, hi-res). */
     val sound: List<String> = emptyList(),
+    /** The backdrop is good enough for the screensaver (spec 008). */
+    val ambient: Boolean = false,
     val searchText: String = "",
     val progressAt: String? = null,
     val listedAt: String? = null,

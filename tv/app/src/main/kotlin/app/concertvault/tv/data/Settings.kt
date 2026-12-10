@@ -6,6 +6,8 @@ import app.concertvault.tv.player.AudioTrackPref
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -54,9 +56,17 @@ data class TvSettings(
     val audioTrack: AudioTrackPref = AudioTrackPref.Best,
     /** Audio tracks chosen in the player, per concert ([AudioChoice.signature]). */
     val audioChoices: Map<String, String> = emptyMap(),
+    /** Minutes without a key press before the screensaver starts (spec 008); 0 = never. */
+    val screensaverMinutes: Int = DEFAULT_SCREENSAVER_MINUTES,
+    /** The screensaver suggests only concerts with surround sound (5.1, 7.1, Atmos / DTS:X). */
+    val screensaverBetterSound: Boolean = false,
 ) {
     val isConnected get() = address.isNotBlank() && token.isNotBlank()
 }
+
+const val DEFAULT_SCREENSAVER_MINUTES = 5
+/** The screensaver delays offered in Settings (0 = off). */
+val SCREENSAVER_CHOICES = listOf(1, 5, 10, 0)
 
 private val Context.store by preferencesDataStore(name = "settings")
 
@@ -78,6 +88,8 @@ private val NAS_CHECKED_AT = longPreferencesKey("nas_checked_at")
 private val NAS_ERROR = stringPreferencesKey("nas_error")
 // The SMB playback test's last server and login (owner-typed, this TV only).
 private val SMB_TEST = stringPreferencesKey("smb_test")
+private val SCREENSAVER_MINUTES = intPreferencesKey("screensaver_minutes")
+private val SCREENSAVER_SOUND = booleanPreferencesKey("screensaver_better_sound")
 
 class SettingsRepository(private val context: Context) {
     val settings: Flow<TvSettings> = context.store.data.map { p -> settingsOf(p) }
@@ -100,6 +112,8 @@ class SettingsRepository(private val context: Context) {
             smbTest = p[SMB_TEST]?.split('\u0000') ?: emptyList(),
             audioTrack = runCatching { AudioTrackPref.valueOf(p[AUDIO_TRACK] ?: "") }.getOrDefault(AudioTrackPref.Best),
             audioChoices = p[AUDIO_CHOICES]?.let { runCatching { settingsJson.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: emptyMap(),
+            screensaverMinutes = p[SCREENSAVER_MINUTES] ?: DEFAULT_SCREENSAVER_MINUTES,
+            screensaverBetterSound = p[SCREENSAVER_SOUND] ?: false,
         )
 
     suspend fun saveConnection(address: String, token: String) {
@@ -176,5 +190,13 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAudioMode(mode: AudioMode) {
         context.store.edit { it[AUDIO_MODE] = mode.name }
+    }
+
+    suspend fun setScreensaverMinutes(minutes: Int) {
+        context.store.edit { it[SCREENSAVER_MINUTES] = minutes }
+    }
+
+    suspend fun setScreensaverBetterSound(on: Boolean) {
+        context.store.edit { it[SCREENSAVER_SOUND] = on }
     }
 }

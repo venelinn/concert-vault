@@ -87,6 +87,20 @@ class SearchIndexTest {
     }
 
     @Test
+    fun concertsFoundBySongPlayFromIt() {
+        assertEquals(240.0, index.songHits("heaven")["a1"]!!.start, 0.0)
+        // The artist's name doesn't stop it, typos and a half-typed word don't either.
+        assertEquals(setOf("a1", "a2"), index.songHits("bryan adams summer of 69").keys)
+        assertEquals(setOf("a1", "a2"), index.songHits("sumer of 6").keys)
+        assertEquals(1, index.songHits("summer")["a2"]!!.fileIndex)
+        // Found by its own fields, not by a song: opens the concert.
+        assertTrue(index.songHits("bryan adams").isEmpty())
+        val clash = SearchIndex(listOf(IndexConcert("c", "The Clash", null, "1980-01-01", "Lyceum", "London", songs = listOf(IndexSong(0, 60.0, 200.0, "London Calling")))))
+        assertTrue(clash.songHits("london").isEmpty())
+        assertEquals(60.0, clash.songHits("london calling")["c"]!!.start, 0.0)
+    }
+
+    @Test
     fun fastEnoughFor3000Concerts() {
         val many = (0 until 3000).map { i ->
             IndexConcert("c$i", "Artist ${i % 900} ${listOf("Rock", "Blues", "Band", "Orchestra")[i % 4]}", null, "${1960 + i % 60}-01-01", "Venue $i Hall", "City ${i % 300}",

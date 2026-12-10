@@ -116,6 +116,7 @@
     <string name="search_title">Search</string>
     <string name="search_label">Search your concerts</string>
     <string name="search_hint">Artist, show, venue or city</string>
+    <string name="search_song_hint">OK plays from the song · hold OK for the concert</string>
     <string name="search_intro">Press OK to type, or select the microphone and say an artist, song or place.</string>
     <string name="search_hint_songs">Artist, song, venue, city or year</string>
     <string name="search_voice">Search by voice</string>
@@ -258,4 +259,27 @@
     <string name="player_current">Now playing</string>
     <string name="setlist">Setlist</string>
     <string name="player_nothing">This concert has no playable files.</string>
+    <!-- Screensaver (spec 008) -->
+    <string name="screensaver_title">Screensaver</string>
+    <string name="screensaver_start">Start screensaver now</string>
+    <plurals name="screensaver_count">
+        <item quantity="one">%d concert with a sharp backdrop</item>
+        <item quantity="other">%d concerts with a sharp backdrop</item>
+    </plurals>
+    <string name="screensaver_after">Start after</string>
+    <plurals name="screensaver_minutes">
+        <item quantity="one">%d minute without a key press</item>
+        <item quantity="other">%d minutes without a key press</item>
+    </plurals>
+    <string name="screensaver_never">Never</string>
+    <string name="screensaver_which">Concerts to suggest</string>
+    <string name="screensaver_all">All concerts</string>
+    <string name="screensaver_all_hint">Any concert with a sharp, full-screen backdrop</string>
+    <string name="screensaver_better_sound">Better sound only</string>
+    <string name="screensaver_better_sound_hint">5.1, 7.1, Dolby Atmos, DTS and Dolby TrueHD</string>
+    <string name="screensaver_none">No concert has a sharp backdrop yet</string>
+    <string name="screensaver_hint">OK to open · Play to watch</string>
+    <string name="screensaver_sound_immersive">Atmos · DTS:X</string>
+    <string name="screensaver_sound_lossless">Lossless</string>
+    <string name="screensaver_sound_hires">Hi-Res</string>
 </resources>

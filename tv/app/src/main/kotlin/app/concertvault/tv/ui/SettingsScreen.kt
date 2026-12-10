@@ -30,7 +30,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import app.concertvault.tv.data.SCREENSAVER_CHOICES
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,7 +51,7 @@ import app.concertvault.tv.data.NasCheck
 import app.concertvault.tv.data.FileShares
 import app.concertvault.tv.ui.theme.Palette
 
-private enum class Section { Connection, Playback, Backup, Tests }
+private enum class Section { Connection, Playback, Screensaver, Backup, Tests }
 
 private val Ok = Color(0xFF3DD68C)
 
@@ -70,6 +72,14 @@ fun SettingsScreen(
     onAudioMode: (AudioMode) -> Unit,
     audioTrack: AudioTrackPref,
     onAudioTrack: (AudioTrackPref) -> Unit,
+    /** Screensaver (spec 008): minutes before it starts (0 = never), surround-only, and Start now. */
+    screensaverMinutes: Int,
+    onScreensaverMinutes: (Int) -> Unit,
+    screensaverBetterSound: Boolean,
+    onScreensaverBetterSound: (Boolean) -> Unit,
+    /** How many concerts it would show; null while the catalog loads. */
+    screensaverCount: Int?,
+    onStartScreensaver: () -> Unit,
     onAddServer: () -> Unit,
     onEditServer: (id: String) -> Unit,
     onEditSyncShare: () -> Unit,
@@ -94,6 +104,7 @@ fun SettingsScreen(
             Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 14.dp, bottom = 22.dp))
             SectionTab(stringResource(R.string.settings_connection), section == Section.Connection, Modifier.focusRequester(first)) { section = Section.Connection }
             SectionTab(stringResource(R.string.settings_playback), section == Section.Playback) { section = Section.Playback }
+            SectionTab(stringResource(R.string.screensaver_title), section == Section.Screensaver) { section = Section.Screensaver }
             SectionTab(stringResource(R.string.settings_backup), section == Section.Backup) { section = Section.Backup }
             SectionTab(stringResource(R.string.settings_tests), section == Section.Tests) { section = Section.Tests }
             Spacer(Modifier.weight(1f))
@@ -173,6 +184,28 @@ fun SettingsScreen(
                     for (mode in AudioMode.entries) {
                         val label = stringResource(if (mode == AudioMode.Auto) R.string.audio_mode_auto else R.string.audio_mode_decode)
                         SourceRow(null, label, null, if (mode == audioMode) Status(stringResource(R.string.settings_selected), Ok) else null) { onAudioMode(mode) }
+                    }
+                }
+                Section.Screensaver -> {
+                    Heading(stringResource(R.string.screensaver_title))
+                    SourceRow(
+                        Icons.Play,
+                        stringResource(R.string.screensaver_start),
+                        screensaverCount?.let { pluralStringResource(R.plurals.screensaver_count, it, it) },
+                        null,
+                        onStartScreensaver,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Heading(stringResource(R.string.screensaver_after))
+                    for (m in SCREENSAVER_CHOICES) {
+                        val label = if (m == 0) stringResource(R.string.screensaver_never) else pluralStringResource(R.plurals.screensaver_minutes, m, m)
+                        SourceRow(null, label, null, if (m == screensaverMinutes) Status(stringResource(R.string.settings_selected), Ok) else null) { onScreensaverMinutes(m) }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Heading(stringResource(R.string.screensaver_which))
+                    for (better in listOf(false, true)) {
+                        val (title, hint) = if (better) R.string.screensaver_better_sound to R.string.screensaver_better_sound_hint else R.string.screensaver_all to R.string.screensaver_all_hint
+                        SourceRow(null, stringResource(title), stringResource(hint), if (better == screensaverBetterSound) Status(stringResource(R.string.settings_selected), Ok) else null) { onScreensaverBetterSound(better) }
                     }
                 }
                 // Settings backup (spec 007 FR-025–FR-028); room for more import/export later.

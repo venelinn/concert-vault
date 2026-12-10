@@ -44,6 +44,7 @@ import androidx.tv.material3.Surface
 import app.concertvault.tv.data.CatalogPage
 import app.concertvault.tv.data.search.SearchIndex
 import app.concertvault.tv.data.search.Suggestion
+import app.concertvault.tv.data.search.SongHit
 import app.concertvault.tv.data.search.SuggestionKind
 import app.concertvault.tv.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +74,8 @@ fun SearchScreen(
     index: SearchIndex? = null,
     /** A song suggestion was chosen: every concert where it's played. */
     onSong: (Suggestion) -> Unit = {},
+    /** A concert found through one of its songs was chosen: play from that song. */
+    onPlaySong: (SongHit) -> Unit = {},
 ) {
     val context = LocalContext.current
     // Voice (spec 007 US4): the system's speech recogniser inside this screen, listening only after the
@@ -185,12 +188,15 @@ fun SearchScreen(
             if (only == null) page else page.items.filter { it.id in only }.takeIf { it.isNotEmpty() }?.let { page.copy(items = it, total = it.size) } ?: page
         }
         val q = state.resultsFor.orEmpty()
+        // Concerts found by a song play from it; holding OK opens the concert instead.
+        val songHits = remember(q, index) { if (index == null || q.isBlank()) emptyMap() else index.songHits(q) }
         when {
             results == null -> Text(stringResource(R.string.search_intro), style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted)
             results.items.isEmpty() -> Text(stringResource(R.string.search_none, q), style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted)
             else -> {
+                val count = pluralStringResource(R.plurals.search_count, results.total, results.total)
                 Text(
-                    pluralStringResource(R.plurals.search_count, results.total, results.total),
+                    if (results.items.any { it.id in songHits }) "$count · ${stringResource(R.string.search_song_hint)}" else count,
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.TextMuted,
                 )
@@ -202,11 +208,19 @@ fun SearchScreen(
                     verticalArrangement = Arrangement.spacedBy(28.dp),
                 ) {
                     items(results.items, key = { it.id }) { concert ->
+                        val hit = songHits[concert.id]
                         PosterCard(
                             concert = concert,
                             onClick = {
                                 state.lastFocus = concert.id
-                                onOpen(concert.id)
+                                if (hit != null) onPlaySong(hit) else onOpen(concert.id)
+                            },
+                            song = hit?.title,
+                            onLongClick = hit?.let {
+                                {
+                                    state.lastFocus = concert.id
+                                    onOpen(concert.id)
+                                }
                             },
                             modifier = if (concert.id == restoreKey) Modifier.focusRequester(restore) else Modifier,
                         )
