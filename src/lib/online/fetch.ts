@@ -3,6 +3,7 @@
 
 import { randomUUID } from "node:crypto"
 import { fitFor, hasOriginal, processImage, readArtworkSource, removeCached, type Processed } from "../artwork/process.ts"
+import { measureBackdropsInUse } from "../artwork/backdrop-check.ts"
 import { repairArtworkCache } from "../artwork/repair.ts"
 import { findConcertArtwork, replaceArtistOnlineSet, upsertConcertArtwork } from "../artwork/repo.ts"
 import { effective, recomputeDerived, type ConcertRow } from "../db/concerts.ts"
@@ -314,6 +315,8 @@ export function startOnlineFetch(db: Db, options: { concertId?: string; force?: 
       }
       // Images stored before shapes were handled: square covers cropped into posters are re-fitted once.
       job.images += await refitArtwork(db, () => (job.current = null))
+      // Grade the new backdrops with their measurements (spec 009).
+      await measureBackdropsInUse(db).catch(() => 0)
       job.done++
       job.state = "done"
     } catch (error) {

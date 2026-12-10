@@ -6,6 +6,8 @@ import type { Db } from "../db/connection.ts"
 import { catalogItemsByIds, toItem, type CatalogItem } from "../db/queries.ts"
 import { continueWatchingIds } from "../db/progress.ts"
 import { serializeCatalogState } from "../search/url-state.ts"
+import type { BackdropGrade } from "../artwork/backdrop-grade.ts"
+import { resolvedBackdrops } from "../stats/backdrops.ts"
 
 const LIMIT = 24
 
@@ -31,19 +33,21 @@ const catalog = (state: Parameters<typeof serializeCatalogState>[0]) => {
 }
 
 /**
- * Featured concert of the day: among concerts with a real (non video-frame) backdrop, picked by a
- * date seed so it changes daily; falls back to any concert with artwork, then the newest.
+ * Featured concert of the day ("Featured tonight", web and TV): picked by a date seed so it changes
+ * daily, among concerts whose backdrop, the one the hero actually shows, is graded good (spec 009: a
+ * real backdrop, Full HD or larger, not a video frame, a poster or a cover on blur, no side bars, not
+ * nearly black or blurry). A backdrop you kept despite a lower grade doesn't count. If none qualify:
+ * soft backdrops, then any backdrop of the concert's own, then the newest concert.
  */
 export function featuredConcertId(db: Db, today = new Date()): string | null {
-  const pick = (sql: string) => {
-    const ids = (db.prepare(sql).all() as { id: string }[]).map((r) => r.id)
-    if (ids.length === 0) return null
-    const seed = Number(today.toISOString().slice(0, 10).replace(/-/g, ""))
-    return ids[seed % ids.length]
-  }
+  const seed = Number(today.toISOString().slice(0, 10).replace(/-/g, ""))
+  const pick = (ids: string[]) => (ids.length ? ids[seed % ids.length] : null)
+  const { list } = resolvedBackdrops(db)
+  const graded = (grade: BackdropGrade) => list.filter((b) => b.graded.grade === grade).map((b) => b.concert.id)
   return (
-    pick(`SELECT c.id FROM concert c WHERE EXISTS (SELECT 1 FROM artwork a WHERE a.concert_id = c.id AND a.role = 'backdrop' AND a.origin IN ('online','folder','manual')) ORDER BY c.id`) ??
-    pick(`SELECT c.id FROM concert c WHERE EXISTS (SELECT 1 FROM artwork a WHERE a.concert_id = c.id AND a.role = 'backdrop') ORDER BY c.id`) ??
+    pick(graded("good")) ??
+    pick(graded("soft")) ??
+    pick((db.prepare(`SELECT c.id FROM concert c WHERE EXISTS (SELECT 1 FROM artwork a WHERE a.concert_id = c.id AND a.role = 'backdrop') ORDER BY c.id`).all() as { id: string }[]).map((r) => r.id)) ??
     (db.prepare("SELECT id FROM concert ORDER BY added_at DESC LIMIT 1").get() as { id: string } | undefined)?.id ??
     null
   )

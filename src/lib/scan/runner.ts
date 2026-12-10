@@ -18,6 +18,7 @@ import { readFile } from "node:fs/promises"
 import { parseNfo, type NfoInfo } from "./nfo.ts"
 import { recomputeDerived } from "../db/concerts.ts"
 import { walkSource, type Skipped } from "./walk.ts"
+import { measureBackdropsInUse } from "../artwork/backdrop-check.ts"
 
 // Small batches so progress shows quickly; few concurrent reads so external HDDs don't thrash.
 const BATCH_SIZE = 25
@@ -268,6 +269,8 @@ export async function syncOneSource(
     resolveKnownArtists(db, source.id)
     saveProgress(db, syncSourceId, counters)
     markSynced(db, source.id)
+    // Grade new and changed backdrops with their measurements (spec 009); failures don't fail the sync.
+    await measureBackdropsInUse(db).catch(() => 0)
   }
   setCurrent(null, true)
   const state: SyncSourceState = complete ? "done" : "interrupted"

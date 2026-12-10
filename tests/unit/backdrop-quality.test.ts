@@ -137,3 +137,25 @@ test("backdropReport grades each concert's backdrop and builds the queue by band
   assert.equal(again?.bandBackdrop?.id, hdBand)
   assert.deepEqual(again?.retarget, [ownSmall])
 })
+
+test("Featured tonight only picks a concert whose shown backdrop is good, then soft", async () => {
+  const { featuredConcertId } = await import("../../src/lib/shelves/home.ts")
+  const { db, add, art } = seed()
+  const good = add("Muse")
+  const dark = add("Muse")
+  const kept = add("Muse")
+  const small = add("Muse")
+  const ok = { sharpness: 400, brightness: 50, bars: false }
+  art({ concertId: good }, "backdrop", "online", 1920, 1080, { check: ok })
+  art({ concertId: dark }, "backdrop", "folder", 1920, 1080, { check: { ...ok, brightness: 1 } })
+  art({ concertId: kept }, "backdrop", "folder", 640, 360, { kept: true })
+  art({ concertId: small }, "backdrop", "folder", 1000, 560)
+  // Every day of a month: always the good one.
+  for (let d = 1; d <= 28; d++) assert.equal(featuredConcertId(db, new Date(Date.UTC(2026, 11, d))), good)
+
+  // No good backdrop left: a soft one (1280–1900 wide) comes next, never a poor or kept one.
+  db.prepare("DELETE FROM artwork WHERE concert_id = ?").run(good)
+  const soft = add("Muse")
+  art({ concertId: soft }, "backdrop", "folder", 1280, 720, { check: ok })
+  for (let d = 1; d <= 28; d++) assert.equal(featuredConcertId(db, new Date(Date.UTC(2026, 11, d))), soft)
+})

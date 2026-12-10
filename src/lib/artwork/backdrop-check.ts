@@ -8,6 +8,7 @@ import { stmt } from "../db/statements.ts"
 import { currentCheck, measureGray, type BackdropCheck } from "./backdrop-grade.ts"
 import { existingCachePath } from "./process.ts"
 import { versionOf } from "./repo.ts"
+import { resolvedBackdrops } from "../stats/backdrops.ts"
 
 /** Width the cached image is reduced to before measuring (the thresholds are calibrated on this). */
 export const MEASURE_WIDTH = 480
@@ -41,4 +42,21 @@ export async function checkBackdrops(db: Db, artworkIds: Iterable<string>): Prom
     measured++
   }
   return measured
+}
+
+const running = globalThis as unknown as { __cvMeasuring?: Promise<number> }
+
+/**
+ * Measures every backdrop in use that has no measurement yet (one run at a time). Called after a sync
+ * and an online fetch, and in the background by Home, so "Featured tonight" and Backdrop quality grade
+ * with measurements, not size alone.
+ */
+export function measureBackdropsInUse(db: Db): Promise<number> {
+  running.__cvMeasuring ??= checkBackdrops(
+    db,
+    resolvedBackdrops(db).list.flatMap((b) => (b.row ? [b.row.id] : [])),
+  ).finally(() => {
+    running.__cvMeasuring = undefined
+  })
+  return running.__cvMeasuring
 }

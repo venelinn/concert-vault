@@ -2,7 +2,7 @@
 // the fix queue (concerts whose backdrop is soft, poor or missing), grouped by band and by the image in use.
 
 import { isAmbientBackdrop } from "../artwork/ambient.ts"
-import { gradeArtwork, gradeBackdrop, type BackdropGrade, type BackdropReason } from "../artwork/backdrop-grade.ts"
+import { gradeArtwork, gradeBackdrop, type BackdropGrade, type BackdropReason, type Graded } from "../artwork/backdrop-grade.ts"
 import { chooseArtwork, type ArtworkOrigin, type ArtworkRef, type Role } from "../artwork/choose.ts"
 import { versionOf } from "../artwork/repo.ts"
 import { effective, effectiveTitle, ensureDerivedUpToDate, type ConcertRow } from "../db/concerts.ts"
@@ -65,9 +65,13 @@ const SEVERITY: Record<BackdropGrade, number> = { none: 0, poor: 1, soft: 2, goo
 
 const graded = (row: ArtRow | null) => (row ? gradeArtwork(row) : gradeBackdrop(null))
 
-export function backdropReport(db: Db, bandNames: Map<string, { name: string; slug: string }> = new Map()): BackdropReport {
+/** Each concert's backdrop as pages show it (`chooseArtwork`), with its grade (spec 009). */
+export type ResolvedBackdrop = { concert: ConcertRow; row: ArtRow | null; graded: Graded }
+
+/** Resolves and grades every concert's backdrop in two queries (no N+1). */
+export function resolvedBackdrops(db: Db): { list: ResolvedBackdrop[]; byArtist: Map<string, ArtRow[]> } {
   ensureDerivedUpToDate(db)
-  const concerts = db.prepare("SELECT * FROM concert").all() as unknown as ConcertRow[]
+  const concerts = db.prepare("SELECT * FROM concert ORDER BY id").all() as unknown as ConcertRow[]
   const art = db
     .prepare("SELECT id, concert_id, artist_key, origin, role, rank, width, height, fit, placeholder, backdrop_check, kept_backdrop FROM artwork WHERE role IN ('poster', 'backdrop')")
     .all() as unknown as ArtRow[]
@@ -78,6 +82,17 @@ export function backdropReport(db: Db, bandNames: Map<string, { name: string; sl
     if (a.artist_key) byArtist.set(a.artist_key, [...(byArtist.get(a.artist_key) ?? []), a])
   }
   const byId = new Map(art.map((a) => [a.id, a]))
+  const list = concerts.map((concert) => {
+    const rows = [...(byConcert.get(concert.id) ?? []), ...(concert.artist_key ? (byArtist.get(concert.artist_key) ?? []) : [])]
+    const ref = chooseArtwork(rows, "backdrop", concert.backdrop_artwork_id, concert.id, concert.artist_key)
+    const row = ref ? (byId.get(ref.id) ?? null) : null
+    return { concert, row, graded: graded(row) }
+  })
+  return { list, byArtist }
+}
+
+export function backdropReport(db: Db, bandNames: Map<string, { name: string; slug: string }> = new Map()): BackdropReport {
+  const { list: resolved, byArtist } = resolvedBackdrops(db)
 
   const counts: Record<BackdropGrade, number> = { good: 0, soft: 0, poor: 0, none: 0 }
   let kept = 0
@@ -85,13 +100,9 @@ export function backdropReport(db: Db, bandNames: Map<string, { name: string; sl
   const inUse = new Set<string>()
   const items = new Map<string, BackdropItem & { artistKey: string | null }>()
 
-  for (const c of concerts) {
-    const rows = [...(byConcert.get(c.id) ?? []), ...(c.artist_key ? (byArtist.get(c.artist_key) ?? []) : [])]
-    const ref = chooseArtwork(rows, "backdrop", c.backdrop_artwork_id, c.id, c.artist_key)
-    const row = ref ? (byId.get(ref.id) ?? null) : null
+  for (const { concert: c, row, graded: g } of resolved) {
     if (row) inUse.add(row.id)
     if (row && isAmbientBackdrop(row)) ambient++
-    const g = graded(row)
     const isKept = g.grade !== "good" && row?.kept_backdrop === 1
     const grade = isKept ? "good" : g.grade
     counts[grade]++
@@ -156,7 +167,7 @@ export function backdropReport(db: Db, bandNames: Map<string, { name: string; sl
   // Most concerts to fix first, then by name.
   const list = [...bands.values()].sort((a, b) => count(b) - count(a) || a.name.localeCompare(b.name))
   const toFix = counts.soft + counts.poor + counts.none
-  return { total: concerts.length, counts, kept, ambient, toFix, bands: list, inUse: [...inUse] }
+  return { total: resolved.length, counts, kept, ambient, toFix, bands: list, inUse: [...inUse] }
 }
 
 const count = (b: BackdropBand) => b.counts.soft + b.counts.poor + b.counts.none

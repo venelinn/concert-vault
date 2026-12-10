@@ -62,3 +62,13 @@ Backdrop quality follows as a full-width card.
 - "Look online for all": most bands already have their fanart.tv backgrounds downloaded (checked
   once per band), so a bulk lookup would mostly find nothing new. The per-concert online search in
   Fix details → Artwork and "Use the band backdrop" cover it.
+
+## Featured tonight
+
+- **FR-012** The featured concert (web Home hero, TV Home, NAS snapshot: all `featuredConcertId`) is
+  picked by the date seed among concerts whose backdrop, the one the hero shows, is graded good. A
+  backdrop kept despite a lower grade doesn't count. If none qualify: soft, then any backdrop of the
+  concert's own, then the newest concert. (Before: any concert with a non-frame backdrop file of its
+  own, whatever its size or look, even one it didn't show.)
+- **FR-013** Backdrops in use are measured after a sync, after an online fetch, and in the background
+  when Home opens (editing builds, one run at a time), so the pick uses measurements, not size alone.
