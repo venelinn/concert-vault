@@ -67,12 +67,17 @@ A reader that loaded the previous manifest can still finish downloading its file
     removed, lower case, single spaces; never the Mac's `search_text`, which includes notes).
   - `ambient` (boolean, spec 008, additive; absent = false): the backdrop is good enough for the TV
     screensaver (`isAmbientBackdrop` in `src/lib/artwork/ambient.ts`).
+  - `resolution` (`"4K"` · `"Full HD"` · `"HD"` · `"SD"` · null) and `film` (boolean), additive (absent =
+    null / false): the Filters panel's Picture and Type (the TV counts them over `concerts`; a snapshot
+    without them shows neither section).
 - MUST NOT contain: Mac folder paths (any source path, `/Volumes/`), source or drive names, notes,
   API keys, pairing tokens, device credentials (SC-007; enforced by `src/lib/tvsync/scan.ts`).
 
 ### TV-side behaviour on this data (same results as the Mac API)
 
-- **Concerts tab**: filter by genre (case-insensitive), sort (`Newest`: `sortDate` desc; `Oldest`:
+- **Concerts tab**: the Filters panel as on the web: genres (any, case-insensitive), `sound`,
+  `resolution` and decade (from `sortDate`) any of the picked, `film` for Type, My list; fields
+  together all must match (`filterConcerts` in `NasFilters.kt`); counts over the whole catalog. Sort (`Newest`: `sortDate` desc; `Oldest`:
   `sortDate` asc; `Added`: `addedAt` desc; `Artist`: `sortArtist` asc; nulls last), My list filter,
   grouping one rail per `artistKey` in first-appearance order (spec 002 `railsOf`).
 - **Search**: the query is normalized like `searchText`; every word (up to 8) must occur in

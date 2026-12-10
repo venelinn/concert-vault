@@ -159,7 +159,10 @@ class Api(
     /** The Concerts tab: the filtered catalog as rails (one per band when [group]). */
     override suspend fun browse(filters: BrowseFilters): ApiResult<Browse> {
         val q = buildList {
-            filters.genre?.let { add("genre=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            filters.genres.forEach { add("genre=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            filters.picture.forEach { add("quality=${it.urlKey}") }
+            filters.decades.forEach { add("decade=$it") }
+            filters.kind?.let { add("type=${it.urlKey}") }
             add("sort=${filters.sort.sort}")
             add("dir=${filters.sort.dir}")
             if (filters.list) add("list=1")

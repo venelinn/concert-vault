@@ -12,7 +12,7 @@ import type { Db } from "../db/connection.ts"
 import { catalogQuery, parseQuality } from "../db/queries.ts"
 import { soundTags, type SoundTag } from "../scan/quality.ts"
 import { normalizeText } from "../search/normalize.ts"
-import { DEFAULT_STATE } from "../search/url-state.ts"
+import { DEFAULT_STATE, type QualityTier } from "../search/url-state.ts"
 import { featuredConcertId, homeShelves } from "../shelves/home.ts"
 import { loadDetail, viewingData } from "../tv/catalog.ts"
 import type { ConcertDetail, PlayableFile } from "../tv/present.ts"
@@ -39,6 +39,10 @@ export type ConcertNas = Omit<ConcertDetail, "playlist"> & {
   genres: string[]
   /** Sound filter tags (Concerts tab): Atmos / DTS:X, 7.1, 5.1, stereo, lossless, hi-res. */
   sound: SoundTag[]
+  /** The Picture filter's tier (the web's 4K / Full HD / HD / SD), unlike `quality`'s 4K / HD / SD. */
+  resolution: QualityTier | null
+  /** A documentary or movie rather than a concert recording (the Type filter). */
+  film: boolean
   /** The backdrop is a real picture, Full HD or more, filling the frame: shown by the TV screensaver (spec 008). */
   ambient: boolean
   searchText: string
@@ -98,7 +102,7 @@ function snapshotArt(db: Db, url: string | null, files: Map<string, string>): st
   return name
 }
 
-type Row = { id: string; status: string; progress_at: string | null; listed_at: string | null; added_at: string; sort_date: string | null; sort_artist: string | null; artist_key: string | null; source_path: string; genre: string | null; quality: string | null }
+type Row = { id: string; status: string; progress_at: string | null; listed_at: string | null; added_at: string; sort_date: string | null; sort_artist: string | null; artist_key: string | null; source_path: string; genre: string | null; quality: string | null; content_type: string | null }
 
 /** The catalog JSON and its files, from the live database (read-only). */
 export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCatalog> {
@@ -109,7 +113,7 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
   const plays = playCounts(db)
   const rows = db
     .prepare(
-      `SELECT c.id, c.status, p.updated_at AS progress_at, w.added_at AS listed_at, c.added_at, c.sort_date, c.sort_artist, c.artist_key, c.quality, s.path AS source_path, l.genre
+      `SELECT c.id, c.status, p.updated_at AS progress_at, w.added_at AS listed_at, c.added_at, c.sort_date, c.sort_artist, c.artist_key, c.quality, c.content_type, s.path AS source_path, l.genre
        FROM concert c JOIN source s ON s.id = c.source_id LEFT JOIN artist_lookup l ON l.artist_key = c.artist_key
        LEFT JOIN playback_progress p ON p.concert_id = c.id LEFT JOIN watchlist_entry w ON w.concert_id = c.id
        ORDER BY (c.sort_date IS NULL), c.sort_date DESC, c.sort_artist, c.id`,
@@ -156,6 +160,8 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
       artistKey: row.artist_key,
       genres: row.genre ? [row.genre] : [],
       sound: soundTags(parseQuality(row.quality)),
+      resolution: parseQuality(row.quality)?.resolution ?? null,
+      film: row.content_type === "film",
       // The backdrop is good enough for the TV screensaver (spec 008).
       ambient: isAmbientBackdrop(getArtwork(db, artIdOf(detail.backdrop) ?? "")),
       // Not the Mac's search_text: that one includes the owner's notes, which never leave the Mac.

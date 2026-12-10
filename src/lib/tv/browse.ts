@@ -3,7 +3,7 @@
 
 import type { SoundTag } from "../scan/quality.ts"
 import type { Db } from "../db/connection.ts"
-import { catalogQuery, type CatalogItem } from "../db/queries.ts"
+import { catalogQuery, type CatalogFacets, type CatalogItem } from "../db/queries.ts"
 import type { CatalogState } from "../search/url-state.ts"
 import { loadSummaries, viewingData } from "./catalog.ts"
 import type { ConcertSummary } from "./present.ts"
@@ -42,11 +42,15 @@ export type Browse = {
   genres: { genre: string; count: number }[]
   /** Sound filter tags some concert has (Concerts tab chips). */
   sounds: { sound: SoundTag; count: number }[]
+  /** The rest of the web's Filters panel: picture tiers, decades, concerts vs. films (whole catalog). */
+  qualities: CatalogFacets["qualities"]
+  decades: CatalogFacets["decades"]
+  types: CatalogFacets["types"]
   total: number
   rails: { id: string; title: string; items: ConcertSummary[] }[]
 }
 
-/** [state] as the web catalog reads it; My list is never grouped (as on the web). */
+/** [state] as the web catalog reads it (every Filters panel field); My list is never grouped (as on the web). */
 export function loadBrowse(db: Db, state: CatalogState): Browse {
   const page = catalogQuery(db, { ...state, group: false, page: 1 }, MAX_CONCERTS)
   const summaries = new Map(loadSummaries(db, page.items.map((i) => i.id), viewingData(db)).map((s) => [s.id, s]))
@@ -55,5 +59,5 @@ export function loadBrowse(db: Db, state: CatalogState): Browse {
     title: r.title,
     items: r.ids.map((id) => summaries.get(id)).filter((s): s is ConcertSummary => s !== undefined),
   }))
-  return { genres: page.genres, sounds: page.sounds, total: page.total, rails }
+  return { genres: page.genres, sounds: page.sounds, qualities: page.qualities, decades: page.decades, types: page.types, total: page.total, rails }
 }

@@ -87,12 +87,16 @@ always off.
 left out, at most 200; `page` and `pageCount` are 1. The TV's own search index finds the ids (songs
 included) and this fills in the cards. Other parameters are ignored.
 
-### `GET /browse?genre=&sort=&dir=&list=1&group=0`
+### `GET /browse?genre=&quality=&sound=&decade=&type=&sort=&dir=&list=1&group=0`
 
 The TV's Concerts tab: the whole filtered catalog (same filters and sort as the web catalog URL
-state) as rails. Grouped (default; never with `list=1`): one rail per band in order of the band's
-first concert, `title` = the band's name. `group=0`: untitled rows of 7 in sort order.
-`200 { "genres": { "genre": string, "count": number }[], "total": number, "rails": Shelf[] }`
+state: `genre`, `quality` (`4k` `fhd` `hd` `sd`), `sound` and `decade` repeat, any of them within a
+field, all fields together; `type` is `concert` or `film`) as rails. Grouped (default; never with
+`list=1`): one rail per band in order of the band's first concert, `title` = the band's name.
+`group=0`: untitled rows of 7 in sort order.
+`200 { "genres": { "genre", "count" }[], "sounds": { "sound", "count" }[], "qualities": { "quality", "count" }[], "decades": { "decade", "count" }[], "types": { "concert", "film" }, "total": number, "rails": Shelf[] }`
+(counts are over the whole catalog, as in the web's Filters panel; `qualities`, `decades`, `types` added
+for the TV's Filters panel, absent from older Macs).
 
 ### `GET /concerts/:id`
 

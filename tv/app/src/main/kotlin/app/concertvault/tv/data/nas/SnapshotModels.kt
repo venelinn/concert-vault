@@ -66,6 +66,10 @@ data class ConcertNas(
     val genres: List<String> = emptyList(),
     /** Sound filter tags (Atmos / DTS:X, 7.1, 5.1, stereo, lossless, hi-res). */
     val sound: List<String> = emptyList(),
+    /** The Picture filter's tier: "4K", "Full HD", "HD" or "SD" (older snapshots: null). */
+    val resolution: String? = null,
+    /** A documentary or movie rather than a concert recording (the Type filter). */
+    val film: Boolean = false,
     /** The backdrop is good enough for the screensaver (spec 008). */
     val ambient: Boolean = false,
     val searchText: String = "",

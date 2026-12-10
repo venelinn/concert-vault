@@ -91,6 +91,8 @@ fun RailStack(
     onToggleList: suspend (id: String, inList: Boolean) -> Boolean,
     onExitTop: () -> Boolean,
     modifier: Modifier = Modifier,
+    /** Left on a rail's first card (Concerts: opens the Filters panel); null = nothing. */
+    onExitLeft: (() -> Unit)? = null,
     /** Removes a concert from Continue watching (its card then shows a fourth button, Remove). */
     onRemove: ((id: String) -> Unit)? = null,
     headerHeight: Dp = 0.dp,
@@ -192,7 +194,11 @@ fun RailStack(
             Key.MediaPlay, Key.MediaPlayPause -> true
             // Past the first or last button, Left/Right go on to the next card.
             Key.DirectionLeft -> {
-                if (sel != null && sel > 0) selected = sel - 1 else { selected = null; step(rail, -1, shelf.items.size) }
+                when {
+                    sel != null && sel > 0 -> selected = sel - 1
+                    rail.index == 0 && onExitLeft != null -> { selected = null; onExitLeft() }
+                    else -> { selected = null; step(rail, -1, shelf.items.size) }
+                }
                 true
             }
             Key.DirectionRight -> {

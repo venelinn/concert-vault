@@ -137,7 +137,40 @@ data class CatalogPage(val items: List<ConcertSummary> = emptyList(), val total:
 data class GenreCount(val genre: String, val count: Int)
 
 @Serializable
-data class Browse(val genres: List<GenreCount> = emptyList(), val total: Int = 0, val rails: List<Shelf> = emptyList(), val sounds: List<SoundCount> = emptyList())
+data class Browse(
+    val genres: List<GenreCount> = emptyList(),
+    val total: Int = 0,
+    val rails: List<Shelf> = emptyList(),
+    val sounds: List<SoundCount> = emptyList(),
+    /** The rest of the web's Filters panel (absent from older Macs: those sections hide). */
+    val qualities: List<QualityCount> = emptyList(),
+    val decades: List<DecadeCount> = emptyList(),
+    val types: TypeCounts = TypeCounts(),
+)
+
+/** A picture tier (the Mac's QUALITY_TIERS: "4K", "Full HD", "HD", "SD") and how many concerts have it. */
+@Serializable
+data class QualityCount(val quality: String, val count: Int)
+
+/** A decade (1980 = the 1980s) and how many concerts are from it. */
+@Serializable
+data class DecadeCount(val decade: Int, val count: Int)
+
+/** Concert recordings and documentaries / movies (the Type filter shows only when there are both). */
+@Serializable
+data class TypeCounts(val concert: Int = 0, val film: Int = 0)
+
+/** The Picture filter: the Mac's tiers and the web URL keys (?quality=fhd), best first. */
+enum class Picture(val tier: String, val urlKey: String) {
+    Uhd("4K", "4k"), FullHd("Full HD", "fhd"), Hd("HD", "hd"), Sd("SD", "sd");
+
+    companion object {
+        fun of(tier: String?) = entries.firstOrNull { it.tier == tier }
+    }
+}
+
+/** The Type filter (?type=concert / film). */
+enum class Kind(val urlKey: String) { Concert("concert"), Film("film") }
 
 /** A sound filter tag (the Mac's SOUND_TAGS) and how many concerts have it. */
 @Serializable
@@ -155,15 +188,27 @@ enum class SoundTag(val tag: String, val urlKey: String) {
 /** The web catalog's sort choices the TV offers, cycled by one button. */
 enum class BrowseSort(val sort: String, val dir: String) { Newest("date", "desc"), Oldest("date", "asc"), Added("added", "desc"), Artist("artist", "asc") }
 
-/** The Concerts tab's filters (the web catalog's URL state, as far as the TV uses it). */
+/** The Concerts tab's filters: the web catalog's Filters panel and its URL state. */
 data class BrowseFilters(
-    val genre: String? = null,
+    /** Band genres (any of them, case-insensitive). */
+    val genres: Set<String> = emptySet(),
     val sort: BrowseSort = BrowseSort.Newest,
     val group: Boolean = true,
     val list: Boolean = false,
     /** Sound tags (any of them). */
     val sound: Set<SoundTag> = emptySet(),
-)
+    /** Picture tiers (any of them). */
+    val picture: Set<Picture> = emptySet(),
+    /** Decades (any of them), 1980 = the 1980s. */
+    val decades: Set<Int> = emptySet(),
+    val kind: Kind? = null,
+) {
+    /** How many filters are on (the Filters button's count); My list counts as one, as on the web. */
+    val active: Int get() = genres.size + sound.size + picture.size + decades.size + (if (kind != null) 1 else 0) + (if (list) 1 else 0)
+
+    /** Every filter off; sort and grouping kept. */
+    fun cleared() = copy(genres = emptySet(), list = false, sound = emptySet(), picture = emptySet(), decades = emptySet(), kind = null)
+}
 
 @Serializable
 data class Home(val featured: ConcertDetail? = null, val shelves: List<Shelf> = emptyList())

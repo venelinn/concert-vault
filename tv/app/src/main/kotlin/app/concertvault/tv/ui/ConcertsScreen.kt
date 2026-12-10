@@ -28,6 +28,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -58,8 +59,9 @@ class ConcertsState {
 }
 
 /**
- * Every concert, like the web's Concerts page: sort, group by band, My list and genre chips on top,
- * then the same rails as Home: one per band when grouped, rows of seven otherwise.
+ * Every concert, like the web's Concerts page: view, sort, group by band and Filters on top (the web's
+ * Filters sidebar slides in from the left), then the same rails as Home: one per band when grouped,
+ * rows of seven otherwise.
  */
 @Composable
 fun ConcertsScreen(
@@ -95,6 +97,26 @@ fun ConcertsScreen(
         runCatching { if (state.rails.row >= 0) railsFocus.requestFocus() else filterFocus.requestFocus() }
     }
 
+    var panelOpen by remember { mutableStateOf(false) }
+    var panelFromRails by remember { mutableStateOf(false) }
+    fun openPanel(fromRails: Boolean) {
+        panelFromRails = fromRails
+        panelOpen = true
+    }
+    var refocus by remember { mutableStateOf(false) }
+    fun closePanel() {
+        panelOpen = false
+        refocus = true
+    }
+    // After the panel has let go of focus: back where it was opened, or to the Filters button when the
+    // filters left nothing to show.
+    LaunchedEffect(refocus) {
+        if (!refocus) return@LaunchedEffect
+        refocus = false
+        val toRails = panelFromRails && state.data?.rails.orEmpty().isNotEmpty()
+        runCatching { if (toRails) railsFocus.requestFocus() else filterFocus.requestFocus() }
+    }
+
     val data = state.data
     // Grouped rails are bands: "Def Leppard · 3".
     val shelves = remember(data, filters.group) {
@@ -104,6 +126,7 @@ fun ConcertsScreen(
         state.filters = next
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(app.concertvault.tv.ui.theme.Palette.Background)) {
         TopNav(page, onHome = onHome, onConcerts = onConcerts, onMyList = onMyList, onSettings = onSettings, onSearch = onSearch)
         Row(
@@ -133,33 +156,15 @@ fun ConcertsScreen(
                 FilterChip(stringResource(R.string.group_by_band), selected = filters.group && !filters.list, icon = Icons.Stack, enabled = !filters.list) {
                     set(filters.copy(group = !filters.group))
                 }
-                FilterChip(stringResource(R.string.my_list_filter), selected = filters.list, icon = Icons.Check) {
-                    set(filters.copy(list = !filters.list))
-                }
             }
-            // Sound (any of the picked tags), like the web's Sound filter.
-            val sounds = data?.sounds.orEmpty().mapNotNull { SoundTag.of(it.sound) }
-            if (sounds.isNotEmpty()) {
-                Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(20.dp).background(Color.White.copy(alpha = 0.2f)))
-                for (tag in sounds) {
-                    val on = tag in filters.sound
-                    FilterChip(soundLabel(tag), selected = on) {
-                        set(filters.copy(sound = if (on) filters.sound - tag else filters.sound + tag))
-                    }
-                }
-            }
-            Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(20.dp).background(Color.White.copy(alpha = 0.2f)))
+            // The web's Filters sidebar, sliding in from the left (Left from a rail's first card opens it too).
+            val active = filters.active - (if (myList) 1 else 0)
             FilterChip(
-                stringResource(R.string.all_genres),
-                selected = filters.genre == null,
-                modifier = if (filters.genre == null) Modifier.focusRequester(filterFocus) else Modifier,
-            ) { set(filters.copy(genre = null)) }
-            data?.genres.orEmpty().forEach { g ->
-                val on = filters.genre.equals(g.genre, ignoreCase = true)
-                FilterChip(g.genre, selected = on, modifier = if (on) Modifier.focusRequester(filterFocus) else Modifier) {
-                    set(filters.copy(genre = if (on) null else g.genre))
-                }
-            }
+                if (active > 0) stringResource(R.string.filters_count, active) else stringResource(R.string.filters),
+                selected = active > 0,
+                icon = Icons.Filter,
+                modifier = Modifier.focusRequester(filterFocus),
+            ) { openPanel(fromRails = false) }
         }
         // How many match, small, under the chips and over the first rail's title.
         if (data != null) {
@@ -172,7 +177,7 @@ fun ConcertsScreen(
         }
         if (data != null && shelves.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(if (myList && filters.genre == null) R.string.my_list_empty else R.string.concerts_empty), style = MaterialTheme.typography.bodyLarge, color = app.concertvault.tv.ui.theme.Palette.TextMuted)
+                Text(stringResource(if (myList && filters.active <= 1) R.string.my_list_empty else R.string.concerts_empty), style = MaterialTheme.typography.bodyLarge, color = app.concertvault.tv.ui.theme.Palette.TextMuted)
             }
         } else if (state.listView && data != null) {
             ConcertList(
@@ -195,20 +200,31 @@ fun ConcertsScreen(
                 onPlayId = onPlayId,
                 onToggleList = onToggleList,
                 onExitTop = { runCatching { filterFocus.requestFocus() }.isSuccess },
+                onExitLeft = { openPanel(fromRails = true) },
                 size = RailSize.Compact,
             )
         }
     }
+    FiltersPanel(
+        visible = panelOpen,
+        data = data,
+        filters = filters,
+        showMyList = !myList,
+        onChange = ::set,
+        onClose = ::closePanel,
+    )
+    }
 }
 
-/** A filter pill: white when focused, tinted when [selected]. */
+/** A filter pill: white when focused, tinted when [selected]; [count] is how many concerts it leads to. */
 @Composable
-private fun FilterChip(
+internal fun FilterChip(
     label: String,
     selected: Boolean,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
+    count: Int? = null,
     onClick: () -> Unit,
 ) {
     val p = app.concertvault.tv.ui.theme.Palette
@@ -234,12 +250,13 @@ private fun FilterChip(
         ) {
             if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(13.dp))
             Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1)
+            count?.let { Text(it.toString(), style = MaterialTheme.typography.labelMedium, modifier = Modifier.graphicsLayer { alpha = 0.6f }) }
         }
     }
 }
 
 @Composable
-private fun soundLabel(tag: SoundTag): String = stringResource(
+internal fun soundLabel(tag: SoundTag): String = stringResource(
     when (tag) {
         SoundTag.Immersive -> R.string.sound_immersive
         SoundTag.Ch71 -> R.string.sound_71

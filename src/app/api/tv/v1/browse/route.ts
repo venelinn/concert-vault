@@ -5,7 +5,7 @@ import { apiJson, requireDevice } from "../_lib/respond"
 
 export const dynamic = "force-dynamic"
 
-// GET /browse?genre=&sort=&dir=&list=1&group=0 (contracts/tv-api.md): the Concerts tab's rails.
+// GET /browse?genre=&quality=&sound=&decade=&type=&sort=&dir=&list=1&group=0 (contracts/tv-api.md): the Concerts tab's rails.
 export async function GET(request: Request) {
   const denied = requireDevice(request)
   if (denied) return denied
