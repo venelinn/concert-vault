@@ -21,8 +21,6 @@ import { serializeCatalogState } from "@/lib/search/url-state"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
 import { concertSuggestions, suggestionCount, venueFixCount } from "@/lib/fix/suggestions"
 import { watchingStats } from "@/lib/history/stats"
-import { checkBackdrops } from "@/lib/artwork/backdrop-check"
-import { backdropReport } from "@/lib/stats/backdrops"
 import { COMPLETE_KEYS, libraryStats, type MissingFilter, type MissingKey } from "@/lib/stats/library"
 import page from "../settings.module.scss"
 import styles from "./stats.module.scss"
@@ -52,9 +50,6 @@ export default async function StatsPage() {
   const watching = watchingStats(db)
   const slugs = Object.fromEntries(bands.map((b) => [b.artistKey, b.slug]))
   if (stats.sources === 0 && stats.concerts === 0) redirect("/settings/sources")
-  // Backdrop quality (spec 009). Editing builds measure images not measured yet; read-only builds grade what's stored.
-  let backdrops = backdropReport(db)
-  if (EDITING_ENABLED && (await checkBackdrops(db, backdrops.inUse)) > 0) backdrops = backdropReport(db)
   const t = await getTranslations("Stats")
   const format = await getFormatter()
   const n = (value: number) => format.number(value)
@@ -105,24 +100,6 @@ export default async function StatsPage() {
     share: percentOf(b.count, resolutionTotal),
     display: t("shareOf", { count: n(b.count), percent: percentOf(b.count, resolutionTotal) }),
   }))
-
-  const backdropTotal = backdrops.total
-  const backdropSegments: Segment[] = (
-    [
-      { key: "good", value: backdrops.counts.good, tone: 3 },
-      { key: "soft", value: backdrops.counts.soft, tone: 4 },
-      { key: "poor", value: backdrops.counts.poor + backdrops.counts.none, tone: 2 },
-    ] as const
-  )
-    .filter((b) => b.value > 0)
-    .map((b) => ({
-      key: b.key,
-      label: t(`backdrops.${b.key}`),
-      value: b.value,
-      tone: b.tone,
-      share: percentOf(b.value, backdropTotal),
-      display: t("shareOf", { count: n(b.value), percent: percentOf(b.value, backdropTotal) }),
-    }))
 
   return (
     <div className={page.settings__page}>
@@ -198,18 +175,6 @@ export default async function StatsPage() {
           <Section id="stats-resolution" title={t("resolution.title")} className={cx(styles.stats__card, styles["stats__card--tinted"])} actions={<InfoTip label={t("info.label", { topic: t("resolution.title") })}>{t("info.resolution")}</InfoTip>}>
             <p className={styles.stats__description}>{t("resolution.description")}</p>
             <SegmentedBar segments={segments} label={t("resolution.label", { summary: segments.map((s) => `${s.label} ${s.display}`).join(", ") })} />
-          </Section>
-        )}
-
-        {backdropSegments.length > 0 && (
-          <Section id="stats-backdrops" title={t("backdrops.title")} className={cx(styles.stats__card, styles["stats__card--tinted"])} actions={<InfoTip label={t("info.label", { topic: t("backdrops.title") })}>{t("info.backdrops")}</InfoTip>}>
-            <p className={styles.stats__description}>{t("backdrops.description")}</p>
-            <SegmentedBar segments={backdropSegments} label={t("backdrops.label", { summary: backdropSegments.map((s) => `${s.label} ${s.display}`).join(", ") })} />
-            <p className={styles.stats__description}>
-              {t("backdrops.ambient", { count: backdrops.ambient })}
-              {backdrops.kept > 0 && ` ${t("backdrops.kept", { count: backdrops.kept })}`}
-            </p>
-            {EDITING_ENABLED && backdrops.toFix > 0 && <Button href="/settings/stats/backdrops" variant="secondary" size="sm" isRounded className={styles.stats__fix} label={t("backdrops.fix", { count: backdrops.toFix })} />}
           </Section>
         )}
 

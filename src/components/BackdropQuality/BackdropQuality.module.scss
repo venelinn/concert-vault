@@ -1,0 +1,499 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins";
+@use "styles/motion";
+
+// Posters & band info → Backdrop quality: a settings-style card (tinted icon, title, info), grade tiles
+// that summarise and filter, then the bands, each a light divider row over a grid of image tiles.
+
+/// The colour of a grade, from `data-grade` on the element.
+@mixin grade-colour {
+  --_grade: var(--success);
+
+  &[data-grade="soft"] {
+    --_grade: var(--warning);
+  }
+
+  &[data-grade="poor"],
+  &[data-grade="none"] {
+    --_grade: var(--error);
+  }
+
+  // All grades: neutral, so it doesn't read as "poor" in the red accent.
+  &[data-grade="all"] {
+    --_grade: var(--on-surface-variant);
+  }
+}
+
+.backdrops {
+  --tone: 3;
+
+  @include motion.tone-tint;
+
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: var(--spacing-5);
+  padding: var(--spacing-6);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-low);
+  overflow: clip;
+  scroll-margin-block-start: calc(var(--topbar-height) + var(--spacing-4));
+
+  // Soft glow behind the header, like the other groups on the page.
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block-start: calc(-1 * var(--spacing-16));
+    inset-inline-start: calc(-1 * var(--spacing-12));
+    inline-size: 14rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, var(--_tint), transparent);
+    opacity: 0.3;
+    pointer-events: none;
+  }
+
+  &__header {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--spacing-4);
+  }
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    inline-size: var(--spacing-10);
+    block-size: var(--spacing-10);
+    border-radius: var(--radius-lg);
+    background: color-mix(in oklch, var(--_tint) 22%, var(--surface-container-high));
+    color: var(--_tint);
+
+    svg {
+      inline-size: var(--spacing-5);
+      block-size: var(--spacing-5);
+    }
+  }
+
+  &__heading {
+    display: grid;
+    flex: 1;
+    gap: var(--spacing-1);
+    min-inline-size: 0;
+  }
+
+  &__description,
+  &__note {
+    @include typo.ui-caption;
+
+    margin: 0;
+    max-inline-size: 65ch;
+    color: var(--on-surface-variant);
+  }
+
+  &__filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    gap: var(--spacing-3);
+  }
+
+  &__status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--spacing-2) var(--spacing-4);
+  }
+
+  &__message {
+    --_message-color: var(--on-surface);
+
+    @include typo.ui-caption(true);
+
+    margin: 0;
+    color: var(--_message-color);
+
+    &[data-kind="error"] {
+      --_message-color: var(--error);
+    }
+  }
+
+  &__bands {
+    display: grid;
+    gap: var(--spacing-8);
+  }
+
+  &__band {
+    display: grid;
+    gap: var(--spacing-4);
+    padding-block-start: var(--spacing-5);
+    border-block-start: 1px solid var(--outline-variant);
+  }
+
+  &__band-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-3);
+  }
+
+  &__band-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--spacing-1) var(--spacing-3);
+    min-inline-size: 0;
+
+    h3 {
+      margin: 0;
+    }
+  }
+
+  &__band-count {
+    @include typo.ui-small;
+
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__link {
+    @include mixins.focus-ring;
+
+    color: inherit;
+    text-decoration: none;
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--primary);
+      }
+    }
+  }
+
+  &__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2);
+  }
+
+  &__thumb {
+    flex-shrink: 0;
+    inline-size: 4rem;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--radius-card);
+    object-fit: cover;
+    box-shadow: 0 0 0 1px var(--outline-variant);
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: var(--spacing-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__cell {
+    display: grid;
+  }
+
+  @media (forced-colors: active) {
+    &::before {
+      display: none;
+    }
+  }
+}
+
+// A grade tile: name with its colour dot, the count large, its share, and a thin bar of that share.
+// Pressed = the filter in use: a ring and a light wash in the grade's colour.
+.filter {
+  @include grade-colour;
+  @include mixins.focus-ring;
+
+  --_bg: var(--surface-container);
+  --_ring: var(--outline-variant);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name share"
+    "count count"
+    "meter meter";
+  align-items: baseline;
+  gap: var(--spacing-1) var(--spacing-2);
+  padding: var(--spacing-3) var(--spacing-4) var(--spacing-4);
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 0 0 1px var(--_ring);
+  background: var(--_bg);
+  color: var(--on-surface);
+  text-align: start;
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover {
+      --_bg: var(--surface-container-high);
+    }
+  }
+
+  &[aria-pressed="true"] {
+    --_bg: color-mix(in srgb, var(--_grade) 12%, var(--surface-container));
+    --_ring: color-mix(in srgb, var(--_grade) 70%, transparent);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      background-color var(--motion-fast) var(--ease-out),
+      box-shadow var(--motion-fast) var(--ease-out);
+  }
+
+  &__name {
+    @include typo.ui-caption(true);
+
+    grid-area: name;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    color: var(--on-surface-variant);
+  }
+
+  &__dot {
+    flex-shrink: 0;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    border-radius: 50%;
+    background: var(--_grade);
+  }
+
+  &__count {
+    @include typo.h2;
+
+    grid-area: count;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__share {
+    @include typo.ui-small;
+
+    grid-area: share;
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__meter {
+    grid-area: meter;
+    appearance: none;
+    inline-size: 100%;
+    block-size: 0.25rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    overflow: clip;
+    background: var(--surface-container-highest);
+  }
+
+  &__meter::-webkit-progress-bar {
+    background: transparent;
+  }
+
+  &__meter::-webkit-progress-value {
+    border-radius: var(--radius-pill);
+    background: var(--_grade);
+  }
+
+  &__meter::-moz-progress-bar {
+    border-radius: var(--radius-pill);
+    background: var(--_grade);
+  }
+
+  @media (forced-colors: active) {
+    &[aria-pressed="true"] {
+      outline: 2px solid Highlight;
+    }
+  }
+}
+
+// One image in use: the picture large with its grade and size, the concert on a dark fade at the
+// bottom; the reasons as quiet chips; then the actions. The border takes the grade's colour softly.
+.tile {
+  @include grade-colour;
+
+  --_border: color-mix(in srgb, var(--_grade) 22%, var(--outline-variant));
+  --_zoom: 1;
+
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  inline-size: 100%;
+  border: 1px solid var(--_border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-container);
+  overflow: clip;
+
+  @media (hover: hover) {
+    &:hover {
+      --_border: color-mix(in srgb, var(--_grade) 55%, var(--outline-variant));
+      --_zoom: 1.04;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: border-color var(--motion-fast) var(--ease-out);
+  }
+
+  &__media {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    overflow: clip;
+    background: var(--surface-container-high);
+  }
+
+  &__img,
+  &__empty {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    scale: var(--_zoom);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: scale var(--motion-page) var(--ease-out);
+    }
+  }
+
+  &__empty {
+    display: grid;
+    place-items: center;
+    color: var(--on-surface-variant);
+
+    svg {
+      inline-size: 2rem;
+      block-size: 2rem;
+    }
+  }
+
+  &__grade {
+    position: absolute;
+    inset-block-start: var(--spacing-2);
+    inset-inline-start: var(--spacing-2);
+  }
+
+  &__flag {
+    @include typo.ui-small(true);
+
+    position: absolute;
+    inset-block-start: var(--spacing-2);
+    inset-inline-end: var(--spacing-2);
+    padding: 2px var(--spacing-2);
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--color-black) 65%, transparent);
+    color: var(--color-white);
+  }
+
+  &__caption {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    padding: var(--spacing-8) var(--spacing-3) var(--spacing-2);
+    background: linear-gradient(to top, color-mix(in srgb, var(--color-black) 85%, transparent), transparent);
+  }
+
+  &__title {
+    @include typo.ui-caption(true);
+    @include mixins.line-clamp(2);
+    @include mixins.focus-ring;
+
+    color: var(--color-white);
+    text-decoration: none;
+
+    @media (hover: hover) {
+      &:is(a):hover {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  &__reasons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-1);
+    margin: 0;
+    padding: var(--spacing-3) var(--spacing-3) 0;
+    list-style: none;
+  }
+
+  &__reason {
+    @include typo.ui-small;
+
+    --_reason: var(--on-surface-variant);
+
+    padding: 1px var(--spacing-2);
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--_reason) 12%, transparent);
+    color: var(--_reason);
+
+    &[data-severity="poor"],
+    &[data-severity="none"] {
+      --_reason: var(--error);
+    }
+
+    &[data-severity="soft"] {
+      --_reason: var(--warning);
+    }
+  }
+
+  &__more {
+    padding: var(--spacing-2) var(--spacing-3) 0;
+  }
+
+  &__toggle {
+    @include typo.ui-small(true);
+    @include mixins.focus-ring;
+
+    color: var(--primary);
+    cursor: pointer;
+  }
+
+  &__concerts {
+    display: grid;
+    gap: var(--spacing-1);
+    margin: var(--spacing-2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+  }
+
+  &__concert {
+    @include typo.ui-small;
+    @include mixins.focus-ring;
+
+    min-inline-size: 0;
+    overflow: hidden;
+    color: var(--on-surface);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-decoration: none;
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--primary);
+      }
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--spacing-2);
+    padding: var(--spacing-3);
+  }
+}

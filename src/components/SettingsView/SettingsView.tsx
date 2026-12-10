@@ -51,7 +51,7 @@ export function SettingsView({ settings, job: initialJob }: SettingsViewProps) {
   }, [polling, router])
 
   return (
-    <>
+    <div className={styles.settings__groups}>
       <SettingsGroup id="online" icon={Wifi} tone={3} title={t("onlineTitle")} description={t("onlineGroupDescription")}>
         <SettingsRow>
           <Switch
@@ -188,6 +188,6 @@ export function SettingsView({ settings, job: initialJob }: SettingsViewProps) {
           )}
         </SettingsRow>
       </SettingsGroup>
-    </>
+    </div>
   )
 }

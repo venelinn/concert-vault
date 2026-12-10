@@ -20,13 +20,16 @@ type ArtRow = ArtworkRef & {
 
 export type BackdropConcert = { id: string; label: string; href: string; artist: string; coverQuery: string }
 
-/** One image in use as a backdrop (or none), with the concerts that show it. */
+/** One image in use as a backdrop (or none), with the concerts that show it. Good ones too, for the "Good" filter. */
 export type BackdropItem = {
   key: string
   artwork: { id: string; version: string; placeholder: string; width: number; height: number; role: Role; origin: ArtworkOrigin } | null
   /** Who owns the image: the band (shared by its concerts) or one concert. */
   owner: "band" | "concert" | null
-  grade: Exclude<BackdropGrade, "good">
+  /** Kept images count as good. */
+  grade: BackdropGrade
+  /** The owner kept it although it's graded lower ("Keep this one"); `reasons` still says why. */
+  kept: boolean
   reasons: BackdropReason[]
   concerts: BackdropConcert[]
 }
@@ -38,8 +41,10 @@ export type BackdropBand = {
   items: BackdropItem[]
   /** The band's best good backdrop of its own, offered for all the concerts listed. */
   bandBackdrop: { id: string; version: string } | null
-  /** Concerts that would change to `bandBackdrop`. */
+  /** Concerts not graded good that would change to `bandBackdrop`. */
   retarget: string[]
+  /** Concerts per grade in this band. */
+  counts: Record<BackdropGrade, number>
 }
 
 export type BackdropReport = {
@@ -56,7 +61,7 @@ export type BackdropReport = {
   inUse: string[]
 }
 
-const SEVERITY: Record<Exclude<BackdropGrade, "good">, number> = { none: 0, poor: 1, soft: 2 }
+const SEVERITY: Record<BackdropGrade, number> = { none: 0, poor: 1, soft: 2, good: 3 }
 
 const graded = (row: ArtRow | null) => (row ? gradeArtwork(row) : gradeBackdrop(null))
 
@@ -87,13 +92,10 @@ export function backdropReport(db: Db, bandNames: Map<string, { name: string; sl
     if (row) inUse.add(row.id)
     if (row && isAmbientBackdrop(row)) ambient++
     const g = graded(row)
-    if (g.grade !== "good" && row?.kept_backdrop === 1) {
-      counts.good++
-      kept++
-      continue
-    }
-    counts[g.grade]++
-    if (g.grade === "good") continue
+    const isKept = g.grade !== "good" && row?.kept_backdrop === 1
+    const grade = isKept ? "good" : g.grade
+    counts[grade]++
+    if (isKept) kept++
 
     const e = effective(c)
     const title = effectiveTitle(c)
@@ -116,7 +118,8 @@ export function backdropReport(db: Db, bandNames: Map<string, { name: string; sl
       artistKey: c.artist_key,
       artwork: row ? { id: row.id, version: versionOf(row.placeholder), placeholder: row.placeholder, width: row.width, height: row.height, role: row.role, origin: row.origin } : null,
       owner: row ? (row.artist_key ? "band" : "concert") : null,
-      grade: g.grade,
+      grade,
+      kept: isKept,
       reasons: g.reasons,
       concerts: [concert],
     })
@@ -126,8 +129,17 @@ export function backdropReport(db: Db, bandNames: Map<string, { name: string; sl
   const bands = new Map<string, BackdropBand>()
   for (const { artistKey, ...item } of items.values()) {
     const k = artistKey ?? ""
-    const band = bands.get(k) ?? { artistKey, name: (artistKey && bandNames.get(artistKey)?.name) || "", slug: (artistKey && bandNames.get(artistKey)?.slug) || null, items: [], bandBackdrop: null, retarget: [] }
+    const band = bands.get(k) ?? {
+      artistKey,
+      name: (artistKey && bandNames.get(artistKey)?.name) || "",
+      slug: (artistKey && bandNames.get(artistKey)?.slug) || null,
+      items: [],
+      bandBackdrop: null,
+      retarget: [],
+      counts: { good: 0, soft: 0, poor: 0, none: 0 },
+    }
     band.items.push(item)
+    band.counts[item.grade] += item.concerts.length
     bands.set(k, band)
   }
   for (const band of bands.values()) {
@@ -138,12 +150,13 @@ export function backdropReport(db: Db, bandNames: Map<string, { name: string; sl
       .sort((a, b) => (a.origin === "manual" ? 0 : 1) - (b.origin === "manual" ? 0 : 1) || a.rank - b.rank)[0]
     if (own) {
       band.bandBackdrop = { id: own.id, version: versionOf(own.placeholder) }
-      band.retarget = band.items.filter((i) => i.artwork?.id !== own.id).flatMap((i) => i.concerts.map((c) => c.id))
+      band.retarget = band.items.filter((i) => i.grade !== "good" && i.artwork?.id !== own.id).flatMap((i) => i.concerts.map((c) => c.id))
     }
   }
+  // Most concerts to fix first, then by name.
   const list = [...bands.values()].sort((a, b) => count(b) - count(a) || a.name.localeCompare(b.name))
   const toFix = counts.soft + counts.poor + counts.none
   return { total: concerts.length, counts, kept, ambient, toFix, bands: list, inUse: [...inUse] }
 }
 
-const count = (b: BackdropBand) => b.items.reduce((sum, i) => sum + i.concerts.length, 0)
+const count = (b: BackdropBand) => b.counts.soft + b.counts.poor + b.counts.none

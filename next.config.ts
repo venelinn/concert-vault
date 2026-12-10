@@ -26,6 +26,7 @@ const nextConfig: NextConfig = {
         redirects: async () => [
           { source: "/stats", destination: "/settings/stats", permanent: false },
           { source: "/sources", destination: "/settings/sources", permanent: false },
+          { source: "/settings/stats/backdrops", destination: "/settings/online#backdrops", permanent: false },
         ],
       }),
   ...(publish ? { output: "export" as const, distDir: "publish/out", typescript: { tsconfigPath: "tsconfig.publish.json" }, pageExtensions: ["publish.tsx", "publish.ts"], images: { unoptimized: true } } : {}),

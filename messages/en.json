@@ -808,8 +808,7 @@
       "work": "Fix one concert with “Fix details & artwork” on its page. Posters and band info for the whole library come from Settings → Posters & band info. A setlist comes from the video's chapters or from one file per song.",
       "resolution": "From each concert's best video file: 4K is about 2160 lines, HD is 720 to 1080 lines (Full HD counts as HD), SD anything smaller. Audio-only concerts aren't counted.",
       "highlights": "Lossless audio means FLAC, ALAC, PCM, Dolby TrueHD or DTS-HD Master Audio. One concert can have several of these, so the rows don't add up to the total.",
-      "genres": "Each artist's main genre from their band info. Concerts by artists without band info aren't counted.",
-      "backdrops": "Good: a real backdrop at least Full HD (1920 × 1080). Soft: smaller than Full HD, a frame from the video, or a slightly blurry picture. Poor: under 1280 pixels wide, a poster or square cover standing in for a backdrop, black bars at the sides, or a nearly black picture. Sharpness and brightness are measured from the stored copy of each image. Backdrops you keep count as good."
+      "genres": "Each artist's main genre from their band info. Concerts by artists without band info aren't counted."
     },
     "watching": {
       "title": "Watching",
@@ -868,17 +867,6 @@
       "decade": "Favourite decade",
       "longest": "Longest viewing",
       "breadcrumbs": "Breadcrumbs"
-    },
-    "backdrops": {
-      "title": "Backdrop quality",
-      "description": "How sharp the picture behind each concert is on a big screen.",
-      "label": "Concerts by backdrop quality: {summary}",
-      "good": "Good",
-      "soft": "Soft",
-      "poor": "Poor",
-      "ambient": "{count, plural, =0 {None are} one {# is} other {# are}} good enough for the TV screensaver.",
-      "kept": "Includes {count, plural, one {# backdrop} other {# backdrops}} you kept.",
-      "fix": "{count, plural, one {Fix # backdrop} other {Fix # backdrops}}"
     }
   },
   "SettingsNav": {
@@ -1313,10 +1301,7 @@
     "repo": "Source code and releases: <repo>github.com/venelinn/concert-vault</repo>"
   },
   "Backdrops": {
-    "title": "Fix backdrops",
-    "breadcrumbs": "Where you are",
-    "lead": "Concerts whose backdrop is soft, poor or missing, by band. A band image fixes every concert that shows it; a concert's own image is fixed on that concert. Keep one you like and it leaves the list.",
-    "summary": "{count, plural, one {# concert} other {# concerts}} to fix, {bands, plural, one {# band} other {# bands}}",
+    "title": "Backdrop quality",
     "size": "{width} × {height}",
     "grade": {
       "good": "Good backdrop",
@@ -1341,9 +1326,7 @@
       "medium": "Smaller than Full HD"
     },
     "owner": {
-      "band": "Band image, behind {count, plural, one {# concert} other {# concerts}}",
-      "concert": "This concert's own image",
-      "none": "Nothing to show"
+      "band": "Band image, behind {count, plural, one {# concert} other {# concerts}}"
     },
     "unknownBand": "No band",
     "openBand": "Open {name}",
@@ -1355,9 +1338,29 @@
     "useBand": "{count, plural, one {Use the band backdrop for # concert} other {Use the band backdrop for # concerts}}",
     "usedBand": "{count, plural, one {The band backdrop is now behind # concert.} other {The band backdrop is now behind # concerts.}}",
     "bandBackdrop": "The band's best backdrop",
-    "bandHint": "Band images: add your own backdrop for the band, and it shows behind every concert of the band that has no backdrop of its own.",
-    "noneTitle": "Every backdrop looks good",
-    "noneDescription": "Nothing left to fix. New concerts are checked when you open Stats.",
-    "back": "Back to Stats"
+    "description": "How sharp the picture behind each concert looks on a big screen. Pick a grade to see those backdrops and fix them.",
+    "infoLabel": "About backdrop quality",
+    "info": "Good: a real backdrop at least Full HD (1920 × 1080). Soft: smaller than Full HD, a frame from the video, or a slightly blurry picture. Poor: under 1280 pixels wide, a poster or square cover standing in for a backdrop, black bars at the sides, or a nearly black picture. Sharpness and brightness are measured from the stored copy of each image. Backdrops you keep count as good.",
+    "ambient": "{count, plural, =0 {None are} one {# is} other {# are}} good enough for the TV screensaver.",
+    "keptCount": "Includes {count, plural, one {# backdrop} other {# backdrops}} you kept.",
+    "filter": {
+      "label": "Show backdrops",
+      "poor": "Poor",
+      "soft": "Soft",
+      "good": "Good",
+      "all": "All"
+    },
+    "empty": {
+      "poor": "No poor backdrops left",
+      "soft": "No soft backdrops left",
+      "good": "No good backdrops yet",
+      "all": "No concerts yet"
+    },
+    "keptFlag": "Kept",
+    "bandFlag": "Band image",
+    "why": "Why",
+    "undoKeep": "Undo keep",
+    "unkept": "No longer kept.",
+    "bandCount": "{count, plural, one {# concert} other {# concerts}}"
   }
 }

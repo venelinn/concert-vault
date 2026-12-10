@@ -120,19 +120,20 @@ test("backdropReport grades each concert's backdrop and builds the queue by band
 
   const floyd = r.bands.find((b) => b.artistKey === key)!
   assert.equal(floyd.name, "Pink Floyd")
-  assert.deepEqual(floyd.items.map((i) => [i.owner, i.grade, i.concerts.length]), [["concert", "poor", 1], ["band", "soft", 2]])
+  assert.deepEqual(floyd.items.map((i) => [i.owner, i.grade, i.concerts.length]), [["concert", "poor", 1], ["band", "soft", 2], ["concert", "good", 1]])
+  assert.deepEqual(floyd.counts, { good: 1, soft: 2, poor: 1, none: 0 })
   assert.deepEqual(floyd.items[0].reasons, ["bars", "blurry", "medium"])
   assert.deepEqual(new Set(floyd.items[1].concerts.map((c) => c.id)), new Set([bandSoft1, bandSoft2]))
   assert.equal(floyd.bandBackdrop, null) // no good band backdrop to offer
 
   const queen = r.bands.find((b) => b.artistKey !== key)!
-  assert.deepEqual(queen.items.map((i) => [i.owner, i.grade, i.concerts[0].id]), [[null, "none", nothing]])
+  assert.deepEqual(queen.items.map((i) => [i.owner, i.grade, i.kept, i.concerts[0].id]), [[null, "none", false, nothing], ["concert", "good", true, keptOne]])
 
   // A good band backdrop is offered for every listed concert that doesn't show it yet.
   const hdBand = art({ artistKey: key }, "backdrop", "manual", 1920, 1080)
   const again = backdropReport(db).bands.find((b) => b.artistKey === key)
   // Your own band backdrop now wins over the online one for the two concerts without their own.
-  assert.deepEqual(again?.items.map((i) => i.owner), ["concert"])
+  assert.deepEqual(again?.items.filter((i) => i.grade !== "good").map((i) => i.owner), ["concert"])
   assert.equal(again?.bandBackdrop?.id, hdBand)
   assert.deepEqual(again?.retarget, [ownSmall])
 })

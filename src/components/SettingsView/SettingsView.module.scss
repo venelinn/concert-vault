@@ -1,6 +1,14 @@
 @use "styles/typo-mixins" as typo;
 
 .settings {
+  // The two groups side by side when there's room for both.
+  &__groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    align-items: start;
+    gap: var(--spacing-6);
+  }
+
   &__key {
     display: flex;
     flex-wrap: wrap;
