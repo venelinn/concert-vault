@@ -1,5 +1,6 @@
 package app.concertvault.tv.ui
 
+import app.concertvault.tv.data.prettyDate
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
@@ -123,7 +124,7 @@ private fun Details(concert: IndexConcert, modifier: Modifier) {
     val backend = LocalBackend.current
     val show = concert.title ?: concert.venue
     val place = concert.venue?.takeIf { t -> concert.title != null && !sameShow(t, concert.title) }
-    val meta = listOfNotNull(concert.date, listOfNotNull(place, concert.city).joinToString(", ").ifBlank { null }).joinToString(" · ")
+    val meta = listOfNotNull(concert.date.prettyDate(), listOfNotNull(place, concert.city).joinToString(", ").ifBlank { null }).joinToString(" · ")
     val tagLabels = mapOf(
         "immersive" to stringResource(R.string.screensaver_sound_immersive),
         "7.1" to "7.1",

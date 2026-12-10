@@ -479,7 +479,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
             )
             Screen.Home -> {
                 val h = home
-                if (h == null || h.shelves.isEmpty() && h.featured == null) {
+                if (h == null || h.shelves.isEmpty() && h.heroes.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.home_empty)) }
                 } else {
                     HomeScreen(

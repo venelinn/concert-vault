@@ -145,7 +145,8 @@ class NasSource(
                 if (items.isNotEmpty()) add(Shelf(s.id, s.title, items))
             }
         }
-        return ApiResult.Ok(Home(featured = catalog.featuredId?.let { byId[it] }?.let(::detail), shelves = shelves))
+        val featured = catalog.featuredIds.ifEmpty { listOfNotNull(catalog.featuredId) }.mapNotNull { byId[it] }.map(::detail)
+        return ApiResult.Ok(Home(featured = featured.firstOrNull(), featuredList = featured, shelves = shelves))
     }
 
     /** Recently watched, On this day and Most played (spec 007), as the Mac's GET /home has them. */

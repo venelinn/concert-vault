@@ -87,6 +87,8 @@ data class NasShelf(val id: String, val title: String, val ids: List<String>)
 @Serializable
 data class NasCatalog(
     val featuredId: String? = null,
+    /** The hero's concerts of the day (spec 009); older snapshots have only [featuredId]. */
+    val featuredIds: List<String> = emptyList(),
     val genres: List<GenreCount> = emptyList(),
     val sounds: List<SoundCount> = emptyList(),
     val shelves: List<NasShelf> = emptyList(),

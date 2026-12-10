@@ -69,17 +69,17 @@ data class ConcertDetail(
 ) {
     val show get() = title ?: venue
 
-    /** "18 Nov 1994 · Madison Square Garden, New York" style line (dates stay as the Mac gives them). */
+    /** "Nov 18, 1994 · Madison Square Garden, New York" style line (the date in the TV's language). */
     val metaLine: String
         get() {
             // The venue is already the show line when there's no title, and often repeats the title ("Kiss: Unplugged").
             val t = title
             val place = venue?.takeIf { t != null && !sameShow(it, t) }
-            return listOfNotNull(date, listOfNotNull(place, city).joinToString(", ").ifBlank { null }).joinToString(" · ")
+            return listOfNotNull(date.prettyDate(), listOfNotNull(place, city).joinToString(", ").ifBlank { null }).joinToString(" · ")
         }
 
     /** "Ghost — 2024 · The Forum, LA" */
-    val heading get() = listOfNotNull(artist ?: title, listOfNotNull(date, listOfNotNull(venue, city).joinToString(", ").ifBlank { null }).joinToString(" · ").ifBlank { null })
+    val heading get() = listOfNotNull(artist ?: title, listOfNotNull(date.prettyDate(), listOfNotNull(venue, city).joinToString(", ").ifBlank { null }).joinToString(" · ").ifBlank { null })
         .joinToString(" — ")
 }
 
@@ -123,7 +123,7 @@ data class ConcertSummary(
         get() {
             val t = title
             val place = venue?.takeIf { t != null && !sameShow(it, t) }
-            return listOfNotNull(date, listOfNotNull(place, city).joinToString(", ").ifBlank { null }).joinToString(" · ")
+            return listOfNotNull(date.prettyDate(), listOfNotNull(place, city).joinToString(", ").ifBlank { null }).joinToString(" · ")
         }
 }
 
@@ -211,7 +211,15 @@ data class BrowseFilters(
 }
 
 @Serializable
-data class Home(val featured: ConcertDetail? = null, val shelves: List<Shelf> = emptyList())
+data class Home(
+    val featured: ConcertDetail? = null,
+    /** "Featured tonight": the hero's concerts of the day (spec 009); older Macs send only [featured]. */
+    val featuredList: List<ConcertDetail> = emptyList(),
+    val shelves: List<Shelf> = emptyList(),
+) {
+    /** The hero's concerts: the list, or the one featured concert from an older Mac. */
+    val heroes: List<ConcertDetail> get() = featuredList.ifEmpty { listOfNotNull(featured) }
+}
 
 @Serializable
 data class ApiErrorBody(val error: String)

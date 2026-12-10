@@ -13,7 +13,7 @@ import { catalogQuery, parseQuality } from "../db/queries.ts"
 import { soundTags, type SoundTag } from "../scan/quality.ts"
 import { normalizeText } from "../search/normalize.ts"
 import { DEFAULT_STATE, type QualityTier } from "../search/url-state.ts"
-import { featuredConcertId, homeShelves } from "../shelves/home.ts"
+import { featuredConcertIds, homeShelves } from "../shelves/home.ts"
 import { loadDetail, viewingData } from "../tv/catalog.ts"
 import type { ConcertDetail, PlayableFile } from "../tv/present.ts"
 import { thumbPath } from "../tv/thumbs.ts"
@@ -57,7 +57,10 @@ export type ConcertNas = Omit<ConcertDetail, "playlist"> & {
 }
 
 export type NasCatalog = {
+  /** The first of `featuredIds` (for older TV apps). */
   featuredId: string | null
+  /** "Featured tonight": the hero's concerts, the same as the web's (spec 009 FR-012). */
+  featuredIds: string[]
   genres: { genre: string; count: number }[]
   sounds: { sound: SoundTag; count: number }[]
   shelves: { id: string; title: string; ids: string[] }[]
@@ -189,5 +192,6 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
     .filter((s) => !TV_SHELVES.has(s.id))
     .map((s) => ({ id: s.id, title: shelfTitle(s.titleKey, s.titleValues), ids: s.items.map((i) => i.id) }))
   const { genres, sounds } = catalogQuery(db, { ...DEFAULT_STATE, group: false }, 1)
-  return { catalog: { featuredId: featuredConcertId(db), genres, sounds, shelves, concerts }, files, missingPreviews }
+  const featuredIds = featuredConcertIds(db)
+  return { catalog: { featuredId: featuredIds[0] ?? null, featuredIds, genres, sounds, shelves, concerts }, files, missingPreviews }
 }

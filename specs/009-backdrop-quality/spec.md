@@ -72,3 +72,12 @@ Backdrop quality follows as a full-width card.
   own, whatever its size or look, even one it didn't show.)
 - **FR-013** Backdrops in use are measured after a sync, after an online fetch, and in the background
   when Home opens (editing builds, one run at a time), so the pick uses measurements, not size alone.
+- **FR-014** The hero shows up to 4 featured concerts (`featuredConcertIds`, seeded shuffle, different bands
+  first). Web: they lie on top of each other and crossfade with a slow zoom-in of the backdrop; Google
+  TV–style pills (the shown one wider, filling over 9 s), a pause button, arrow keys and a touch swipe;
+  hovering or focusing inside pauses it, reduced motion stops it; hidden slides are inert. TV: the same
+  concerts (`GET /home` `featuredList`, snapshot `featuredIds`), crossfading with the zoom, the text
+  rising in, pills beside the buttons; ◀ on Play / ▶ on More info step through them; paused while the
+  rows are up; the one on show is kept when you open a concert and come back.
+- **FR-015** Concert dates read as dates on the TV too ("Jun 27, 2000" / "Apr 2006" / "2006", in the TV's
+  language), like the web's `formatConcertDate`.

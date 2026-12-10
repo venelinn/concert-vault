@@ -47,6 +47,8 @@ import kotlinx.coroutines.launch
 class RailsState {
     /** The focused rail, or -1 while something above the rails (hero, filters) has focus. */
     var row by mutableIntStateOf(-1)
+    /** Home's featured concert on show (spec 009), kept while you open a concert and come back. */
+    var hero by mutableIntStateOf(0)
     val rails = mutableMapOf<String, RailState>()
     /** How far the page has slid up, in px (the focused rail sits at the top). */
     val y = Animatable(0f)

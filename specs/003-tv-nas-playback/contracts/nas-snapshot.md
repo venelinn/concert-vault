@@ -43,12 +43,15 @@ A reader that loaded the previous manifest can still finish downloading its file
 ```json
 {
   "featuredId": "…" ,
+  "featuredIds": ["…", "…", "…", "…"],
   "genres": [{ "genre": "Rock", "count": 63 }],
   "shelves": [{ "id": "recent", "title": "Recently added", "ids": ["…"] }],
   "concerts": [ConcertNas]
 }
 ```
 
+- `featuredIds` (spec 009 FR-012): the hero's concerts of the day, up to 4, the same as the web's;
+  `featuredId` is its first (kept for older app versions).
 - `shelves`: the web home's shelves (spec 002 `GET /home`) **except** Continue watching and My list,
   which the TV computes itself from `concerts` and its unmerged changes.
 - `ConcertNas` = spec 002 `ConcertDetail` (contracts/tv-api.md of spec 002, including `inMyList` and

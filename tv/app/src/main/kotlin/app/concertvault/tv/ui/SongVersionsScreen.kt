@@ -1,5 +1,6 @@
 package app.concertvault.tv.ui
 
+import app.concertvault.tv.data.prettyDate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -111,7 +112,7 @@ private fun VersionRow(hit: SongHit, concert: IndexConcert, onClick: () -> Unit,
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(concert.artist ?: concert.title ?: "", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(concert.date, concert.title?.takeIf { concert.artist != null }, concert.venue, concert.city).joinToString(" · "),
+                    listOfNotNull(concert.date.prettyDate(), concert.title?.takeIf { concert.artist != null }, concert.venue, concert.city).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextMuted,
                     maxLines = 1,

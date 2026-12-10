@@ -1,5 +1,6 @@
 package app.concertvault.tv.player
 
+import app.concertvault.tv.data.prettyDate
 import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
@@ -214,7 +215,7 @@ private fun VersionsPlayback(
                 Text(stringResource(R.string.versions_now, index + 1, versions.size), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted)
                 Text(hit.title.ifBlank { title }, style = MaterialTheme.typography.titleLarge)
                 Text(
-                    listOfNotNull(detail.artist, detail.date, detail.venue, detail.city).joinToString(" · "),
+                    listOfNotNull(detail.artist, detail.date.prettyDate(), detail.venue, detail.city).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.TextMuted,
                 )

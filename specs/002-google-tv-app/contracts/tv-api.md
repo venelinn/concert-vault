@@ -74,8 +74,10 @@ Request `{ "code": "123456", "deviceName": "Chromecast living room" }`
 
 ### `GET /home`
 
-`200 { "featured": ConcertDetail | null, "shelves": Shelf[] }` — shelves in order: Continue watching,
-My list, then the web home's shelves; empty shelves omitted. ≤ 24 items per shelf.
+`200 { "featured": ConcertDetail | null, "featuredList": ConcertDetail[], "shelves": Shelf[] }` — shelves
+in order: Continue watching, My list, then the web home's shelves; empty shelves omitted. ≤ 24 items per
+shelf. `featuredList` (spec 009 FR-012): the hero's concerts of the day, up to 4, the same as the web's;
+`featured` is its first (kept for older app versions).
 
 ### `GET /catalog?q=&sort=&dir=&list=1&page=`
 

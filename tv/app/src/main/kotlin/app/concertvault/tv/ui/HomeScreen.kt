@@ -1,5 +1,14 @@
 package app.concertvault.tv.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -117,7 +126,26 @@ fun HomeScreen(
     onSettings: () -> Unit,
 ) {
     val backend = LocalBackend.current
-    val featured = home.featured
+    // "Featured tonight": a few concerts, one at a time (spec 009 FR-012), like the Google TV hero.
+    val heroes = home.heroes
+    // Kept in the Home state, so coming back from a concert (or a refresh) shows the same one.
+    if (state.hero >= heroes.size) state.hero = 0
+    var heroIndex by state::hero
+    val featured = heroes.getOrNull(heroIndex)
+    val heroProgress = remember { Animatable(0f) }
+    var progressFor by remember { mutableIntStateOf(-1) }
+    val step: (Int) -> Unit = { by -> if (heroes.size > 1) heroIndex = (heroIndex + by + heroes.size) % heroes.size }
+    // Each concert stays [HeroInterval]; the pill fills meanwhile. Paused (kept where it is) while the rows are up.
+    LaunchedEffect(heroIndex, state.row < 0, heroes.size) {
+        if (progressFor != heroIndex) {
+            heroProgress.snapTo(0f)
+            progressFor = heroIndex
+        }
+        if (heroes.size < 2 || state.row >= 0) return@LaunchedEffect
+        val left = ((1f - heroProgress.value) * HeroInterval).toInt()
+        heroProgress.animateTo(1f, tween(left, easing = LinearEasing))
+        step(1)
+    }
     val railsFocus = remember { FocusRequester() }
     val play = remember { FocusRequester() }
     if (featured == null && state.row < 0 && home.shelves.isNotEmpty()) state.row = 0
@@ -128,16 +156,22 @@ fun HomeScreen(
     Box(Modifier.fillMaxSize().background(Palette.Background)) {
         // The featured backdrop belongs to the hero: it fades out as the rails come up.
         val heroAlpha by animateFloatAsState(if (state.row < 0) 1f else 0f, tween(400), label = "hero")
-        val backdrop = featured?.backdrop
-        if (backdrop != null && heroAlpha > 0f) {
+        if (featured != null && heroAlpha > 0f) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = heroAlpha }) {
-                AsyncImage(
-                    model = backend.api.resolve(backdrop),
-                    imageLoader = backend.images,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                // The next concert fades in over the last one while its backdrop slowly zooms in.
+                Crossfade(targetState = featured, animationSpec = tween(HeroFade), label = "hero-backdrop") { f ->
+                    val zoom = remember { Animatable(1f) }
+                    LaunchedEffect(Unit) { zoom.animateTo(1.08f, tween(12_000, easing = FastOutSlowInEasing)) }
+                    f.backdrop?.let { backdrop ->
+                        AsyncImage(
+                            model = backend.api.resolve(backdrop),
+                            imageLoader = backend.images,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clipToBounds().graphicsLayer { scaleX = zoom.value; scaleY = zoom.value },
+                        )
+                    }
+                }
                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Palette.Background.copy(alpha = 0.95f), 0.55f to Palette.Background.copy(alpha = 0.35f), 1f to Palette.Background.copy(alpha = 0.1f))))
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Palette.Background.copy(alpha = 0f), 0.62f to Palette.Background.copy(alpha = 0.85f), 1f to Palette.Background)))
             }
@@ -160,25 +194,62 @@ fun HomeScreen(
                 if (featured != null) {
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = heroAlpha }) {
                         Column(Modifier.padding(start = 48.dp, bottom = 28.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Bottom)) {
-                            SpotlightInfo(featured.spotlight())
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            // The text of the next concert fades in and rises a little.
+                            AnimatedContent(
+                                targetState = featured,
+                                transitionSpec = {
+                                    (fadeIn(tween(500, delayMillis = 250)) + slideInVertically(tween(600, delayMillis = 250)) { it / 10 }) togetherWith fadeOut(tween(250))
+                                },
+                                contentAlignment = Alignment.BottomStart,
+                                label = "hero-info",
+                            ) { f -> SpotlightInfo(f.spotlight()) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                // ◀ on Play: the previous concert; ▶ on More info: the next one.
                                 PillButton(
                                     stringResource(R.string.play),
                                     onClick = { onPlay(featured) },
                                     icon = Icons.Play,
                                     primary = true,
                                     enabled = featured.available,
-                                    modifier = Modifier.focusRequester(play).onFocusChanged { if (it.hasFocus) state.row = -1 },
+                                    modifier = Modifier.focusRequester(play).onFocusChanged { if (it.hasFocus) state.row = -1 }.heroStep(Key.DirectionLeft, heroes.size) { step(-1) },
                                 )
                                 PillButton(
                                     stringResource(R.string.more_info),
                                     onClick = { onOpen(featured.id) },
-                                    modifier = Modifier.onFocusChanged { if (it.hasFocus) state.row = -1 },
+                                    modifier = Modifier.onFocusChanged { if (it.hasFocus) state.row = -1 }.heroStep(Key.DirectionRight, heroes.size) { step(1) },
                                 )
+                                if (heroes.size > 1) HeroPills(heroes.size, heroIndex, heroProgress.value, Modifier.padding(start = 16.dp))
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** How long each featured concert stays, and how long the crossfade takes (ms). */
+private const val HeroInterval = 9_000
+private const val HeroFade = 1_100
+
+/** [key] on this button moves the hero to another concert instead of moving focus (when there are several). */
+private fun Modifier.heroStep(key: Key, count: Int, onStep: () -> Unit) = onPreviewKeyEvent {
+    if (count > 1 && it.key == key) {
+        if (it.type == KeyEventType.KeyDown) onStep()
+        true
+    } else {
+        false
+    }
+}
+
+/** Google TV–style pills: one per featured concert, the shown one long and filling over its time. */
+@Composable
+private fun HeroPills(count: Int, current: Int, progress: Float, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(count) { i ->
+            val width by animateDpAsState(if (i == current) 28.dp else 8.dp, tween(300), label = "pill")
+            Box(Modifier.width(width).height(4.dp).background(Palette.Text.copy(alpha = if (i == current) 0.3f else 0.45f), RoundedCornerShape(2.dp))) {
+                if (i == current) Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(Palette.Text, RoundedCornerShape(2.dp)))
             }
         }
     }
