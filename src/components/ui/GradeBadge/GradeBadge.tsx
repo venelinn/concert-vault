@@ -10,15 +10,17 @@ type GradeBadgeProps = {
   label: string
   /** Placement (the parent positions the badge over an image). */
   className?: string
+  /** Size only, no grade dot (posters: the grade is about backdrops). */
+  plain?: boolean
 }
 
 // Backdrop grade on an image (spec 009): a coloured dot (good · soft · poor) and the size, on a dark scrim.
-export function GradeBadge({ grade, text, label, className }: GradeBadgeProps) {
+export function GradeBadge({ grade, text, label, className, plain }: GradeBadgeProps) {
   return (
     <span className={cx(styles.grade, className)} data-grade={grade}>
-      <span className={styles.grade__dot} aria-hidden="true" />
+      {!plain && <span className={styles.grade__dot} aria-hidden="true" />}
       {text}
-      <span className={styles.grade__label}>{label}</span>
+      {!plain && <span className={styles.grade__label}>{label}</span>}
     </span>
   )
 }

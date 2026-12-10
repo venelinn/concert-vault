@@ -34,12 +34,10 @@ export type BackdropCandidate = {
   check: BackdropCheck | null
 }
 
-/** Full HD (as `isAmbientBackdrop` counts it): below this a backdrop is soft on a TV. */
-export const GOOD_WIDTH = 1900
-export const GOOD_HEIGHT = 1000
-/** Below this it is poor. Heights are after letterbox bars are cut, so a wide 1280 px still is ~530 high. */
-export const MIN_WIDTH = 1280
-export const MIN_HEIGHT = 500
+import { GOOD_HEIGHT, GOOD_WIDTH, MIN_HEIGHT, MIN_WIDTH } from "./size-grade.ts"
+
+export { GOOD_HEIGHT, GOOD_WIDTH, MIN_HEIGHT, MIN_WIDTH }
+
 /** Calibrated on the owner's library: title cards and black frames measure 0–1, dark but real photos 9 and up. */
 export const DARK_BELOW = 6
 /**

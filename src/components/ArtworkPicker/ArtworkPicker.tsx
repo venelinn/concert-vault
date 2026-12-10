@@ -3,10 +3,11 @@
 import { Check, Globe, ImagePlus, LoaderCircle, Plus, RefreshCw, Trash2 } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useEffect, useId, useMemo, useState, type DragEvent } from "react"
-import { artworkFromUrl, chooseArtwork, onlineArtworkOptions, removeArtwork, reuseArtwork, uploadArtwork, pickOnlineArtwork, type ArtworkOption, type OnlineSourceNote } from "@/actions/fix"
+import { artworkFromUrl, chooseArtwork, onlineArtworkOptions, onlineImageSizes, removeArtwork, reuseArtwork, uploadArtwork, pickOnlineArtwork, type ArtworkOption, type OnlineSourceNote } from "@/actions/fix"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Field"
 import { GradeBadge } from "@/components/ui/GradeBadge"
+import { sizeGrade } from "@/lib/artwork/size-grade"
 import { Skeleton } from "@/components/ui/Skeleton"
 import { cx } from "@/lib/cx"
 import type { OnlineImage } from "@/lib/online/providers"
@@ -44,6 +45,8 @@ export function ArtworkPicker({ concertId, options, onlineEnabled, pending, busy
   const [dragging, setDragging] = useState(false)
   const [found, setFound] = useState<{ posters: OnlineImage[]; backdrops: OnlineImage[]; notes: OnlineSourceNote[] } | null>(null)
   const [searching, setSearching] = useState(false)
+  /** fanart.tv image sizes are being read. */
+  const [sizing, setSizing] = useState(false)
   const [picked, setPicked] = useState<Set<string>>(() => new Set())
 
   // Online images are only looked up when you ask (nothing is sent before that).
@@ -51,8 +54,17 @@ export function ArtworkPicker({ concertId, options, onlineEnabled, pending, busy
     setSearching(true)
     const r = await onlineArtworkOptions(concertId)
     setSearching(false)
-    if (r.ok) setFound(r)
-    else onInvalid(tErr(r.error, r.values))
+    if (!r.ok) return onInvalid(tErr(r.error, r.values))
+    setFound(r)
+    // fanart.tv sends no sizes: read them from the images (the same downloads as the previews).
+    const unsized = [...r.posters, ...r.backdrops].filter((i) => !i.width || !i.height).map((i) => i.url)
+    if (unsized.length === 0) return
+    setSizing(true)
+    const sized = await onlineImageSizes(unsized)
+    setSizing(false)
+    if (!sized.ok) return
+    const fill = (list: OnlineImage[]) => list.map((i) => (sized.sizes[i.url] && !i.width ? { ...i, ...sized.sizes[i.url] } : i))
+    setFound((current) => (current ? { ...current, posters: fill(current.posters), backdrops: fill(current.backdrops) } : current))
   }
   const takeFound = (image: OnlineImage, role: Role) =>
     run(async () => {
@@ -245,10 +257,19 @@ export function ArtworkPicker({ concertId, options, onlineEnabled, pending, busy
                           >
                             <img src={`/api/online/thumb?url=${encodeURIComponent(image.thumb)}`} alt="" className={cx(styles.picker__img, styles[`picker__img--${role}`])} loading="lazy" />
                             <span className={styles.picker__origin}>
-                              {[t(`onlineSource.${image.source}`), image.kind === "album" || image.kind === "photo" ? t(`onlineKind.${image.kind}`) : null, image.width && image.height ? `${image.width}×${image.height}` : null]
-                                .filter(Boolean)
-                                .join(" · ")}
+                              {[t(`onlineSource.${image.source}`), image.kind === "album" || image.kind === "photo" ? t(`onlineKind.${image.kind}`) : null].filter(Boolean).join(" · ")}
                             </span>
+                            {image.width && image.height ? (
+                              <GradeBadge
+                                grade={role === "backdrop" ? sizeGrade(image.width, image.height) : "good"}
+                                text={tGrade("size", { width: image.width, height: image.height })}
+                                label={role === "backdrop" ? tGrade(`grade.${sizeGrade(image.width, image.height)}`) : ""}
+                                plain={role !== "backdrop"}
+                                className={styles.picker__grade}
+                              />
+                            ) : (
+                              sizing && <span className={styles.picker__sizing} aria-hidden="true" />
+                            )}
                             {inUse && (
                               <span className={styles.picker__badge}>
                                 <Check aria-hidden="true" />

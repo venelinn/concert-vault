@@ -52,7 +52,10 @@ Backdrop quality follows as a full-width card.
   it as the backdrop pick (`concert.backdrop_artwork_id`) of its concerts not graded good. The band
   page's own backdrop pick still only affects the band page (FR-071 unchanged).
 - **FR-011** Both pickers (Fix details → Artwork, Band images) show grade and size on each backdrop,
-  best first.
+  best first. Online results in Fix details show their size too: TMDb sends it; fanart.tv doesn't, so
+  the app reads it from the image it downloads for the preview anyway (`onlineImageSizes`, sharing the
+  download through the in-memory `cachedImage`, newest 40). Online backdrops get a grade dot by size
+  alone (`sizeGrade`); posters show the size only.
 
 ## Not done
 

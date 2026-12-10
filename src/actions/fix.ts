@@ -12,7 +12,9 @@ import { getSettings } from "@/lib/db/settings"
 import { stmt } from "@/lib/db/statements"
 import { addManualConcertArtwork, chooseConcertArtwork, concertsOfArtist, refreshConcert, removeManualArtwork, renameArtist, reuseManualArtwork, type FieldChange } from "@/lib/fix/local"
 import { applyConcertMatch, clearConcertMatch, fetchBand, saveConcertImage } from "@/lib/online/fetch"
+import sharp from "sharp"
 import { getImage } from "@/lib/online/http"
+import { cachedImage } from "@/lib/online/image-cache"
 import { audiodbArtists, coverArtSearch, fanartArtist, fanartOptions, isArtworkHost, musicbrainzArtists, tmdbImages, tmdbSearch, type ArtistCandidate, type CoverCandidate, type OnlineImage } from "@/lib/online/providers"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
 import { err, ok, type Result } from "@/lib/result"
@@ -287,6 +289,35 @@ export async function onlineArtworkOptions(concertId: string): Promise<Result<{ 
     }
   }
   return ok({ posters, backdrops, notes })
+}
+
+/**
+ * Sizes of online images that came without one (fanart.tv), read from the image itself. The download
+ * is shared with the preview thumbnail (`cachedImage`), so asking costs no extra traffic.
+ */
+export async function onlineImageSizes(urls: string[]): Promise<Result<{ sizes: Record<string, { width: number; height: number }> }>> {
+  if (!EDITING_ENABLED) return err("readOnly")
+  if (!onlineOn()) return err("onlineOff")
+  const wanted = [...new Set(urls)].filter(isArtworkHost).slice(0, 40)
+  const sizes: Record<string, { width: number; height: number }> = {}
+  // A few at a time, like a browser loading the previews.
+  for (let i = 0; i < wanted.length; i += 4) {
+    await Promise.all(
+      wanted.slice(i, i + 4).map(async (url) => {
+        try {
+          const bytes = await cachedImage(url)
+          if (!bytes) return
+          const meta = await sharp(bytes).metadata()
+          if (!meta.width || !meta.height) return
+          const turned = (meta.orientation ?? 1) >= 5
+          sizes[url] = turned ? { width: meta.height, height: meta.width } : { width: meta.width, height: meta.height }
+        } catch {
+          // unreadable or offline: no size shown
+        }
+      }),
+    )
+  }
+  return ok({ sizes })
 }
 
 /** Downloads a picked online image (TMDb / fanart.tv), fits it to the role and puts it in use. */

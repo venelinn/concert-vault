@@ -442,10 +442,23 @@
     color: var(--color-white);
   }
 
-  &__grade {
+  &__grade,
+  &__sizing {
     position: absolute;
     inset-block-end: var(--spacing-2);
     inset-inline-end: var(--spacing-2);
+  }
+
+  // While an online image's size is being read: a small shimmering pill where the size will appear.
+  &__sizing {
+    inline-size: 4.5rem;
+    block-size: 1.25rem;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--color-black) 55%, transparent);
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: picker-pulse 1.2s ease-in-out infinite alternate;
+    }
   }
 
   &__badge {
@@ -496,6 +509,12 @@
     &__choice[aria-pressed="true"] {
       outline: 3px solid Highlight;
     }
+  }
+}
+
+@keyframes picker-pulse {
+  to {
+    opacity: 0.4;
   }
 }
 
