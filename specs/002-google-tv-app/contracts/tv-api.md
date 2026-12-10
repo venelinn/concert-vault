@@ -83,6 +83,10 @@ Same meaning as the web catalog URL state (contracts/url-state.md of spec 001 + 
 always off.
 `200 { "items": ConcertSummary[], "total": number, "page": number, "pageCount": number }`
 
+`GET /catalog?ids=a,b,c` (spec 007): the cards of those concerts, in the order asked, unknown ids
+left out, at most 200; `page` and `pageCount` are 1. The TV's own search index finds the ids (songs
+included) and this fills in the cards. Other parameters are ignored.
+
 ### `GET /browse?genre=&sort=&dir=&list=1&group=0`
 
 The TV's Concerts tab: the whole filtered catalog (same filters and sort as the web catalog URL

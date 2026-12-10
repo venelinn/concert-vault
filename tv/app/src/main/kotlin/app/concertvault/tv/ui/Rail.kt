@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -98,6 +99,8 @@ fun Rail(
     removable: Boolean = false,
     /** The concert whose Play was pressed and is opening (its button reads "Loading…"). */
     loading: String? = null,
+    /** The song a card plays from (Search: a song's versions), shown on the open card. */
+    song: (concertId: String) -> String? = { null },
 ) {
     val density = LocalDensity.current
     val open = animateFloatAsState(if (active) 1f else 0f, tween(320), label = "open")
@@ -141,6 +144,7 @@ fun Rail(
                         size = size,
                         removable = removable,
                         loading = concert.id == loading,
+                        song = song(concert.id),
                     )
                 }
             }
@@ -169,6 +173,7 @@ private fun RailCard(
     size: RailSize,
     removable: Boolean,
     loading: Boolean,
+    song: String?,
 ) {
     val backend = LocalBackend.current
     val wideWidth = size.open
@@ -228,12 +233,14 @@ private fun RailCard(
                         if (concert.logo != null) {
                             BandTitle(concert.artist, concert.logo, maxWidth = 160.dp, maxHeight = size.logo)
                         } else {
-                            Text(concert.artist ?: "", style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(concert.artist ?: "", style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis, modifier = Modifier.width(size.open - 28.dp).scrollIfLong(focused))
                         }
-                        CardDetails(concert, size.open - 28.dp)
+                        CardDetails(concert, size.open - 28.dp, focused)
                         // The buttons show once OK is held; until then, a hint.
                         if (selected != null || loading) {
                             CardButtons(concert, selected ?: 0, inList, removable, loading)
+                        } else if (song != null) {
+                            Text(stringResource(R.string.card_song_hint, song), style = MaterialTheme.typography.labelSmall, color = Palette.Accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(size.open - 28.dp))
                         } else {
                             Text(stringResource(R.string.card_hold_hint), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.55f), maxLines = 1)
                         }
@@ -296,9 +303,9 @@ private fun CardButtons(concert: ConcertSummary, selected: Int?, inList: Boolean
 
 /** Inside the open card, under the logo: the show, then year · length, quality and time left. */
 @Composable
-private fun CardDetails(c: ConcertSummary, width: Dp) {
+private fun CardDetails(c: ConcertSummary, width: Dp, focused: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        c.show?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(width)) }
+        c.show?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis, modifier = Modifier.width(width).scrollIfLong(focused)) }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             val meta = listOfNotNull(c.date?.take(4), durationLabel(c.durationSeconds))
             if (meta.isNotEmpty()) Text(meta.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.75f))
@@ -330,6 +337,13 @@ private fun RoundButton(icon: ImageVector, label: String, selected: Boolean, pri
         Icon(icon, contentDescription = label, tint = if (selected || primary) Palette.Background else Color.White, modifier = Modifier.size(14.dp))
     }
 }
+
+/**
+ * On the selected card, a name too long for the card scrolls sideways after a moment's rest, pausing
+ * at the start between passes (a short one doesn't move). Elsewhere it stays still, ending in "…".
+ */
+private fun Modifier.scrollIfLong(focused: Boolean): Modifier =
+    if (focused) basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1_200, repeatDelayMillis = 2_500, velocity = 40.dp) else this
 
 /** "HD" / "SD" / "4K" in a small outlined box, as on the web's badges. */
 @Composable

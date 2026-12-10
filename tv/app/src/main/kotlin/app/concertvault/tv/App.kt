@@ -534,6 +534,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                     if (!cards.isNullOrEmpty()) CatalogPage(items = cards, total = cards.size, page = 1, pageCount = 1) else call { it.search(q) }
                 },
                 onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
+                onPlayId = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Player(it, it.resumeAt())) } } },
+                onToggleList = { id, inList -> call { it.setInMyList(id, inList) } != null },
                 index = searchIndex,
                 onSong = { push(Screen.Song(it)) },
                 onPlaySong = { hit -> scope.launch { call { it.concert(hit.concertId) }?.let { push(Screen.Player(it, StartAt(hit.fileIndex, hit.start))) } } },

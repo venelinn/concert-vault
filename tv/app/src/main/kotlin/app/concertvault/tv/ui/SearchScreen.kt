@@ -5,10 +5,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import android.content.res.Resources
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.focus.onFocusChanged
+import app.concertvault.tv.data.ConcertSummary
+import app.concertvault.tv.data.Shelf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,7 +39,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
@@ -57,19 +60,91 @@ class SearchState {
     var results by mutableStateOf<CatalogPage?>(null)
     /** The query [results] belong to. */
     var resultsFor by mutableStateOf<String?>(null)
-    val grid = LazyGridState()
-    var lastFocus: String? = null
+    /** Where the result rails are (as on Home). */
+    val rails = RailsState()
+    /** The query and [only] the rails were laid out for: a new one starts them over. */
+    var railsFor: Pair<String?, Set<String>?>? = null
     /** Suggestions for [query] (spec 007 US3). */
     var suggestions by mutableStateOf<List<Suggestion>>(emptyList())
     /** A chosen artist/place/year: results are limited to its concerts until the query is edited. */
     var only by mutableStateOf<Set<String>?>(null)
 }
 
+/** One rail of results, and the songs its cards play from (a song's versions). */
+private class SearchRail(val shelf: Shelf, val songs: Map<String, SongHit> = emptyMap())
+
+/** The search field, suggestions and count above the rails; the rails slide up over it. */
+private val HeaderHeight = 212.dp
+
+/** Room above the focused rail's title, as under Home's top bar. */
+private val RailsTop = 24.dp
+
+/** How many concerts the Top results rail shows (when nothing tells what was searched). */
+private const val TOP_RESULTS = 10
+
+/**
+ * Results as Home-style rails, led by what was searched: each matching artist, song, concert, place or
+ * year is a rail (an exact name first, so "one" leads with the song One and its cards play from it;
+ * one that only repeats concerts already shown is left out), then whatever else was found, one rail
+ * per artist. Without suggestions (index still building): Top
+ * results, then one rail per artist.
+ */
+private fun searchRails(
+    items: List<ConcertSummary>,
+    suggestions: List<Suggestion>,
+    songHits: Map<String, SongHit>,
+    query: String,
+    res: Resources,
+): List<SearchRail> {
+    if (items.isEmpty()) return emptyList()
+    val byId = items.associateBy { it.id }
+    val q = SearchIndex.normalize(query)
+    val rails = mutableListOf<SearchRail>()
+    val shown = HashSet<String>()
+    // sortedByDescending is stable: exact names first, the index's own order otherwise.
+    for (s in suggestions.sortedByDescending { SearchIndex.normalize(it.label) == q }) {
+        val songs = if (s.kind == SuggestionKind.Song) s.hits.filter { it.concertId in byId }.distinctBy { it.concertId }.associateBy { it.concertId } else emptyMap()
+        val cards = if (s.kind == SuggestionKind.Song) songs.keys.map(byId::getValue) else s.concertIds.mapNotNull(byId::get)
+        // A match whose concerts are all in a rail above adds nothing (the S&M concert under Metallica).
+        if (cards.isEmpty() || (rails.isNotEmpty() && cards.all { it.id in shown })) continue
+        val count = if (s.kind == SuggestionKind.Song) {
+            res.getQuantityString(R.plurals.suggestion_versions, cards.size, cards.size)
+        } else {
+            res.getQuantityString(R.plurals.suggestion_concerts, cards.size, cards.size)
+        }
+        rails += SearchRail(Shelf("${s.kind}:${s.key}", res.getString(R.string.search_rail, res.getString(s.kind.label), s.label, count), cards), songs)
+        cards.mapTo(shown) { it.id }
+    }
+    val groups = items.filter { it.id !in shown }.groupBy { SearchIndex.normalize(it.artist) }
+    if (rails.isEmpty() && groups.size > 1) {
+        rails += SearchRail(Shelf("top", res.getString(R.string.search_top), items.take(TOP_RESULTS)), songHits)
+    }
+    for ((key, cards) in groups) {
+        val name = cards.first().artist?.takeIf { key.isNotEmpty() } ?: res.getString(R.string.search_other)
+        val count = res.getQuantityString(R.plurals.suggestion_concerts, cards.size, cards.size)
+        rails += SearchRail(Shelf("by:$key", "$name · $count", cards), songHits.filterKeys { id -> cards.any { it.id == id } })
+    }
+    return rails
+}
+
+private val SuggestionKind.label
+    get() = when (this) {
+        SuggestionKind.Artist -> R.string.suggestion_artist
+        SuggestionKind.Concert -> R.string.suggestion_concert
+        SuggestionKind.Song -> R.string.suggestion_song
+        SuggestionKind.Venue -> R.string.suggestion_venue
+        SuggestionKind.City -> R.string.suggestion_city
+        SuggestionKind.Year -> R.string.suggestion_year
+    }
+
 @Composable
 fun SearchScreen(
     state: SearchState,
     onSearch: suspend (String) -> CatalogPage?,
     onOpen: (id: String) -> Unit,
+    /** Play (or resume) a concert from its open card. */
+    onPlayId: (id: String) -> Unit,
+    onToggleList: suspend (id: String, inList: Boolean) -> Boolean,
     /** The TV's own index; null while it's being built (search still works, without suggestions). */
     index: SearchIndex? = null,
     /** A song suggestion was chosen: every concert where it's played. */
@@ -111,11 +186,6 @@ fun SearchScreen(
         state.suggestions = withContext(Dispatchers.Default) { index.suggest(q) }
     }
 
-    val field = remember { FocusRequester() }
-    val restore = remember { FocusRequester() }
-    val restoreKey = state.lastFocus
-    LaunchedEffect(Unit) { runCatching { if (restoreKey != null) restore.requestFocus() else field.requestFocus() } }
-
     // Search as you type, after a short pause.
     LaunchedEffect(state.query) {
         val q = state.query.trim()
@@ -132,118 +202,132 @@ fun SearchScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.search_title), style = MaterialTheme.typography.headlineMedium)
-        // Bottom-aligned: the field has its label above, the mic sits beside the box itself.
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            TvTextField(
-                label = stringResource(R.string.search_label),
-                value = state.query,
-                onValueChange = {
-                    state.only = null
-                    if (voice.status == VoiceStatus.Listening) voice.stop()
-                    state.query = it.take(200)
-                },
-                placeholder = stringResource(if (index != null) R.string.search_hint_songs else R.string.search_hint),
-                keyboardType = KeyboardType.Text,
-                width = 480.dp,
-                leadingIcon = Icons.Search,
-                modifier = Modifier.focusRequester(field),
-            )
-            if (canSpeak) {
-                val listening = voice.status == VoiceStatus.Listening
-                IconPillButton(
-                    Icons.Mic,
-                    stringResource(if (listening) R.string.search_voice_stop else R.string.search_voice),
-                    onClick = ::toggleVoice,
-                    size = 40.dp,
-                    active = listening,
+    val results = state.results?.let { page ->
+        val only = state.only
+        if (only == null) page else page.items.filter { it.id in only }.takeIf { it.isNotEmpty() }?.let { page.copy(items = it, total = it.size) } ?: page
+    }
+    val q = state.resultsFor.orEmpty()
+    // Concerts found by a song play from it (the concert itself is under More info).
+    val songHits = remember(q, index) { if (index == null || q.isBlank()) emptyMap() else index.songHits(q) }
+    val rails = remember(results, state.suggestions, songHits, q) {
+        searchRails(results?.items.orEmpty(), state.suggestions, songHits, q, context.resources)
+    }
+    // New results start the rails over; the same ones (Back from a concert) keep their place.
+    val railsKey = state.resultsFor to state.only
+    LaunchedEffect(railsKey) {
+        if (state.railsFor != railsKey) {
+            state.rails.reset()
+            state.railsFor = railsKey
+        }
+    }
+    val songsByRail = remember(rails) { rails.associate { it.shelf.id to it.songs } }
+
+    val field = remember { FocusRequester() }
+    val firstPill = remember { FocusRequester() }
+    val railsFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        runCatching { if (state.rails.row >= 0 && rails.isNotEmpty()) railsFocus.requestFocus() else field.requestFocus() }
+    }
+
+    val header: @Composable () -> Unit = {
+        Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 32.dp - RailsTop), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.search_title), style = MaterialTheme.typography.headlineMedium)
+            // Bottom-aligned: the field has its label above, the mic sits beside the box itself.
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TvTextField(
+                    label = stringResource(R.string.search_label),
+                    value = state.query,
+                    onValueChange = {
+                        state.only = null
+                        if (voice.status == VoiceStatus.Listening) voice.stop()
+                        state.query = it.take(200)
+                    },
+                    placeholder = stringResource(if (index != null) R.string.search_hint_songs else R.string.search_hint),
+                    keyboardType = KeyboardType.Text,
+                    width = 480.dp,
+                    leadingIcon = Icons.Search,
+                    modifier = Modifier.focusRequester(field).onFocusChanged { if (it.hasFocus) state.rails.row = -1 },
                 )
-            }
-        }
-        when (voice.status) {
-            VoiceStatus.Listening -> Text(stringResource(R.string.search_listening), style = MaterialTheme.typography.bodyMedium, color = Palette.Accent)
-            VoiceStatus.NotHeard -> Text(stringResource(R.string.search_voice_failed), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
-            VoiceStatus.Denied -> Text(stringResource(R.string.search_voice_denied), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
-            VoiceStatus.Idle -> Unit
-        }
-        if (state.suggestions.isNotEmpty()) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
-                rowItems(state.suggestions, key = { "${it.kind}:${it.key}" }) { suggestion ->
-                    SuggestionPill(suggestion, onClick = {
-                        if (suggestion.kind == SuggestionKind.Song) {
-                            onSong(suggestion)
-                        } else if (suggestion.concertIds.size == 1) {
-                            onOpen(suggestion.concertIds.first())
-                        } else {
-                            state.query = suggestion.label
-                            state.only = suggestion.concertIds.toSet()
-                        }
-                    })
+                if (canSpeak) {
+                    val listening = voice.status == VoiceStatus.Listening
+                    IconPillButton(
+                        Icons.Mic,
+                        stringResource(if (listening) R.string.search_voice_stop else R.string.search_voice),
+                        onClick = ::toggleVoice,
+                        size = 40.dp,
+                        active = listening,
+                    )
+                }
+                // Beside the field, so the header keeps one height.
+                val status = when (voice.status) {
+                    VoiceStatus.Listening -> R.string.search_listening to Palette.Accent
+                    VoiceStatus.NotHeard -> R.string.search_voice_failed to Palette.Error
+                    VoiceStatus.Denied -> R.string.search_voice_denied to Palette.Error
+                    VoiceStatus.Idle -> null
+                }
+                status?.let { (text, color) ->
+                    Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = color, modifier = Modifier.padding(bottom = 10.dp))
                 }
             }
-        }
-        val results = state.results?.let { page ->
-            val only = state.only
-            if (only == null) page else page.items.filter { it.id in only }.takeIf { it.isNotEmpty() }?.let { page.copy(items = it, total = it.size) } ?: page
-        }
-        val q = state.resultsFor.orEmpty()
-        // Concerts found by a song play from it; holding OK opens the concert instead.
-        val songHits = remember(q, index) { if (index == null || q.isBlank()) emptyMap() else index.songHits(q) }
-        when {
-            results == null -> Text(stringResource(R.string.search_intro), style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted)
-            results.items.isEmpty() -> Text(stringResource(R.string.search_none, q), style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted)
-            else -> {
-                val count = pluralStringResource(R.plurals.search_count, results.total, results.total)
-                Text(
-                    if (results.items.any { it.id in songHits }) "$count · ${stringResource(R.string.search_song_hint)}" else count,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Palette.TextMuted,
-                )
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(6),
-                    state = state.grid,
-                    contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(28.dp),
-                ) {
-                    items(results.items, key = { it.id }) { concert ->
-                        val hit = songHits[concert.id]
-                        PosterCard(
-                            concert = concert,
-                            onClick = {
-                                state.lastFocus = concert.id
-                                if (hit != null) onPlaySong(hit) else onOpen(concert.id)
-                            },
-                            song = hit?.title,
-                            onLongClick = hit?.let {
-                                {
-                                    state.lastFocus = concert.id
-                                    onOpen(concert.id)
-                                }
-                            },
-                            modifier = if (concert.id == restoreKey) Modifier.focusRequester(restore) else Modifier,
-                        )
+            // Always this tall, with or without suggestions, so the rails start at the same place.
+            Box(Modifier.fillMaxWidth().height(44.dp)) {
+                if (state.suggestions.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
+                        itemsIndexed(state.suggestions, key = { _, it -> "${it.kind}:${it.key}" }) { i, suggestion ->
+                            SuggestionPill(
+                                suggestion,
+                                modifier = (if (i == 0) Modifier.focusRequester(firstPill) else Modifier)
+                                    .onFocusChanged { if (it.hasFocus) state.rails.row = -1 },
+                                onClick = {
+                                    if (suggestion.kind == SuggestionKind.Song) {
+                                        onSong(suggestion)
+                                    } else if (suggestion.concertIds.size == 1) {
+                                        onOpen(suggestion.concertIds.first())
+                                    } else {
+                                        state.query = suggestion.label
+                                        state.only = suggestion.concertIds.toSet()
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
+            val line = when {
+                results == null -> stringResource(R.string.search_intro)
+                results.items.isEmpty() -> stringResource(R.string.search_none, q)
+                else -> pluralStringResource(R.plurals.search_count, results.total, results.total)
+            }
+            Text(line, style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted, maxLines = 1)
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Palette.Background)) {
+        if (rails.isEmpty()) {
+            Box(Modifier.padding(top = RailsTop).fillMaxWidth().height(HeaderHeight)) { header() }
+        } else {
+            RailStack(
+                shelves = rails.map { it.shelf },
+                state = state.rails,
+                focus = railsFocus,
+                onOpen = onOpen,
+                onPlayId = onPlayId,
+                onToggleList = onToggleList,
+                onExitTop = { runCatching { if (state.suggestions.isNotEmpty()) firstPill.requestFocus() else field.requestFocus() }.isSuccess },
+                modifier = Modifier.padding(top = RailsTop),
+                headerHeight = HeaderHeight,
+                songAt = { shelf, id -> songsByRail[shelf]?.get(id) },
+                onPlaySong = onPlaySong,
+                header = header,
+            )
         }
     }
 }
 
 /** One suggestion: what it is (artist, song…), its name and how many concerts it leads to. */
 @Composable
-private fun SuggestionPill(suggestion: Suggestion, onClick: () -> Unit) {
-    val kind = stringResource(
-        when (suggestion.kind) {
-            SuggestionKind.Artist -> R.string.suggestion_artist
-            SuggestionKind.Concert -> R.string.suggestion_concert
-            SuggestionKind.Song -> R.string.suggestion_song
-            SuggestionKind.Venue -> R.string.suggestion_venue
-            SuggestionKind.City -> R.string.suggestion_city
-            SuggestionKind.Year -> R.string.suggestion_year
-        },
-    )
+private fun SuggestionPill(suggestion: Suggestion, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val kind = stringResource(suggestion.kind.label)
     val count = if (suggestion.kind == SuggestionKind.Song) {
         pluralStringResource(R.plurals.suggestion_versions, suggestion.hits.size, suggestion.hits.size)
     } else {
@@ -251,6 +335,7 @@ private fun SuggestionPill(suggestion: Suggestion, onClick: () -> Unit) {
     }
     Surface(
         onClick = onClick,
+        modifier = modifier,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
         colors = ClickableSurfaceDefaults.colors(

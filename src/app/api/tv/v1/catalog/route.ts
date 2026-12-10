@@ -8,10 +8,20 @@ export const dynamic = "force-dynamic"
 
 // GET /catalog?q=&sort=&dir=&list=1&page= (contracts/tv-api.md): the web catalog's search and sort,
 // one concert per card (grouping off), so the same query finds the same concerts on both.
+// GET /catalog?ids=a,b,c: those concerts' cards, in that order (the TV's own search found them).
+const MAX_IDS = 200
+
 export async function GET(request: Request) {
   const denied = requireDevice(request)
   if (denied) return denied
-  const params = Object.fromEntries(new URL(request.url).searchParams)
+  const url = new URL(request.url)
+  const ids = url.searchParams.get("ids")
+  if (ids !== null) {
+    const db = getDb()
+    const items = loadSummaries(db, [...new Set(ids.split(",").filter(Boolean))].slice(0, MAX_IDS), viewingData(db))
+    return apiJson({ items, total: items.length, page: 1, pageCount: 1 })
+  }
+  const params = Object.fromEntries(url.searchParams)
   const state = { ...parseCatalogState(params), group: false }
   const db = getDb()
   const page = catalogQuery(db, state, 48)

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.concertvault.tv.data.ConcertSummary
 import app.concertvault.tv.data.Shelf
+import app.concertvault.tv.data.search.SongHit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -74,7 +75,7 @@ val RailSlide = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffn
  * Rails stacked Netflix-TV style: the focused rail slides to the top, its focused card open at the
  * left edge. [header] (e.g. Home's hero, [headerHeight] tall) scrolls away above the first rail.
  * All rails are one focus target ([focus]) and keys move between rails and cards here, so nothing
- * re-lays out while moving. Up/Down always change rail; OK opens the concert. After resting on a card
+ * re-lays out while moving. Up/Down always change rail; OK opens the concert (or plays its [songAt]). After resting on a card
  * for a few seconds (or holding OK) its buttons appear (Play, My list, More info) with Play picked;
  * Left/Right pick, past either end they move to the next card, and OK acts; the remote's play key
  * plays the focused concert. Up from the first rail calls [onExitTop] (return false to let focus
@@ -94,6 +95,12 @@ fun RailStack(
     onRemove: ((id: String) -> Unit)? = null,
     headerHeight: Dp = 0.dp,
     size: RailSize = RailSize.Large,
+    /**
+     * A song a card plays from, by rail and concert (Search: a song's versions). OK and Play on that card
+     * play from it ([onPlaySong]); More info still opens the concert.
+     */
+    songAt: (shelfId: String, concertId: String) -> SongHit? = { _, _ -> null },
+    onPlaySong: (SongHit) -> Unit = {},
     header: @Composable () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -136,11 +143,12 @@ fun RailStack(
         rail.index = next
         scope.launch { rail.scroll.animateTo(next.toFloat(), RailSlide) }
     }
-    fun run(concert: ConcertSummary, button: Int?) {
+    fun run(shelf: Shelf, concert: ConcertSummary, button: Int?) {
+        val song = songAt(shelf.id, concert.id)
         when (button) {
             0 -> if (concert.available && loadingId == null) {
                 loadingId = concert.id
-                onPlayId(concert.id)
+                if (song != null) onPlaySong(song) else onPlayId(concert.id)
             }
             1 -> {
                 val next = !inList(concert)
@@ -151,6 +159,7 @@ fun RailStack(
                 selected = null
                 onRemove?.invoke(concert.id)
             }
+            null -> if (song != null) run(shelf, concert, 0) else onOpen(concert.id)
             else -> onOpen(concert.id)
         }
     }
@@ -164,9 +173,9 @@ fun RailStack(
         val play = e.key == Key.MediaPlay || e.key == Key.MediaPlayPause
         if (e.type == KeyEventType.KeyUp) {
             if (ok) {
-                if (held) held = false else run(concert, selected)
+                if (held) held = false else run(shelf, concert, selected)
             }
-            if (play) run(concert, 0)
+            if (play) run(shelf, concert, 0)
             return ok || arrow || play
         }
         if (e.type != KeyEventType.KeyDown) return false
@@ -234,6 +243,7 @@ fun RailStack(
                                 size = size,
                                 removable = removable(shelf),
                                 loading = loadingId,
+                                song = { id -> songAt(shelf.id, id)?.title },
                             )
                         }
                     }

@@ -88,6 +88,7 @@
     <string name="nav_my_list">My list</string>
     <string name="view_list">List</string>
     <string name="card_hold_hint">OK to open</string>
+    <string name="card_song_hint">▶ %1$s · OK plays it</string>
     <string name="remove_from_continue">Remove from Continue watching</string>
     <string name="exit_title">Exit Concert Vault?</string>
     <string name="exit_stay">Stay</string>
@@ -116,7 +117,9 @@
     <string name="search_title">Search</string>
     <string name="search_label">Search your concerts</string>
     <string name="search_hint">Artist, show, venue or city</string>
-    <string name="search_song_hint">OK plays from the song · hold OK for the concert</string>
+    <string name="search_rail">%1$s · %2$s · %3$s</string>
+    <string name="search_top">Top results</string>
+    <string name="search_other">Other concerts</string>
     <string name="search_intro">Press OK to type, or select the microphone and say an artist, song or place.</string>
     <string name="search_hint_songs">Artist, song, venue, city or year</string>
     <string name="search_voice">Search by voice</string>

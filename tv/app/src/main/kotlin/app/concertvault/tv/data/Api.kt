@@ -134,6 +134,28 @@ class Api(
     override suspend fun search(query: String): ApiResult<CatalogPage> =
         decode(get("catalog?q=" + java.net.URLEncoder.encode(query, "UTF-8")))
 
+    /**
+     * Cards for concerts the TV's own index found, in that order (contracts/tv-api.md `catalog?ids=`).
+     * Only the ids asked for are kept, so a Mac without `ids` (which answers with its whole catalog) finds nothing.
+     */
+    override suspend fun summaries(ids: List<String>): ApiResult<List<ConcertSummary>> {
+        val wanted = ids.take(200)
+        if (wanted.isEmpty()) return ApiResult.Ok(emptyList())
+        return when (val r = decode<CatalogPage>(get("catalog?ids=" + java.net.URLEncoder.encode(wanted.joinToString(","), "UTF-8")))) {
+            is ApiResult.Ok -> {
+                val byId = r.value.items.associateBy { it.id }
+                ApiResult.Ok(wanted.mapNotNull { byId[it] })
+            }
+            is ApiResult.Unreachable -> r
+            is ApiResult.NotConcertVault -> r
+            is ApiResult.VersionMismatch -> r
+            is ApiResult.Unauthorized -> r
+            is ApiResult.CodeInvalid -> r
+            is ApiResult.TooManyAttempts -> r
+            is ApiResult.Failed -> r
+        }
+    }
+
     /** The Concerts tab: the filtered catalog as rails (one per band when [group]). */
     override suspend fun browse(filters: BrowseFilters): ApiResult<Browse> {
         val q = buildList {
