@@ -14,6 +14,24 @@
 - Gradle needs a JDK: use Android Studio's,
   `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`.
 
+## Updating the TV app
+
+1. Raise the version (FR-014a) in `tv/app/build.gradle.kts`: a small update bumps the last digit
+   (`0.4.0` → `0.4.1`, `versionCode` + 1); a new feature bumps the middle one (`0.5.0`).
+2. `bash scripts/tv-release.sh`: builds `tv/build/release/concert-vault-tv-<version>.apk` and refuses
+   a debug-signed APK (the TV only accepts updates signed with the same release key).
+3. Connect: the TV's wireless-debugging port changes; find it with `adb mdns services`
+   (`_adb-tls-connect`), then `adb connect <ip>:<port>`. If it's refused, the Mac isn't paired anymore:
+   on the TV, Settings → System → Developer options → Wireless debugging → **Pair device with pairing
+   code**, then `adb pair <ip>:<pairing-port> <code>` (`_adb-tls-pairing` in `adb mdns services`) and
+   connect again.
+4. Before installing, record the installed version
+   (`adb shell dumpsys package app.concertvault.tv | grep -E "versionName|versionCode|signatures"`) in
+   a dated folder under `~/Documents/chromecast-backup/` with a README on how to undo.
+5. `adb -s <ip>:<port> install -r tv/build/release/concert-vault-tv-<version>.apk`: an in-place update
+   that keeps settings, file servers, logins and My list. Never uninstall to update (that wipes them).
+6. Open the app on the TV and check the changed screens (screenshots: `adb exec-out screencap -p`).
+
 ## Phase 0 — playback test (SC-002)
 
 1. On the Mac: `pnpm dev:tv`, then Settings → TV: turn on access and show a pairing code (the dev token is gone since US1-B). Allow incoming connections

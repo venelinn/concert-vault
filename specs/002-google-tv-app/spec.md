@@ -228,6 +228,11 @@ play another to the end and confirm it shows as watched and is not in Continue w
 
 - **FR-014**: The TV app MUST be installable directly (without an app store) on Google TV devices,
   and remember the Mac's address and its pairing.
+- **FR-014a**: Every build installed on a TV MUST carry a new version (`versionName` /
+  `versionCode` in `tv/app/build.gradle.kts`): small updates (fixes, UI changes within a feature)
+  raise the last digit (0.4.0 → 0.4.1) and `versionCode` by 1; a new feature or spec raises the
+  middle digit (0.4.x → 0.5.0). Updates install in place with the release key, keeping the TV's
+  settings (quickstart: Updating the TV app).
 - **FR-015**: The TV app MUST play every concert in the library whose files the device's hardware
   can decode, including multi-file concerts in order and Blu-ray folders' main feature.
 - **FR-016**: Multi-channel audio (DTS, TrueHD, AC3, E-AC3) MUST be sent to a connected receiver
