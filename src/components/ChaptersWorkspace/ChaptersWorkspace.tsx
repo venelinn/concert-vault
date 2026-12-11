@@ -4,7 +4,7 @@ import { Check, CircleAlert, CircleCheck, Film, ListMusic, LoaderCircle, type Lu
 import { usePathname, useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useCallback, useEffect, useRef, useState, useTransition } from "react"
-import { chaptersState, closeChapters, openChapters, refreshChapters, saveChapters } from "@/actions/chapters"
+import { adoptConvertedVideo, chaptersState, closeChapters, openChapters, refreshChapters, saveChapters } from "@/actions/chapters"
 import { PlayButton } from "@/components/PlayButton"
 import { Button } from "@/components/ui/Button"
 import { Heading } from "@/components/ui/Heading"
@@ -16,7 +16,7 @@ type Tone = "busy" | "success" | "error"
 type Message = { tone: Tone; text: string }
 const TONE_ICON: Record<Tone, LucideIcon> = { busy: LoaderCircle, success: CircleCheck, error: CircleAlert }
 // What the framed app and this page say to each other: "a draft is open", "open your write dialog".
-const APP = { ready: "concert-chapters:ready", embed: "concert-chapters:embed", written: "concert-chapters:written" }
+const APP = { ready: "concert-chapters:ready", embed: "concert-chapters:embed", written: "concert-chapters:written", converted: "concert-chapters:converted" }
 
 // The concert-chapters app, shown as it is: Concert Vault starts it for this concert's video and
 // frames its page. Drafting is heavy, so nothing starts until the owner asks (here, or with
@@ -50,13 +50,19 @@ export function ChaptersWorkspace({ concertId, backHref, frameTitle, autoStart }
           if (result.ok && result.count > 0) setMessage({ tone: "success", text: t("adopted", { count: result.count }) })
         })
       }
+      // It converted the video to MKV and the original went to the Trash: the concert plays the MKV now.
+      if (e.data?.type === APP.converted && e.data.trashed === true && typeof e.data.from === "string" && typeof e.data.to === "string") {
+        void adoptConvertedVideo(concertId, { from: e.data.from, to: e.data.to }).then((result) => {
+          setMessage(result.ok ? { tone: "success", text: t("converted", { count: result.count }) } : { tone: "error", text: tErr(result.error, result.values) })
+        })
+      }
     }
     window.addEventListener("message", onMessage)
     return () => {
       window.removeEventListener("message", onMessage)
       setDraftOpen(false)
     }
-  }, [url, concertId, t])
+  }, [url, concertId, t, tErr])
 
   // Leaving the page (any link) closes the app; there is nothing to remember to press.
   const opened = useRef(false)

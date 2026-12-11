@@ -5,7 +5,9 @@
 // artist, date, venue and city, so it needs the same opt-in as every other lookup.
 
 import { revalidatePath } from "next/cache"
-import { adoptFileChapters } from "@/lib/chapters/refresh"
+import { access } from "node:fs/promises"
+import path from "node:path"
+import { adoptConvertedFile, adoptFileChapters } from "@/lib/chapters/refresh"
 import { mainVideo, openSession, readDraft, startSession, stopSession, toolInstalled } from "@/lib/chapters/tool"
 import { effective, getConcert, listMediaFiles } from "@/lib/db/concerts"
 import { getDb } from "@/lib/db/connection"
@@ -88,6 +90,32 @@ export async function refreshChapters(concertId: string): Promise<Result<{ count
     revalidatePath("/concerts/[slug]", "page")
     revalidatePath("/settings/chapters")
   }
+  return ok({ count })
+}
+
+/**
+ * After the app converted the video to MKV and the original went to the Trash: the concert's video is
+ * the MKV from now on. Only names are taken from the app, and only this exact swap is accepted: the
+ * same folder, the same name with ".mkv", the MKV there and the original gone.
+ */
+export async function adoptConvertedVideo(concertId: string, input: { from: string; to: string }): Promise<Result<{ count: number }>> {
+  if (!EDITING_ENABLED) return err("readOnly")
+  const found = await target(concertId)
+  if (!found.ok) return found
+  const { relPath, absPath } = found.target
+  const expected = path.basename(relPath).replace(/\.[^./]+$/, "") + ".mkv"
+  if (input.from !== path.basename(relPath) || input.to !== expected || /\.mkv$/i.test(relPath)) return err("chaptersConvertedNotFound")
+  const newAbs = path.join(path.dirname(absPath), expected)
+  const newRel = path.posix.join(path.posix.dirname(relPath), expected)
+  const originalGone = await access(absPath).then(
+    () => false,
+    () => true,
+  )
+  if (!originalGone) return err("chaptersConvertedNotFound")
+  const db = getDb()
+  if (!(await adoptConvertedFile(db, concertId, relPath, newRel, newAbs))) return err("chaptersConvertedNotFound")
+  const count = await adoptFileChapters(db, concertId, newRel, newAbs)
+  revalidatePath("/", "layout")
   return ok({ count })
 }
 

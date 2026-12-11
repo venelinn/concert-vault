@@ -269,7 +269,8 @@
     "chaptersNoVideo": "This concert has no video long enough to split into songs.",
     "chaptersStartFailed": "The Concert Chapters app didn't start. Try again.",
     "chaptersNoDraft": "There are no chapters to save yet. Wait for the draft to finish.",
-    "chaptersFileNotOurs": "A chapter file that Concert Vault didn't write is already next to this video, so it was left untouched."
+    "chaptersFileNotOurs": "A chapter file that Concert Vault didn't write is already next to this video, so it was left untouched.",
+    "chaptersConvertedNotFound": "The MKV couldn't be matched to this concert's video. Sync the source to pick it up."
   },
   "Concert": {
     "back": "Back to catalog",
@@ -932,6 +933,7 @@
     "saving": "Saving the chapters…",
     "saved": "{count, plural, one {# chapter saved} other {# chapters saved}} next to the video.",
     "adopted": "{count, plural, one {The concert now shows # chapter from the video.} other {The concert now shows the # chapters from the video.}}",
+    "converted": "{count, plural, =0 {The concert now plays the MKV.} one {The concert now plays the MKV, with # chapter.} other {The concert now plays the MKV, with its # chapters.}}",
     "embed": "Put chapters into the video…",
     "app": {
       "title": "Concert Chapters app",

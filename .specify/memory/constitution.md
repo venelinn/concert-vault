@@ -1,4 +1,11 @@
 <!--
+Sync Impact Report (3.7.0 → 3.8.0, MINOR, 2026-12-10, spec 006 FR-013–FR-016)
+- Principle IV: new "Convert to MKV" exception. The owner's concert-chapters app may write a lossless
+  MKV copy beside a video, and, only after the owner checks it and confirms, move the original to
+  the macOS Trash. Concert Vault itself still never writes media; it only points its catalog row at
+  the MKV afterwards.
+- Templates: no change needed. Follow-up: none.
+
 Sync Impact Report (3.6.0 → 3.7.0, MINOR, 2026-12-09, spec 007 FR-025–FR-028)
 - Principle I, home file-shares exception: TVs may also write a password-free copy of their own
   settings (tv-settings.json) to the sync folder. Logins themselves still never leave the TV.
@@ -106,6 +113,12 @@ maintenance cost with no team to share it.
   `fanart.jpg`, `clearlogo.png` and their `<name>-poster.jpg` forms), following the Kodi/Jellyfin
   conventions — ONLY when the owner turns this on for a source or explicitly asks ("Save to folder").
   It MUST NOT overwrite a sidecar it did not create, and MUST record which sidecars it wrote.
+- **Convert to MKV exception**: the owner's Concert Chapters app (started from Settings → Chapters)
+  MAY write a new MKV beside a video when the owner asks for it, for that one video. Every stream is
+  copied as it is (no re-encoding), and the new file is kept under a hidden name until it has been
+  checked packet by packet against the original. The original MAY then be moved to the macOS Trash,
+  never deleted, and ONLY after the owner has seen the check and confirmed. Nothing is converted or
+  moved automatically or in bulk.
 - Without that opt-in, media folders are read-only. Existing sidecars (from Kodi, Jellyfin, other
   tools or the owner) are always read and respected.
 - Notes, tags and other owner edits MUST live in the app's own data store; sidecars are a portable
@@ -179,4 +192,4 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
   design, and `/speckit-analyze` flags violations. Exceptions MUST be written down with a
   justification and never introduced silently.
 
-**Version**: 3.7.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-09
+**Version**: 3.8.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-10

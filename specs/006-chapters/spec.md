@@ -159,6 +159,23 @@ the video is gone from the Settings → Chapters list.
 - **FR-012**: The Stats headline MUST be the share of all details filled in across concerts (artist,
   date, venue, cover, band info and setlist), rounded down, so it shows 100% only when nothing is
   missing (amends spec 001 FR-067). When only setlists are missing it says how many.
+- **FR-013**: For an MP4, M4V or MOV, the app's write dialog MUST offer "Convert to MKV (lossless)"
+  (only MKV chapters can be changed in place), and say why "Change the original file" is unavailable.
+  Converting copies every stream as it is into `.<name>.converting.mkv` beside the video (hidden, so a
+  sync skips it), with the chapters; MP4 text subtitles become SRT and cover pictures MKV attachments.
+- **FR-014**: The dialog MUST show progress while it copies and while it checks. The check MUST read the
+  new file back and pass only if every video and audio stream's packets hash the same as the
+  original's, every stream has as many packets as were read, codec, channels, sample rate, language
+  and default flag match, starts and lengths match within 50 ms, and the chapters are in. The result
+  MUST be shown per stream. A failed check removes the new file and leaves the original as it was.
+- **FR-015**: After a passed check the owner MUST be able to play the new file in VLC, then either move
+  the original to the macOS Trash (after a confirm step that names the file) or throw the MKV away.
+  Keeping both is not offered: a folder with two videos is recognised as two concerts (see Open
+  Questions). Leaving the page stops a conversion and removes its unfinished file.
+- **FR-016**: When the original went to the Trash, Concert Vault MUST point the same `media_file` row at
+  the MKV (same id, so playback progress and watch history stay), rename a loose-file concert with it,
+  and read the chapters from the MKV. It accepts only that exact swap: same folder, same name with
+  `.mkv`, the MKV present and the original gone.
 
 ### Key Entities
 
@@ -177,7 +194,9 @@ the video is gone from the Settings → Chapters list.
 - **SC-002**: Opening Settings → Chapters or a Chapters page uses no noticeable CPU until the owner asks
   for a draft.
 - **SC-003**: After finishing either way, the video is no longer in the Settings → Chapters list.
-- **SC-004**: No media file is ever changed by Concert Vault's own code.
+- **SC-004**: No media file is ever changed by Concert Vault's own code. The only change to the owner's
+  folders from the Chapters flow is a checked MKV and the original going to the Trash, both confirmed by
+  the owner for that one video (constitution 3.8.0, Principle IV).
 
 ## Assumptions
 
@@ -189,10 +208,6 @@ the video is gone from the Settings → Chapters list.
 
 ## Open Questions
 
-- **Constitution IV (media files are never modified)**: Concert Vault doesn't write into videos, but it
-  offers the button that opens the other app's write dialog. Decide whether the constitution needs a
-  note that a separate owner-run tool may change a video at the owner's explicit request, or whether the
-  button should carry that wording.
 - **Writing a copy**: when the app writes the chapters into a copy of the video, the original still has
   no songs. Whether the copy should replace the original in the catalog is undecided.
 - **A folder that gains a second video**: the concert is recognised again as separate file concerts and
