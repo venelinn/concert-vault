@@ -43,7 +43,7 @@ private val scheme = darkColorScheme(
 /** Figtree (SIL Open Font License, bundled in res/font; licence in tv/licenses/), one variable file. */
 @OptIn(ExperimentalTextApi::class)
 private val Figtree = FontFamily(
-    listOf(400, 500, 600, 700).map { w ->
+    listOf(300, 400, 500, 600, 700).map { w ->
         Font(R.font.figtree, weight = FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
     },
 )

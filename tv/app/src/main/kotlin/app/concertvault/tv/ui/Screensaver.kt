@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -177,5 +178,5 @@ private fun Clock(modifier: Modifier) {
             delay(60_000L - System.currentTimeMillis() % 60_000L)
         }
     }
-    Text(DateFormat.getTimeFormat(context).format(now), style = MaterialTheme.typography.displaySmall, color = Palette.Text.copy(alpha = 0.9f), modifier = modifier)
+    Text(DateFormat.getTimeFormat(context).format(now), style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Light), color = Palette.Text.copy(alpha = 0.9f), modifier = modifier)
 }
