@@ -5,6 +5,7 @@
 // never interpreted. The app listens on this Mac only (127.0.0.1) behind a one-time key.
 
 import { spawn, type ChildProcess } from "node:child_process"
+import { statSync } from "node:fs"
 import { access, constants, readFile } from "node:fs/promises"
 import path from "node:path"
 import { classify } from "../scan/media-types.ts"
@@ -85,15 +86,34 @@ export function pageUrl(output: string): string | null {
   return PAGE_LINE.exec(output)?.[1] ?? null
 }
 
-type Session = { concertId: string; child: ChildProcess; url: Promise<string> }
+/** `built` is the app's build time when the session started: a rebuilt app means a stale session. */
+type Session = { concertId: string; child: ChildProcess; url: Promise<string>; built: number }
+
+function builtAt(): number {
+  try {
+    return statSync(toolBinary()).mtimeMs
+  } catch {
+    return 0
+  }
+}
+
+/** The running session for this concert, unless the app was rebuilt since it started (then it is closed). */
+function liveSession(concertId: string): Session | null {
+  const current = store.__chaptersSession
+  if (!current || current.concertId !== concertId || current.child.exitCode !== null) return null
+  if (current.built !== builtAt()) {
+    stopSession()
+    return null
+  }
+  return current
+}
 
 // One session at a time, kept across dev reloads.
 const store = globalThis as typeof globalThis & { __chaptersSession?: Session | null; __chaptersExitHook?: boolean }
 
 /** The page address of the session already open for this concert, or null. Starts nothing. */
 export function openSession(concertId: string): Promise<string> | null {
-  const current = store.__chaptersSession
-  return current && current.concertId === concertId && current.child.exitCode === null ? current.url : null
+  return liveSession(concertId)?.url ?? null
 }
 
 export function stopSession(): void {
@@ -107,9 +127,10 @@ export function stopSession(): void {
  * address of its page. Opening another concert closes the previous session.
  */
 export function startSession(request: ChaptersRequest): Promise<string> {
-  const current = store.__chaptersSession
-  if (current && current.concertId === request.concertId && current.child.exitCode === null) return current.url
+  const current = liveSession(request.concertId)
+  if (current) return current.url
   stopSession()
+  const built = builtAt()
 
   const child = spawn(toolBinary(), toolArgs(request), { cwd: toolHome(), stdio: ["ignore", "ignore", "pipe"] })
   const url = new Promise<string>((resolve, reject) => {
@@ -146,7 +167,7 @@ export function startSession(request: ChaptersRequest): Promise<string> {
   })
   // A failed start is reported to whoever awaits it; this stops Node flagging it as unhandled.
   url.catch(() => {})
-  store.__chaptersSession = { concertId: request.concertId, child, url }
+  store.__chaptersSession = { concertId: request.concertId, child, url, built }
   if (!store.__chaptersExitHook) {
     store.__chaptersExitHook = true
     process.once("exit", stopSession)

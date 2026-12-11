@@ -132,8 +132,8 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
           )
         }
       />
-      {/* Two columns on wide screens: what you watch (setlist, more, about) and what you keep about it
-          (notes, details, files). One column, in that order, on narrower screens. */}
+      {/* Two columns on wide screens: what you watch (setlist, more, about, files) and what you keep about it
+          (details, notes). One column, in that order, on narrower screens. */}
       <div className={styles.concert__body}>
         <div className={styles.concert__main}>
           <div className={styles.concert__card}>
@@ -146,6 +146,9 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
               <AboutBand band={band} />
             </div>
           )}
+          <div className={styles.concert__card}>
+            <ConcertFiles files={listMediaFiles(db, concert.id)} />
+          </div>
         </div>
         <aside className={styles.concert__rail} aria-label={tConcert("yourCopy")}>
           {EDITING_ENABLED && concert.status === "missing" && (
@@ -153,10 +156,6 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
               <RemoveConcertButton concertId={concert.id} />
             </div>
           )}
-          <div className={styles.concert__card}>
-            {!EDITING_ENABLED && <ConcertNotes notes={concert.notes} />}
-            {EDITING_ENABLED && <NotesEditor concertId={concert.id} initial={concert.notes} />}
-          </div>
           {EDITING_ENABLED && (
             <div className={styles.concert__card}>
               <CorrectionsPanel
@@ -174,7 +173,8 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
             </div>
           )}
           <div className={styles.concert__card}>
-            <ConcertFiles files={listMediaFiles(db, concert.id)} />
+            {!EDITING_ENABLED && <ConcertNotes notes={concert.notes} />}
+            {EDITING_ENABLED && <NotesEditor concertId={concert.id} initial={concert.notes} />}
           </div>
         </aside>
       </div>
