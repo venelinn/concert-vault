@@ -1,7 +1,8 @@
 package app.concertvault.tv.ui
 
 import app.concertvault.tv.data.prettyDate
-import android.text.format.DateFormat
+import java.text.SimpleDateFormat
+import java.util.Locale
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -170,7 +171,6 @@ private fun Details(concert: IndexConcert, modifier: Modifier) {
 
 @Composable
 private fun Clock(modifier: Modifier) {
-    val context = LocalContext.current
     var now by remember { mutableStateOf(Date()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -178,5 +178,5 @@ private fun Clock(modifier: Modifier) {
             delay(60_000L - System.currentTimeMillis() % 60_000L)
         }
     }
-    Text(DateFormat.getTimeFormat(context).format(now), style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Light), color = Palette.Text.copy(alpha = 0.9f), modifier = modifier)
+    Text(remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }.format(now), style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Light), color = Palette.Text.copy(alpha = 0.9f), modifier = modifier)
 }
