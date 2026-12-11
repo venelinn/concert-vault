@@ -29,7 +29,7 @@ test("a converted video keeps its media_file row, so playback progress stays att
   const row = db.prepare("SELECT id, rel_path, format, bytes FROM media_file WHERE concert_id = ?").get(id)
   assert.deepEqual({ ...(row as object) }, { id: file, rel_path: mkv, format: "MKV", bytes: 5 })
   assert.equal(getProgress(db, id)?.media_file_id, file)
-  assert.equal((db.prepare("SELECT rel_path FROM concert WHERE id = ?").get(id) as { rel_path: string }).rel_path, "Show")
+  assert.deepEqual({ ...(db.prepare("SELECT rel_path, format, total_bytes FROM concert WHERE id = ?").get(id) as object) }, { rel_path: "Show", format: "MKV", total_bytes: 5 })
 })
 
 test("a concert that is one loose file is renamed with it", async () => {

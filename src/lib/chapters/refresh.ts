@@ -37,5 +37,11 @@ export async function adoptConvertedFile(db: Db, concertId: string, oldRelPath: 
   )
   if (moved.changes === 0) return false
   stmt(db, "UPDATE concert SET rel_path = ? WHERE id = ? AND kind = 'file' AND rel_path = ?").run(newRelPath, concertId, oldRelPath)
+  // The concert's format and size, as a scan works them out: the format holding the most bytes.
+  const files = stmt(db, "SELECT format, bytes FROM media_file WHERE concert_id = ?").all(concertId) as { format: string; bytes: number }[]
+  const byFormat = new Map<string, number>()
+  for (const f of files) byFormat.set(f.format, (byFormat.get(f.format) ?? 0) + f.bytes)
+  const main = [...byFormat.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+  if (main) stmt(db, "UPDATE concert SET format = ?, total_bytes = ? WHERE id = ?").run(main, files.reduce((sum, f) => sum + f.bytes, 0), concertId)
   return true
 }
