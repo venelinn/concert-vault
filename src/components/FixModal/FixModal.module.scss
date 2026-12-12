@@ -2,6 +2,11 @@
 @use "styles/mixins" as shared;
 
 .fix {
+  &__subject {
+    color: var(--on-surface);
+    font-weight: 600;
+  }
+
   display: grid;
   gap: var(--spacing-5);
 

@@ -16,6 +16,9 @@ type ConcertActionsProps = {
   onlineEnabled: boolean
   coverQuery: string
   artist: string
+  /** Title (or venue) and year, shown in Fix details & artwork. */
+  show?: string | null
+  year?: string | null
   /** The concert's Chapters page, when it has a video long enough to split into songs. */
   chaptersHref?: string
 }
@@ -26,7 +29,7 @@ type Message = { tone: Tone; text: string }
 const TONE_ICON: Record<Tone, LucideIcon> = { busy: LoaderCircle, success: CircleCheck, warning: CircleAlert, error: CircleAlert }
 
 // Hero actions: "Find cover & info" (FR-050/FR-053), "Save to folder" (FR-055) and "Chapters".
-export function ConcertActions({ concertId, onlineEnabled, coverQuery, artist, chaptersHref }: ConcertActionsProps) {
+export function ConcertActions({ concertId, onlineEnabled, coverQuery, artist, show, year, chaptersHref }: ConcertActionsProps) {
   const t = useTranslations("Concert")
   const tErr = useTranslations("Errors")
   const router = useRouter()
@@ -84,7 +87,7 @@ export function ConcertActions({ concertId, onlineEnabled, coverQuery, artist, c
       <Button icon={Wrench} label={t("fix")} variant="outline" size="sm" isRounded onClick={() => setFixOpen(true)} />
       {chaptersHref && <Button icon={ListMusic} label={t("chapters")} variant="outline" size="sm" isRounded href={chaptersHref} />}
       {fixOpen && (
-        <FixModal concertId={concertId} open={fixOpen} onClose={() => setFixOpen(false)} onlineEnabled={onlineEnabled} coverQuery={coverQuery} artist={artist} />
+        <FixModal concertId={concertId} open={fixOpen} onClose={() => setFixOpen(false)} onlineEnabled={onlineEnabled} coverQuery={coverQuery} artist={artist} show={show} year={year} />
       )}
       {/* Always mounted, so screen readers announce each new result. */}
       <span className={styles.actions__note} data-tone={shown?.tone} role="status">

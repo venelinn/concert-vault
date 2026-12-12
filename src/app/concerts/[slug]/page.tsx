@@ -127,6 +127,8 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
               onlineEnabled={online}
               coverQuery={coverSearchQuery(e.artist, concert.title, e.venue, Boolean(concert.venue_override))}
               artist={e.artist ?? ""}
+              show={stripArtistPrefix(effectiveTitle(concert), e.artist) ?? e.venue}
+              year={e.date?.slice(0, 4)}
               chaptersHref={concert.content_type !== "film" && mainVideo(files) ? `/settings/chapters/${canonical}` : undefined}
             />
           )

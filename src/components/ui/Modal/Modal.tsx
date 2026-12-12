@@ -14,6 +14,8 @@ type ModalProps = {
   open: boolean
   onClose: () => void
   title: ReactNode
+  /** A line under the title saying what the dialog is about (linked with aria-describedby). */
+  description?: ReactNode
   children: ReactNode
   footer?: ReactNode
   /** `any`: light dismiss + Esc (pickers). `closerequest`: Esc only. `none`: developer-controlled. */
@@ -31,6 +33,7 @@ export function Modal({
   open,
   onClose,
   title,
+  description,
   children,
   footer,
   closedBy = "any",
@@ -75,14 +78,22 @@ export function Modal({
       ref={ref}
       id={id}
       aria-labelledby={`${id}-title`}
+      aria-describedby={description ? `${id}-description` : undefined}
       className={cx(styles.modal, styles[`modal--${variant}`], styles[`modal--${size}`])}
       {...({ closedby: closedBy } as Record<string, string>)}
     >
       <div className={styles.modal__inner}>
         <header className={styles.modal__header}>
-          <Heading as="h1" size="h3" id={`${id}-title`}>
-            {title}
-          </Heading>
+          <div className={styles.modal__heading}>
+            <Heading as="h1" size="h3" id={`${id}-title`}>
+              {title}
+            </Heading>
+            {description && (
+              <p className={styles.modal__description} id={`${id}-description`}>
+                {description}
+              </p>
+            )}
+          </div>
           <Button icon={X} ariaLabel={t("close")} variant="ghost" size="sm" isRounded onClick={() => ref.current?.close()} />
         </header>
         <div className={styles.modal__body}>{children}</div>

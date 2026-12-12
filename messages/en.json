@@ -493,6 +493,7 @@
     "typeFilm": "Documentary / movie"
   },
   "Fix": {
+    "unknownArtist": "Unknown artist",
     "title": "Fix details & artwork",
     "sections": "Sections",
     "tabs": {

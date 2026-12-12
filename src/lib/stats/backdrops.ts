@@ -18,7 +18,7 @@ type ArtRow = ArtworkRef & {
   kept_backdrop: number
 }
 
-export type BackdropConcert = { id: string; label: string; href: string; artist: string; coverQuery: string }
+export type BackdropConcert = { id: string; label: string; href: string; artist: string; show: string | null; year: string | null; coverQuery: string }
 
 /** One image in use as a backdrop (or none), with the concerts that show it. Good ones too, for the "Good" filter. */
 export type BackdropItem = {
@@ -110,12 +110,16 @@ export function backdropReport(db: Db, bandNames: Map<string, { name: string; sl
 
     const e = effective(c)
     const title = effectiveTitle(c)
-    const label = [stripArtistPrefix(title, e.artist) ?? e.venue, e.date?.slice(0, 4)].filter(Boolean).join(" · ") || e.artist || ""
+    const show = stripArtistPrefix(title, e.artist) ?? e.venue ?? null
+    const year = e.date?.slice(0, 4) ?? null
+    const label = [show, year].filter(Boolean).join(" · ") || e.artist || ""
     const concert = {
       id: c.id,
       label,
       href: concertHref({ id: c.id, artist: e.artist, title, venue: e.venue, date: e.date }),
       artist: e.artist ?? "",
+      show,
+      year,
       coverQuery: coverSearchQuery(e.artist, c.title, e.venue, Boolean(c.venue_override)),
     }
     const key = row ? row.id : `none:${c.id}`

@@ -255,6 +255,8 @@ export function BackdropQuality({ report, onlineEnabled, editable }: BackdropQua
           onlineEnabled={onlineEnabled}
           coverQuery={fixing.coverQuery}
           artist={fixing.artist}
+          show={fixing.show}
+          year={fixing.year}
           initialTab="artwork"
         />
       )}

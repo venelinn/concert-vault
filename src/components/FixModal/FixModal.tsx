@@ -25,13 +25,16 @@ type FixModalProps = {
   onlineEnabled: boolean
   coverQuery: string
   artist: string
+  /** The concert's title (or venue) and year, shown under the heading so it's clear what is being edited. */
+  show?: string | null
+  year?: string | null
   /** The tab it opens on (the backdrop queue opens Artwork). */
   initialTab?: Tab
 }
 
 // Kodi-style "Fix details & artwork" (FR-044–FR-049): identify the concert cover, identify the band,
 // choose/upload artwork, refresh from files, rename the artist everywhere.
-export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, artist, initialTab }: FixModalProps) {
+export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, artist, show, year, initialTab }: FixModalProps) {
   const t = useTranslations("Fix")
   const tErr = useTranslations("Errors")
   const router = useRouter()
@@ -123,7 +126,15 @@ export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, 
   const tabs: Tab[] = ["cover", "band", "artwork", "files"]
 
   return (
-    <Modal id={`fix-${concertId}`} open={open} onClose={onClose} title={t("title")} size="xl">
+    <Modal id={`fix-${concertId}`} open={open} onClose={onClose} title={t("title")}
+      description={
+        <>
+          <strong className={styles.fix__subject}>{artist || t("unknownArtist")}</strong>
+          {[show, year].filter(Boolean).map((part) => ` · ${part}`)}
+        </>
+      }
+      size="xl"
+    >
       <div className={styles.fix}>
         <div className={styles.fix__tabs} role="group" aria-label={t("sections")}>
           {tabs.map((x) => (
