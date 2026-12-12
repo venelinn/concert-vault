@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { bestSound, soundTags, qualityBadges, qualityFromAudioFormat, qualityFromProbe, resolutionClass, summarizeQuality } from "../../src/lib/scan/quality.ts"
+import { bestOf, bestSound, soundTags, qualityBadges, qualityFromAudioFormat, qualityFromProbe, resolutionClass, summarizeQuality } from "../../src/lib/scan/quality.ts"
 
 // Real stream data from the owner's "Def Leppard - Diamond Star Heroes" MKV (ffprobe).
 const defLeppard = {
@@ -79,4 +79,12 @@ test("a card's best sound: Atmos over DTS:X over 7.1 over 5.1 over Hi-Res over L
   assert.equal(bestSound({ ...base, lossless: true }), "lossless")
   assert.equal(bestSound(base), null)
   assert.equal(bestSound(null), null)
+})
+
+test("a band card takes the best resolution and the best sound of any of its concerts", () => {
+  const base = { resolution: "HD" as const, hdr: null, atmos: false, dtsx: false, channels: "Stereo" as const, lossless: false, hiRes: false, bitDepth: null, sampleRate: null }
+  const best = bestOf([base, { ...base, resolution: "SD", channels: "5.1" }, { ...base, resolution: "Full HD" }, null])
+  assert.equal(best?.resolution, "Full HD")
+  assert.equal(bestSound(best), "s51")
+  assert.equal(bestOf([null, undefined]), null)
 })

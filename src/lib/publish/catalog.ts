@@ -2,7 +2,7 @@
 // (FR-061). Mirrors `catalogQuery` in src/lib/db/queries.ts exactly (tests/unit/publish.test.ts).
 
 import type { CatalogItem } from "../db/queries.ts"
-import { soundTags } from "../scan/quality.ts"
+import { bestOf, soundTags } from "../scan/quality.ts"
 import { normalizeText } from "../search/normalize.ts"
 import type { CatalogState } from "../search/url-state.ts"
 
@@ -87,7 +87,8 @@ export function queryPublished(all: PublishedItem[], state: CatalogState, pageSi
       if (list) list.push(i)
       else groups.set(key, [i])
     }
-    rows = [...groups.values()].map((list) => ({ ...[...list].sort(cmp)[0], groupCount: list.length })).sort(cmp)
+    // A band card shows the best picture and sound of any of its concerts.
+    rows = [...groups.values()].map((list) => ({ ...[...list].sort(cmp)[0], groupCount: list.length, quality: bestOf(list.map((i) => i.quality)) })).sort(cmp)
   } else rows = [...matched].sort(cmp)
   const total = rows.length
   const pageCount = Math.max(1, Math.ceil(total / pageSize))

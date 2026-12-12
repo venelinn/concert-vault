@@ -225,6 +225,24 @@ export function bestSound(q: ConcertQuality | null | undefined): BestSound | nul
   return null
 }
 
+const RESOLUTION_RANK = ["SD", "HD", "Full HD", "4K"]
+const SOUND_RANK: (BestSound | null)[] = [null, "lossless", "hires", "s51", "s71", "dtsx", "atmos"]
+
+/**
+ * What a band card shows for several concerts: the highest resolution of any of them, and the sound
+ * (and picture extras) of the one whose sound ranks best (bestSound). Null when none has a quality.
+ */
+export function bestOf(qualities: (ConcertQuality | null | undefined)[]): ConcertQuality | null {
+  const known = qualities.filter((q): q is ConcertQuality => q != null)
+  if (known.length === 0) return null
+  const sound = known.reduce((a, b) => (SOUND_RANK.indexOf(bestSound(b)) > SOUND_RANK.indexOf(bestSound(a)) ? b : a))
+  const resolution = known.reduce<ConcertQuality["resolution"]>(
+    (best, q) => (RESOLUTION_RANK.indexOf(q.resolution ?? "") > RESOLUTION_RANK.indexOf(best ?? "") ? q.resolution : best),
+    null,
+  )
+  return { ...sound, resolution }
+}
+
 export type Badge =
   | { key: "resolution"; value: NonNullable<ConcertQuality["resolution"]> }
   | { key: "dolbyVision" }

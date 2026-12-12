@@ -3,7 +3,7 @@
 
 import { artistKey as artistKeyOf } from "../duplicates/keys.ts"
 import { parsePerformers } from "../various.ts"
-import { SOUND_TAGS, soundTagSql, type ConcertQuality, type SoundTag } from "../scan/quality.ts"
+import { SOUND_TAGS, bestOf, soundTagSql, type ConcertQuality, type SoundTag } from "../scan/quality.ts"
 import { normalizeText } from "../search/normalize.ts"
 import { QUALITY_TIERS, type CatalogState, type QualityTier } from "../search/url-state.ts"
 import { TITLE_SQL, ensureDerivedUpToDate } from "./concerts.ts"
@@ -177,6 +177,7 @@ export function catalogQuery(
   const concerts = (db.prepare(`SELECT COUNT(*) AS n FROM concert c ${whereSql}`).get(...args) as { n: number }).n
   let total: number
   let rows: (Row & { group_count?: number })[]
+  let groupBest: (r: Row & { group_count?: number }) => ConcertQuality | null | undefined = () => undefined
   let current: number
   let pageCount: number
   // My list holds individual concerts, so it is never grouped by band.
@@ -196,6 +197,13 @@ export function catalogQuery(
     rows = db
       .prepare(`${ranked} SELECT ${ROW_COLUMNS}, c.source_name, c.group_count FROM ranked c WHERE rn = 1 ORDER BY ${order}, c.id LIMIT ? OFFSET ?`)
       .all(...args, pageSize, (current - 1) * pageSize) as (Row & { group_count: number })[]
+    // A band card shows the best picture and sound of any of its matching concerts.
+    const groupQualities = new Map<string, ConcertQuality[]>()
+    for (const r of db.prepare(`${ranked} SELECT COALESCE(artist_key, id) AS g, quality FROM ranked WHERE group_count > 1`).all(...args) as { g: string; quality: string | null }[]) {
+      const q = parseQuality(r.quality)
+      if (q) (groupQualities.get(r.g) ?? groupQualities.set(r.g, []).get(r.g)!).push(q)
+    }
+    groupBest = (r) => ((r.group_count ?? 0) > 1 ? bestOf(groupQualities.get(r.artist_key ?? r.id) ?? []) : undefined)
   } else {
     total = concerts
     pageCount = Math.max(1, Math.ceil(total / pageSize))
@@ -204,7 +212,11 @@ export function catalogQuery(
   }
   const facets = catalogFacets(db)
   return {
-    items: rows.map((r) => ({ ...toItem(r), groupCount: r.group_count })),
+    items: rows.map((r) => {
+      const item = toItem(r)
+      const best = groupBest(r)
+      return { ...item, groupCount: r.group_count, ...(best !== undefined && { quality: best }) }
+    }),
     total,
     concerts,
     page: current,
