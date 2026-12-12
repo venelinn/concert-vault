@@ -4,11 +4,11 @@
 // (hidden with the Filters button); on narrow screens they open in a drawer from the left instead.
 .browse {
   display: grid;
-  gap: var(--spacing-6);
+  gap: var(--_browse-gap, var(--spacing-6));
   align-items: start;
 
   &__sidebar {
-    display: none;
+    display: var(--_browse-sidebar-display, none);
   }
 
   &__main {
@@ -19,17 +19,19 @@
 
   @media (min-width: base.$breakpoint-lg) {
     &[data-sidebar="true"] {
+      --_browse-gap: var(--spacing-8);
+
       grid-template-columns: 16rem minmax(0, 1fr);
-      gap: var(--spacing-8);
     }
 
     // A panel of its own: a raised surface with an outline, apart from the posters. It starts at the
     // top of the page and sticks right where it starts, so it never moves: one screen tall minus
     // the page's top padding (above) and bottom padding (below), scrolling inside when longer.
     &__sidebar {
+      --_browse-sidebar-display: grid;
+
       position: sticky;
       inset-block-start: calc(var(--topbar-height) + var(--spacing-8));
-      display: grid;
       align-content: start;
       gap: var(--spacing-4);
       max-block-size: calc(100dvh - var(--topbar-height) - var(--spacing-8) - var(--spacing-16));

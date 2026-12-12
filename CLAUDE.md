@@ -37,6 +37,12 @@ enhancement (the page must work without them). No polyfill packages.
 - No literal colors outside `src/styles/tokens.scss`; no `!important`; no inline styles; BEM;
   `--_` private vars swapped in states/media queries; motion only inside
   `@media (prefers-reduced-motion: no-preference)`.
+- A property is never set again inside a `@media` / `@container` block: declare it once as
+  `prop: var(--_block-name, <default>)` and set only the variable in the query. Variables are named
+  after the block and element (they inherit). A property that exists only inside the query stays a
+  plain declaration. `pnpm lint:styles` (part of `pnpm lint`) fails on a re-set property
+  (`src/lib/style-check/query-overrides.ts`); it compares selectors as written and does not look at
+  `:hover` / `data-*` states, which still follow the same rule by hand.
 - `src/lib/**` uses relative imports with `.ts` extensions and no Next.js imports, so
   `node --test` can run it directly (type stripping: no enums, no parameter properties).
 - Editing is dev-only: notes, corrections, Fix details & artwork, Band images, Find cover, Save to

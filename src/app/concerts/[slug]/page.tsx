@@ -68,7 +68,9 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
   // before a rename still opens the concert as it is: redirecting it would rebuild the page after
   // every edit in Details.
   const canonical = canonicalSlug(concert)
-  if (!isReadableSlug(slug)) {
+  // A concert with no artist, show, venue or year has only its id as a slug: it stays on that URL
+  // (redirecting to itself would loop).
+  if (!isReadableSlug(slug) && canonical !== decodeURIComponent(slug).toLowerCase()) {
     const back = typeof query.back === "string" ? `?back=${encodeURIComponent(query.back)}` : ""
     permanentRedirect(`/concerts/${canonical}${back}`)
   }

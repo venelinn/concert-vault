@@ -90,6 +90,7 @@ import app.concertvault.tv.R
 import app.concertvault.tv.data.CatalogSource
 import app.concertvault.tv.data.smb.SmbShares
 import app.concertvault.tv.data.AudioMode
+import app.concertvault.tv.data.DEFAULT_SONG_NAME_SECONDS
 import app.concertvault.tv.data.ConcertDetail
 import app.concertvault.tv.data.ProgressReport
 import app.concertvault.tv.data.Song
@@ -145,6 +146,8 @@ fun PlayerScreen(
     rememberedAudio: String? = null,
     /** A track was chosen in the Audio panel (null: back to automatic). */
     onAudioChoice: (String?) -> Unit = {},
+    /** Settings → Playback: seconds the song name shows when a new song starts; 0 = off. */
+    songNameSeconds: Int = DEFAULT_SONG_NAME_SECONDS,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -296,11 +299,11 @@ fun PlayerScreen(
             controls = false
         }
     }
-    // A new song while the picture is clean: show its name for a few seconds.
+    // A new song while the picture is clean: show its name for as long as Settings says.
     LaunchedEffect(current?.number) {
-        if (current != null && !controls && !(setlistOpen || audioOpen) && position > 1500) {
+        if (songNameSeconds > 0 && current != null && !controls && !(setlistOpen || audioOpen) && position > 1500) {
             toast = current
-            delay(4_000)
+            delay(songNameSeconds * 1000L)
             toast = null
         }
     }

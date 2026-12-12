@@ -39,7 +39,7 @@
   }
 
   &__column {
-    fill: var(--chart-1);
+    fill: var(--_chart-column-fill, var(--chart-1));
     transform-box: fill-box;
     transform-origin: bottom;
 
@@ -52,14 +52,14 @@
 
   @media (hover: hover) {
     &__column:hover {
-      fill: var(--on-surface);
+      --_chart-column-fill: var(--on-surface);
     }
   }
 
   &__value {
     @include typo.ui-small(true);
 
-    fill: var(--on-surface-variant);
+    fill: var(--_chart-value-fill, var(--on-surface-variant));
     font-variant-numeric: tabular-nums;
 
     @media (prefers-reduced-motion: no-preference) {
@@ -95,12 +95,13 @@
   }
 
   @media (forced-colors: active) {
-    &__column {
-      fill: CanvasText;
+    // :not(:hover) so a hovered column gets its fill from one rule only.
+    &__column:not(:hover) {
+      --_chart-column-fill: CanvasText;
     }
 
     &__value {
-      fill: CanvasText;
+      --_chart-value-fill: CanvasText;
     }
   }
 }

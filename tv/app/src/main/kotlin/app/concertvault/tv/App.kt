@@ -7,6 +7,7 @@ import app.concertvault.tv.ui.ServerScreen
 import app.concertvault.tv.data.smb.SmbTarget
 import app.concertvault.tv.data.smb.SmbSyncFiles
 import app.concertvault.tv.data.FileShares
+import app.concertvault.tv.data.DEFAULT_SONG_NAME_SECONDS
 import app.concertvault.tv.data.nas.ViewingLog
 import app.concertvault.tv.data.nas.SyncResult
 import app.concertvault.tv.data.nas.SnapshotStore
@@ -596,6 +597,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 onAudioTrack = { pref -> scope.launch { repo.setAudioTrack(pref) } },
                 screensaverMinutes = s?.screensaverMinutes ?: 0,
                 onScreensaverMinutes = { m -> scope.launch { repo.setScreensaverMinutes(m) } },
+                songNameSeconds = s?.songNameSeconds ?: DEFAULT_SONG_NAME_SECONDS,
+                onSongNameSeconds = { sec -> scope.launch { repo.setSongNameSeconds(sec) } },
                 screensaverBetterSound = s?.screensaverBetterSound == true,
                 onScreensaverBetterSound = { on -> scope.launch { repo.setScreensaverBetterSound(on) } },
                 screensaverCount = searchIndex?.let { screensaverPool().size },
@@ -731,6 +734,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                         },
                         onUnpaired = { if (!current.test && b.api is Api) scope.launch { afterFailure(s.address, ApiResult.Unauthorized) } },
                         audioTrack = s.audioTrack,
+                        songNameSeconds = s.songNameSeconds,
                         rememberedAudio = s.audioChoices[current.concert.id],
                         onAudioChoice = { sig -> if (!current.test) scope.launch { repo.setAudioChoice(current.concert.id, sig) } },
                         onBack = {

@@ -72,8 +72,21 @@
     <string name="player_audio_auto_hint">From Settings → Playback → Audio track</string>
     <string name="player_audio_playing">Playing</string>
     <string name="audio_mode_label">Audio output</string>
+    <string name="song_name_label">Song name when a song starts</string>
+    <string name="song_name_off">Off</string>
+    <plurals name="song_name_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <string name="song_name_custom">Custom</string>
+    <string name="song_name_custom_hint">Left and right to change</string>
     <string name="audio_mode_auto">Automatic (pass through to receiver when possible)</string>
     <string name="audio_mode_decode">Always decode on TV</string>
+    <string name="audio_mode_auto_short">Automatic</string>
+    <string name="audio_mode_decode_short">Decode on TV</string>
+    <string name="settings_player">Player</string>
+    <string name="settings_audio">Audio</string>
+    <string name="screensaver_options">Options</string>
 
     <!-- Home and concert pages -->
     <string name="play">Play</string>

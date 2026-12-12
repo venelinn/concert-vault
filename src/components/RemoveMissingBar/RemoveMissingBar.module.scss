@@ -4,7 +4,7 @@
 // Amber notice above the results: icon, what happened, the remove-all button.
 .missing {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: var(--_missing-columns, auto minmax(0, 1fr) auto);
   align-items: center;
   gap: var(--spacing-3) var(--spacing-4);
   padding: var(--spacing-4) var(--spacing-5);
@@ -38,7 +38,7 @@
   }
 
   @media (max-width: base.$breakpoint-md-max) {
-    grid-template-columns: auto minmax(0, 1fr);
+    --_missing-columns: auto minmax(0, 1fr);
 
     > :last-child {
       grid-column: 2;

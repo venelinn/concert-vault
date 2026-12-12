@@ -60,6 +60,8 @@ data class TvSettings(
     val screensaverMinutes: Int = DEFAULT_SCREENSAVER_MINUTES,
     /** The screensaver suggests only concerts with surround sound (5.1, 7.1, Atmos / DTS:X). */
     val screensaverBetterSound: Boolean = false,
+    /** Seconds the song name shows when a new song starts in the player; 0 = off. */
+    val songNameSeconds: Int = DEFAULT_SONG_NAME_SECONDS,
 ) {
     val isConnected get() = address.isNotBlank() && token.isNotBlank()
 }
@@ -67,6 +69,12 @@ data class TvSettings(
 const val DEFAULT_SCREENSAVER_MINUTES = 5
 /** The screensaver delays offered in Settings (0 = off). */
 val SCREENSAVER_CHOICES = listOf(1, 5, 10, 0)
+
+const val DEFAULT_SONG_NAME_SECONDS = 8
+/** The song-name times offered in Settings (0 = off); any other value is "Custom". */
+val SONG_NAME_CHOICES = listOf(0, 4, 8, 15)
+/** The range of a custom song-name time. */
+val SONG_NAME_RANGE = 1..60
 
 private val Context.store by preferencesDataStore(name = "settings")
 
@@ -90,6 +98,7 @@ private val NAS_ERROR = stringPreferencesKey("nas_error")
 private val SMB_TEST = stringPreferencesKey("smb_test")
 private val SCREENSAVER_MINUTES = intPreferencesKey("screensaver_minutes")
 private val SCREENSAVER_SOUND = booleanPreferencesKey("screensaver_better_sound")
+private val SONG_NAME_SECONDS = intPreferencesKey("song_name_seconds")
 
 class SettingsRepository(private val context: Context) {
     val settings: Flow<TvSettings> = context.store.data.map { p -> settingsOf(p) }
@@ -114,6 +123,7 @@ class SettingsRepository(private val context: Context) {
             audioChoices = p[AUDIO_CHOICES]?.let { runCatching { settingsJson.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: emptyMap(),
             screensaverMinutes = p[SCREENSAVER_MINUTES] ?: DEFAULT_SCREENSAVER_MINUTES,
             screensaverBetterSound = p[SCREENSAVER_SOUND] ?: false,
+            songNameSeconds = p[SONG_NAME_SECONDS] ?: DEFAULT_SONG_NAME_SECONDS,
         )
 
     suspend fun saveConnection(address: String, token: String) {
@@ -194,6 +204,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setScreensaverMinutes(minutes: Int) {
         context.store.edit { it[SCREENSAVER_MINUTES] = minutes }
+    }
+
+    suspend fun setSongNameSeconds(seconds: Int) {
+        context.store.edit { it[SONG_NAME_SECONDS] = seconds }
     }
 
     suspend fun setScreensaverBetterSound(on: Boolean) {

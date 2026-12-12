@@ -2,6 +2,23 @@
 @use "styles/typo-mixins" as typo;
 
 .sync {
+  // Mobile: each source and recent concert wraps as a flex row. From md up they line up in shared
+  // columns through subgrid; only these variables change at the breakpoint.
+  --_row-display: flex;
+  --_sources-columns: none;
+  --_sources-column-gap: var(--spacing-2);
+  --_recent-columns: none;
+  --_recent-column-gap: var(--spacing-1);
+
+  @media (min-width: base.$breakpoint-md) {
+    --_row-display: grid;
+    // The last column takes the rest, so a running sync's progress bar spans the whole panel.
+    --_sources-columns: repeat(4, max-content) minmax(max-content, 1fr);
+    --_sources-column-gap: var(--spacing-5);
+    --_recent-columns: max-content minmax(0, 1fr);
+    --_recent-column-gap: var(--spacing-5);
+  }
+
   display: grid;
   gap: var(--spacing-3);
   padding: var(--spacing-3) var(--spacing-5);
@@ -26,29 +43,20 @@
   // through subgrid, so every name, chip and count starts at the same place.
   &__sources {
     display: grid;
-    gap: var(--spacing-2);
-
-    @media (min-width: base.$breakpoint-md) {
-      // The last column takes the rest, so a running sync's progress bar spans the whole panel.
-      grid-template-columns: repeat(4, max-content) minmax(max-content, 1fr);
-      column-gap: var(--spacing-5);
-    }
+    grid-template-columns: var(--_sources-columns);
+    gap: var(--spacing-2) var(--_sources-column-gap);
   }
 
+  // The grid properties only take effect once the row is a grid (md up).
   &__source {
-    display: flex;
+    display: var(--_row-display);
     flex-wrap: wrap;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: center;
+    justify-items: start;
     gap: var(--spacing-2) var(--spacing-3);
     @include typo.ui-caption;
-
-    @media (min-width: base.$breakpoint-md) {
-      display: grid;
-      grid-column: 1 / -1;
-      grid-template-columns: subgrid;
-      row-gap: var(--spacing-2);
-      justify-items: start;
-    }
   }
 
   &__name {
@@ -58,6 +66,8 @@
   &__counts {
     grid-column: 3 / -1;
     color: var(--on-surface-variant);
+    // Digits keep one width, so "9 of 73" → "10 of 73" doesn't nudge the row.
+    font-variant-numeric: tabular-nums;
   }
 
   &__count {
@@ -89,12 +99,40 @@
     justify-self: stretch;
     flex-basis: 100%;
     gap: var(--spacing-1);
+    // The file being read changes every second: its length must not size the shared columns,
+    // or the name, state and counts jump about while syncing.
+    contain: inline-size;
+    min-inline-size: 0;
   }
 
+  // Drawn by hand: the native bar shows its light track around the fill once it's this thick.
   &__bar {
-    inline-size: 100%;
-    block-size: 0.375rem;
-    accent-color: var(--primary);
+    --_bar-track: var(--surface-container-highest);
+    --_bar-fill: var(--primary);
+    --_bar-radius: var(--radius-pill);
+
+    inline-size: 75%;
+    block-size: 0.75rem;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--_bar-radius);
+    background: var(--_bar-track);
+    appearance: none;
+
+    &::-webkit-progress-bar {
+      border-radius: var(--_bar-radius);
+      background: var(--_bar-track);
+    }
+
+    &::-webkit-progress-value {
+      border-radius: var(--_bar-radius);
+      background: var(--_bar-fill);
+    }
+
+    &::-moz-progress-bar {
+      border-radius: var(--_bar-radius);
+      background: var(--_bar-fill);
+    }
   }
 
   &__current {
@@ -126,25 +164,17 @@
 
   &__recentList {
     display: grid;
-    gap: var(--spacing-1);
-
-    @media (min-width: base.$breakpoint-md) {
-      grid-template-columns: max-content minmax(0, 1fr);
-      column-gap: var(--spacing-5);
-    }
+    grid-template-columns: var(--_recent-columns);
+    gap: var(--spacing-1) var(--_recent-column-gap);
   }
 
   &__recentItem {
-    display: flex;
+    display: var(--_row-display);
     flex-wrap: wrap;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     gap: var(--spacing-2);
     @include typo.ui-caption;
-
-    @media (min-width: base.$breakpoint-md) {
-      display: grid;
-      grid-column: 1 / -1;
-      grid-template-columns: subgrid;
-    }
   }
 
   &__missing {

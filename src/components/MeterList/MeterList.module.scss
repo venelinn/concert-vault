@@ -16,10 +16,8 @@
     @include mixins.completeness-tone;
 
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      "icon text status"
-      "icon measure measure";
+    grid-template-columns: var(--_meters-row-columns, auto minmax(0, 1fr) auto);
+    grid-template-areas: var(--_meters-row-areas, "icon text status" "icon measure measure");
     align-items: center;
     gap: var(--spacing-2) var(--spacing-4);
     padding-block: var(--spacing-4);
@@ -31,8 +29,8 @@
 
     @media (width >= 48rem) {
       // Room for a one-line hint; every status ends on the same right edge.
-      grid-template-columns: auto minmax(12rem, 17rem) minmax(0, 1fr) 11rem;
-      grid-template-areas: "icon text measure status";
+      --_meters-row-columns: auto minmax(12rem, 17rem) minmax(0, 1fr) 11rem;
+      --_meters-row-areas: "icon text measure status";
     }
   }
 
@@ -84,7 +82,7 @@
     display: block;
     inline-size: 100%;
     block-size: var(--spacing-2);
-    border: 0 solid;
+    border: var(--_meters-bar-border, 0 solid);
     border-radius: var(--_radius);
     overflow: clip;
     background: color-mix(in oklch, var(--_tone) 18%, var(--surface-container-highest));
@@ -213,7 +211,7 @@
 
   @media (forced-colors: active) {
     &__bar {
-      border: 1px solid CanvasText;
+      --_meters-bar-border: 1px solid CanvasText;
     }
 
     &__status {

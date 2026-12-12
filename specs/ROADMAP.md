@@ -3,6 +3,36 @@
 Ideas the owner wants later. Each becomes a spec (`/speckit-specify`) when it's picked up; nothing here
 is planned work yet. Newest first.
 
+## Share the app with other collectors
+
+*Added 2026-12-12.* The owner thinks the app has real potential beyond their own setup and wants to
+promote it (on Reddit, for example). Nothing else treats a concert as the thing rather than a file.
+
+**What's new:** setlists as chapters, jump-to-song on the TV, song search across all concerts, versions of
+one song across years, "On this day", and playing from the NAS with the Mac switched off. Plex, Jellyfin and
+Kodi see a concert as a movie or a music video. setlist.fm, nugs.net, Relisten and archive.org stream or list
+shows but don't catalog the owner's own video files.
+
+**What it needs before anyone else can use it:**
+
+1. One clear install path (likely a Docker image for the server/catalog, plus a downloadable signed APK).
+   Today it's built around the owner's Mac, NAS layout and dev-only editing (`EDITING_ENABLED`).
+2. A first-run experience: point at a folder and get posters, setlists and chapters within minutes.
+3. A decision on open source (that audience trusts and shares open-source projects much more readily).
+4. Framing: "your collection, your files". Never ship or mention where concerts come from.
+
+**Cheap test first:** a 30–60 s video of the TV app (setlist → jump to a song → versions of that song across
+years) posted with "would you use this?" to r/selfhosted and r/DataHoarder (check each one's
+self-promotion rules first). Comments and interest decide whether packaging it is worth the work.
+
+**Where to post:** r/selfhosted, r/DataHoarder, r/homelab; r/jellyfin, r/kodi; r/AndroidTV, r/googletv;
+r/livemusic and band subreddits with live-recording scenes (rules vary, ask the moderators); r/SideProject,
+r/coolgithubprojects, r/webdev (Showoff Saturday only). Say plainly that you made it, lead with a GIF and
+the "why", and post in one or two subreddits at a time, written for each.
+
+Open questions: constitution I/II (local-only, privacy) assume a single owner, so a multi-user or hosted
+version would need amendments. Which editing features to enable in a shared build. Support load.
+
 ## Watching stats
 
 *Added 2026-12-09.* The owner watches on the TV and wants to see what has been watched. Today

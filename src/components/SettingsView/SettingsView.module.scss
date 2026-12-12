@@ -32,7 +32,7 @@
     appearance: none;
     inline-size: 100%;
     block-size: var(--spacing-2);
-    border: 0 solid;
+    border: var(--_settings-bar-border, 0 solid);
     border-radius: var(--_radius);
     overflow: clip;
     background: var(--surface-container-highest);
@@ -103,7 +103,7 @@
 
   @media (forced-colors: active) {
     &__bar {
-      border: 1px solid CanvasText;
+      --_settings-bar-border: 1px solid CanvasText;
     }
   }
 }

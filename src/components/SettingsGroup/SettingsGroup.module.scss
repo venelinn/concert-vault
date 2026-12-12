@@ -96,13 +96,14 @@
 // Text on the left, control on the right; stacked on narrow screens.
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: var(--_settings-row-columns, minmax(0, 1fr));
   gap: var(--spacing-3) var(--spacing-6);
   padding-block: var(--spacing-5);
   border-block-start: 1px solid var(--outline-variant);
 
   @media (width >= 48rem) {
-    grid-template-columns: minmax(0, 1fr) auto;
+    --_settings-row-columns: minmax(0, 1fr) auto;
+
     align-items: center;
   }
 

@@ -12,8 +12,8 @@
     --_row-bg: transparent;
 
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) repeat(3, max-content);
-    align-items: center;
+    grid-template-columns: var(--_files-row-columns, auto minmax(0, 1fr) repeat(3, max-content));
+    align-items: var(--_files-row-align, center);
     gap: var(--spacing-1) var(--spacing-4);
     padding-block: var(--spacing-3);
     background: var(--_row-bg);
@@ -24,8 +24,8 @@
     }
 
     @container (max-width: 34rem) {
-      grid-template-columns: auto max-content max-content minmax(0, 1fr);
-      align-items: start;
+      --_files-row-columns: auto max-content max-content minmax(0, 1fr);
+      --_files-row-align: start;
 
       > .files__main {
         grid-column: 2 / -1;

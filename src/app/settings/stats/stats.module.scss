@@ -76,7 +76,7 @@
     display: block;
     inline-size: 100%;
     block-size: var(--spacing-3);
-    border: 0 solid;
+    border: var(--_stats-meter-border, 0 solid);
     border-radius: var(--_radius);
     overflow: clip;
     background: color-mix(in oklch, var(--_tone) 18%, var(--chip-surface-strong));
@@ -108,12 +108,12 @@
 
   &__tiles {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+    grid-template-columns: var(--_stats-tiles-columns, repeat(auto-fill, minmax(min(100%, 10rem), 1fr)));
     gap: var(--spacing-3);
     margin: 0;
 
     @media (width >= 40rem) {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      --_stats-tiles-columns: repeat(3, minmax(0, 1fr));
     }
   }
 
@@ -240,7 +240,7 @@
 
   @media (forced-colors: active) {
     &__meter {
-      border: 1px solid CanvasText;
+      --_stats-meter-border: 1px solid CanvasText;
     }
 
     &__card--tinted::before {

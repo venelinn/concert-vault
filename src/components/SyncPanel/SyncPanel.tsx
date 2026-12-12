@@ -140,14 +140,15 @@ export function SyncPanel({ initial, showSyncAll = true, total }: SyncPanelProps
                     max={s.total || undefined}
                     aria-label={t("progressLabel", { name: s.name })}
                   />
-                  {s.current && (
-                    <p className={styles.sync__current}>
-                      <span className={styles.sync__currentLabel}>{s.total === null ? t("scanningFolder") : t("reading")}</span>{" "}
+                  {/* Always there while running, so the row keeps its height between files. */}
+                  <p className={styles.sync__current}>
+                    <span className={styles.sync__currentLabel}>{s.total === null ? t("scanningFolder") : t("reading")}</span>{" "}
+                    {s.current && (
                       <span className={styles.sync__path} title={s.current}>
                         {s.current}
                       </span>
-                    </p>
-                  )}
+                    )}
+                  </p>
                 </div>
               )}
               {s.skipped.length > 0 && (

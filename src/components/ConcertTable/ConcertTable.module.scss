@@ -85,7 +85,7 @@
     display: flex;
     align-items: center;
     gap: var(--spacing-4);
-    min-inline-size: 16rem;
+    min-inline-size: var(--_table-main-min, 16rem);
   }
 
   &__thumb {
@@ -189,7 +189,7 @@
 
   &__end {
     color: var(--on-surface);
-    text-align: end;
+    text-align: var(--_table-end-align, end);
     font-variant-numeric: tabular-nums;
   }
 
@@ -249,7 +249,7 @@
     }
 
     &__main {
-      min-inline-size: 0;
+      --_table-main-min: 0;
     }
 
     tbody .table__action {
@@ -260,7 +260,7 @@
     }
 
     &__end {
-      text-align: start;
+      --_table-end-align: start;
     }
   }
 }

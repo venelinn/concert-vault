@@ -47,11 +47,14 @@
   appearance: none;
   @include typo.ui-body($bold: true);
   @include shared.focus-ring;
-  transition: background-color var(--motion-fast) var(--ease-out);
+  transition-property: var(--_btn-transition, background-color);
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-out);
 
   @media (prefers-reduced-motion: no-preference) {
+    --_btn-transition: background-color, scale;
+
     scale: var(--_btn-scale);
-    transition: background-color var(--motion-fast) var(--ease-out), scale var(--motion-fast) var(--ease-out);
   }
 
   &:hover:not(:disabled) {

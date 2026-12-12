@@ -2,21 +2,19 @@
 
 // With the menu as icons only (SettingsNav sets data-collapsed), its column shrinks to the icons.
 @mixin icons-only {
-  --_nav-width: 3rem;
-  --_gap: var(--spacing-6);
+  --_settings-nav-width: 3rem;
+  --_settings-gap: var(--spacing-6);
 }
 
 .settings {
-  --_nav-width: 15rem;
-  --_gap: var(--spacing-10);
-
   display: grid;
-  gap: var(--spacing-6);
+  gap: var(--_settings-gap, var(--spacing-6));
 
   @media (width >= 62rem) {
-    grid-template-columns: var(--_nav-width) minmax(0, 1fr);
+    --_settings-gap: var(--spacing-10);
+
+    grid-template-columns: var(--_settings-nav-width, 15rem) minmax(0, 1fr);
     align-items: start;
-    gap: var(--_gap);
 
     &:has(> nav[data-collapsed="true"]) {
       @include icons-only;

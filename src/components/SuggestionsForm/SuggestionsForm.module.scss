@@ -42,7 +42,7 @@
 
   &__head {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: var(--_suggest-head-columns, auto minmax(0, 1fr) auto);
     align-items: start;
     gap: var(--spacing-3) var(--spacing-4);
     padding: var(--spacing-4) var(--spacing-5);
@@ -256,7 +256,7 @@
     overflow: hidden;
     color: var(--on-surface-variant);
     text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: var(--_suggest-evidence-wrap, nowrap);
     @include typo.ui-caption;
   }
 
@@ -274,7 +274,7 @@
 
   @media (max-width: base.$breakpoint-md-max) {
     &__head {
-      grid-template-columns: auto minmax(0, 1fr);
+      --_suggest-head-columns: auto minmax(0, 1fr);
 
       > :last-child {
         grid-column: 1 / -1;
@@ -287,7 +287,7 @@
     }
 
     &__evidence {
-      white-space: normal;
+      --_suggest-evidence-wrap: normal;
     }
   }
 }

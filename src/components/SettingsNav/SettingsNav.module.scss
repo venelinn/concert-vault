@@ -23,23 +23,24 @@ $roomy: 100rem; // below this (a laptop), "auto" shows icons only; SettingsNav.t
   --_link-shift: 2px;
 
   display: flex;
-  gap: var(--spacing-2);
-  margin-inline: calc(-1 * var(--page-gutter));
-  padding: var(--spacing-1) var(--page-gutter);
-  overflow-x: auto;
+  gap: var(--_nav-gap, var(--spacing-2));
+  margin-inline: var(--_nav-margin-inline, calc(-1 * var(--page-gutter)));
+  padding: var(--_nav-padding, var(--spacing-1) var(--page-gutter));
+  overflow-x: var(--_nav-overflow-x, auto);
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
   scroll-padding-inline: var(--page-gutter);
   scrollbar-width: none;
 
   @media (width >= $wide) {
+    --_nav-gap: var(--spacing-6);
+    --_nav-margin-inline: 0;
+    --_nav-padding: 0;
+    --_nav-overflow-x: visible;
+
     position: sticky;
     inset-block-start: calc(var(--topbar-height) + var(--spacing-6));
     flex-direction: column;
-    gap: var(--spacing-6);
-    margin: 0;
-    padding: 0;
-    overflow: visible;
 
     --_heading-display: block;
     --_toggle-display: flex;
@@ -57,10 +58,11 @@ $roomy: 100rem; // below this (a laptop), "auto" shows icons only; SettingsNav.t
   }
 
   &__group {
-    display: contents;
+    display: var(--_nav-group-display, contents);
 
     @media (width >= $wide) {
-      display: grid;
+      --_nav-group-display: grid;
+
       gap: var(--spacing-2);
     }
   }
@@ -77,13 +79,14 @@ $roomy: 100rem; // below this (a laptop), "auto" shows icons only; SettingsNav.t
   }
 
   &__list {
-    display: contents;
+    display: var(--_nav-list-display, contents);
     margin: 0;
     padding: 0;
     list-style: none;
 
     @media (width >= $wide) {
-      display: grid;
+      --_nav-list-display: grid;
+
       gap: var(--spacing-1);
     }
   }
@@ -107,17 +110,16 @@ $roomy: 100rem; // below this (a laptop), "auto" shows icons only; SettingsNav.t
     align-items: center;
     gap: var(--spacing-3);
     padding: var(--_link-padding);
-    border-radius: var(--radius-pill);
+    border-radius: var(--_nav-link-radius, var(--radius-pill));
     background: var(--_bg);
     color: var(--_color);
     text-decoration: none;
-    white-space: nowrap;
+    white-space: var(--_nav-link-wrap, nowrap);
 
     @media (width >= $wide) {
       --_bg: transparent;
-
-      border-radius: var(--radius-lg);
-      white-space: normal;
+      --_nav-link-radius: var(--radius-lg);
+      --_nav-link-wrap: normal;
     }
 
     @media (hover: hover) {
@@ -148,13 +150,13 @@ $roomy: 100rem; // below this (a laptop), "auto" shows icons only; SettingsNav.t
     flex-shrink: 0;
     inline-size: var(--spacing-8);
     block-size: var(--spacing-8);
-    border-radius: var(--radius-pill);
+    border-radius: var(--_nav-icon-radius, var(--radius-pill));
     background: var(--_icon-bg);
     color: var(--_tint);
     translate: var(--_shift) 0;
 
     @media (width >= $wide) {
-      border-radius: var(--radius-card);
+      --_nav-icon-radius: var(--radius-card);
     }
 
     svg {
@@ -219,11 +221,11 @@ $roomy: 100rem; // below this (a laptop), "auto" shows icons only; SettingsNav.t
   &__hint {
     @include typo.ui-small;
 
-    display: none;
+    display: var(--_nav-hint-display, none);
     color: var(--on-surface-variant);
 
     @media (width >= $wide) {
-      display: block;
+      --_nav-hint-display: block;
     }
   }
 
