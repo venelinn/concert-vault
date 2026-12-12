@@ -47,15 +47,12 @@ export function MeterList({ items }: MeterListProps) {
             <div className={styles.meters__measure}>
               <progress className={styles.meters__bar} max={item.max} value={item.value} aria-labelledby={labelId} aria-valuetext={item.display} />
               <span className={styles.meters__figure}>
-                {item.display}
+                <span>{item.display}</span>
                 {item.suggest && (
-                  <>
-                    {" · "}
-                    <Link href={item.suggest.href} className={styles.meters__suggest}>
-                      <Sparkles className={styles["meters__status-icon"]} aria-hidden="true" />
-                      {item.suggest.label}
-                    </Link>
-                  </>
+                  <Link href={item.suggest.href} className={styles.meters__suggest}>
+                    <Sparkles className={styles["meters__suggest-icon"]} aria-hidden="true" />
+                    {item.suggest.label}
+                  </Link>
                 )}
               </span>
             </div>

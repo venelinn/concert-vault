@@ -105,26 +105,49 @@
     background: var(--_fill);
   }
 
+  // The figure, then (when there are some) a small pill linking to the suggestions, centred on one line.
   &__figure {
     @include typo.ui-caption;
 
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-1) var(--spacing-2);
     color: var(--on-surface-variant);
     font-variant-numeric: tabular-nums;
   }
 
   &__suggest {
+    @include typo.ui-small(true);
     @include mixins.focus-ring;
+
+    --_bg: color-mix(in srgb, var(--primary) 14%, transparent);
 
     display: inline-flex;
     align-items: center;
     gap: var(--spacing-1);
-    color: var(--primary);
+    padding: 2px var(--spacing-2);
+    border-radius: var(--radius-pill);
+    background: var(--_bg);
+    color: var(--on-primary-container);
     text-decoration: none;
-    @include typo.ui-caption($bold: true);
 
-    &:hover {
-      text-decoration: underline;
+    @media (hover: hover) {
+      &:hover {
+        --_bg: color-mix(in srgb, var(--primary) 26%, transparent);
+      }
     }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: background-color var(--motion-fast) var(--ease-out);
+    }
+  }
+
+  &__suggest-icon {
+    inline-size: var(--spacing-3);
+    block-size: var(--spacing-3);
+    flex-shrink: 0;
+    color: var(--primary);
   }
 
   &__status {
