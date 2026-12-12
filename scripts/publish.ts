@@ -75,7 +75,7 @@ async function main() {
   await mkdir(pubData, { recursive: true })
   const copy = path.join(pubData, "concert-vault.db")
   const source = new DatabaseSync(dbFile, { readOnly: true })
-  const needles = privateNeedles(source)
+  const needles = privateNeedles(source, readFileSync(path.join(root, "messages", "en.json"), "utf8"))
   source.exec(`VACUUM INTO '${copy.replaceAll("'", "''")}'`)
   source.close()
   const db = openDatabase(copy)

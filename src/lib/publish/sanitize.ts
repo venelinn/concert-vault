@@ -90,14 +90,22 @@ export function scrubFileNames(db: Db): string[] {
   return changed
 }
 
-/** Values that must never appear in the published files (paths, source names, media file names). */
-export function privateNeedles(db: Db): string[] {
+/**
+ * Values that must never appear in the published files (paths, source names, media file names).
+ * `ownCopy` is the app's own text (messages/en.json): a source name that is plain wording there
+ * ("DVD Rips" vs the About page's "DVD rips") is skipped, since sanitizeDatabase renames every
+ * source before the build, so the name can only reach the pages as that wording. Paths and file
+ * names are always checked.
+ */
+export function privateNeedles(db: Db, ownCopy = ""): string[] {
   const sources = db.prepare("SELECT path, name FROM source").all() as { path: string; name: string }[]
   const files = db.prepare("SELECT rel_path FROM media_file").all() as { rel_path: string }[]
+  const copy = ownCopy.toLowerCase()
   const needles = new Set<string>()
   for (const s of sources) {
     needles.add(s.path)
-    if (s.name.trim().length >= 3) needles.add(s.name.trim())
+    const name = s.name.trim()
+    if (name.length >= 3 && !copy.includes(name.toLowerCase())) needles.add(name)
   }
   // A media file's own name (with extension) is distinctive; folder names often equal show titles.
   for (const f of files) {

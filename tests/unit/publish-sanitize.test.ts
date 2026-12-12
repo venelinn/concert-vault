@@ -24,6 +24,16 @@ test("a file name used as a concert's title or venue never reaches the published
   assert.ok(row.search_text.includes("50 години"))
 })
 
+test("a source name that is ordinary wording in the app's own copy isn't a leak; its path still is", () => {
+  const db = openDatabase(path.join(mkdtempSync(path.join(tmpdir(), "cv-pub-")), "t.db"))
+  insertSource(db, { path: "/Volumes/disk/DVDRips", name: "DVD Rips" })
+  insertSource(db, { path: "/Volumes/disk/Bootlegs", name: "Bootlegs" })
+  const needles = privateNeedles(db, '{"a": "live recordings, DVD rips and downloads"}')
+  assert.ok(!needles.includes("DVD Rips"))
+  assert.ok(needles.includes("Bootlegs"))
+  assert.ok(needles.includes("/Volumes/disk/DVDRips"))
+})
+
 test("watch history never reaches the published copy (spec 007 FR-006)", async () => {
   const { storeSessions } = await import("../../src/lib/history/sessions.ts")
   const db = openDatabase(path.join(mkdtempSync(path.join(tmpdir(), "cv-pub-")), "t.db"))
