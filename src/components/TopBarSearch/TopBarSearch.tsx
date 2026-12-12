@@ -22,6 +22,7 @@ const loadIndex = () =>
 // Enter or a pick. On the catalog the search keeps the other filters in the URL.
 export function TopBarSearch() {
   const t = useTranslations("Nav")
+  const tq = useTranslations("Quality")
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
@@ -177,7 +178,16 @@ export function TopBarSearch() {
                 <span className={styles["search__option-text"]}>
                   <span className={styles["search__option-label"]}>{entry.label}</span>
                   <span className={styles["search__option-meta"]}>
-                    {entry.kind === "band" ? t("suggestBand", { count: entry.count ?? 0 }) : [entry.artist, entry.year].filter(Boolean).join(" · ")}
+                    {entry.kind === "band"
+                      ? t("suggestBand", { count: entry.count ?? 0 })
+                      : [
+                          entry.artist,
+                          entry.year,
+                          entry.picture && tq(`resolution.${entry.picture}`),
+                          entry.sound && (entry.sound === "atmos" || entry.sound === "dtsx" ? tq(entry.sound) : entry.sound),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                   </span>
                 </span>
               </>

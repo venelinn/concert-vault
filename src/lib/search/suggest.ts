@@ -1,7 +1,7 @@
 // Search suggestions for the top-bar search: bands and concerts, matched on what the box shows.
 // The whole index ships as one small JSON file (/suggest.json) and is filtered in the browser, the
-// same way in the Mac app and the published copy. Only names, titles, years and links: never
-// notes, paths or sources.
+// same way in the Mac app and the published copy. Only names, titles, years, picture and sound, and
+// links: never notes, paths or sources.
 
 import { normalizeText } from "./normalize.ts"
 
@@ -13,25 +13,33 @@ export type SuggestEntry = {
   artist: string | null
   year: string | null
   count: number | null
+  /** Concert: its picture (4K · Full HD · HD · SD) and best sound ("atmos", "dtsx", "7.1", "5.1"), as its badges show them. */
+  picture: SuggestPicture | null
+  sound: SuggestSound | null
   href: string
   /** Normalized text the query is matched against. */
   text: string
 }
 
+export type SuggestPicture = "4K" | "Full HD" | "HD" | "SD"
+export type SuggestSound = "atmos" | "dtsx" | "7.1" | "5.1"
+
 export type SuggestSource = {
   bands: { name: string; slug: string; concerts: number }[]
-  concerts: { label: string; artist: string | null; year: string | null; href: string }[]
+  concerts: { label: string; artist: string | null; year: string | null; href: string; picture?: SuggestPicture | null; sound?: SuggestSound | null }[]
 }
 
 export function buildSuggestIndex({ bands, concerts }: SuggestSource): SuggestEntry[] {
   return [
-    ...bands.map((b) => ({ kind: "band" as const, label: b.name, artist: null, year: null, count: b.concerts, href: `/artists/${b.slug}`, text: normalizeText(b.name) })),
+    ...bands.map((b) => ({ kind: "band" as const, label: b.name, artist: null, year: null, count: b.concerts, picture: null, sound: null, href: `/artists/${b.slug}`, text: normalizeText(b.name) })),
     ...concerts.map((c) => ({
       kind: "concert" as const,
       label: c.label,
       artist: c.artist,
       year: c.year,
       count: null,
+      picture: c.picture ?? null,
+      sound: c.sound ?? null,
       href: c.href,
       text: normalizeText([c.artist, c.label, c.year].filter(Boolean).join(" ")),
     })),

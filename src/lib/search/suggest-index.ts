@@ -5,7 +5,16 @@ import type { Db } from "../db/connection.ts"
 import { listBands } from "../db/bands.ts"
 import { publishedItems } from "../db/queries.ts"
 import { concertHref, stripArtistPrefix } from "../slug.ts"
-import { buildSuggestIndex, type SuggestEntry } from "./suggest.ts"
+import type { ConcertQuality } from "../scan/quality.ts"
+import { buildSuggestIndex, type SuggestEntry, type SuggestSound } from "./suggest.ts"
+
+/** The sound a concert's badges lead with: Atmos, DTS:X, else 7.1 / 5.1 (stereo isn't shown, as on the badges). */
+export function suggestSound(q: ConcertQuality | null): SuggestSound | null {
+  if (!q) return null
+  if (q.atmos) return "atmos"
+  if (q.dtsx) return "dtsx"
+  return q.channels === "7.1" || q.channels === "5.1" ? q.channels : null
+}
 
 export function suggestIndexFor(db: Db): SuggestEntry[] {
   return buildSuggestIndex({
@@ -15,6 +24,8 @@ export function suggestIndexFor(db: Db): SuggestEntry[] {
       artist: c.artist,
       year: c.date?.slice(0, 4) ?? null,
       href: concertHref(c),
+      picture: c.quality?.resolution ?? null,
+      sound: suggestSound(c.quality),
     })),
   })
 }
