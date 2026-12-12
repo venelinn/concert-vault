@@ -94,3 +94,13 @@ test("disc rips: songs named by one-chapter files, menus skipped, bundled songs 
     [null, ["A Great Day for Freedom (v1)", "A Great Day for Freedom (v2)", "Lost for Words"]],
   ])
 })
+
+test("everyChapterNamed: all chapters need a real name, and there must be two", async () => {
+  const { everyChapterNamed } = await import("../../src/lib/setlist.ts")
+  const ch = (...titles: (string | null)[]) => ({ chapters: titles.map((title, i) => ({ start: i * 60, end: null, title })) })
+  assert.equal(everyChapterNamed(ch("Badge", "Layla")), true)
+  assert.equal(everyChapterNamed(ch("Badge", "Chapter 02")), false)
+  assert.equal(everyChapterNamed(ch("Badge", null)), false)
+  assert.equal(everyChapterNamed(ch("Badge")), false)
+  assert.equal(everyChapterNamed({ chapters: null }), false)
+})

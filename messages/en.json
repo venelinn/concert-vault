@@ -1131,8 +1131,36 @@
     "title": "Setup guide",
     "badge": "How it works today",
     "heading": "Watch your concerts on Google TV",
-    "lead": "Your Mac builds a catalog of your concerts, copies it to a shared folder on your NAS, and the TV app plays everything straight from the NAS. Set it up once; after that the Mac can be off.",
+    "lead": "Concert Vault turns the concert videos you already own into your own streaming library, on your Mac and on your Google TV. This guide sets it up once, step by step.",
+    "about": {
+      "title": "What is Concert Vault?",
+      "body": {
+        "a": "Concert Vault is a catalog for the concert videos you already have: live recordings, DVD rips and downloads sitting in folders on a drive or a NAS. It reads those folders and turns them into a library you can browse, with posters, dates, venues, setlists and a chapter for every song.",
+        "b": "Think of it as a streaming app for your own collection. Nothing is bought, uploaded or streamed from the internet; the videos stay where they are."
+      },
+      "goal": "<b>The goal:</b> sit down in front of the TV, pick a concert with the remote and press play, without digging through folders or keeping a computer on.",
+      "perksLabel": "What you get",
+      "perks": {
+        "catalog": {
+          "title": "Every concert in one place",
+          "text": "Sorted by artist, date and venue, with search across bands, venues and songs."
+        },
+        "details": {
+          "title": "Posters and setlists",
+          "text": "Artwork and band info filled in for you, and setlists you can jump through song by song."
+        },
+        "tv": {
+          "title": "A Google TV app",
+          "text": "Browse with the remote, keep a My list, and pick up where you stopped."
+        },
+        "private": {
+          "title": "Private and safe",
+          "text": "Runs on your own Mac and NAS, with no account or subscription. Your files are never renamed, moved or changed."
+        }
+      }
+    },
     "flowLabel": "How it fits together",
+    "flowLead": "Your Mac builds a catalog of your concerts, copies it to a shared folder on your NAS, and the TV app plays everything straight from the NAS. Set it up once; after that the Mac can be off.",
     "flow": {
       "mac": {
         "title": "Mac makes the catalog",

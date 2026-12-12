@@ -111,6 +111,46 @@
     background: var(--surface-container);
   }
 
+  // Introduction: what Concert Vault is and what it's for, then "What you get".
+  &__about {
+    display: grid;
+    gap: var(--spacing-6);
+  }
+
+  &__goal {
+    padding: var(--spacing-4);
+    border-inline-start: 3px solid var(--primary);
+    border-radius: var(--radius-sm);
+    background: var(--_tint);
+    color: var(--on-surface);
+  }
+
+  &__perks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: var(--spacing-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__perk {
+    display: grid;
+    align-content: start;
+    gap: var(--spacing-1);
+    padding: var(--spacing-5);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container);
+  }
+
+  &__icon {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    margin-block-end: var(--spacing-2);
+    color: var(--primary);
+  }
+
   &__part {
     display: grid;
     gap: var(--spacing-2);

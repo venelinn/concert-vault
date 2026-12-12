@@ -11,6 +11,15 @@ type FileIn = { rel_path: string; duration_seconds: number | null; chapters: str
 // "Chapter 01", "Епизод 02", "12", and chapters named after their own start time ("00:03:59.439").
 export const GENERIC = /^(?:(?:chapter|chapitre|kapitel|capitulo|capítulo|capitolo|scene|track|episode|épisode|episodio|епизод|глава|part)?\s*#?\s*\d{1,3}|\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d+)?)$/i
 
+/**
+ * Whether every chapter of a file has a real name (at least two chapters). The Concert Chapters app
+ * uses the same test to open such a video's chapters as they are, without drafting anything.
+ */
+export function everyChapterNamed(file: Pick<FileIn, "chapters">): boolean {
+  const chapters = parseChapters(file.chapters)
+  return chapters.length >= 2 && chapters.every((c) => !!c.title?.trim() && !GENERIC.test(c.title.trim()))
+}
+
 /** "01. Love Will Set You Free .mkv" → "Love Will Set You Free". */
 export function trackTitle(fileName: string): string {
   const base = fileName.split("/").pop() ?? fileName

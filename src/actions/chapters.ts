@@ -16,10 +16,10 @@ import { getSource, isOnline } from "@/lib/db/sources"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
 import { absoluteTargets } from "@/lib/play/vlc"
 import { err, ok, type Result } from "@/lib/result"
-import { parseOgmChapters } from "@/lib/setlist"
+import { everyChapterNamed, parseOgmChapters } from "@/lib/setlist"
 import { writeChapterFile } from "@/lib/sidecar/write"
 
-type Target = { relPath: string; absPath: string; durationSeconds: number | null }
+type Target = { relPath: string; absPath: string; durationSeconds: number | null; named: boolean }
 
 async function target(concertId: string): Promise<Result<{ target: Target }>> {
   const db = getDb()
@@ -31,19 +31,21 @@ async function target(concertId: string): Promise<Result<{ target: Target }>> {
   const relPath = mainVideo(files)
   const absPath = relPath ? absoluteTargets(source.path, [relPath])[0] : undefined
   if (!relPath || !absPath) return err("chaptersNoVideo")
-  return ok({ target: { relPath, absPath, durationSeconds: files.find((f) => f.rel_path === relPath)?.duration_seconds ?? null } })
+  const file = files.find((f) => f.rel_path === relPath)
+  return ok({ target: { relPath, absPath, durationSeconds: file?.duration_seconds ?? null, named: !!file && everyChapterNamed(file) } })
 }
 
 /**
  * What is already there for this concert, without starting anything: the page of a session that is
- * still open, and whether a draft was made before (opening that one is quick).
+ * still open, whether a draft was made before, and whether opening is quick (a draft, or a video
+ * whose chapters already have names: the app opens those as they are, with nothing to draft).
  */
-export async function chaptersState(concertId: string): Promise<Result<{ url: string | null; hasDraft: boolean }>> {
+export async function chaptersState(concertId: string): Promise<Result<{ url: string | null; hasDraft: boolean; quick: boolean }>> {
   if (!EDITING_ENABLED) return err("readOnly")
   const url = await (openSession(concertId) ?? Promise.resolve(null)).catch(() => null)
   const found = await target(concertId)
   const hasDraft = found.ok && (await readDraft(concertId, found.target.absPath)) !== null
-  return ok({ url, hasDraft })
+  return ok({ url, hasDraft, quick: hasDraft || (found.ok && found.target.named) })
 }
 
 /** Starts the app for this concert's video and returns the address of its page. */

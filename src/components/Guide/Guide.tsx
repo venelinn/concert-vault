@@ -1,3 +1,4 @@
+import { Library, ListMusic, ShieldCheck, Tv, type LucideIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
 import type { ReactNode } from "react"
 import { Heading } from "@/components/ui/Heading"
@@ -30,6 +31,14 @@ const PARTS: Part[] = [
   { key: "watch", steps: [{ key: "remote", shot: { src: "/guide-img/tv-now.jpg", width: 1600, height: 900 } }] },
 ]
 
+// "What you get" cards in the introduction, before any setup step.
+const PERKS: { key: string; icon: LucideIcon }[] = [
+  { key: "catalog", icon: Library },
+  { key: "details", icon: ListMusic },
+  { key: "tv", icon: Tv },
+  { key: "private", icon: ShieldCheck },
+]
+
 const FLOW = ["mac", "nas", "tv"] as const
 const FIXES = ["login", "nothing", "share", "drive", "new"] as const
 
@@ -55,16 +64,39 @@ export function Guide() {
         <p className={styles.guide__lead}>{t("lead")}</p>
       </header>
 
-      <ol className={styles.guide__flow} aria-label={t("flowLabel")}>
-        {FLOW.map((key, i) => (
-          <li key={key} className={styles.guide__node}>
-            <span className={styles.guide__step}>{i + 1}</span>
-            <Heading as="h2" size="h4">{t(`flow.${key}.title`)}</Heading>
-            <p className={styles.guide__muted}>{t(`flow.${key}.text`)}</p>
-            <span className={styles.guide__tag}>{t(`flow.${key}.tag`)}</span>
-          </li>
-        ))}
-      </ol>
+      <section className={styles.guide__about} aria-labelledby="guide-about">
+        <div className={styles.guide__text}>
+          <Heading as="h2" size="h2" id="guide-about">{t("about.title")}</Heading>
+          {keys("about.body").map((k) => <p key={k}>{rich(`about.body.${k}`)}</p>)}
+          <p className={styles.guide__goal}>{rich("about.goal")}</p>
+        </div>
+        <ul className={styles.guide__perks} aria-label={t("about.perksLabel")}>
+          {PERKS.map(({ key, icon: Icon }) => (
+            <li key={key} className={styles.guide__perk}>
+              <Icon className={styles.guide__icon} aria-hidden="true" />
+              <strong>{t(`about.perks.${key}.title`)}</strong>
+              <span className={styles.guide__muted}>{t(`about.perks.${key}.text`)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className={styles.guide__about} aria-labelledby="guide-flow">
+        <div className={styles.guide__text}>
+          <Heading as="h2" size="h2" id="guide-flow">{t("flowLabel")}</Heading>
+          <p className={styles.guide__muted}>{t("flowLead")}</p>
+        </div>
+        <ol className={styles.guide__flow}>
+          {FLOW.map((key, i) => (
+            <li key={key} className={styles.guide__node}>
+              <span className={styles.guide__step}>{i + 1}</span>
+              <Heading as="h3" size="h4">{t(`flow.${key}.title`)}</Heading>
+              <p className={styles.guide__muted}>{t(`flow.${key}.text`)}</p>
+              <span className={styles.guide__tag}>{t(`flow.${key}.tag`)}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
 
       <section aria-labelledby="guide-needs">
         <Heading as="h2" size="h3" id="guide-needs" isHidden>{t("needsLabel")}</Heading>

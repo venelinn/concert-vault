@@ -108,6 +108,9 @@ export function ChaptersWorkspace({ concertId, backHref, frameTitle, autoStart }
           // The request is used up: reloading the page must not start the work again.
           router.replace(pathname, { scroll: false })
           void start()
+        } else if (state.ok && state.quick) {
+          // Nothing heavy to wait for (a draft, or chapters that already have names): open it now.
+          void start()
         } else setPhase("idle")
       })
       .catch(() => current && setPhase("idle"))
