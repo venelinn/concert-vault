@@ -52,3 +52,32 @@ test("only missing fields are suggested; the most precise date wins", () => {
   ])
   assert.deepEqual(suggestDetails({ names: ["x 2016"], title: null, plot: null, date: "2016", venue: "Somewhere", city: null }, NOW), [])
 })
+
+const city = (input: Partial<Parameters<typeof suggestDetails>[0]>) =>
+  suggestDetails({ names: [], title: null, plot: null, date: "2010", venue: null, city: null, ...input }, NOW).find((s) => s.field === "city")
+
+test("a city is suggested even when the venue is set (it often holds the show's title)", () => {
+  assert.deepEqual(city({ venue: "Adele: Live at the Royal Albert Hall", title: "Adele: Live at the Royal Albert Hall" }), {
+    field: "city", value: "London", source: "title", evidence: "Royal Albert Hall", known: true,
+  })
+  assert.equal(city({ venue: "Dire Straits: Live In Basel", title: "Dire Straits: Live In Basel" })?.value, "Basel")
+  assert.equal(city({ venue: "Palace Theatre, Melbourne", title: "Palace Theatre, Melbourne" })?.value, "Melbourne")
+  assert.equal(city({ venue: "Live", title: "Live", city: "Paris" }), undefined) // already has one
+})
+
+test("the show's own name wins over the file name, so the right edition is picked", () => {
+  assert.equal(city({ title: "Rihanna: Live at Rock In Rio Madrid", names: ["Rock in Rio 2010.mkv"] })?.value, "Madrid")
+  assert.equal(city({ title: "Roger Waters: This Is Not a Drill - Live from Prague", names: ["Roger Waters O2 Arena.mkv"] })?.value, "Prague")
+})
+
+test("cities are cleaned: whole names, districts become cities, no countries or festivals named after a city", () => {
+  assert.equal(city({ plot: "The final show at New York's Madison Square Garden was filmed." })?.value, "New York")
+  assert.equal(city({ plot: "Recorded live at the Ritz in Manhattan." })?.value, "New York")
+  assert.equal(city({ title: "Live at Vina Del Mar, Chile" }), undefined)
+  assert.equal(city({ plot: "The film premiered at the Toronto International Film Festival." }), undefined)
+})
+
+test("a description gives a city only when its show sentences agree on one", () => {
+  assert.equal(city({ plot: "Recorded live in Berlin in 2009. The show was filmed over two nights." })?.value, "Berlin")
+  assert.equal(city({ plot: "Filmed live in London. Further shows were recorded at Wacken and in Tokyo." }), undefined)
+})

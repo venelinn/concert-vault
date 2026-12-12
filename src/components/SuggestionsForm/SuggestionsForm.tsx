@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowRight, ArrowUpRight, CalendarDays, CircleCheck, Clapperboard, MapPin, Sparkles, Users, UsersRound, type LucideIcon } from "lucide-react"
+import { ArrowRight, ArrowUpRight, Building2, CalendarDays, CircleCheck, Clapperboard, Landmark, MapPin, Sparkles, Users, UsersRound, type LucideIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useFormatter, useTranslations } from "next-intl"
 import { useState, useTransition } from "react"
@@ -22,17 +22,18 @@ type SuggestionsFormProps = {
   posters: Record<string, PosterArtwork>
 }
 
-type Group = "event" | "band" | "film" | "date" | "place"
+type Group = "event" | "band" | "film" | "date" | "place" | "city"
 const GROUPS: { key: Group; icon: LucideIcon }[] = [
   { key: "event", icon: UsersRound },
   { key: "band", icon: Users },
   { key: "film", icon: Clapperboard },
   { key: "date", icon: CalendarDays },
   { key: "place", icon: MapPin },
+  { key: "city", icon: Building2 },
 ]
 
 const groupOf = (s: Suggestion): Group =>
-  s.field === "artist" ? (isVarious(s.value) ? "event" : "band") : s.field === "type" ? "film" : s.field === "date" ? "date" : "place"
+  s.field === "artist" ? (isVarious(s.value) ? "event" : "band") : s.field === "type" ? "film" : s.field === "date" ? "date" : s.field === "city" ? "city" : "place"
 
 const keyOf = (id: string, s: Suggestion) => `${id}:${s.field}`
 
@@ -102,8 +103,10 @@ export function SuggestionsForm({ concerts, posters }: SuggestionsFormProps) {
       )}
 
       {GROUPS.map(({ key: group, icon: Icon }) => {
-        const list = rows.filter((r) => groupOf(r.s) === group)
+        // Cities from a well-known venue or festival first: they are the surest.
+        const list = rows.filter((r) => groupOf(r.s) === group).sort((a, b) => Number(Boolean(b.s.known)) - Number(Boolean(a.s.known)))
         if (list.length === 0) return null
+        const known = list.filter((r) => r.s.known)
         const keys = list.map((r) => r.key)
         const selected = list.filter((r) => !off.has(r.key)).length
         const headingId = `suggest-${group}`
@@ -120,12 +123,26 @@ export function SuggestionsForm({ concerts, posters }: SuggestionsFormProps) {
                 <p className={styles.suggest__count}>{t("selected", { selected, count: list.length })}</p>
                 <p className={styles.suggest__description}>{t(`groups.${group}.description`)}</p>
               </div>
-              <Button
-                label={selected === list.length ? t("selectNone") : t("selectAll")}
-                size="sm"
-                variant="ghost"
-                onClick={() => setMany(keys, selected !== list.length)}
-              />
+              <div className={styles.suggest__actions}>
+                {known.length > 0 && known.length < list.length && (
+                  <Button
+                    icon={Landmark}
+                    label={t("onlyKnown", { count: known.length })}
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setMany(keys, false)
+                      setMany(known.map((r) => r.key), true)
+                    }}
+                  />
+                )}
+                <Button
+                  label={selected === list.length ? t("selectNone") : t("selectAll")}
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setMany(keys, selected !== list.length)}
+                />
+              </div>
             </header>
 
             <ul className={styles.suggest__rows}>
@@ -163,7 +180,7 @@ export function SuggestionsForm({ concerts, posters }: SuggestionsFormProps) {
                           </span>
                         </span>
                         <span className={styles.suggest__evidence}>
-                          {t(`source.${r.s.source}`)}: <q className={styles.suggest__quote}>{r.s.evidence}</q>
+                          {r.s.known ? t("knownPlace") : t(`source.${r.s.source}`)}: <q className={styles.suggest__quote}>{r.s.evidence}</q>
                         </span>
                       </span>
                     </label>

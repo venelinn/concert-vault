@@ -77,7 +77,7 @@ export default async function StatsPage() {
   const suggestions = EDITING_ENABLED ? concertSuggestions(db) : []
   const meters: MeterItem[] = [...detailKeys, ...OPTIONAL_KEYS].map((key) => {
     const missing = stats.missing[key]
-    const suggested = key === "date" ? suggestionCount(suggestions, "date") : key === "venue" ? venueFixCount(suggestions) : key === "band" ? suggestionCount(suggestions, "artist") : 0
+    const suggested = key === "date" ? suggestionCount(suggestions, "date") : key === "venue" ? venueFixCount(suggestions) : key === "band" ? suggestionCount(suggestions, "artist") : key === "city" ? suggestionCount(suggestions, "city") : 0
     const have = stats.concerts - missing
     return {
       key,

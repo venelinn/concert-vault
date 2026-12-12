@@ -5,8 +5,9 @@
 import { isValidConcertDate, makeDate } from "../parse/date.ts"
 import { normalizeText } from "../search/normalize.ts"
 import { VARIOUS_ARTISTS, isVarious } from "../various.ts"
+import { cleanCity, knownPlaceCity, namedCity } from "./places.ts"
 
-export type SuggestSource = "file" | "folder" | "title" | "plot"
+export type SuggestSource = "file" | "folder" | "title" | "venue" | "plot"
 
 export type Suggestion = {
   field: "artist" | "type" | "date" | "venue" | "city"
@@ -14,6 +15,8 @@ export type Suggestion = {
   source: SuggestSource
   /** The words it came from, shown so the owner can judge it. */
   evidence: string
+  /** A city taken from a well-known venue or festival (the surest kind of city suggestion). */
+  known?: boolean
 }
 
 export type SuggestInput = {
@@ -174,11 +177,47 @@ export function suggestDetails(input: SuggestInput, now = new Date().getUTCFullY
       const found = findVenue(text, source !== "plot")
       if (!found) continue
       out.push({ field: "venue", value: found.venue, source, evidence: found.evidence })
-      if (!input.city && found.city) out.push({ field: "city", value: found.city, source, evidence: found.evidence })
+      const city = found.city ? cleanCity(found.city, text) : null
+      if (!input.city && city) out.push({ field: "city", value: city, source, evidence: found.evidence })
       break
     }
   }
+
+  // A city is looked for even when the venue is set (the venue is often the show's title).
+  if (!input.city && !out.some((s) => s.field === "city")) {
+    // The show's own name first (it names the right edition: "Rock in Rio Madrid"), then the file names.
+    const own = [...(input.venue && input.venue !== input.title ? [{ source: "venue" as const, text: input.venue }] : []), ...texts.filter((t) => t.source === "title")]
+    const city = suggestCity([...own, ...texts.filter((t) => t.source !== "title")])
+    if (city) out.push(city)
+  }
   return out
+}
+
+/** The city one piece of text names: a well-known venue first, then a named city, then "at Venue, City". */
+function cityIn(text: string, loose: boolean): { city: string; evidence: string; known: boolean } | null {
+  const known = knownPlaceCity(text)
+  if (known) return { ...known, known: true }
+  const named = namedCity(text)
+  if (named) return { ...named, known: false }
+  const found = findVenue(text, loose)
+  const city = found?.city ? cleanCity(found.city, text) : null
+  return city && found ? { city, evidence: found.evidence, known: false } : null
+}
+
+/**
+ * The concert's city from its venue, title and names, in that order; the description only when all
+ * its sentences about the show agree on one city (a tour film names many).
+ */
+function suggestCity(texts: { source: SuggestSource; text: string }[]): Suggestion | null {
+  for (const { source, text } of texts.filter((t) => t.source !== "plot")) {
+    const found = cityIn(text, true)
+    if (found) return { field: "city", value: found.city, source, evidence: found.evidence, ...(found.known ? { known: true } : {}) }
+  }
+  const fromPlot = texts.filter((t) => t.source === "plot").map((t) => cityIn(t.text, false)).filter((f) => f !== null)
+  const cities = new Set(fromPlot.map((f) => f.city))
+  if (cities.size !== 1) return null
+  const found = fromPlot[0]
+  return { field: "city", value: found.city, source: "plot", evidence: found.evidence, ...(found.known ? { known: true } : {}) }
 }
 
 // ---------- Artist: multi-artist events and bands named by their folder ----------

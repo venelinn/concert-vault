@@ -1106,7 +1106,7 @@
     "applied": "{count, plural, one {Saved # suggestion.} other {Saved # suggestions.}}",
     "failed": "Couldn't save the suggestions. Nothing was changed.",
     "noneTitle": "No suggestions right now",
-    "noneDescription": "Nothing in the folder and file names, titles or descriptions fills the missing bands, dates or venues. Fix them by hand from the catalog.",
+    "noneDescription": "Nothing in the folder and file names, titles or descriptions fills the missing bands, dates, venues or cities. Fix them by hand from the catalog.",
     "back": "Back to Stats",
     "field": {
       "artist": "Band",
@@ -1119,8 +1119,11 @@
       "file": "From the file name",
       "title": "From the title",
       "plot": "From the description",
-      "folder": "From the folder name"
+      "folder": "From the folder name",
+      "venue": "From the venue"
     },
+    "knownPlace": "A well-known venue or festival",
+    "onlyKnown": "{count, plural, one {Select only the # known venue} other {Select only the # known venues}}",
     "link": "{count, plural, one {# suggestion} other {# suggestions}}",
     "various": "Various Artists",
     "film": "Documentary / movie",
@@ -1149,6 +1152,10 @@
       "place": {
         "title": "Venues & cities",
         "description": "Venues and cities named in titles and descriptions."
+      },
+      "city": {
+        "title": "Cities",
+        "description": "Where each concert was, from a well-known venue or festival (Royal Albert Hall is London), a city in the title (“Live in Basel”) or the file name, or a description that names only one city. Known venues are listed first."
       }
     },
     "open": "Open {name}",
