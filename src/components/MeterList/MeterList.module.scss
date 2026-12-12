@@ -30,7 +30,8 @@
     }
 
     @media (width >= 48rem) {
-      grid-template-columns: auto minmax(9rem, 14rem) minmax(0, 1fr) 11rem;
+      // Room for a one-line hint; every status ends on the same right edge.
+      grid-template-columns: auto minmax(12rem, 17rem) minmax(0, 1fr) 11rem;
       grid-template-areas: "icon text measure status";
     }
   }
@@ -190,8 +191,10 @@
       }
     }
 
+    // The same pill shape as "N missing", in a quiet green, so the column reads as one.
     &--done {
       padding-inline-end: var(--spacing-3);
+      background: color-mix(in srgb, var(--success) 12%, transparent);
       color: var(--success);
     }
   }

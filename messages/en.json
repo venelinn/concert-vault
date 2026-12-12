@@ -767,7 +767,7 @@
       "city": "Optional: the town or city it was in",
       "cover": "A real poster, not a video frame",
       "band": "Photo, bio and genre",
-      "setlist": "Optional: from chapters or one file per song"
+      "setlist": "Optional: from chapters or song files"
     },
     "without": {
       "artist": "Show the {count, plural, one {# concert} other {# concerts}} without an artist",
