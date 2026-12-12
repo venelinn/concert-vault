@@ -2,13 +2,14 @@
 @use "styles/mixins" as shared;
 
 .fix {
-  &__subject {
-    color: var(--on-surface);
-    font-weight: 600;
-  }
-
   display: grid;
   gap: var(--spacing-5);
+
+  &__subject {
+    @include typo.ui-small(true);
+
+    color: var(--on-surface);
+  }
 
   // Segmented tab bar: one track, the current tab raised.
   &__tabs {

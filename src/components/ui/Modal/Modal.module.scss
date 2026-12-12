@@ -1,4 +1,5 @@
 @use "styles/base-variables" as base;
+@use "styles/typo-mixins" as typo;
 
 // Entry/exit animation per modern-web-guidance `animate-to-from-top-layer`; exit is instant where
 // `overlay` is unsupported. All motion sits inside no-preference (frontend-rules).
@@ -119,6 +120,8 @@
   }
 
   &__description {
+    @include typo.ui-small;
+
     margin: 0;
     color: var(--on-surface-variant);
     overflow-wrap: anywhere;
