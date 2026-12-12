@@ -87,7 +87,7 @@ fun Screensaver(concerts: List<IndexConcert>, onShowing: (IndexConcert) -> Unit)
         ) { concert ->
             Slide(concert, index)
         }
-        Clock(Modifier.align(Alignment.TopEnd).padding(top = 36.dp, end = 48.dp))
+        Clock(Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 40.dp))
     }
 }
 
@@ -113,10 +113,9 @@ private fun Slide(concert: IndexConcert, n: Int) {
                 translationX = dir * (drift.value - 0.5f) * size.width * 0.03f
             },
         )
-        // Shade under the text (bottom left) and the clock (top right).
+        // Shade under the text (bottom left) and the clock (bottom right).
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.55f), 0.5f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.45f), 0.22f to Color.Transparent)))
         Details(concert, Modifier.align(Alignment.BottomStart).padding(start = 56.dp, bottom = 44.dp))
     }
 }

@@ -131,6 +131,41 @@ async function withoutBars(source: Sharp, width: number, height: number): Promis
   return { image: sharp(upright).extract(box), width: box.width, height: box.height }
 }
 
+/** A pixel counts as part of a logo when its alpha is above this (0–255): faint glow and shadow edges don't. */
+const LOGO_ALPHA = 24
+
+/**
+ * The box around the visible pixels of a transparent image (alpha channel, one byte per pixel), or
+ * null when nothing is visible. fanart.tv logos sit on a fixed 800×310 canvas, often with a third of
+ * it empty on each side, which pushed the band name in from the edge it is aligned to.
+ */
+export function visibleBox(alpha: Uint8Array, width: number, height: number): { left: number; top: number; width: number; height: number } | null {
+  let x0 = width
+  let y0 = height
+  let x1 = -1
+  let y1 = -1
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (alpha[y * width + x] <= LOGO_ALPHA) continue
+      if (x < x0) x0 = x
+      if (x > x1) x1 = x
+      if (y < y0) y0 = y
+      if (y > y1) y1 = y
+    }
+  }
+  return x1 < 0 ? null : { left: x0, top: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 }
+}
+
+/** [source] with its empty transparent margins cut off (logos only). */
+async function withoutMargins(source: Sharp, width: number, height: number): Promise<{ image: Sharp; width: number; height: number }> {
+  // Rotated first (EXIF), then measured and cut on the same upright pixels.
+  const upright = await source.clone().ensureAlpha().png().toBuffer()
+  const { data, info } = await sharp(upright).extractChannel("alpha").raw().toBuffer({ resolveWithObject: true })
+  const box = visibleBox(new Uint8Array(data), info.width, info.height)
+  if (!box || (box.width === info.width && box.height === info.height)) return { image: source, width, height }
+  return { image: sharp(upright).extract(box), width: box.width, height: box.height }
+}
+
 /**
  * Resizes `input` (file path or bytes) to both sizes of `role` and writes them to the cache.
  * Posters are cropped with sharp's "attention" strategy so a 16:9 video frame keeps its subject.
@@ -145,8 +180,9 @@ export async function processImage(input: string | Uint8Array, role: ArtworkRole
   const [rotW, rotH] = (meta.orientation ?? 1) >= 5 ? [meta.height, meta.width] : [meta.width, meta.height]
   // Letterboxed backdrops (film stills, video frames) lose their black bars, so the picture reaches the
   // top of the screen. Posters keep theirs (often part of the design), and side bars stay (cutting a
-  // 4:3 picture to 16:9 loses a quarter of it).
-  const { image: source, width: srcW, height: srcH } = role === "backdrop" ? await withoutBars(rotated, rotW, rotH) : { image: rotated, width: rotW, height: rotH }
+  // 4:3 picture to 16:9 loses a quarter of it). Logos lose their empty transparent margins.
+  const { image: source, width: srcW, height: srcH } =
+    role === "backdrop" ? await withoutBars(rotated, rotW, rotH) : role === "logo" ? await withoutMargins(rotated, rotW, rotH) : { image: rotated, width: rotW, height: rotH }
   const fit = fitFor(role, srcW, srcH, prefer)
 
   for (const size of ["sm", "lg"] as const) {

@@ -1,11 +1,5 @@
 package app.concertvault.tv.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +32,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,10 +84,6 @@ fun ConcertScreen(
     // Refocus the main button whenever the page is (re)loaded, e.g. Play becoming Resume after watching.
     LaunchedEffect(concert) { runCatching { first.requestFocus() } }
 
-    // A slow push-in on the backdrop, the "cinematic" touch.
-    val drift = rememberInfiniteTransition(label = "drift")
-    val zoom by drift.animateFloat(1f, 1.08f, infiniteRepeatable(tween(40_000, easing = LinearEasing), RepeatMode.Reverse), label = "zoom")
-
     Box(Modifier.fillMaxSize().background(parseColor(concert.color)?.copy(alpha = 0.35f) ?: Palette.Background)) {
         concert.backdrop?.let { url ->
             AsyncImage(
@@ -102,7 +91,7 @@ fun ConcertScreen(
                 imageLoader = backend.images,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom },
+                modifier = Modifier.fillMaxSize(),
             )
         }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Palette.Background, 0.45f to Palette.Background.copy(alpha = 0.8f), 1f to Palette.Background.copy(alpha = 0.15f))))

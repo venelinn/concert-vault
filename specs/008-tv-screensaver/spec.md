@@ -17,7 +17,7 @@ better sound (5.1, DTS). A way to start it straight away.
   concerts it has.
 - **FR-003** One concert at a time, 20 s each: its backdrop full screen with a slow zoom and pan, a
   crossfade to the next, the artist logo (or name), show, date and place, sound badges (5.1, 7.1,
-  Atmos · DTS:X, Lossless, Hi-Res, DTS, Dolby TrueHD, Dolby Digital (Plus)), and the time.
+  Atmos · DTS:X, Lossless, Hi-Res, DTS, Dolby TrueHD, Dolby Digital (Plus)), and the time (bottom right).
 - **FR-004** Order: shuffled; concerts not watched yet come up earlier more often.
 - **FR-005** OK opens the concert shown, Play plays it, Volume keys work as usual, any other key
   (Back too) just leaves; the key that leaves never reaches the screen under it.

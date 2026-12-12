@@ -2,7 +2,6 @@ package app.concertvault.tv.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
@@ -27,7 +26,6 @@ import androidx.compose.ui.input.key.type
 import app.concertvault.tv.data.Shelf
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Color
@@ -158,17 +156,15 @@ fun HomeScreen(
         val heroAlpha by animateFloatAsState(if (state.row < 0) 1f else 0f, tween(400), label = "hero")
         if (featured != null && heroAlpha > 0f) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = heroAlpha }) {
-                // The next concert fades in over the last one while its backdrop slowly zooms in.
+                // The next concert fades in over the last one. The backdrop stays still (the slow zoom is the screensaver's).
                 Crossfade(targetState = featured, animationSpec = tween(HeroFade), label = "hero-backdrop") { f ->
-                    val zoom = remember { Animatable(1f) }
-                    LaunchedEffect(Unit) { zoom.animateTo(1.08f, tween(12_000, easing = FastOutSlowInEasing)) }
                     f.backdrop?.let { backdrop ->
                         AsyncImage(
                             model = backend.api.resolve(backdrop),
                             imageLoader = backend.images,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize().clipToBounds().graphicsLayer { scaleX = zoom.value; scaleY = zoom.value },
+                            modifier = Modifier.fillMaxSize(),
                         )
                     }
                 }

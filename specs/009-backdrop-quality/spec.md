@@ -76,7 +76,7 @@ Backdrop quality follows as a full-width card.
   first). Web: they lie on top of each other and crossfade with a slow zoom-in of the backdrop; Google
   TV–style pills (the shown one wider, filling over 9 s), a pause button, arrow keys and a touch swipe;
   hovering or focusing inside pauses it, reduced motion stops it; hidden slides are inert. TV: the same
-  concerts (`GET /home` `featuredList`, snapshot `featuredIds`), crossfading with the zoom, the text
+  concerts (`GET /home` `featuredList`, snapshot `featuredIds`), crossfading on a still backdrop (no zoom), the text
   rising in, pills beside the buttons; ◀ on Play / ▶ on More info step through them; paused while the
   rows are up; the one on show is kept when you open a concert and come back.
 - **FR-015** Concert dates read as dates on the TV too ("Jun 27, 2000" / "Apr 2006" / "2006", in the TV's
