@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { useFormatter, useTranslations } from "next-intl"
 import { Poster, type PosterArtwork } from "@/components/ui/Poster"
 import type { CatalogItem } from "@/lib/db/queries"
+import { bestSound } from "@/lib/scan/quality"
 import { splitArticle } from "@/lib/search/normalize"
 import { concertHref, slugify, stripArtistPrefix } from "@/lib/slug"
 import { formatConcertDate } from "@/lib/format-date"
@@ -30,6 +31,10 @@ type PosterGridProps<T extends CatalogItem> = {
 export function PosterGrid<T extends CatalogItem>({ items, posters, offlineSourceIds, backQuery, caption = "artist", duplicateCounts, action, meta }: PosterGridProps<T>) {
   const t = useTranslations("Common")
   const tQuality = useTranslations("Quality")
+  const soundOf = (q: CatalogItem["quality"]) => {
+    const key = bestSound(q)
+    return key ? tQuality(`bestSound.${key}`) : null
+  }
   const tBands = useTranslations("Bands")
   const format = useFormatter()
   const offline = new Set(offlineSourceIds)
@@ -59,6 +64,7 @@ export function PosterGrid<T extends CatalogItem>({ items, posters, offlineSourc
               artwork={posters[item.id] ?? null}
               qualityLabel={item.quality?.resolution ? tQuality(`resolution.${item.quality.resolution}`) : null}
               resolution={item.quality?.resolution ?? null}
+              soundLabel={soundOf(item.quality)}
               stackCount={group || undefined}
               stackLabel={concertsLabel ?? undefined}
               generated={{ artist, date: shortDate, venue: item.title ?? item.venue, paletteKey: item.artistKey }}

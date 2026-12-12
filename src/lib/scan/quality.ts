@@ -210,6 +210,21 @@ export function soundTagSql(tag: SoundTag, column = "c.quality"): string {
   }
 }
 
+/** Message key (Quality.bestSound.*) of a concert's best sound, for the corner of its card. */
+export type BestSound = "atmos" | "dtsx" | "s71" | "s51" | "hires" | "lossless"
+
+/** The single best thing about a concert's sound: Atmos › DTS:X › 7.1 › 5.1 › Hi-Res › Lossless; plain stereo gets none. */
+export function bestSound(q: ConcertQuality | null | undefined): BestSound | null {
+  if (!q) return null
+  if (q.atmos) return "atmos"
+  if (q.dtsx) return "dtsx"
+  if (q.channels === "7.1") return "s71"
+  if (q.channels === "5.1") return "s51"
+  if (q.hiRes) return "hires"
+  if (q.lossless) return "lossless"
+  return null
+}
+
 export type Badge =
   | { key: "resolution"; value: NonNullable<ConcertQuality["resolution"]> }
   | { key: "dolbyVision" }

@@ -3,6 +3,7 @@ import { useFormatter, useTranslations } from "next-intl"
 import { Poster, type PosterArtwork } from "@/components/ui/Poster"
 import { Shelf } from "@/components/ui/Shelf"
 import type { CatalogItem } from "@/lib/db/queries"
+import { bestSound } from "@/lib/scan/quality"
 import { formatConcertDate } from "@/lib/format-date"
 import { splitArticle } from "@/lib/search/normalize"
 import { concertHref, stripArtistPrefix } from "@/lib/slug"
@@ -18,6 +19,10 @@ type ConcertShelfProps = { id: string; title: string; seeAllHref?: string | null
 export function ConcertShelf({ id, title, seeAllHref, items, posters, progress, action, intro }: ConcertShelfProps) {
   const t = useTranslations("Common")
   const tq = useTranslations("Quality")
+  const soundOf = (q: CatalogItem["quality"]) => {
+    const key = bestSound(q)
+    return key ? tq(`bestSound.${key}`) : null
+  }
   const format = useFormatter()
   return (
     <Shelf
@@ -40,6 +45,7 @@ export function ConcertShelf({ id, title, seeAllHref, items, posters, progress, 
               generated={{ artist, date, venue: show, paletteKey: item.artistKey }}
               qualityLabel={item.quality?.resolution ? tq(`resolution.${item.quality.resolution}`) : null}
               resolution={item.quality?.resolution ?? null}
+              soundLabel={soundOf(item.quality)}
               loading={i < 7 ? "eager" : "lazy"}
               fetchPriority={i < 7 ? undefined : "low"}
               progress={progress?.get(item.id)}

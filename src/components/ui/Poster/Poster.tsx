@@ -24,6 +24,8 @@ type PosterProps = {
   qualityLabel?: string | null
   /** Raw resolution ("4K", "Full HD", "HD", "SD") so the corner label gets its tier colour. */
   resolution?: string | null
+  /** Best sound label ("Atmos", "5.1", "Lossless") shown beside the resolution. */
+  soundLabel?: string | null
   /** Number of concerts this card stands for (a band group): draws a stack and a count label. */
   stackCount?: number
   stackLabel?: string
@@ -48,6 +50,7 @@ export function Poster({
   badges,
   qualityLabel,
   resolution,
+  soundLabel,
   stackCount,
   stackLabel,
   caption,
@@ -117,7 +120,12 @@ export function Poster({
           {progress !== undefined && progress > 0 && (
             <progress className={styles.poster__progress} max={1} value={Math.min(1, progress)} aria-hidden="true" />
           )}
-          {qualityLabel && <span className={styles.poster__quality} data-resolution={resolutionTone(resolution)}>{qualityLabel}</span>}
+          {(qualityLabel || soundLabel) && (
+            <span className={styles.poster__specs}>
+              {qualityLabel && <span className={styles.poster__quality} data-resolution={resolutionTone(resolution)}>{qualityLabel}</span>}
+              {soundLabel && <span className={styles.poster__sound}>{soundLabel}</span>}
+            </span>
+          )}
           {(badges?.film || badges?.missing || badges?.offline || Boolean(badges?.duplicates) || Boolean(stackCount && stackCount > 1)) && (
             <span className={styles.poster__badges}>
               {/* A band group: just the number (the caption and the link's name already say "6 concerts"). */}

@@ -317,6 +317,14 @@
     "dtsx": "DTS:X",
     "lossless": "Lossless",
     "losslessDetail": "Lossless {bitDepth}-bit/{sampleRate} kHz",
+    "bestSound": {
+      "atmos": "Atmos",
+      "dtsx": "DTS:X",
+      "s71": "7.1",
+      "s51": "5.1",
+      "hires": "Hi-Res",
+      "lossless": "Lossless"
+    },
     "hiRes": "Hi-Res {bitDepth}-bit/{sampleRate} kHz",
     "technical": "Technical details",
     "video": "Video",

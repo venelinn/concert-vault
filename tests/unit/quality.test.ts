@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { soundTags, qualityBadges, qualityFromAudioFormat, qualityFromProbe, resolutionClass, summarizeQuality } from "../../src/lib/scan/quality.ts"
+import { bestSound, soundTags, qualityBadges, qualityFromAudioFormat, qualityFromProbe, resolutionClass, summarizeQuality } from "../../src/lib/scan/quality.ts"
 
 // Real stream data from the owner's "Def Leppard - Diamond Star Heroes" MKV (ffprobe).
 const defLeppard = {
@@ -67,4 +67,16 @@ test("sound tags: immersive, layout, lossless and hi-res", () => {
   assert.deepEqual(soundTags({ ...base, channels: "Mono" }), ["stereo"])
   assert.deepEqual(soundTags({ ...base, channels: "Stereo", lossless: true, hiRes: true }), ["stereo", "lossless", "hires"])
   assert.deepEqual(soundTags(null), [])
+})
+
+test("a card's best sound: Atmos over DTS:X over 7.1 over 5.1 over Hi-Res over Lossless; stereo gets none", () => {
+  const base = { resolution: "HD" as const, hdr: null, atmos: false, dtsx: false, channels: "Stereo" as const, lossless: false, hiRes: false, bitDepth: null, sampleRate: null }
+  assert.equal(bestSound({ ...base, atmos: true, dtsx: true, channels: "7.1" }), "atmos")
+  assert.equal(bestSound({ ...base, dtsx: true, channels: "7.1" }), "dtsx")
+  assert.equal(bestSound({ ...base, channels: "7.1", lossless: true }), "s71")
+  assert.equal(bestSound({ ...base, channels: "5.1", hiRes: true, lossless: true }), "s51")
+  assert.equal(bestSound({ ...base, lossless: true, hiRes: true }), "hires")
+  assert.equal(bestSound({ ...base, lossless: true }), "lossless")
+  assert.equal(bestSound(base), null)
+  assert.equal(bestSound(null), null)
 })
