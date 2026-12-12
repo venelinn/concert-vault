@@ -73,11 +73,27 @@ test("the show's own name wins over the file name, so the right edition is picke
 test("cities are cleaned: whole names, districts become cities, no countries or festivals named after a city", () => {
   assert.equal(city({ plot: "The final show at New York's Madison Square Garden was filmed." })?.value, "New York")
   assert.equal(city({ plot: "Recorded live at the Ritz in Manhattan." })?.value, "New York")
-  assert.equal(city({ title: "Live at Vina Del Mar, Chile" }), undefined)
+  assert.equal(city({ title: "Live at Vina Del Mar, Chile" })?.value, "Vina Del Mar") // the town, not the country
+  assert.equal(city({ title: "Metallica - Quebec Magnetic" }), undefined) // "Artist - Title", not "City - Region"
+  assert.equal(city({ title: "The Greatest Night in Pop" }), undefined)
   assert.equal(city({ plot: "The film premiered at the Toronto International Film Festival." }), undefined)
 })
 
 test("a description gives a city only when its show sentences agree on one", () => {
   assert.equal(city({ plot: "Recorded live in Berlin in 2009. The show was filmed over two nights." })?.value, "Berlin")
   assert.equal(city({ plot: "Filmed live in London. Further shows were recorded at Wacken and in Tokyo." }), undefined)
+})
+
+test("more ways a city is named: City, Country · Live in an unknown town · the London Palladium · a description about an album", () => {
+  assert.equal(city({ title: "Live At The Bang Your Head Festival [Balingen, Germany]" })?.value, "Balingen")
+  assert.equal(city({ title: "A Million Miles Away - Live Yokohama -Japan" })?.value, "Yokohama")
+  assert.equal(city({ title: "KAABOO, Del Mar, CA" })?.value, "Del Mar")
+  assert.equal(city({ title: "Live in Costa Mesa" })?.value, "Costa Mesa")
+  assert.equal(city({ title: "Memories in Rock Live In Germany" }), undefined)
+  assert.equal(city({ plot: "Robbie Williams takes over the London Palladium for an evening of swing classics." })?.value, "London")
+  assert.equal(city({ plot: "The performance was originally recorded at the London Hippodrome." })?.value, "London")
+  assert.equal(city({ plot: "Filmed during the Los Angeles shows, the film captures the tour." })?.value, "Los Angeles")
+  assert.equal(city({ plot: "Megadeth celebrate the 20th anniversary of their album by performing it at the Fox Theater in Pomona, CA." })?.value, "Pomona")
+  // A description of the wrong film doesn't say where a show was.
+  assert.equal(city({ plot: "Two elderly ex-soldiers undertake a vigilante campaign on the streets of Tel Aviv." }), undefined)
 })

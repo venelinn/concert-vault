@@ -50,6 +50,43 @@ export const KNOWN_PLACES: readonly { match: RegExp; city: string }[] = [
   { match: /\bgraspop\b/i, city: "Dessel" },
   { match: /\bjazzopen\b|\bjazz open stuttgart\b|\bstuttgart jazz open\b/i, city: "Stuttgart" },
   { match: /\bclimate pledge arena\b/i, city: "Seattle" },
+  { match: /\blondon palladium\b/i, city: "London" },
+  { match: /\bbrixton academy\b/i, city: "London" },
+  { match: /\broundhouse\b/i, city: "London" },
+  { match: /\bmaida vale\b/i, city: "London" },
+  { match: /\btroxy\b/i, city: "London" },
+  { match: /\bfountain studios\b/i, city: "London" },
+  { match: /\bitunes festival\b/i, city: "London" },
+  { match: /\bprince['’]?s trust rock gala\b/i, city: "London" },
+  { match: /\broseland\b|\bnyc\b/i, city: "New York" },
+  { match: /\bcentral park\b/i, city: "New York" },
+  { match: /\bhollywood palladium\b/i, city: "Los Angeles" },
+  { match: /\bthe roxy\b|\broxy theat(?:re|er)\b/i, city: "Los Angeles" },
+  { match: /\bgibson amphitheat(?:re|er)\b/i, city: "Los Angeles" },
+  { match: /\bchase center\b/i, city: "San Francisco" },
+  { match: /\bat&t stadium\b/i, city: "Arlington" },
+  { match: /\bplanet hollywood\b/i, city: "Las Vegas" },
+  { match: /\bfull throttle saloon\b/i, city: "Sturgis" },
+  { match: /\brocklahoma\b/i, city: "Pryor" },
+  { match: /\bnorth sea jazz\b/i, city: "Rotterdam" },
+  { match: /\bleverkusener jazztage\b/i, city: "Leverkusen" },
+  { match: /\bjazz [aà] vienne\b/i, city: "Vienne" },
+  { match: /\bjazz [aà] la villette\b/i, city: "Paris" },
+  { match: /\bestival jazz\b/i, city: "Lugano" },
+  { match: /\bburghausen\b/i, city: "Burghausen" },
+  { match: /\bknebworth\b/i, city: "Knebworth" },
+  { match: /\bmilton keynes\b/i, city: "Milton Keynes" },
+  { match: /\bboerderij\b/i, city: "Zoetermeer" },
+  { match: /\balcatraz festival\b/i, city: "Kortrijk" },
+  { match: /\bmaquinaria festival\b/i, city: "Santiago" },
+  { match: /\blollapalooza argentina\b/i, city: "Buenos Aires" },
+  { match: /\blollapalooza bra[sz]il\b/i, city: "São Paulo" },
+  { match: /\bteatro gran rex\b/i, city: "Buenos Aires" },
+  { match: /\barena armee(?:c|ts)\b|\bармеец\b/i, city: "Sofia" },
+  { match: /\bciudad deportiva\b/i, city: "Havana" },
+  { match: /\bciudad de m[eé]xico\b/i, city: "Mexico City" },
+  { match: /\brock montreal\b/i, city: "Montreal" },
+  { match: /\bvegas\b/i, city: "Las Vegas" },
   { match: /\bhard rock (?:hotel|casino)\b.*\blas vegas\b|\blas vegas\b.*\bhard rock\b/i, city: "Las Vegas" },
 ]
 
@@ -61,7 +98,7 @@ const CITIES = [
   "Edinburgh", "Florence", "Frankfurt", "Gdansk", "Geneva", "Glasgow", "Gothenburg", "Hamburg", "Helsinki", "Hollywood",
   "Hong Kong", "Houston", "Istanbul", "Jakarta", "Johannesburg", "Kraków", "Krakow", "Las Vegas", "Leeds", "Leipzig",
   "Lisbon", "Liverpool", "London", "Los Angeles", "Lyon", "Madrid", "Manchester", "Marseille", "Melbourne", "Memphis",
-  "Mexico City", "Miami", "Milan", "Minneapolis", "Montreal", "Moscow", "Mumbai", "Munich", "Nashville", "Naples",
+  "Mexico City", "Miami", "Milan", "Milton Keynes", "Quebec City", "Utrecht", "Lugano", "Plovdiv", "Wroclaw", "Tallinn", "Minneapolis", "Montreal", "Moscow", "Mumbai", "Munich", "Nashville", "Naples",
   "New Orleans", "New York", "Oberhausen", "Osaka", "Oslo", "Paris", "Philadelphia", "Phoenix", "Pittsburgh", "Prague",
   "Rio de Janeiro", "Rome", "Rotterdam", "Saint Petersburg", "San Diego", "San Francisco", "Santiago", "São Paulo",
   "Sao Paulo", "Seattle", "Seoul", "Sheffield", "Singapore", "Sofia", "Stockholm", "Stuttgart", "Sydney", "Tel Aviv",
@@ -75,7 +112,8 @@ const NOT_CITIES = new Set(
     "Colorado", "Czech Republic", "Denmark", "England", "Europe", "Finland", "Florida", "France", "Germany", "Greece",
     "Holland", "Hungary", "Ireland", "Italy", "Japan", "Mexico", "Netherlands", "Norway", "Poland", "Portugal",
     "Russia", "Scotland", "Spain", "Sweden", "Switzerland", "Texas", "Tennessee", "UK", "USA", "US", "Wales", "Live",
-    "The", "Night", "Concert", "Tour", "Show", "Festival", "MTV", "BBC",
+    "The", "Night", "Concert", "Tour", "Show", "Festival", "MTV", "BBC", "Sicily", "Cuba", "Estonia", "Colombia",
+    "New Jersey", "Ohio", "Quebec", "Ontario", "Washington State", "Asia", "Africa", "South America", "Scandinavia",
   ].map((n) => n.toLowerCase()),
 )
 
@@ -115,4 +153,51 @@ export function cleanCity(city: string, text: string): string | null {
   name = PART_OF[name] ?? KNOWN.get(name.toLowerCase()) ?? name
   if (NOT_CITIES.has(name.toLowerCase()) || name.length < 3) return null
   return name
+}
+
+/** Countries, US states (names and postal codes) and provinces that follow a city: "Balingen, Germany". */
+const REGIONS = [
+  "Argentina", "Australia", "Austria", "Belgium", "Brazil", "Bulgaria", "Canada", "Chile", "Colombia", "Croatia", "Cuba",
+  "Czech Republic", "Czechia", "Denmark", "England", "Estonia", "Finland", "France", "Germany", "Greece", "Holland",
+  "Hungary", "Ireland", "Italy", "Japan", "Malta", "Mexico", "Netherlands", "Norway", "Poland", "Portugal", "Romania",
+  "Russia", "Scotland", "Serbia", "Spain", "Sweden", "Switzerland", "UK", "USA", "Wales",
+  "Alabama", "Arizona", "California", "Colorado", "Florida", "Georgia", "Illinois", "Massachusetts", "Michigan",
+  "Minnesota", "Nevada", "New Jersey", "New York", "Ohio", "Oklahoma", "Oregon", "Pennsylvania", "Tennessee", "Texas",
+  "Washington", "Quebec", "Ontario", "British Columbia",
+  "AZ", "CA", "CO", "FL", "GA", "IL", "MA", "MI", "MN", "NJ", "NV", "NY", "OH", "OK", "OR", "PA", "TN", "TX", "WA",
+]
+const WORD = "[A-ZÀ-Þ][\\p{L}'’.-]*"
+// "City, Country" or "City -Country"; not "Artist - Title" (a dash with spaces on both sides).
+const REGION_RE = new RegExp(`(${WORD}(?:\\s+(?:de\\s+)?${WORD}){0,2})\\s*(?:,\\s*|\\s-(?!\\s))(${REGIONS.map(escape).join("|")})\\b`, "u")
+/** Words that start a name but aren't part of the city ("Live Yokohama -Japan"). */
+const LEAD = /^(?:live|at|in|from|concert|festival|show|tour)\s+/i
+const VENUE_HINT = /\b(?:arena|stadium|theat(?:re|er)|hall|club|centre|center|studios?|dome|bowl|park|square|festival|tour|amphitheat(?:re|er))\b/i
+
+/** "Balingen, Germany", "Del Mar, CA", "Plovdiv, Bulgaria", "Live Yokohama -Japan": the name before a country or state. */
+export function regionCity(text: string): { city: string; evidence: string } | null {
+  const m = REGION_RE.exec(text)
+  if (!m) return null
+  let name = m[1]
+  while (LEAD.test(name)) name = name.replace(LEAD, "")
+  // "Hartwall Arena, Finland" names a venue, not a city.
+  if (!name || VENUE_HINT.test(name)) return null
+  const city = cleanCity(name, text)
+  return city ? { city, evidence: m[0].trim() } : null
+}
+
+/** "Live in Costa Mesa", "Made In Stoke", "One Night in Wroclaw": a name after "in" in a title or file name. */
+export function liveInCity(text: string): { city: string; evidence: string } | null {
+  const m = new RegExp(`\\b(?:live|made|recorded)\\s+in\\s+(${WORD}(?:\\s+${WORD})?)`, "iu").exec(text)
+  if (!m || !/^[A-ZÀ-Þ]/.test(m[1])) return null
+  const city = cleanCity(m[1].split(/\s+/).filter((w) => !/^(?:part|night|live|the|and)$/i.test(w)).join(" "), text)
+  return city && !REGIONS.some((r) => r.toLowerCase() === city.toLowerCase()) ? { city, evidence: m[0].trim() } : null
+}
+
+/** "the London Palladium", "London's Hackney Empire", "Sydney Entertainment Centre", "the Los Angeles shows". */
+const VENUE_AFTER =
+  "Theatre|Theater|Hall|Arena|Garden|Stadium|Center|Centre|Club|Opera House|Apollo|Palladium|Forum|Hippodrome|Empire|Academy|Dome|Ballroom|Palace|Pavilion|Auditorium|Coliseum|Jam|Sessions?|shows?|concerts?|gigs?"
+const CITY_VENUE = new RegExp(`\\b(${CITIES.map(escape).join("|")})(?:['’]s)?\\s+(?:(?!International\\b|Film\\b)[A-Z][\\w&]*\\s+){0,2}(?:${VENUE_AFTER})\\b`)
+export function cityBeforeVenue(text: string): { city: string; evidence: string } | null {
+  const m = CITY_VENUE.exec(text)
+  return m ? { city: KNOWN.get(m[1].replace(/\s+/g, " ").toLowerCase()) ?? m[1], evidence: m[0].trim() } : null
 }

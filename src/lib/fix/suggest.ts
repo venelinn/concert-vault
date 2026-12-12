@@ -5,7 +5,7 @@
 import { isValidConcertDate, makeDate } from "../parse/date.ts"
 import { normalizeText } from "../search/normalize.ts"
 import { VARIOUS_ARTISTS, isVarious } from "../various.ts"
-import { cleanCity, knownPlaceCity, namedCity } from "./places.ts"
+import { cityBeforeVenue, cleanCity, knownPlaceCity, liveInCity, namedCity, regionCity } from "./places.ts"
 
 export type SuggestSource = "file" | "folder" | "title" | "venue" | "plot"
 
@@ -106,6 +106,17 @@ function showSentences(plot: string): string[] {
     .filter((s) => !/\balbum\b/i.test(s) || /\b(recorded|filmed|performed|captured|took place)\b/i.test(s))
 }
 
+/**
+ * Sentences of a description that say where the show was. Unlike dates, an album or anniversary in the
+ * sentence doesn't matter ("…celebrate the 20th anniversary of their album… at the Fox Theater in Pomona").
+ * A description of the wrong film has none of these words, so its places don't count.
+ */
+function citySentences(plot: string): string[] {
+  return plot
+    .split(/(?<=[.!?])\s+|\n+|\^M/)
+    .filter((s) => /\b(record|film|perform|concert|live|show|appearance|tour|gig|captured|took place|night|evening|gala|festival|taped|stage|crowd|audience|venue|unplugged|studio|plays?|played)/i.test(s))
+}
+
 const VENUE_WORDS =
   "Theatre|Theater|Hall|Arena|Garden|Gardens|Stadium|Center|Centre|Club|Opera House|Apollo|Paradiso|Palladium|Forum|Amphitheatre|Amphitheater|Bowl|Dome|Ballroom|Academy|Cafe|Café|Palace|Park|Square|Maximus|Coliseum|Colosseum|Pavilion|Auditorium|Ritz|Metropolis|Studios?"
 const NAME = "(?:[A-Z][\\w'’&.-]*|of|the|de|du|la|le|and|&)"
@@ -187,7 +198,9 @@ export function suggestDetails(input: SuggestInput, now = new Date().getUTCFullY
   if (!input.city && !out.some((s) => s.field === "city")) {
     // The show's own name first (it names the right edition: "Rock in Rio Madrid"), then the file names.
     const own = [...(input.venue && input.venue !== input.title ? [{ source: "venue" as const, text: input.venue }] : []), ...texts.filter((t) => t.source === "title")]
-    const city = suggestCity([...own, ...texts.filter((t) => t.source !== "title")])
+    const names = texts.filter((t) => t.source !== "title" && t.source !== "plot")
+    const plot = input.plot ? citySentences(input.plot).map((s) => ({ source: "plot" as const, text: s })) : []
+    const city = suggestCity([...own, ...names, ...plot])
     if (city) out.push(city)
   }
   return out
@@ -197,7 +210,7 @@ export function suggestDetails(input: SuggestInput, now = new Date().getUTCFullY
 function cityIn(text: string, loose: boolean): { city: string; evidence: string; known: boolean } | null {
   const known = knownPlaceCity(text)
   if (known) return { ...known, known: true }
-  const named = namedCity(text)
+  const named = namedCity(text) ?? cityBeforeVenue(text) ?? regionCity(text) ?? (loose ? liveInCity(text) : null)
   if (named) return { ...named, known: false }
   const found = findVenue(text, loose)
   const city = found?.city ? cleanCity(found.city, text) : null
