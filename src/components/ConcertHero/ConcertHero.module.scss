@@ -186,7 +186,6 @@
     list-style: none;
     color: var(--on-surface-variant);
     @include typo.ui-caption;
-    font-weight: 400;
 
     > li {
       display: inline-flex;

@@ -158,7 +158,7 @@
     --_btn-color: var(--on-surface-variant);
     --_btn-border: var(--outline-variant);
 
-    font-weight: 400;
+    @include typo.ui-body;
 
     &:hover:not(:disabled) {
       --_btn-color: var(--on-surface);

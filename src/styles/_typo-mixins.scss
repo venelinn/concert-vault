@@ -1,4 +1,6 @@
 // Typography mixins (frontend-rules → Typography). Always style text through these.
+// `$size` / `$line-height` take a token for a one-off size (e.g. the generated poster's fluid sizes);
+// components never set font-size, line-height or font-weight themselves.
 
 @mixin _base($size, $line-height, $weight, $tracking: normal) {
   font-family: var(--font-family);
@@ -6,6 +8,11 @@
   line-height: $line-height;
   font-weight: $weight;
   letter-spacing: $tracking;
+}
+
+@function _or($value, $default) {
+  @if $value != null { @return $value; }
+  @return $default;
 }
 
 @mixin hero($color: null) {
@@ -18,8 +25,8 @@
   @if $color { color: $color; }
 }
 
-@mixin h2($color: null) {
-  @include _base(var(--heading-size-2-font-size), 1.15, 700, -0.015em);
+@mixin h2($color: null, $size: null, $line-height: null) {
+  @include _base(_or($size, var(--heading-size-2-font-size)), _or($line-height, 1.15), 700, -0.015em);
   @if $color { color: $color; }
 }
 
@@ -38,20 +45,35 @@
   @if $color { color: $color; }
 }
 
-@mixin ui-body($bold: false) {
-  $weight: 400;
-  @if $bold { $weight: 600; }
-  @include _base(var(--ui-body-font-size), 1.5, $weight);
+/** The Concert Vault wordmark: h4 size, heavier and tighter. */
+@mixin wordmark {
+  @include _base(var(--heading-size-4-font-size), 1.3, 800, -0.03em);
 }
 
-@mixin ui-caption($bold: false) {
-  $weight: 400;
-  @if $bold { $weight: 600; }
-  @include _base(var(--ui-caption-font-size), 1.4, $weight);
+/** Longer text to read (band bio): a size up from body, with room between lines. */
+@mixin ui-reading {
+  @include _base(var(--ui-reading-font-size), 1.7, 400);
 }
 
-@mixin ui-small($bold: false) {
+/** `$relaxed`: more room between lines, for text you write in (notes). */
+@mixin ui-body($bold: false, $relaxed: false) {
+  $weight: 400;
+  @if $bold { $weight: 600; }
+  $line-height: 1.5;
+  @if $relaxed { $line-height: 1.6; }
+  @include _base(var(--ui-body-font-size), $line-height, $weight);
+}
+
+@mixin ui-caption($bold: false, $size: null) {
+  $weight: 400;
+  @if $bold { $weight: 600; }
+  @include _base(_or($size, var(--ui-caption-font-size)), 1.4, $weight);
+}
+
+/** `$regular`: 400 instead of the default 500 (quiet figures beside a bold label). */
+@mixin ui-small($bold: false, $regular: false, $size: null) {
   $weight: 500;
   @if $bold { $weight: 600; }
-  @include _base(var(--ui-small-font-size), 1.35, $weight, 0.01em);
+  @if $regular { $weight: 400; }
+  @include _base(_or($size, var(--ui-small-font-size)), 1.35, $weight, 0.01em);
 }

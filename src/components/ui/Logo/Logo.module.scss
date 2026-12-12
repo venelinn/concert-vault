@@ -64,10 +64,8 @@
   // A parent can hide the wordmark (e.g. the top bar on narrow phones) with --logo-text-display.
   &__text {
     display: var(--logo-text-display, inline);
-    @include typo.h4;
+    @include typo.wordmark;
 
-    font-weight: 800;
-    letter-spacing: -0.03em;
     white-space: nowrap;
   }
 

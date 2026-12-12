@@ -99,6 +99,11 @@
   --ui-body-font-size: 0.9375rem;
   --ui-caption-font-size: 0.8125rem;
   --ui-small-font-size: 0.75rem;
+  --ui-reading-font-size: 1.0625rem;
+  // The generated poster scales with its own width (container query units)
+  --poster-artist-font-size: clamp(1rem, 15cqi, 2.5rem);
+  --poster-date-font-size: clamp(0.625rem, 7cqi, 0.875rem);
+  --poster-venue-font-size: clamp(0.625rem, 6.5cqi, 0.8125rem);
 
   // Motion (R13)
   --motion-fast: 200ms;

@@ -120,7 +120,7 @@
     gap: var(--spacing-1);
     color: var(--primary);
     text-decoration: none;
-    font-weight: 600;
+    @include typo.ui-caption($bold: true);
 
     &:hover {
       text-decoration: underline;

@@ -6,7 +6,7 @@
 
   textarea {
     min-block-size: 9rem;
-    line-height: 1.6;
+    @include typo.ui-body($relaxed: true);
   }
 
   &__status {

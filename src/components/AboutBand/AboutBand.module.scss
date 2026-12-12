@@ -23,9 +23,7 @@
 
   &__bio {
     color: color-mix(in srgb, var(--on-surface) 82%, transparent);
-    @include typo.ui-body;
-    font-size: 1.0625rem;
-    line-height: 1.7;
+    @include typo.ui-reading;
     text-wrap: pretty;
     hyphens: auto;
   }

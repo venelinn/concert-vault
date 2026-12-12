@@ -32,6 +32,8 @@ enhancement (the page must work without them). No polyfill packages.
 
 - Components: `src/components/[ui/]Name/{Name.tsx, Name.module.scss, index.ts}`; props as `type`.
 - All visible text from `messages/en.json` via next-intl. No hardcoded copy.
+- Text is styled only through `@include typo.*` (`src/styles/_typo-mixins.scss`): no `font-size`,
+  `line-height` or `font-weight` in components; a one-off size is a token passed as `$size`.
 - No literal colors outside `src/styles/tokens.scss`; no `!important`; no inline styles; BEM;
   `--_` private vars swapped in states/media queries; motion only inside
   `@media (prefers-reduced-motion: no-preference)`.

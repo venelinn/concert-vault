@@ -60,7 +60,7 @@
 
   &__count {
     color: var(--on-surface-variant);
-    font-weight: 400;
+    @include typo.ui-small($regular: true);
     font-variant-numeric: tabular-nums;
   }
 

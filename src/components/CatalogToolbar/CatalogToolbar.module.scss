@@ -178,11 +178,12 @@
     margin-inline-start: var(--spacing-2);
     place-items: center;
     min-inline-size: 1.25rem;
+    min-block-size: 1.125rem;
     padding-inline: 4px;
     border-radius: var(--radius-pill);
     background: var(--primary);
     color: var(--on-primary);
-    font-size: 0.75rem;
+    @include typo.ui-small($bold: true);
     font-variant-numeric: tabular-nums;
   }
 

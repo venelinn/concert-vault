@@ -111,7 +111,7 @@
 
   &__missing {
     color: var(--warning);
-    font-weight: 600;
+    @include typo.ui-caption($bold: true);
     text-decoration: underline;
     text-underline-offset: 2px;
   }

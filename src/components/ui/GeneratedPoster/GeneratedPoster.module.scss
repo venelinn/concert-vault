@@ -26,17 +26,14 @@
   }
 
   &__date {
-    @include typo.ui-small($bold: true);
-    font-size: clamp(0.625rem, 7cqi, 0.875rem);
+    @include typo.ui-small($bold: true, $size: var(--poster-date-font-size));
     letter-spacing: 0.08em;
     opacity: 0.85;
   }
 
   &__artist {
     align-self: end;
-    @include typo.h2;
-    font-size: clamp(1rem, 15cqi, 2.5rem);
-    line-height: 1;
+    @include typo.h2($size: var(--poster-artist-font-size), $line-height: 1);
     color: var(--color-white);
     overflow-wrap: anywhere;
     @include shared.line-clamp(4);
@@ -47,8 +44,7 @@
   }
 
   &__venue {
-    @include typo.ui-caption;
-    font-size: clamp(0.625rem, 6.5cqi, 0.8125rem);
+    @include typo.ui-caption($size: var(--poster-venue-font-size));
     opacity: 0.8;
     @include shared.line-clamp(2);
   }
