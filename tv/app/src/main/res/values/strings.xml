@@ -212,6 +212,10 @@
     <string name="server_missing_user">Enter the user name first.</string>
     <string name="server_missing_password">Enter the password first.</string>
     <string name="server_save">Save</string>
+    <string name="server_searching">Looking for file servers on this network…</string>
+    <string name="server_found_title">On this network: pick one, or type an address below</string>
+    <string name="server_none_found">No file servers found on this network. Type the address below.</string>
+    <string name="server_found_saved">%1$s (saved)</string>
     <string name="sync_share_hint">Where the Mac publishes the catalog: a shared folder, or a folder inside one (for example ConcertVaultTV, or disk/Concert Vault TV). The TV finds which of your file servers has it.</string>
     <string name="settings_nas">NAS</string>
     <string name="settings_add_nas">Add a NAS</string>

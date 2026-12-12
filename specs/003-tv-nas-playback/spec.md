@@ -217,6 +217,10 @@ concert folder; the concerts in it appear with names, posters and setlists from 
   connection", last sync time and result, "Sync now", and "Remove" (which deletes the local copy and the
   stored login); for the Mac route (spec 002), the paired Mac's address and "Unpair"; and which route is
   in use.
+- **FR-015a**: "Add a file server" MUST list the file servers it finds on the TV's network (any NAS, Mac
+  or PC: Bonjour `_smb._tcp` names, then a port-445 probe of the TV's own /24 named by NetBIOS or DNS),
+  marking ones already saved; picking one fills its name and address. Finding servers MUST NOT log in
+  to them (DSM locks accounts after failed logins). Typing an address stays possible.
 - **FR-016**: A TV MAY be set up for the NAS route, the Mac route (spec 002), or both. When both are set
   up, the owner picks the route in Connection settings (NAS by default); the choice takes effect at once,
   without restarting the app.

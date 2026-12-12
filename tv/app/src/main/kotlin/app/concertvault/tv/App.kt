@@ -646,6 +646,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
             is Screen.Server -> ServerScreen(
                 current = s?.shares?.server(current.id),
                 onTest = { server -> withContext(Dispatchers.IO) { smbShares.test(server.host, SmbLogin(server.user, server.password)) } },
+                discover = { app.concertvault.tv.data.smb.SmbDiscovery(context).find() },
+                savedHosts = s?.shares?.servers?.map { it.host }?.toSet() ?: emptySet(),
                 onSave = { server ->
                     scope.launch {
                         repo.saveServer(server)
