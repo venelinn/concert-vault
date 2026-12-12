@@ -389,11 +389,17 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     // The TV's own search index (spec 007 US3): rebuilt for each catalog, and when Search opens (paired:
     // the Mac's catalog may have changed; an unchanged one costs one small request).
     var searchIndex by remember { mutableStateOf<SearchIndex?>(null) }
+    // The catalog the index was built from: a sync opens a new one, whose artwork has new file names
+    // (the old ones are deleted), so the screensaver's logos and backdrops must come from the new index.
+    var indexedApi by remember { mutableStateOf<Any?>(null) }
     val searching = stack.lastOrNull() == Screen.Search
     LaunchedEffect(backend?.api, searching) {
         val api = backend?.api ?: return@LaunchedEffect
-        if (searchIndex != null && !searching) return@LaunchedEffect
-        (api.catalogIndex() as? ApiResult.Ok)?.let { r -> searchIndex = withContext(Dispatchers.Default) { SearchIndex(r.value) } }
+        if (searchIndex != null && indexedApi === api && !searching) return@LaunchedEffect
+        (api.catalogIndex() as? ApiResult.Ok)?.let { r ->
+            searchIndex = withContext(Dispatchers.Default) { SearchIndex(r.value) }
+            indexedApi = api
+        }
     }
 
     // Viewings that didn't reach the Mac last time (Mac off, offline) go again when a catalog opens.

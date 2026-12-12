@@ -136,7 +136,9 @@ private fun Details(concert: IndexConcert, modifier: Modifier) {
     val badges = Ambient.soundBadges(concert) { tagLabels[it] }
     Column(modifier.widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val logo = concert.logo
-        if (logo != null) {
+        // A logo file that isn't on the TV yet (mid-sync) shows the band's name instead.
+        var logoFailed by remember(logo) { mutableStateOf(false) }
+        if (logo != null && !logoFailed) {
             AsyncImage(
                 model = backend.api.resolve(logo),
                 imageLoader = backend.images,
@@ -144,6 +146,7 @@ private fun Details(concert: IndexConcert, modifier: Modifier) {
                 contentScale = ContentScale.Fit,
                 alignment = Alignment.CenterStart,
                 modifier = Modifier.height(72.dp).widthIn(max = 320.dp).padding(vertical = 4.dp),
+                onError = { logoFailed = true },
             )
         } else {
             Text(concert.artist ?: show.orEmpty(), style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)

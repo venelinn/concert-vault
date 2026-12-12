@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -42,11 +44,15 @@ fun Chip(text: String, strong: Boolean = false) {
     )
 }
 
-/** The band's logo when there is one, else its name in large type. */
+/**
+ * The band's logo when there is one, else its name in large type. A logo that can't be loaded (e.g. a
+ * sync switched to a catalog whose new logo files haven't arrived yet) also shows the name.
+ */
 @Composable
 fun BandTitle(artist: String?, logo: String?, maxWidth: Dp, maxHeight: Dp, modifier: Modifier = Modifier) {
     val backend = LocalBackend.current
-    if (logo != null) {
+    var failed by androidx.compose.runtime.remember(logo) { androidx.compose.runtime.mutableStateOf(false) }
+    if (logo != null && !failed) {
         Box(modifier.widthIn(max = maxWidth).heightIn(max = maxHeight), contentAlignment = Alignment.CenterStart) {
             AsyncImage(
                 model = backend.api.resolve(logo),
@@ -54,6 +60,7 @@ fun BandTitle(artist: String?, logo: String?, maxWidth: Dp, maxHeight: Dp, modif
                 contentDescription = artist,
                 contentScale = ContentScale.Fit,
                 alignment = Alignment.CenterStart,
+                onError = { failed = true },
             )
         }
     } else {
