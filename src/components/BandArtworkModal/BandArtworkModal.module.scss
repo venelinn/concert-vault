@@ -261,6 +261,80 @@
     }
   }
 
+  // ---------- Find on fanart.tv ----------
+  &__online {
+    display: grid;
+    gap: var(--spacing-3);
+    padding: var(--spacing-4);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container-low);
+  }
+
+  &__notes {
+    @include typo.ui-small;
+
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding-inline-start: var(--spacing-4);
+    color: var(--on-surface-variant);
+  }
+
+  &__found {
+    display: grid;
+    gap: var(--spacing-2);
+    min-inline-size: 0;
+  }
+
+  &__found-title {
+    @include typo.ui-caption(true);
+
+    margin: 0;
+    color: var(--on-surface);
+  }
+
+  // One sideways-scrolling row per use that snaps to each image, as in Fix → Artwork.
+  &__shelf {
+    --_item: 7.5rem;
+
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: var(--_item);
+    gap: var(--spacing-3);
+    margin: 0;
+    padding: var(--spacing-1) var(--spacing-1) var(--spacing-3);
+    list-style: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: var(--spacing-1);
+    scrollbar-width: thin;
+
+    > * {
+      scroll-snap-align: start;
+    }
+
+    &--backdrop {
+      --_item: 14rem;
+    }
+  }
+
+  // While an image's size is being read: a small pulsing pill where the size will appear.
+  &__sizing {
+    position: absolute;
+    inset-block-end: var(--spacing-2);
+    inset-inline-end: var(--spacing-2);
+    inline-size: 4.5rem;
+    block-size: 1.25rem;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--color-black) 55%, transparent);
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: band-pulse 1.2s ease-in-out infinite alternate;
+    }
+  }
+
   &__img {
     display: block;
     inline-size: 100%;
@@ -361,5 +435,11 @@
 @keyframes band-spin {
   to {
     rotate: 1turn;
+  }
+}
+
+@keyframes band-pulse {
+  to {
+    opacity: 0.4;
   }
 }

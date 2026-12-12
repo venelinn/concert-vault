@@ -1,20 +1,25 @@
 "use client"
 
-import { Check, ImagePlus, Images, LoaderCircle, Trash2 } from "lucide-react"
+import { Check, Globe, ImagePlus, Images, LoaderCircle, RefreshCw, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useEffect, useId, useMemo, useState, useTransition, type DragEvent } from "react"
-import { chooseBandArtwork, listBandArtwork, removeBandArtwork, uploadBandArtwork, type BandArtOption } from "@/actions/band-art"
+import { chooseBandArtwork, listBandArtwork, onlineBandImages, pickOnlineBandImage, removeBandArtwork, uploadBandArtwork, type BandArtOption, type BandOnlineNote } from "@/actions/band-art"
+import { onlineImageSizes } from "@/actions/fix"
 import { Button, type ButtonVariant } from "@/components/ui/Button"
 import { GradeBadge } from "@/components/ui/GradeBadge"
 import { Modal } from "@/components/ui/Modal"
+import { Skeleton } from "@/components/ui/Skeleton"
+import { sizeGrade } from "@/lib/artwork/size-grade"
 import { cx } from "@/lib/cx"
+import type { OnlineImage } from "@/lib/online/providers"
 import { MAX_IMAGE_BYTES } from "@/lib/upload-limits"
 import styles from "./BandArtworkModal.module.scss"
 
 type Use = "photo" | "backdrop"
 const USES: readonly Use[] = ["photo", "backdrop"]
 type Outcome = { ok: boolean; error?: string; values?: Record<string, string | number> }
+type Found = { photo: OnlineImage[]; backdrop: OnlineImage[]; notes: BandOnlineNote[] }
 
 // "Band images" (dev only): pick the band card photo (catalog band card, Bands list, About) and the band
 // page backdrop from the band's own images or its concerts' images, or add your own once for both.
@@ -39,6 +44,11 @@ export function BandArtworkModal({ artistKey, name, triggerVariant = "overlay" }
   const [file, setFile] = useState<File | null>(null)
   const [uses, setUses] = useState<Use[]>(["photo", "backdrop"])
   const [dragging, setDragging] = useState(false)
+  const [online, setOnline] = useState(false)
+  const [found, setFound] = useState<Found | null>(null)
+  const [searching, setSearching] = useState(false)
+  /** fanart.tv sends no sizes: they're read from the images while you look. */
+  const [sizing, setSizing] = useState(false)
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview])
 
@@ -48,7 +58,12 @@ export function BandArtworkModal({ artistKey, name, triggerVariant = "overlay" }
     else setMessage({ text: tErr(r.error, r.values), kind: "error" })
   }
   useEffect(() => {
-    if (open) void listBandArtwork(artistKey).then((r) => r.ok && setOptions({ photo: r.photo, backdrop: r.backdrop }))
+    if (!open) return
+    void listBandArtwork(artistKey).then((r) => {
+      if (!r.ok) return
+      setOptions({ photo: r.photo, backdrop: r.backdrop })
+      setOnline(r.online)
+    })
   }, [open, artistKey])
 
   const run = (key: string, fn: () => Promise<Outcome>, doneText: string) => {
@@ -92,6 +107,26 @@ export function BandArtworkModal({ artistKey, name, triggerVariant = "overlay" }
       t("added"),
     )
   }
+
+  // fanart.tv is only asked when you press the button (it gets the band's MusicBrainz id, nothing else).
+  const findOnline = async () => {
+    setSearching(true)
+    setMessage(null)
+    const r = await onlineBandImages(artistKey)
+    setSearching(false)
+    if (!r.ok) return setMessage({ text: tErr(r.error, r.values), kind: "error" })
+    setFound(r)
+    const unsized = [...r.photo, ...r.backdrop].filter((i) => !i.width || !i.height).map((i) => i.url)
+    if (unsized.length === 0) return
+    setSizing(true)
+    const sized = await onlineImageSizes(unsized)
+    setSizing(false)
+    if (!sized.ok) return
+    const fill = (list: OnlineImage[]) => list.map((i) => (sized.sizes[i.url] && !i.width ? { ...i, ...sized.sizes[i.url] } : i))
+    setFound((current) => (current ? { ...current, photo: fill(current.photo), backdrop: fill(current.backdrop) } : current))
+  }
+  /** The fanart.tv image now in use for each place (stored images keep their source address). */
+  const usedUrl = (use: Use) => options?.[use].find((o) => o.inUse)?.sourceUrl ?? null
 
   return (
     <>
@@ -150,6 +185,107 @@ export function BandArtworkModal({ artistKey, name, triggerVariant = "overlay" }
                     <Button icon={Check} label={busy === "upload" ? t("saving") : t("useImage")} variant="primary" loading={busy === "upload"} disabled={pending || uses.length === 0} onClick={upload} />
                   </div>
                 </div>
+              )}
+            </section>
+
+            <section className={styles.band__online} aria-labelledby={`${id}-online`}>
+              <header className={styles.band__header}>
+                <div>
+                  <h3 id={`${id}-online`} className={styles.band__title}>
+                    {t("onlineTitle")}
+                  </h3>
+                  <p className={styles.band__hint}>{t("onlineHint")}</p>
+                </div>
+                {online && (
+                  <Button
+                    icon={found ? RefreshCw : Globe}
+                    label={searching ? t("searching") : found ? t("onlineRefresh") : t("onlineFind")}
+                    size="sm"
+                    variant="secondary"
+                    loading={searching}
+                    disabled={pending}
+                    onClick={() => void findOnline()}
+                  />
+                )}
+              </header>
+              {!online && options !== null && <p className={styles.band__hint}>{t("onlineOff")}</p>}
+              {searching && (
+                <div role="status" className={styles.band__found}>
+                  <p className={styles.band__hint}>{t("onlineSearching")}</p>
+                  {USES.map((use) => (
+                    <ul key={use} className={cx(styles.band__shelf, styles[`band__shelf--${use}`])} aria-hidden="true">
+                      {Array.from({ length: use === "photo" ? 7 : 4 }, (_, i) => (
+                        <li key={i}>
+                          <Skeleton className={cx(styles.band__img, styles[`band__img--${use}`])} />
+                        </li>
+                      ))}
+                    </ul>
+                  ))}
+                </div>
+              )}
+              {!searching && found && (
+                <>
+                  {found.notes.length > 0 && (
+                    <ul className={styles.band__notes}>
+                      {found.notes.map((n) => (
+                        <li key={n}>{t(`onlineNote.${n}`)}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {found.notes.length === 0 && found.photo.length === 0 && found.backdrop.length === 0 && <p className={styles.band__hint}>{t("onlineNone")}</p>}
+                  {USES.map((use) => {
+                    const list = found[use]
+                    if (list.length === 0) return null
+                    return (
+                      <div key={use} className={styles.band__found}>
+                        <p className={styles["band__found-title"]}>{t("onlineFor", { use: t(`use.${use}`), count: list.length })}</p>
+                        <ul className={cx(styles.band__shelf, styles[`band__shelf--${use}`])}>
+                          {list.map((image) => {
+                            const inUse = usedUrl(use) === image.url
+                            const key = `online:${use}|${image.url}`
+                            return (
+                              <li key={image.url} className={styles.band__item}>
+                                <button
+                                  type="button"
+                                  className={styles.band__choice}
+                                  aria-pressed={inUse}
+                                  disabled={pending || inUse}
+                                  aria-label={t("useAs", { use: t(`use.${use}`).toLowerCase(), from: t("fromFanart") })}
+                                  onClick={() => run(key, () => pickOnlineBandImage({ artistKey, use, url: image.url }), t("nowInUse"))}
+                                >
+                                  <img src={`/api/online/thumb?url=${encodeURIComponent(image.thumb)}`} alt="" className={cx(styles.band__img, styles[`band__img--${use}`])} loading="lazy" />
+                                  {image.width && image.height ? (
+                                    <GradeBadge
+                                      grade={use === "backdrop" ? sizeGrade(image.width, image.height) : "good"}
+                                      text={tGrade("size", { width: image.width, height: image.height })}
+                                      label={use === "backdrop" ? tGrade(`grade.${sizeGrade(image.width, image.height)}`) : ""}
+                                      plain={use !== "backdrop"}
+                                      className={styles.band__grade}
+                                    />
+                                  ) : (
+                                    sizing && <span className={styles.band__sizing} aria-hidden="true" />
+                                  )}
+                                  {inUse && (
+                                    <span className={styles.band__badge}>
+                                      <Check aria-hidden="true" />
+                                      {t("inUse")}
+                                    </span>
+                                  )}
+                                  {busy === key && (
+                                    <span className={styles.band__saving} role="status">
+                                      <LoaderCircle className={styles["band__saving-icon"]} aria-hidden="true" />
+                                      {t("saving")}
+                                    </span>
+                                  )}
+                                </button>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </div>
+                    )
+                  })}
+                </>
               )}
             </section>
 

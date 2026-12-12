@@ -987,7 +987,22 @@
     "useFor": "Use it as",
     "otherFile": "Choose another",
     "useImage": "Use image",
-    "added": "Now in use."
+    "added": "Now in use.",
+    "fromFanart": "fanart.tv",
+    "onlineTitle": "Find on fanart.tv",
+    "onlineHint": "Band photos and backgrounds from fanart.tv. Only the band's MusicBrainz id is sent. Click one to use it.",
+    "onlineFind": "Show images",
+    "onlineRefresh": "Look again",
+    "searching": "Searching…",
+    "onlineSearching": "Looking on fanart.tv…",
+    "onlineNone": "fanart.tv has no images for this band.",
+    "onlineOff": "Turn on online lookups in Settings to search fanart.tv.",
+    "onlineFor": "{use} · {count}",
+    "onlineNote": {
+      "fanartNoKey": "Add a fanart.tv key in Settings → Posters & band info.",
+      "fanartNoBand": "Identify the band first: Fix details & artwork → Band on any of its concerts.",
+      "fanartFailed": "fanart.tv didn't answer. Try again in a minute."
+    }
   },
   "MyList": {
     "label": "My list",

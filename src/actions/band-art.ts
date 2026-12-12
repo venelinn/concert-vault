@@ -8,10 +8,13 @@ import { randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { backdropQuality, byGrade, type BackdropQuality } from "@/lib/artwork/backdrop-grade"
 import { processImage, removeCached, saveOriginal } from "@/lib/artwork/process"
-import { artistArtFor, onlyCached, toView, upsertArtistArtwork, type ArtworkRow, type ArtworkView } from "@/lib/artwork/repo"
+import { addArtistOnlineImage, artistArtFor, onlyCached, toView, upsertArtistArtwork, type ArtworkRow, type ArtworkView } from "@/lib/artwork/repo"
 import { getDb, nowIso, type Db } from "@/lib/db/connection"
 import { effective, effectiveTitle, type ConcertRow } from "@/lib/db/concerts"
+import { getSettings } from "@/lib/db/settings"
 import { stmt } from "@/lib/db/statements"
+import { getImage } from "@/lib/online/http"
+import { fanartArtist, fanartOptions, isArtworkHost, type OnlineImage } from "@/lib/online/providers"
 import { stripArtistPrefix } from "@/lib/slug"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
 import { err, ok, type Result } from "@/lib/result"
@@ -32,6 +35,8 @@ export type BandArtOption = ArtworkView & {
   removable: boolean
   /** Backdrops only: grade and size (spec 009). */
   backdrop?: BackdropQuality
+  /** Where an online image came from (matches a fanart.tv result), else null. */
+  sourceUrl: string | null
 }
 
 function refresh() {
@@ -50,7 +55,7 @@ function ensureLookup(db: Db, artistKey: string): boolean {
   return true
 }
 
-export async function listBandArtwork(artistKey: string): Promise<Result<{ photo: BandArtOption[]; backdrop: BandArtOption[] }>> {
+export async function listBandArtwork(artistKey: string): Promise<Result<{ photo: BandArtOption[]; backdrop: BandArtOption[]; online: boolean }>> {
   if (!EDITING_ENABLED) return err("readOnly")
   const db = getDb()
   const concerts = stmt(db, "SELECT * FROM concert WHERE artist_key = ?").all(artistKey) as ConcertRow[]
@@ -82,9 +87,10 @@ export async function listBandArtwork(artistKey: string): Promise<Result<{ photo
         chosen: row.id === (use === "photo" ? picks?.photo_artwork_id : picks?.backdrop_artwork_id),
         removable: row.origin === "manual" && row.artist_key !== null,
         backdrop: use === "backdrop" ? backdropQuality(row) : undefined,
+        sourceUrl: row.origin === "online" ? row.source_ref : null,
       }))
       .sort((a, b) => (a.backdrop && b.backdrop ? byGrade(a.backdrop, b.backdrop) : 0))
-  return ok({ photo: options("photo"), backdrop: options("backdrop") })
+  return ok({ photo: options("photo"), backdrop: options("backdrop"), online: getSettings(db).online_artwork })
 }
 
 /** Picks (or, with null, clears) the band card photo or page backdrop. */
@@ -148,6 +154,50 @@ export async function removeBandArtwork(input: { artistKey: string; artworkId: s
     input.artistKey,
   )
   await removeCached(row.cache_key)
+  refresh()
+  return ok()
+}
+
+export type BandOnlineNote = "fanartNoKey" | "fanartNoBand" | "fanartFailed"
+
+/**
+ * Band photos and backgrounds on fanart.tv, looked up only when you ask (only the band's MusicBrainz id
+ * is sent). Sizes come later through `onlineImageSizes`, as in Fix details & artwork.
+ */
+export async function onlineBandImages(artistKey: string): Promise<Result<{ photo: OnlineImage[]; backdrop: OnlineImage[]; notes: BandOnlineNote[] }>> {
+  if (!EDITING_ENABLED) return err("readOnly")
+  const db = getDb()
+  const settings = getSettings(db)
+  if (!settings.online_artwork) return err("onlineOff")
+  const band = stmt(db, "SELECT musicbrainz_id FROM artist_lookup WHERE artist_key = ? AND musicbrainz_id IS NOT NULL").get(artistKey) as { musicbrainz_id: string } | undefined
+  if (!settings.fanart_api_key) return ok({ photo: [], backdrop: [], notes: ["fanartNoKey"] })
+  if (!band) return ok({ photo: [], backdrop: [], notes: ["fanartNoBand"] })
+  const fanart = await fanartArtist(settings.fanart_api_key, band.musicbrainz_id)
+  if (!fanart) return ok({ photo: [], backdrop: [], notes: ["fanartFailed"] })
+  const found = fanartOptions(fanart, null)
+  return ok({ photo: found.posters, backdrop: found.backdrops, notes: [] })
+}
+
+/** Saves a fanart.tv image as the band's card photo or page backdrop and puts it in use. */
+export async function pickOnlineBandImage(input: { artistKey: string; use: Use; url: string }): Promise<Result> {
+  if (!EDITING_ENABLED) return err("readOnly")
+  if (!USES.includes(input.use) || !isArtworkHost(input.url)) return err("invalidImageUrl")
+  const db = getDb()
+  if (!getSettings(db).online_artwork) return err("onlineOff")
+  if (!ensureLookup(db, input.artistKey)) return err("bandNotFound")
+  const bytes = await getImage(input.url)
+  if (!bytes) return err("invalidImage")
+  const role = ROLE[input.use]
+  try {
+    const newId = randomUUID()
+    const known = stmt(db, "SELECT id FROM artwork WHERE artist_key = ? AND origin = 'online' AND role = ? AND source_ref = ?").get(input.artistKey, role, input.url) as { id: string } | undefined
+    const id = known?.id ?? newId
+    const processed = await processImage(bytes, role, id)
+    addArtistOnlineImage(db, { artistKey: input.artistKey, role, sourceRef: input.url, id }, processed)
+    stmt(db, `UPDATE artist_lookup SET ${COLUMN[input.use]} = ? WHERE artist_key = ?`).run(id, input.artistKey)
+  } catch {
+    return err("invalidImage")
+  }
   refresh()
   return ok()
 }

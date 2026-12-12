@@ -185,11 +185,38 @@ export function replaceArtistOnlineSet(
       keep.add(item.id)
     }
   })
+  // An image picked in Band images stays, even when the next fetch no longer lists it.
+  const picked = stmt(db, "SELECT photo_artwork_id, backdrop_artwork_id FROM artist_lookup WHERE artist_key = ?").get(artistKey) as
+    | { photo_artwork_id: string | null; backdrop_artwork_id: string | null }
+    | undefined
+  for (const id of [picked?.photo_artwork_id, picked?.backdrop_artwork_id]) if (id) keep.add(id)
   const stale = (stmt(db, "SELECT id, cache_key FROM artwork WHERE artist_key = ? AND origin = 'online' AND role = ?").all(artistKey, role) as { id: string; cache_key: string }[]).filter(
     (r) => !keep.has(r.id),
   )
   for (const r of stale) stmt(db, "DELETE FROM artwork WHERE id = ?").run(r.id)
   return stale
+}
+
+/**
+ * Adds one online band image (picked in Band images) next to the fetched set, or refreshes it when the
+ * same image is already stored. Returns its id.
+ */
+export function addArtistOnlineImage(db: Db, input: { artistKey: string; role: Role; sourceRef: string; id: string }, p: Processed): string {
+  const existing = stmt(db, "SELECT id FROM artwork WHERE artist_key = ? AND origin = 'online' AND role = ? AND source_ref = ?").get(input.artistKey, input.role, input.sourceRef) as
+    | { id: string }
+    | undefined
+  if (existing) {
+    stmt(db, "UPDATE artwork SET width = ?, height = ?, dominant_color = ?, placeholder = ?, fit = ? WHERE id = ?").run(p.width, p.height, p.dominantColor, p.placeholder, p.fit, existing.id)
+    return existing.id
+  }
+  const rank = (stmt(db, "SELECT COALESCE(MAX(rank), -1) + 1 AS next FROM artwork WHERE artist_key = ? AND origin = 'online' AND role = ?").get(input.artistKey, input.role) as { next: number }).next
+  stmt(
+    db,
+    `INSERT INTO artwork (id, concert_id, artist_key, origin, role, source_ref, source_size, source_mtime, cache_key,
+       width, height, dominant_color, placeholder, rank, created_at, fit)
+     VALUES (?, NULL, ?, 'online', ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(input.id, input.artistKey, input.role, input.sourceRef, input.id, p.width, p.height, p.dominantColor, p.placeholder, rank, nowIso(), p.fit)
+  return input.id
 }
 
 /** The artist's logo (FR-053): manual first, then online. */
