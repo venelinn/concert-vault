@@ -177,6 +177,21 @@
     color: var(--on-surface-variant);
   }
 
+  // A line under a chart that points to what to fill in.
+  &__note {
+    @include typo.ui-caption;
+
+    margin: 0;
+    color: var(--on-surface-variant);
+  }
+
+  &__link {
+    @include typo.ui-caption(true);
+    @include mixins.focus-ring;
+
+    color: var(--primary);
+  }
+
   &__divider {
     margin-block-start: var(--spacing-6);
   }

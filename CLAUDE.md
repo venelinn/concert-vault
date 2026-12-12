@@ -69,7 +69,8 @@ enhancement (the page must work without them). No polyfill packages.
   placeholder chapter names in any language ("Chapter 01", "Епизод 02") count as unnamed (`GENERIC` in
   `src/lib/setlist.ts`). Bar order: Play in VLC, then Done (`outline`) and Put chapters into the video
   (`tinted`, a full-size accent-tinted `Button` variant).
-- Stats headline: share of all details filled in, the setlist included, rounded down (spec 006 FR-012).
+- Stats headline: share of all details filled in, the city and setlist included (both optional for
+  "fully detailed"), rounded down (spec 006 FR-012).
 
 - Routes: Settings is one area (`src/app/settings/layout.tsx` + `SettingsNav`): `/settings/sources`,
   `stats`, `chapters`, `online`, `backup`, `publish`; `/sources` and `/stats` redirect (next.config.ts).

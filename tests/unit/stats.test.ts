@@ -48,7 +48,7 @@ test("counts complete concerts and each missing detail", () => {
   assert.equal(s.concerts, 3)
   assert.equal(s.artists, 1)
   assert.equal(s.complete, 1)
-  assert.deepEqual(s.missing, { artist: 1, date: 1, venue: 1, cover: 2, band: 1, setlist: 2, files: 0 })
+  assert.deepEqual(s.missing, { artist: 1, date: 1, venue: 1, city: 3, cover: 2, band: 1, setlist: 2, files: 0 })
   assert.deepEqual(s.decades, [{ label: "1980s", count: 1 }, { label: "1990s", count: 1 }])
   assert.deepEqual(s.resolution, [{ label: "HD", count: 1 }]) // Full HD shows as HD
   assert.deepEqual(s.highlights.map((h) => h.key), ["atmos", "surround", "lossless"])
@@ -72,4 +72,22 @@ test("the catalog's missing= filter lists exactly the concerts the Stats page co
   }
   assert.equal(catalogQuery(db, parseCatalogState({ missing: "incomplete" })).concerts, stats.concerts - stats.complete)
   assert.equal(parseCatalogState({ missing: "nonsense" }).missing, null)
+})
+
+test("cities: ranked by concerts, spellings folded together; a missing city doesn't make a concert incomplete", () => {
+  const { db, add, cover, band } = seed()
+  const ids = [add("Muse", "2013-06-01", "Stadium"), add("Muse", "2013-06-02", "Arena"), add("Muse", "2013-06-03", "Hall"), add("Muse", "2013-06-04", "Club")]
+  const setCity = (id: string, city: string) => db.prepare("UPDATE concert SET scanned_city = ? WHERE id = ?").run(city, id)
+  setCity(ids[0], "London")
+  setCity(ids[1], "london ")
+  setCity(ids[2], "Paris")
+  for (const id of ids) cover(id)
+  catalogQuery(db, parseCatalogState({}))
+  band("Muse")
+  const s = libraryStats(db)
+  assert.deepEqual(s.cities, [{ label: "London", count: 2 }, { label: "Paris", count: 1 }])
+  assert.equal(s.withCity, 3)
+  assert.equal(s.missing.city, 1)
+  assert.equal(s.complete, 4)
+  assert.deepEqual(concertIdsMissing(db, "city"), [ids[3]])
 })

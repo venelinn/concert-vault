@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { getFormatter, getTranslations } from "next-intl/server"
-import { Calendar, CircleAlert, Clock, Copy, FolderOpen, HardDrive, Image, ListMusic, MapPin, MicVocal, NotebookPen, Ticket, User, Users } from "lucide-react"
+import { Building2, Calendar, CircleAlert, Clock, Copy, FolderOpen, HardDrive, Image, ListMusic, MapPin, MicVocal, NotebookPen, Ticket, User, Users } from "lucide-react"
 import { BarList } from "@/components/BarList"
 import { ColumnChart } from "@/components/ColumnChart"
 import { MeterList, type MeterItem } from "@/components/MeterList"
@@ -35,7 +35,9 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Catalog list of the concerts missing a detail (FR-068). */
 const missingHref = (missing: MissingFilter) => `/catalog?${serializeCatalogState({ missing, group: false, view: "list" })}`
 
-const DETAIL_ICONS = { artist: User, date: Calendar, venue: MapPin, cover: Image, band: MicVocal, setlist: ListMusic } as const
+const DETAIL_ICONS = { artist: User, date: Calendar, venue: MapPin, city: Building2, cover: Image, band: MicVocal, setlist: ListMusic } as const
+/** Counted in the headline but not needed for a concert to be fully detailed; listed last. */
+const OPTIONAL_KEYS = ["city", "setlist"] as const
 /** Chart slot per resolution: fixed, so a resolution keeps its colour whatever else is present. */
 const RESOLUTION_TONES: Record<string, Segment["tone"]> = { "4K": 1, HD: 3, SD: 4 }
 
@@ -61,19 +63,19 @@ export default async function StatsPage() {
       : format.number(stats.bytes / 1e9, { style: "unit", unit: "gigabyte", maximumFractionDigits: 0 })
   const hours = format.number(stats.seconds / 3600, { style: "unit", unit: "hour", unitDisplay: "long", maximumFractionDigits: 0 })
   const incomplete = stats.concerts - stats.complete
-  // The headline: the share of all details filled in, the setlist included. Rounded down, so it
-  // reads 100% only when nothing at all is left to do.
-  const slots = stats.concerts * (COMPLETE_KEYS.length + 1)
-  const gaps = [...COMPLETE_KEYS, "setlist" as const].reduce((sum, key) => sum + stats.missing[key], 0)
+  // The headline: the share of all details filled in, the city and setlist included. Rounded down, so
+  // it reads 100% only when nothing at all is left to do.
+  const slots = stats.concerts * (COMPLETE_KEYS.length + OPTIONAL_KEYS.length)
+  const gaps = [...COMPLETE_KEYS, ...OPTIONAL_KEYS].reduce((sum, key) => sum + stats.missing[key], 0)
   const score = slots ? Math.floor(((slots - gaps) / slots) * 100) : 0
   const scoreText = format.number(score / 100, { style: "percent", maximumFractionDigits: 0 })
 
-  // Biggest gap first, so the list reads as a to-do list; the optional setlist always goes last.
+  // Biggest gap first, so the list reads as a to-do list; the optional city and setlist go last.
   const detailKeys: Exclude<MissingKey, "files">[] = [...COMPLETE_KEYS].sort((a, b) => stats.missing[b] - stats.missing[a]) as Exclude<MissingKey, "files">[]
   // Suggested dates and venues (editing builds only, where they can be saved).
   const tSuggest = await getTranslations("Suggest")
   const suggestions = EDITING_ENABLED ? concertSuggestions(db) : []
-  const meters: MeterItem[] = [...detailKeys, "setlist" as const].map((key) => {
+  const meters: MeterItem[] = [...detailKeys, ...OPTIONAL_KEYS].map((key) => {
     const missing = stats.missing[key]
     const suggested = key === "date" ? suggestionCount(suggestions, "date") : key === "venue" ? venueFixCount(suggestions) : key === "band" ? suggestionCount(suggestions, "artist") : 0
     const have = stats.concerts - missing
@@ -124,9 +126,13 @@ export default async function StatsPage() {
           <p className={styles["stats__hero-summary"]}>
             {incomplete > 0
               ? t("hero.summary", { complete: stats.complete, total: stats.concerts })
-              : stats.missing.setlist > 0
+              : stats.missing.setlist > 0 && stats.missing.city > 0
+                ? t("hero.optionalLeft", { setlists: stats.missing.setlist, cities: stats.missing.city })
+                : stats.missing.setlist > 0
                 ? t("hero.setlistLeft", { count: stats.missing.setlist })
-                : t("hero.allDone")}
+                : stats.missing.city > 0
+                  ? t("hero.cityLeft", { count: stats.missing.city })
+                  : t("hero.allDone")}
           </p>
           {incomplete > 0 && <Button href={missingHref("incomplete")} variant="primary" isRounded label={t("hero.fix", { count: incomplete })} />}
         </section>
@@ -225,6 +231,29 @@ export default async function StatsPage() {
                 link: { href: `/catalog?${serializeCatalogState({ genres: [b.label] })}`, label: t("openGenre", { genre: b.label }) },
               }))}
             />
+          </Section>
+        )}
+
+        {stats.cities.length > 0 && (
+          <Section id="stats-cities" title={t("cities.title")} className={cx(styles.stats__card, styles["stats__card--tinted"])}>
+            <p className={styles.stats__description}>{t("cities.description")}</p>
+            <BarList
+              items={stats.cities.map((b) => ({
+                key: b.label,
+                label: b.label,
+                value: b.count,
+                display: t("concerts", { count: b.count }),
+                link: { href: `/catalog?${serializeCatalogState({ q: b.label })}`, label: t("openCity", { city: b.label }) },
+              }))}
+            />
+            {stats.missing.city > stats.withCity && (
+              <p className={styles.stats__note}>
+                {t("cities.few")}{" "}
+                <Link href={missingHref("city")} className={styles.stats__link}>
+                  {t("cities.fill")}
+                </Link>
+              </p>
+            )}
           </Section>
         )}
 

@@ -38,7 +38,7 @@ export type CatalogState = {
   list: boolean
 }
 
-const MISSING_FILTERS: readonly MissingFilter[] = ["artist", "date", "venue", "cover", "band", "setlist", "files", "incomplete"]
+const MISSING_FILTERS: readonly MissingFilter[] = ["artist", "date", "venue", "city", "cover", "band", "setlist", "files", "incomplete"]
 
 export const DEFAULT_STATE: CatalogState = { q: "", sort: "date", dir: "desc", genres: [], quality: [], sound: [], decades: [], media: null, type: null, page: 1, group: true, dups: null, view: "grid", missing: null, list: false }
 

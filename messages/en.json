@@ -83,6 +83,7 @@
       "artist": "Concerts without an artist",
       "date": "Concerts without a date",
       "venue": "Concerts without a venue",
+      "city": "Concerts without a city",
       "cover": "Concerts without a poster",
       "band": "Concerts without band info",
       "setlist": "Concerts without a setlist",
@@ -729,6 +730,8 @@
       "summary": "{complete, plural, one {# of {total} concerts has} other {# of {total} concerts have}} everything a concert page needs: artist, date, venue, poster and band info.",
       "allDone": "Every concert has all its details. Nice work.",
       "setlistLeft": "{count, plural, one {Every concert has its main details. # still has no setlist.} other {Every concert has its main details. # still have no setlist.}}",
+      "cityLeft": "{count, plural, one {Every concert has its main details. # still has no city.} other {Every concert has its main details. # still have no city.}}",
+      "optionalLeft": "Every concert has its main details. Still to add: {setlists, plural, one {# setlist} other {# setlists}} and {cities, plural, one {# city} other {# cities}}.",
       "fix": "{count, plural, one {Fix the # that needs work} other {Fix the # that need work}}",
       "meter": "Details filled in"
     },
@@ -752,6 +755,7 @@
       "artist": "Artist",
       "date": "Date",
       "venue": "Venue",
+      "city": "City",
       "cover": "Poster",
       "band": "Band info",
       "setlist": "Setlist"
@@ -760,6 +764,7 @@
       "artist": "Who played",
       "date": "When it happened",
       "venue": "Where it happened",
+      "city": "Optional: the town or city it was in",
       "cover": "A real poster, not a video frame",
       "band": "Photo, bio and genre",
       "setlist": "Optional: from chapters or one file per song"
@@ -768,6 +773,7 @@
       "artist": "Show the {count, plural, one {# concert} other {# concerts}} without an artist",
       "date": "Show the {count, plural, one {# concert} other {# concerts}} without a date",
       "venue": "Show the {count, plural, one {# concert} other {# concerts}} without a venue",
+      "city": "Show the {count, plural, one {# concert} other {# concerts}} without a city",
       "cover": "Show the {count, plural, one {# concert} other {# concerts}} without a poster",
       "band": "Show the {count, plural, one {# concert} other {# concerts}} without band info",
       "setlist": "Show the {count, plural, one {# concert} other {# concerts}} without a setlist"
@@ -809,13 +815,20 @@
       "title": "Sources",
       "description": "Concerts per library folder."
     },
+    "cities": {
+      "title": "Most popular cities",
+      "description": "Where the most concerts were played.",
+      "few": "Most concerts have no city yet. Fill them in to grow this list.",
+      "fill": "Add the missing cities"
+    },
+    "openCity": "Show the concerts in {city}",
     "shareOf": "{count} · {percent}",
     "concerts": "{count, plural, one {# concert} other {# concerts}}",
     "openArtist": "Open {name}",
     "openGenre": "Show {genre} concerts",
     "info": {
       "label": "About {topic}",
-      "hero": "The share of details filled in across all concerts: artist, date, venue, poster, band info and setlist. It reaches 100% only when nothing is missing. A poster counts only when it's real artwork (found online, added by you, or picked by you), not a frame grabbed from the video.",
+      "hero": "The share of details filled in across all concerts: artist, date, venue, city, poster, band info and setlist. It reaches 100% only when nothing is missing. A poster counts only when it's real artwork (found online, added by you, or picked by you), not a frame grabbed from the video.",
       "work": "Fix one concert with “Fix details & artwork” on its page. Posters and band info for the whole library come from Settings → Posters & band info. A setlist comes from the video's chapters or from one file per song.",
       "resolution": "From each concert's best video file: 4K is about 2160 lines, HD is 720 to 1080 lines (Full HD counts as HD), SD anything smaller. Audio-only concerts aren't counted.",
       "highlights": "Lossless audio means FLAC, ALAC, PCM, Dolby TrueHD or DTS-HD Master Audio. One concert can have several of these, so the rows don't add up to the total.",

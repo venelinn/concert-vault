@@ -11,9 +11,12 @@ import { buildSetlist } from "../setlist.ts"
 import { VARIOUS_KEY } from "../various.ts"
 
 /** A detail a concert can be missing. "complete" = has every detail in COMPLETE_KEYS. */
-export type MissingKey = "artist" | "date" | "venue" | "cover" | "band" | "setlist" | "files"
-export const MISSING_KEYS: readonly MissingKey[] = ["artist", "date", "venue", "cover", "band", "setlist", "files"]
-/** What "complete" means: the details a concert page needs. A setlist isn't required (many shows have no chapters). */
+export type MissingKey = "artist" | "date" | "venue" | "city" | "cover" | "band" | "setlist" | "files"
+export const MISSING_KEYS: readonly MissingKey[] = ["artist", "date", "venue", "city", "cover", "band", "setlist", "files"]
+/**
+ * What "complete" means: the details a concert page needs. A setlist and a city aren't required (many
+ * shows have no chapters, and most file names carry no city); both still count in the headline.
+ */
 export const COMPLETE_KEYS: readonly MissingKey[] = ["artist", "date", "venue", "cover", "band"]
 export type MissingFilter = MissingKey | "incomplete"
 
@@ -35,6 +38,9 @@ export type LibraryStats = {
   decades: Bucket[]
   genres: Bucket[]
   sourceCounts: Bucket[]
+  /** The cities with the most concerts (spelling and case folded together), most first. */
+  cities: Bucket[]
+  withCity: number
 }
 
 type Row = Pick<ConcertRow, "id" | "artist_key" | "artist_override" | "scanned_artist" | "date_override" | "scanned_date" | "venue_override" | "scanned_venue" | "city_override" | "scanned_city" | "status" | "total_bytes" | "duration_seconds" | "quality" | "notes" | "title" | "content_type"> & {
@@ -80,6 +86,8 @@ function missingOf(r: Row, setlists: Set<string>): Record<MissingKey, boolean> {
     date: !e.date,
     // A documentary or movie has no venue to fill in.
     venue: !e.venue && r.content_type !== "film",
+    // Where it was; a documentary or movie has none.
+    city: !e.city && r.content_type !== "film",
     cover: r.has_cover !== 1,
     // "Various Artists" (multi-artist events) has no band to look up.
     band: r.band_matched !== 1 && r.artist_key !== VARIOUS_KEY,
@@ -118,6 +126,14 @@ function tally(map: Map<string, number>, key: string): void {
 const sortedBuckets = (map: Map<string, number>): Bucket[] =>
   [...map].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
 
+/** The spelling seen most often; on a tie, the capitalised one ("London" over "london"). */
+function usualSpelling(spellings: Map<string, number>): string {
+  return [...spellings].sort(([a, n], [b, m]) => m - n || a.localeCompare(b, "en", { caseFirst: "upper" }))[0][0]
+}
+
+/** How many cities the Stats card ranks. */
+const CITY_ROWS = 8
+
 /** Shown as three tiers: Full HD counts as HD (src/lib/resolution-tone.ts). */
 const RESOLUTIONS = ["4K", "HD", "SD"] as const
 
@@ -128,12 +144,15 @@ export function libraryStats(db: Db): LibraryStats {
   const resolution = new Map<string, number>()
   const decades = new Map<string, number>()
   const sourceCounts = new Map<string, number>()
+  /** Cities by folded name, each keeping the spelling seen most often. */
+  const cities = new Map<string, { count: number; spellings: Map<string, number> }>()
   const artists = new Set<string>()
   const highlights = { dolbyVision: 0, hdr: 0, atmos: 0, dtsx: 0, surround: 0, lossless: 0 }
   let complete = 0
   let bytes = 0
   let seconds = 0
   let withNotes = 0
+  let withCity = 0
 
   for (const r of all) {
     const m = missingOf(r, setlists)
@@ -143,6 +162,16 @@ export function libraryStats(db: Db): LibraryStats {
     seconds += r.duration_seconds ?? 0
     if (r.notes?.trim()) withNotes++
     tally(sourceCounts, r.source_name)
+
+    const city = effective(r).city?.trim()
+    if (city) {
+      withCity++
+      const key = city.toLocaleLowerCase("en")
+      const entry = cities.get(key) ?? { count: 0, spellings: new Map<string, number>() }
+      entry.count++
+      tally(entry.spellings, city)
+      cities.set(key, entry)
+    }
 
     const year = effective(r).date?.slice(0, 4)
     if (year && /^\d{4}$/.test(year)) tally(decades, `${year.slice(0, 3)}0s`)
@@ -184,5 +213,7 @@ export function libraryStats(db: Db): LibraryStats {
     decades: [...decades].map(([label, count]) => ({ label, count })).sort((a, b) => a.label.localeCompare(b.label)),
     genres: genres.map((g) => ({ ...g })),
     sourceCounts: sortedBuckets(sourceCounts),
+    withCity,
+    cities: sortedBuckets(new Map([...cities.values()].map((c) => [usualSpelling(c.spellings), c.count]))).slice(0, CITY_ROWS),
   }
 }

@@ -157,8 +157,11 @@ the video is gone from the Settings → Chapters list.
 - **FR-011**: Every action MUST be refused in production builds (`EDITING_ENABLED`), and starting MUST be
   refused while online lookups are off.
 - **FR-012**: The Stats headline MUST be the share of all details filled in across concerts (artist,
-  date, venue, cover, band info and setlist), rounded down, so it shows 100% only when nothing is
-  missing (amends spec 001 FR-067). When only setlists are missing it says how many.
+  date, venue, city, cover, band info and setlist), rounded down, so it shows 100% only when nothing is
+  missing (amends spec 001 FR-067). City and setlist are optional: a concert without them still counts
+  as fully detailed, and when only they are missing the headline says how many of each. What needs work
+  lists City after the required details; "Most popular cities" ranks the top 8 cities (spellings and
+  case folded together) and links each to a catalog search.
 - **FR-013**: For an MP4, M4V or MOV, the app's write dialog MUST offer "Convert to MKV (lossless)"
   (only MKV chapters can be changed in place), and say why "Change the original file" is unavailable.
   Converting copies every stream as it is into `.<name>.converting.mkv` beside the video (hidden, so a
