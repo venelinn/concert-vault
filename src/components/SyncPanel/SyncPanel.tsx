@@ -73,7 +73,7 @@ export function SyncPanel({ initial, showSyncAll = true, total }: SyncPanelProps
   const running = status?.state === "running"
 
   return (
-    // A compact strip after a sync ("✓ Last sync | HD Ext · Done · 0 added …"); live progress while running.
+    // Header ("✓ Last sync" … total), then one row per source in shared columns: name, state, added, updated, missing.
     <section className={styles.sync} aria-labelledby="sync-title" aria-live="polite" data-state={running ? "running" : "idle"}>
       <div className={styles.sync__header}>
         <Heading as="h2" size="h5" id="sync-title" className={styles.sync__title}>
@@ -105,6 +105,7 @@ export function SyncPanel({ initial, showSyncAll = true, total }: SyncPanelProps
             }
           />
         )}
+        {total !== undefined && !running && <p className={styles.sync__total}>{t("total", { count: total })}</p>}
       </div>
       {error && <p className={styles.sync__error}>{error}</p>}
       {status && (
@@ -113,27 +114,24 @@ export function SyncPanel({ initial, showSyncAll = true, total }: SyncPanelProps
             <li key={`${s.sourceId}-${s.name}`} className={styles.sync__source}>
               <span className={styles.sync__name}>{s.name}</span>
               <Chip tone={s.state === "offline" || s.state === "failed" ? "warning" : s.state === "done" ? "success" : "default"}>{t(`state.${s.state}`)}</Chip>
-              <span className={styles.sync__counts}>
-                {s.state === "running"
-                  ? s.total === null
-                    ? t("scanning")
-                    : t("progress", { found: s.found, total: s.total, added: s.added })
-                  : s.state === "done" || s.state === "interrupted"
-                    ? (
-                        <>
-                          {t("summary", { added: s.added, updated: s.updated })} ·{" "}
-                          {s.missing > 0 ? (
-                            // What went missing, with a way to remove it (Catalog → files missing).
-                            <Link href="/catalog?group=0&view=list&missing=files" className={styles.sync__missing} aria-label={t("missingLink", { count: s.missing })}>
-                              {t("missing", { count: s.missing })}
-                            </Link>
-                          ) : (
-                            t("missing", { count: 0 })
-                          )}
-                        </>
-                      )
-                    : null}
-              </span>
+              {s.state === "running" ? (
+                <span className={styles.sync__counts}>{s.total === null ? t("scanning") : t("progress", { found: s.found, total: s.total, added: s.added })}</span>
+              ) : s.state === "done" || s.state === "interrupted" ? (
+                <>
+                  <span className={styles.sync__count}>{t("added", { count: s.added })}</span>
+                  <span className={styles.sync__count}>{t("updated", { count: s.updated })}</span>
+                  <span className={styles.sync__count}>
+                    {s.missing > 0 ? (
+                      // What went missing, with a way to remove it (Catalog → files missing).
+                      <Link href="/catalog?group=0&view=list&missing=files" className={styles.sync__missing} aria-label={t("missingLink", { count: s.missing })}>
+                        {t("missing", { count: s.missing })}
+                      </Link>
+                    ) : (
+                      t("missing", { count: 0 })
+                    )}
+                  </span>
+                </>
+              ) : null}
               {s.state === "running" && (
                 <div className={styles.sync__live}>
                   <progress
@@ -168,7 +166,6 @@ export function SyncPanel({ initial, showSyncAll = true, total }: SyncPanelProps
           ))}
         </ul>
       )}
-      {total !== undefined && !running && <p className={styles.sync__total}>{t("total", { count: total })}</p>}
       {status && status.recent.length > 0 && (
         <div className={styles.sync__recent}>
           <Heading as="h3" size="h5">

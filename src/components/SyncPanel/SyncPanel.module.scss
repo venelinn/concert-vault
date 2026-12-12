@@ -9,10 +9,11 @@
   border-radius: var(--radius-lg);
   background: var(--surface-container-low);
 
+  // "✓ Last sync" on the left; buttons and the total pushed to the right.
   &__header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: var(--spacing-3);
   }
 
@@ -21,9 +22,16 @@
     @include typo.ui-caption($bold: true);
   }
 
+  // One row per source; from md up the rows share columns (name · state · added · updated · missing)
+  // through subgrid, so every name, chip and count starts at the same place.
   &__sources {
     display: grid;
     gap: var(--spacing-2);
+
+    @media (min-width: base.$breakpoint-md) {
+      grid-template-columns: repeat(5, max-content);
+      column-gap: var(--spacing-5);
+    }
   }
 
   &__source {
@@ -32,6 +40,14 @@
     align-items: center;
     gap: var(--spacing-2) var(--spacing-3);
     @include typo.ui-caption;
+
+    @media (min-width: base.$breakpoint-md) {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      row-gap: var(--spacing-2);
+      justify-items: start;
+    }
   }
 
   &__name {
@@ -39,10 +55,17 @@
   }
 
   &__counts {
+    grid-column: 3 / -1;
     color: var(--on-surface-variant);
   }
 
+  &__count {
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+  }
+
   &__skipped {
+    grid-column: 1 / -1;
     flex-basis: 100%;
     color: var(--on-surface-variant);
 
@@ -60,6 +83,7 @@
 
   &__live {
     display: grid;
+    grid-column: 1 / -1;
     flex-basis: 100%;
     gap: var(--spacing-1);
   }
@@ -100,6 +124,11 @@
   &__recentList {
     display: grid;
     gap: var(--spacing-1);
+
+    @media (min-width: base.$breakpoint-md) {
+      grid-template-columns: max-content minmax(0, 1fr);
+      column-gap: var(--spacing-5);
+    }
   }
 
   &__recentItem {
@@ -107,6 +136,12 @@
     flex-wrap: wrap;
     gap: var(--spacing-2);
     @include typo.ui-caption;
+
+    @media (min-width: base.$breakpoint-md) {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+    }
   }
 
   &__missing {
@@ -117,6 +152,7 @@
   }
 
   &__title {
+    margin-inline-end: auto;
     display: inline-flex;
     align-items: center;
     gap: var(--spacing-2);
@@ -133,24 +169,5 @@
     color: var(--on-surface-variant);
     font-variant-numeric: tabular-nums;
     @include typo.ui-caption;
-  }
-
-  // After a sync: one line — title | per-source result … total at the far end.
-  &[data-state="idle"] {
-    @media (min-width: base.$breakpoint-md) {
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      align-items: center;
-      column-gap: var(--spacing-4);
-
-      .sync__header {
-        padding-inline-end: var(--spacing-4);
-        border-inline-end: 1px solid var(--outline-variant);
-      }
-
-      // "Added in the last sync" still gets its own row under the strip.
-      .sync__recent {
-        grid-column: 1 / -1;
-      }
-    }
   }
 }

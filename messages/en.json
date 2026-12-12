@@ -191,7 +191,8 @@
     "never": "Not synced yet",
     "syncAll": "Sync all",
     "found": "{count, plural, one {# concert found} other {# concerts found}}",
-    "summary": "{added} added · {updated} updated",
+    "added": "{count} added",
+    "updated": "{count} updated",
     "skipped": "{count, plural, one {# file skipped} other {# files skipped}}",
     "state": {
       "pending": "Waiting",
