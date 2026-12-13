@@ -111,10 +111,14 @@
     text-overflow: ellipsis;
   }
 
-  &--primary {
-    --_btn-bg: var(--primary);
-    --_btn-bg-hover: color-mix(in srgb, var(--primary) 85%, var(--color-white));
-    --_btn-color: var(--on-primary);
+  // The main action, and a main action that shouldn't shout (finishing step next to another): full-size,
+  // accent border and text on a muted accent tint. No solid red buttons (owner's call, 2026-12-13).
+  &--primary,
+  &--tinted {
+    --_btn-bg: color-mix(in srgb, var(--primary) 14%, transparent);
+    --_btn-bg-hover: color-mix(in srgb, var(--primary) 26%, transparent);
+    --_btn-color: color-mix(in srgb, var(--primary) 75%, var(--color-white));
+    --_btn-border: color-mix(in srgb, var(--primary) 55%, transparent);
   }
 
   &--secondary {
@@ -182,15 +186,6 @@
     --_btn-icon-size: 0.875rem;
 
     @include typo.ui-small($bold: true);
-  }
-
-  // A main action that shouldn't shout (finishing step next to a filled button): full-size, accent
-  // border and text on a muted accent tint.
-  &--tinted {
-    --_btn-bg: color-mix(in srgb, var(--primary) 14%, transparent);
-    --_btn-bg-hover: color-mix(in srgb, var(--primary) 26%, transparent);
-    --_btn-color: color-mix(in srgb, var(--primary) 75%, var(--color-white));
-    --_btn-border: color-mix(in srgb, var(--primary) 55%, transparent);
   }
 
   &--sm {

@@ -1,6 +1,6 @@
 {
   "App": {
-    "name": "Concert Vault",
+    "name": "Concertio",
     "description": "Your downloaded concerts, beautifully cataloged."
   },
   "Common": {
@@ -13,7 +13,7 @@
   },
   "Nav": {
     "label": "Main",
-    "logo": "Concert Vault",
+    "logo": "Concertio",
     "home": "Home",
     "catalog": "Concerts",
     "myList": "My list",
@@ -28,8 +28,6 @@
     "suggestBand": "Band · {count, plural, one {# concert} other {# concerts}}",
     "suggestAll": "Search for “{q}”",
     "skip": "Skip to main content",
-    "logoName": "Concert",
-    "logoAccent": "Vault",
     "guide": "Guide"
   },
   "Poster": {
@@ -145,7 +143,7 @@
     "addTitle": "Add a source folder",
     "addConfirm": "Add and sync",
     "emptyTitle": "Where are your concerts?",
-    "emptyDescription": "Add the folders that hold your downloaded concerts — on this Mac or an external drive. Concert Vault only reads them; it never changes your files.",
+    "emptyDescription": "Add the folders that hold your downloaded concerts — on this Mac or an external drive. Concertio only reads them; it never changes your files.",
     "online": "Online",
     "offline": "Offline",
     "concerts": "{count, plural, =0 {No concerts} one {# concert} other {# concerts}}",
@@ -166,7 +164,7 @@
     "save": "Save",
     "sidecars": "Save metadata & artwork to the folder.",
     "sidecarsDescription": "Writes Kodi/Jellyfin files (.nfo, poster.jpg, fanart.jpg) next to each concert when syncing. Your media files are never changed, and files you made yourself are never overwritten.",
-    "lead": "The folders that hold your concerts, on this Mac or an external drive. Concert Vault only reads them; it never changes your files.",
+    "lead": "The folders that hold your concerts, on this Mac or an external drive. Concertio only reads them; it never changes your files.",
     "sidecarsShort": "Save metadata & artwork to folder",
     "openFolder": "Change location of {name}",
     "renameNamed": "Rename {name}",
@@ -223,7 +221,7 @@
     "notAbsolute": "Enter a full path, starting with /.",
     "notFound": "That folder doesn't exist.",
     "notDirectory": "That's a file, not a folder.",
-    "notReadable": "Concert Vault isn't allowed to read that folder.",
+    "notReadable": "Concertio isn't allowed to read that folder.",
     "overlap": "This folder overlaps the source “{name}”. Choose a folder that isn't inside, or around, an existing source.",
     "folderUnreadable": "Can't open {path}.",
     "sourceNotFound": "That source no longer exists.",
@@ -271,7 +269,7 @@
     "chaptersNoVideo": "This concert has no video long enough to split into songs.",
     "chaptersStartFailed": "The Concert Chapters app didn't start. Try again.",
     "chaptersNoDraft": "There are no chapters to save yet. Wait for the draft to finish.",
-    "chaptersFileNotOurs": "A chapter file that Concert Vault didn't write is already next to this video, so it was left untouched.",
+    "chaptersFileNotOurs": "A chapter file that Concertio didn't write is already next to this video, so it was left untouched.",
     "chaptersConvertedNotFound": "The MKV couldn't be matched to this concert's video. Sync the source to pick it up."
   },
   "Concert": {
@@ -357,7 +355,7 @@
     "title": "Settings",
     "onlineTitle": "Online lookups",
     "onlineLabel": "Look up official posters and band info online",
-    "onlineDescription": "Off by default. When on, and only when you press “Fetch”, Concert Vault sends artist names, concert titles and years to TMDb, MusicBrainz/Cover Art Archive, TheAudioDB and Wikipedia, and identified bands' MusicBrainz ids to fanart.tv. Nothing else leaves this Mac; images are saved locally.",
+    "onlineDescription": "Off by default. When on, and only when you press “Fetch”, Concertio sends artist names, concert titles and years to TMDb, MusicBrainz/Cover Art Archive, TheAudioDB and Wikipedia, and identified bands' MusicBrainz ids to fanart.tv. Nothing else leaves this Mac; images are saved locally.",
     "tmdbLabel": "TMDb API key (optional, recommended)",
     "tmdbHint": "Best posters for concert films. Get a free key at themoviedb.org → Settings → API.",
     "tmdbSet": "A key is saved. Enter a new one to replace it, or save empty to remove it.",
@@ -644,7 +642,7 @@
     "replace": "Replace catalog",
     "imported": "Backup imported: {count, plural, one {# concert} other {# concerts}}.",
     "problem": {
-      "notBackup": "Not a Concert Vault backup",
+      "notBackup": "Not a Concertio backup",
       "unknownVersion": "Unknown backup version",
       "malformedJson": "Not valid JSON",
       "missingTable": "Missing table",
@@ -666,7 +664,7 @@
     },
     "exportTitle": "Export",
     "download": "Download",
-    "jsonLabel": "Concert Vault backup (JSON)",
+    "jsonLabel": "Concertio backup (JSON)",
     "jsonDescription": "Everything needed to restore this catalog here or on another Mac.",
     "postgresLabel": "Supabase / Postgres (SQL)",
     "postgresDescription": "Loads your catalog into a Postgres database such as Supabase.",
@@ -921,21 +919,21 @@
       "install": "Setup guide"
     },
     "hint": {
-      "sources": "Folders Concert Vault reads",
+      "sources": "Folders Concertio reads",
       "stats": "What's in the library",
       "chapters": "Song titles for your videos",
       "online": "Official posters, photos and bios",
       "backup": "Download or restore your catalog",
       "publish": "A read-only copy online",
       "tv": "Watch on your Google TV",
-      "install": "Install Concert Vault and the TV app"
+      "install": "Install Concertio and the TV app"
     },
     "lead": {
       "chapters": "Give a concert video its songs: the Concert Chapters app listens to the video, looks up the setlist and drafts where each song starts. You check the draft, then save it next to the video. The video itself is never changed.",
-      "online": "Concert Vault works fully offline. Turn this on to look up official posters, band photos, bios and genres when you ask for them.",
+      "online": "Concertio works fully offline. Turn this on to look up official posters, band photos, bios and genres when you ask for them.",
       "backup": "Keep a copy of your catalog (sources, details, notes and duplicate choices) or move it to another database.",
       "publish": "Builds a password-protected, read-only copy of your catalog (posters, band info and notes, with no folder paths, drive names or file details) and puts it on your Netlify site. Your Mac stays the only source.",
-      "tv": "Play your concerts on a Google TV at home with the Concert Vault TV app. Files stream from this Mac as they are. Nothing leaves your home network, and only TVs you pair can connect."
+      "tv": "Play your concerts on a Google TV at home with the Concertio TV app. Files stream from this Mac as they are. Nothing leaves your home network, and only TVs you pair can connect."
     }
   },
   "Chapters": {
@@ -960,17 +958,17 @@
     "embed": "Put chapters into the video…",
     "app": {
       "title": "Concert Chapters app",
-      "description": "A separate app on this Mac that Concert Vault opens for one video at a time.",
+      "description": "A separate app on this Mac that Concertio opens for one video at a time.",
       "tool": "The app",
-      "toolReady": "Found next to Concert Vault and ready to use.",
-      "toolMissing": "Build it in the concert-chapters folder next to Concert Vault, or set CONCERT_CHAPTERS_HOME to where it is.",
+      "toolReady": "Found next to Concertio and ready to use.",
+      "toolMissing": "Build it in the concert-chapters folder next to Concertio, or set CONCERT_CHAPTERS_HOME to where it is.",
       "ready": "Ready",
       "notFound": "Not found",
       "online": "Online lookups",
       "onlineDescription": "The app looks the setlist up online. Only the artist, date, venue and city are sent.",
       "on": "On",
       "turnOn": "Turn on",
-      "readOnly": "Chapters can be made while running Concert Vault in development mode (pnpm dev)."
+      "readOnly": "Chapters can be made while running Concertio in development mode (pnpm dev)."
     },
     "queue": {
       "title": "{count, plural, =0 {Videos without songs} one {# video without songs} other {# videos without songs}}",
@@ -1037,7 +1035,7 @@
     "accessLabel": "Allow TVs on my home network",
     "accessDescription": "While this is off, other devices get nothing from this Mac. Paired TVs can only read the catalog, play files, and change My list and what you've watched.",
     "notReachableLabel": "TVs can't connect right now",
-    "notReachable": "This window runs Concert Vault for this Mac only. Start it with “pnpm start” (or “pnpm dev:tv” while developing) so TVs can reach it.",
+    "notReachable": "This window runs Concertio for this Mac only. Start it with “pnpm start” (or “pnpm dev:tv” while developing) so TVs can reach it.",
     "addressLabel": "Address to type on the TV",
     "addressHint": "Enter this in the TV app's “The Mac’s network address” field. If it changes after a restart, give this Mac a fixed address in your router.",
     "noAddress": "This Mac isn't on a network right now.",
@@ -1175,11 +1173,11 @@
     "title": "Setup guide",
     "badge": "How it works today",
     "heading": "Watch your concerts on Google TV",
-    "lead": "Concert Vault turns the concert videos you already own into your own streaming library, on your Mac and on your Google TV. This guide sets it up once, step by step.",
+    "lead": "Concertio turns the concert videos you already own into your own streaming library, on your Mac and on your Google TV. This guide sets it up once, step by step.",
     "about": {
-      "title": "What is Concert Vault?",
+      "title": "What is Concertio?",
       "body": {
-        "a": "Concert Vault is a catalog for the concert videos you already have: live recordings, DVD rips and downloads sitting in folders on a drive or a NAS. It reads those folders and turns them into a library you can browse, with posters, dates, venues, setlists and a chapter for every song.",
+        "a": "Concertio is a catalog for the concert videos you already have: live recordings, DVD rips and downloads sitting in folders on a drive or a NAS. It reads those folders and turns them into a library you can browse, with posters, dates, venues, setlists and a chapter for every song.",
         "b": "Think of it as a streaming app for your own collection. Nothing is bought, uploaded or streamed from the internet; the videos stay where they are."
       },
       "goal": "<b>The goal:</b> sit down in front of the TV, pick a concert with the remote and press play, without digging through folders or keeping a computer on.",
@@ -1208,7 +1206,7 @@
     "flow": {
       "mac": {
         "title": "Mac makes the catalog",
-        "text": "Concert Vault reads your concert folders and adds names, dates, posters and setlists.",
+        "text": "Concertio reads your concert folders and adds names, dates, posters and setlists.",
         "tag": "Once, then on changes"
       },
       "nas": {
@@ -1243,7 +1241,7 @@
         "meta": "About 10 minutes, plus the first sync.",
         "steps": {
           "install": {
-            "title": "Install and start Concert Vault",
+            "title": "Install and start Concertio",
             "body": {
               "a": "Get the code from <repo>GitHub</repo>, then in Terminal:"
             },
@@ -1260,7 +1258,7 @@
               "b": "Pick the folder that holds your concerts, or paste its full path and press Enter. A NAS share works too: mount it first in Finder (<ui>Go → Connect to Server</ui>).",
               "c": "Press <ui>Add and sync</ui>."
             },
-            "note": "Concert Vault only reads your folders. It never renames, moves or changes your files.",
+            "note": "Concertio only reads your folders. It never renames, moves or changes your files.",
             "alt": "The Add a source folder dialog with a Concerts folder selected and its concert sub-folders listed.",
             "caption": "Each sub-folder like “Artist - 2008-11-21 - Venue” becomes one concert."
           },
@@ -1304,7 +1302,7 @@
               "b": "Enter the folder in <ui>Shared folder</ui>, for example <code>/Volumes/ConcertVaultTV</code>, and press <ui>Save</ui>.",
               "c": "Switch on <ui>Publish to the shared folder</ui>. <ui>Last update</ui> shows how many concerts were copied."
             },
-            "note": "The copy has no notes, folder paths or keys. It refreshes within a minute of any change while Concert Vault is running.",
+            "note": "The copy has no notes, folder paths or keys. It refreshes within a minute of any change while Concertio is running.",
             "alt": "Settings, TV page: TV access and pairing at the top, TV catalog with Shared folder and Publish to the shared folder below.",
             "caption": "You only need the bottom group, TV catalog. TV access is for streaming from the Mac."
           }
@@ -1319,7 +1317,7 @@
             "list": {
               "a": "On the TV, install <ui>Downloader</ui> from the Play Store.",
               "b": "Allow Downloader to install apps: in <ui>Settings → System → About</ui>, click <ui>Android TV OS build</ui> 7 times, then turn it on under <ui>Apps → Security & restrictions → Unknown sources</ui>.",
-              "c": "Open Downloader, enter the APK link from the <releases>Concert Vault releases page</releases> on GitHub, and install <ui>Concert Vault</ui>."
+              "c": "Open Downloader, enter the APK link from the <releases>Concertio releases page</releases> on GitHub, and install <ui>Concertio</ui>."
             },
             "note": "The first release with the APK is coming. Until then the app is installed from a Mac with <code>pnpm tv:install</code>.",
             "aside": "Screenshot to come: Downloader with the install link."
@@ -1327,7 +1325,7 @@
           "connect": {
             "title": "Connect it to your NAS",
             "list": {
-              "a": "On first start the app asks to <ui>Connect to Concert Vault</ui>. Today this one-time pairing with the Mac is needed to reach Settings: on the Mac, turn on <ui>Allow TVs on my home network</ui>, press <ui>Show pairing code</ui>, and type the address and code on the TV.",
+              "a": "On first start the app asks to <ui>Connect to Concertio</ui>. Today this one-time pairing with the Mac is needed to reach Settings: on the Mac, turn on <ui>Allow TVs on my home network</ui>, press <ui>Show pairing code</ui>, and type the address and code on the TV.",
               "b": "On the TV, open <ui>Settings → Connection → Add a file server</ui>. Enter the NAS address, your NAS user and password, press <ui>Test</ui>, then <ui>Save</ui>.",
               "c": "Choose <ui>Catalog folder</ui>, open your server and the <code>ConcertVaultTV</code> folder, and press <ui>Use this folder</ui>.",
               "d": "Press <ui>Sync now</ui>. The <ui>Shares</ui> list should show each share with your server's name, not “Not found”."
@@ -1377,7 +1375,7 @@
       },
       "new": {
         "msg": "New concerts don’t appear",
-        "what": "Sync the source on the Mac, keep Concert Vault running for a minute so it updates the TV copy, then press <ui>Sync now</ui> on the TV."
+        "what": "Sync the source on the Mac, keep Concertio running for a minute so it updates the TV copy, then press <ui>Sync now</ui> on the TV."
       }
     },
     "next": "<b>Coming next:</b> the TV app will work with just a NAS, no Mac needed: add your NAS, pick your folders, and it builds the library itself. The Mac then becomes an optional upgrade, and this guide will start there.",

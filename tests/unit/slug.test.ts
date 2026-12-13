@@ -6,6 +6,11 @@ const id = "374cb2ea-0e2c-4f3c-bbed-e5461c51b39f"
 
 test("slugs are readable, accent-free and end with the short id", () => {
   assert.equal(slugify("Sigur Rós – Heima & Friends!"), "sigur-ros-heima-and-friends")
+  // Cyrillic names get a Latin slug instead of an empty one.
+  assert.equal(slugify("Лили Иванова"), "lili-ivanova")
+  assert.equal(slugify("Щурците"), "shturtsite")
+  assert.equal(slugify("ФСБ"), "fsb")
+  assert.equal(slugify("Фондацията"), "fondatsiyata")
   assert.equal(
     concertSlug({ id, artist: "Roger Waters", title: "This Is Not A Drill", venue: "O2 Arena", date: "2023-05-25" }),
     "roger-waters-this-is-not-a-drill-2023-374cb2ea",

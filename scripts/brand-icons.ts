@@ -62,18 +62,9 @@ await writeFile(path.join(pub, "icon-maskable-512.png"), await onSquare(512, 0.6
 const tvRes = path.join(root, "tv/app/src/main/res")
 await writeFile(path.join(tvRes, "mipmap-xhdpi/ic_launcher.png"), await onSquare(192, 0.62))
 const bannerMark = await sharp(mark, { density: 384 }).resize(150, 150).png().toBuffer()
-// The name in the TV app's own font (Figtree), set by Pango from the font file: no system font needed.
-const bannerName = await sharp({
-  text: {
-    text: '<span foreground="#f5f5f7">Concert</span> <span foreground="#e5484d">Vault</span>',
-    font: "Figtree ExtraBold",
-    fontfile: path.join(root, "tv/app/src/main/res/font/figtree.ttf"),
-    rgba: true,
-    dpi: 230,
-  },
-})
-  .png()
-  .toBuffer()
+// The name: the outlined wordmark (design/brand/wordmark.svg), so no font is needed.
+const wordmark = await readFile(path.join(root, "design/brand/wordmark.svg"))
+const bannerName = await sharp(wordmark, { density: 400 }).resize({ height: 44 }).png().toBuffer()
 const name = await sharp(bannerName).metadata()
 // Mark and name centred together on the banner.
 const markLeft = Math.round((640 - (150 + 26 + (name.width ?? 0))) / 2)

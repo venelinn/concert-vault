@@ -60,6 +60,12 @@ data class TvSettings(
     val screensaverMinutes: Int = DEFAULT_SCREENSAVER_MINUTES,
     /** The screensaver suggests only concerts with surround sound (5.1, 7.1, Atmos / DTS:X). */
     val screensaverBetterSound: Boolean = false,
+    /** The screensaver shows the time (bottom right). */
+    val screensaverClock: Boolean = true,
+    /** A soft dark shade along the bottom of the screensaver so its text stays readable. */
+    val screensaverShade: Boolean = true,
+    /** A short sound with the opening animation when the app starts. */
+    val startupSound: Boolean = true,
     /** Seconds the song name shows when a new song starts in the player; 0 = off. */
     val songNameSeconds: Int = DEFAULT_SONG_NAME_SECONDS,
 ) {
@@ -98,6 +104,9 @@ private val NAS_ERROR = stringPreferencesKey("nas_error")
 private val SMB_TEST = stringPreferencesKey("smb_test")
 private val SCREENSAVER_MINUTES = intPreferencesKey("screensaver_minutes")
 private val SCREENSAVER_SOUND = booleanPreferencesKey("screensaver_better_sound")
+private val SCREENSAVER_CLOCK = booleanPreferencesKey("screensaver_clock")
+private val SCREENSAVER_SHADE = booleanPreferencesKey("screensaver_shade")
+private val STARTUP_SOUND = booleanPreferencesKey("startup_sound")
 private val SONG_NAME_SECONDS = intPreferencesKey("song_name_seconds")
 
 class SettingsRepository(private val context: Context) {
@@ -123,6 +132,9 @@ class SettingsRepository(private val context: Context) {
             audioChoices = p[AUDIO_CHOICES]?.let { runCatching { settingsJson.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: emptyMap(),
             screensaverMinutes = p[SCREENSAVER_MINUTES] ?: DEFAULT_SCREENSAVER_MINUTES,
             screensaverBetterSound = p[SCREENSAVER_SOUND] ?: false,
+            screensaverClock = p[SCREENSAVER_CLOCK] ?: true,
+            screensaverShade = p[SCREENSAVER_SHADE] ?: true,
+            startupSound = p[STARTUP_SOUND] ?: true,
             songNameSeconds = p[SONG_NAME_SECONDS] ?: DEFAULT_SONG_NAME_SECONDS,
         )
 
@@ -212,5 +224,17 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setScreensaverBetterSound(on: Boolean) {
         context.store.edit { it[SCREENSAVER_SOUND] = on }
+    }
+
+    suspend fun setScreensaverClock(on: Boolean) {
+        context.store.edit { it[SCREENSAVER_CLOCK] = on }
+    }
+
+    suspend fun setScreensaverShade(on: Boolean) {
+        context.store.edit { it[SCREENSAVER_SHADE] = on }
+    }
+
+    suspend fun setStartupSound(on: Boolean) {
+        context.store.edit { it[STARTUP_SOUND] = on }
     }
 }

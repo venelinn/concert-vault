@@ -1,7 +1,7 @@
-@use "styles/typo-mixins" as typo;
-
 .logo {
   --_mark-size: 1.875rem;
+  // The outlined name, a little smaller than the mark.
+  --_word-height: 0.875rem;
 
   display: inline-flex;
   align-items: center;
@@ -27,7 +27,7 @@
     }
 
     &--peak {
-      fill: var(--primary);
+      fill: var(--brand-red);
     }
   }
 
@@ -62,20 +62,26 @@
   }
 
   // A parent can hide the wordmark (e.g. the top bar on narrow phones) with --logo-text-display.
-  &__text {
-    display: var(--logo-text-display, inline);
-    @include typo.wordmark;
-
-    white-space: nowrap;
+  &__word {
+    display: var(--logo-text-display, block);
+    block-size: var(--_word-height);
+    inline-size: auto;
+    flex-shrink: 0;
   }
 
-  &__accent {
-    color: var(--primary);
+  &__letter {
+    fill: var(--on-surface);
+  }
+
+  &__dot {
+    fill: var(--brand-red);
   }
 
   @media (forced-colors: active) {
     &__bar,
-    &__bar--peak {
+    &__bar--peak,
+    &__letter,
+    &__dot {
       fill: CanvasText;
     }
   }

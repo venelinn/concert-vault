@@ -1,6 +1,6 @@
 {
-  "name": "Concert Vault",
-  "short_name": "Concert Vault",
+  "name": "Concertio",
+  "short_name": "Concertio",
   "description": "Your live music archive: every concert you own, with covers, setlists and band info.",
   "start_url": "/",
   "scope": "/",

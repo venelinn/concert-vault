@@ -4,8 +4,16 @@
 
 import { normalizeText } from "./search/normalize.ts"
 
+// Cyrillic to Latin (Bulgarian streamlined system, plus the Russian and Ukrainian letters), so a name
+// like "Лили Иванова" gets "lili-ivanova" rather than nothing.
+const CYRILLIC: Record<string, string> = {
+  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ж: "zh", з: "z", и: "i", й: "y", к: "k", л: "l", м: "m",
+  н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh",
+  щ: "sht", ъ: "a", ь: "y", ю: "yu", я: "ya", ё: "yo", ы: "y", э: "e", є: "ye", і: "i", ї: "yi", ґ: "g",
+}
+
 export function slugify(text: string): string {
-  return normalizeText(text)
+  return normalizeText(text.toLowerCase().replace(/[\u0400-\u04ff]/g, (ch) => CYRILLIC[ch] ?? ""))
     .replace(/&/g, " and ")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")

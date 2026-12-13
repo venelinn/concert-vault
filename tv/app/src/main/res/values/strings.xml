@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- All text shown by the TV app (spec 002 FR-019). English only for now. -->
 <resources>
-    <string name="app_name">Concert Vault</string>
+    <string name="app_name">Concertio</string>
 
     <!-- Connect -->
-    <string name="connect_title">Connect to Concert Vault</string>
-    <string name="connect_intro">On your Mac, open Concert Vault → Settings → TV, turn on TV access and choose Show pairing code. Then enter the address and code shown there.</string>
+    <string name="connect_title">Connect to Concertio</string>
+    <string name="connect_intro">On your Mac, open Concertio → Settings → TV, turn on TV access and choose Show pairing code. Then enter the address and code shown there.</string>
     <string name="connect_address_label">The Mac’s network address (IP:port)</string>
     <string name="connect_address_hint">10.0.1.111:3031</string>
     <string name="connect_code_label">Pairing code</string>
@@ -32,11 +32,11 @@
     <string name="settings_backup_none">No saved settings found</string>
     <string name="settings_backup_failed">Couldn’t save</string>
     <string name="settings_password_needed">Password needed</string>
-    <string name="connect_or_nas">No Mac to pair with? Play straight from a file server (NAS) that has a Concert Vault catalog folder.</string>
+    <string name="connect_or_nas">No Mac to pair with? Play straight from a file server (NAS) that has a Concertio catalog folder.</string>
     <string name="connect_use_nas">Use a file server instead</string>
-    <string name="error_unreachable">Can\'t reach Concert Vault at %1$s. Check that the Mac is on, Concert Vault is running and TV access is turned on.</string>
-    <string name="error_not_concert_vault">Couldn\'t find Concert Vault at that address. Check the address, and that TV access is on in Settings → TV on the Mac.</string>
-    <string name="error_version">This TV app and Concert Vault on the Mac don\'t match (TV app: API version %1$d; Mac: API version %2$d). Update the older one.</string>
+    <string name="error_unreachable">Can\'t reach Concertio at %1$s. Check that the Mac is on, Concertio is running and TV access is turned on.</string>
+    <string name="error_not_concert_vault">Couldn\'t find Concertio at that address. Check the address, and that TV access is on in Settings → TV on the Mac.</string>
+    <string name="error_version">This TV app and Concertio on the Mac don\'t match (TV app: API version %1$d; Mac: API version %2$d). Update the older one.</string>
     <string name="error_unauthorized">This TV isn\'t paired any more. Show a new pairing code on the Mac to pair it again.</string>
     <string name="error_code_invalid">That code didn\'t work. Check it, or show a new one on the Mac (codes last 5 minutes and work once).</string>
     <string name="error_too_many_attempts">Too many wrong tries. Show a new pairing code on the Mac.</string>
@@ -118,7 +118,7 @@
     <string name="filter_genre">Genre</string>
     <string name="card_song_hint">▶ %1$s · OK plays it</string>
     <string name="remove_from_continue">Remove from Continue watching</string>
-    <string name="exit_title">Exit Concert Vault?</string>
+    <string name="exit_title">Exit Concertio?</string>
     <string name="exit_stay">Stay</string>
     <string name="exit_confirm">Exit</string>
     <string name="view_rails">Rows</string>
@@ -128,7 +128,7 @@
     <string name="songs_count">%1$d songs</string>
     <string name="my_list_failed">Couldn\'t update My list. Check that the Mac is on and try again.</string>
     <string name="concert_unavailable">This concert\'s files aren\'t available right now. Is the drive connected to the Mac?</string>
-    <string name="home_empty">Your catalog is empty. Add a source in Concert Vault on the Mac.</string>
+    <string name="home_empty">Your catalog is empty. Add a source in Concertio on the Mac.</string>
 
     <!-- Search -->
     <string name="nav_home">Home</string>
@@ -274,7 +274,7 @@
     <string name="nas_test_path">File on the NAS</string>
     <string name="settings_nas_test_hint">Play a file straight from a shared folder over SMB (spec 003 test).</string>
     <string name="settings_playback_test">Playback test</string>
-    <string name="settings_playback_test_hint">One concert per kind of file, to check sound and picture (development builds of Concert Vault only).</string>
+    <string name="settings_playback_test_hint">One concert per kind of file, to check sound and picture (development builds of Concertio only).</string>
 
     <!-- Player -->
     <string name="player_error">Can\'t play this file: %1$s</string>
@@ -287,7 +287,7 @@
     <string name="player_pause">Pause</string>
     <string name="player_stats">Stats</string>
     <string name="player_source">From: %1$s</string>
-    <string name="player_source_mac">Mac (Concert Vault)</string>
+    <string name="player_source_mac">Mac (Concertio)</string>
     <string name="player_source_local">This TV</string>
     <string name="player_video_track">Video: %1$s</string>
     <string name="player_frames">Dropped frames: %1$d · Buffered: %2$d s</string>
@@ -312,9 +312,15 @@
     <string name="screensaver_all_hint">Any concert with a sharp, full-screen backdrop</string>
     <string name="screensaver_better_sound">Better sound only</string>
     <string name="screensaver_better_sound_hint">5.1, 7.1, Dolby Atmos, DTS and Dolby TrueHD</string>
+    <string name="startup_sound">Start-up sound</string>
+    <string name="startup_sound_hint">A short sound with the logo when the app opens</string>
+    <string name="screensaver_clock">Show clock</string>
+    <string name="screensaver_shade">Show shade</string>
+    <string name="screensaver_shade_hint">A soft dark fade along the bottom, so the text stays readable</string>
     <string name="screensaver_none">No concert has a sharp backdrop yet</string>
-    <string name="screensaver_hint">OK to open · Play to watch</string>
+    <string name="screensaver_hint">◀ ▶ to browse · OK to open · Play to watch</string>
     <string name="screensaver_sound_immersive">Atmos · DTS:X</string>
     <string name="screensaver_sound_lossless">Lossless</string>
     <string name="screensaver_sound_hires">Hi-Res</string>
+    <string name="screensaver_sound_stereo">Stereo</string>
 </resources>

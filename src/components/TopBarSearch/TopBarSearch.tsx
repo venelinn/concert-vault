@@ -158,7 +158,7 @@ export function TopBarSearch() {
       <ul id={listId} role="listbox" aria-label={t("suggestions")} className={styles.search__list} hidden={!expanded}>
         {options.map((entry, i) => (
           <li
-            key={entry ? entry.href : "all"}
+            key={entry ? `${entry.kind}:${entry.href}:${entry.label}` : "all"}
             id={optionId(i)}
             role="option"
             aria-selected={i === active}

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -133,9 +134,16 @@ fun SettingsScreen(
     onScreensaverMinutes: (Int) -> Unit,
     screensaverBetterSound: Boolean,
     onScreensaverBetterSound: (Boolean) -> Unit,
+    screensaverClock: Boolean,
+    onScreensaverClock: (Boolean) -> Unit,
+    screensaverShade: Boolean,
+    onScreensaverShade: (Boolean) -> Unit,
     /** Player: seconds the song name shows when a new song starts (0 = off). */
     songNameSeconds: Int,
     onSongNameSeconds: (Int) -> Unit,
+    /** The sound with the opening animation. */
+    startupSound: Boolean,
+    onStartupSound: (Boolean) -> Unit,
     /** How many concerts it would show; null while the catalog loads. */
     screensaverCount: Int?,
     onStartScreensaver: () -> Unit,
@@ -267,6 +275,7 @@ fun SettingsScreen(
                         }
                         Group(stringResource(R.string.settings_player)) {
                             SongNameRow(songNameSeconds, onSongNameSeconds, pickers = pickers)
+                            SettingRow(stringResource(R.string.startup_sound), stringResource(R.string.startup_sound_hint), toggle = startupSound, onClick = { onStartupSound(!startupSound) })
                         }
                     }
                     Section.Screensaver -> {
@@ -290,6 +299,8 @@ fun SettingsScreen(
                                 Option(stringResource(title), stringResource(hint), better == screensaverBetterSound) { onScreensaverBetterSound(better) }
                             }
                             ChoiceRow(stringResource(R.string.screensaver_which), which, pickers = pickers)
+                            SettingRow(stringResource(R.string.screensaver_clock), toggle = screensaverClock, onClick = { onScreensaverClock(!screensaverClock) })
+                            SettingRow(stringResource(R.string.screensaver_shade), stringResource(R.string.screensaver_shade_hint), toggle = screensaverShade, onClick = { onScreensaverShade(!screensaverShade) })
                         }
                     }
                     // Settings backup (spec 007 FR-025–FR-028); room for more import/export later.
@@ -463,7 +474,8 @@ private data class Status(val text: String, val color: Color)
 
 /**
  * One setting: an optional icon, the name with a hint under it, and on the right its value, a status
- * with a coloured dot, a tick when [selected], or a chevron when it opens something. White when focused.
+ * with a coloured dot, a tick when [selected], an on/off switch when [toggle] is set (OK flips it), or a
+ * chevron when it opens something. White when focused.
  */
 @Composable
 private fun SettingRow(
@@ -475,12 +487,13 @@ private fun SettingRow(
     status: Status? = null,
     selected: Boolean = false,
     chevron: Boolean = true,
+    toggle: Boolean? = null,
     onClick: (() -> Unit)?,
 ) {
     if (onClick == null) {
         // Information only: not focusable, and not dimmed like a disabled row.
         CompositionLocalProvider(LocalContentColor provides Palette.Text) {
-            RowContent(modifier, title, hint, icon, value, status, selected, chevron = false)
+            RowContent(modifier, title, hint, icon, value, status, selected, chevron = false, toggle = toggle)
         }
         return
     }
@@ -496,12 +509,12 @@ private fun SettingRow(
             focusedContentColor = Palette.Background,
         ),
     ) {
-        RowContent(Modifier, title, hint, icon, value, status, selected, chevron)
+        RowContent(Modifier, title, hint, icon, value, status, selected, chevron = chevron && toggle == null, toggle = toggle)
     }
 }
 
 @Composable
-private fun RowContent(modifier: Modifier, title: String, hint: String?, icon: ImageVector?, value: String?, status: Status?, selected: Boolean, chevron: Boolean) {
+private fun RowContent(modifier: Modifier, title: String, hint: String?, icon: ImageVector?, value: String?, status: Status?, selected: Boolean, chevron: Boolean, toggle: Boolean? = null) {
     run {
         val muted = LocalContentColor.current.copy(alpha = 0.62f)
         Row(modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -520,12 +533,27 @@ private fun RowContent(modifier: Modifier, title: String, hint: String?, icon: I
                 Text(it.text, style = MaterialTheme.typography.labelLarge, color = if (it.color == Ok) muted else it.color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 20.dp))
                 Box(Modifier.padding(start = 10.dp).size(8.dp).background(it.color, RoundedCornerShape(50)))
             }
+            toggle?.let { Switch(it) }
             if (selected) {
                 Icon(Icons.Check, contentDescription = null, tint = if (LocalContentColor.current == Palette.Background) Palette.Background else Palette.Accent, modifier = Modifier.padding(start = 16.dp).size(18.dp))
             } else if (chevron) {
                 Icon(Icons.ChevronRight, contentDescription = null, tint = muted, modifier = Modifier.padding(start = 12.dp).size(16.dp))
             }
         }
+    }
+}
+
+/** An on/off switch: red track with the knob right when on, a grey track when off. */
+@Composable
+private fun Switch(on: Boolean) {
+    val focused = LocalContentColor.current == Palette.Background
+    val track = when {
+        on -> Palette.Accent
+        focused -> Palette.Background.copy(alpha = 0.25f)
+        else -> Palette.Text.copy(alpha = 0.25f)
+    }
+    Box(Modifier.padding(start = 20.dp).size(width = 40.dp, height = 22.dp).background(track, RoundedCornerShape(50))) {
+        Box(Modifier.offset(x = if (on) 21.dp else 3.dp, y = 3.dp).size(16.dp).background(Color.White, RoundedCornerShape(50)))
     }
 }
 

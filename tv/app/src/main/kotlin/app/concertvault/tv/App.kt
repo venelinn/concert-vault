@@ -93,6 +93,7 @@ import app.concertvault.tv.ui.RestoreScreen
 import app.concertvault.tv.ui.SyncProgress
 import app.concertvault.tv.ui.LocalSyncPercent
 import app.concertvault.tv.ui.Screensaver
+import app.concertvault.tv.ui.ScreensaverSteps
 import app.concertvault.tv.data.Ambient
 import app.concertvault.tv.data.search.IndexConcert
 import androidx.compose.runtime.DisposableEffect
@@ -415,6 +416,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
 
     // ---- Screensaver (spec 008): concerts with a sharp backdrop, after a quiet while or from Settings.
     var screensaver by remember { mutableStateOf<List<IndexConcert>?>(null) }
+    val saverSteps = remember { ScreensaverSteps() }
     var onScreen by remember { mutableStateOf<IndexConcert?>(null) }
     fun screensaverPool() = Ambient.pool(searchIndex?.concerts?.values?.toList().orEmpty(), settings?.screensaverBetterSound == true)
     /** Starts it; false when no concert has a good enough backdrop (or the catalog isn't in yet). */
@@ -444,8 +446,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         // No catalog with sharp backdrops: try again after the next quiet while.
         if (!startScreensaver()) delay(minutes * 60_000L)
     }
-    // While it shows it takes every key (volume aside): OK opens the concert shown, Play plays it, any
-    // other key (Back too) leaves. Acting on key up, and only for a key pressed while it showed, so
+    // While it shows it takes every key (volume aside): left and right step back and forth, OK opens the
+    // concert shown, Play plays it, any other key (Back too) leaves. Acting on key up, and only for a key pressed while it showed, so
     // the press that started it (Settings → Start now) doesn't end it.
     val showingSaver = screensaver != null
     DisposableEffect(showingSaver) {
@@ -457,6 +459,10 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 return@intercept true
             }
             if (ev.action != KeyEvent.ACTION_UP || pressed != ev.keyCode) return@intercept true
+            when (ev.keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> { saverSteps.step(-1); return@intercept true }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> { saverSteps.step(1); return@intercept true }
+            }
             val shown = onScreen
             screensaver = null
             when (ev.keyCode) {
@@ -601,6 +607,12 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 onSongNameSeconds = { sec -> scope.launch { repo.setSongNameSeconds(sec) } },
                 screensaverBetterSound = s?.screensaverBetterSound == true,
                 onScreensaverBetterSound = { on -> scope.launch { repo.setScreensaverBetterSound(on) } },
+                screensaverClock = s?.screensaverClock != false,
+                onScreensaverClock = { on -> scope.launch { repo.setScreensaverClock(on) } },
+                screensaverShade = s?.screensaverShade != false,
+                onScreensaverShade = { on -> scope.launch { repo.setScreensaverShade(on) } },
+                startupSound = s?.startupSound != false,
+                onStartupSound = { on -> scope.launch { repo.setStartupSound(on) } },
                 screensaverCount = searchIndex?.let { screensaverPool().size },
                 onStartScreensaver = { if (!startScreensaver()) notice = res.getString(R.string.screensaver_none) },
                 onAddServer = { push(Screen.Server(null)) },
@@ -801,7 +813,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         }
     }
 
-    if (intro) Intro(ready = current != Screen.Loading, onDone = { intro = false })
+    if (intro) Intro(ready = current != Screen.Loading, sound = settings?.startupSound, onDone = { intro = false })
 
     val saver = screensaver
     if (saver != null && b != null) {
@@ -816,7 +828,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
             view.keepScreenOn = false
         }
         CompositionLocalProvider(LocalBackend provides b) {
-            Screensaver(saver, onShowing = { onScreen = it })
+            Screensaver(saver, saverSteps, clock = s?.screensaverClock != false, shade = s?.screensaverShade != false, onShowing = { onScreen = it })
         }
     }
 

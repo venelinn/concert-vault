@@ -45,11 +45,6 @@
   @if $color { color: $color; }
 }
 
-/** The Concert Vault wordmark: h4 size, heavier and tighter. */
-@mixin wordmark {
-  @include _base(var(--heading-size-4-font-size), 1.3, 800, -0.03em);
-}
-
 /** Longer text to read (band bio): a size up from body, with room between lines. */
 @mixin ui-reading {
   @include _base(var(--ui-reading-font-size), 1.7, 400);

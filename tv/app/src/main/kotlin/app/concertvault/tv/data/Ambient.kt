@@ -28,18 +28,29 @@ object Ambient {
     fun order(pool: List<IndexConcert>, random: Random = Random.Default): List<IndexConcert> =
         pool.map { it to random.nextDouble() * if (it.playCount == 0) 1.0 else 0.5 }.sortedByDescending { it.second }.map { it.first }
 
-    /** Badges for the sound: "Dolby Atmos / DTS:X", "7.1", "DTS"… (labels from [label]). */
-    fun soundBadges(c: IndexConcert, label: (String) -> String?): List<String> = buildList {
-        c.sound.filter { it in SURROUND || it == "lossless" || it == "hires" }.mapNotNullTo(this, label)
-        codecLabel(c.audioCodec)?.let(::add)
-    }.distinct()
-
-    /** The codecs worth naming on screen; plain ones (AAC, MP3, PCM) get no badge. */
-    fun codecLabel(codec: String?): String? = when (codec?.lowercase()) {
-        "dts" -> "DTS"
-        "truehd" -> "Dolby TrueHD"
-        "eac3" -> "Dolby Digital Plus"
-        "ac3" -> "Dolby Digital"
-        else -> null
+    /**
+     * The one best thing about the sound, for a single badge: Dolby Atmos / DTS:X, then DTS-HD (DTS
+     * lossless, i.e. DTS-HD MA), DTS or Dolby TrueHD with the channels ("DTS-HD 7.1"), then 5.1 / 7.1,
+     * Hi-Res, Lossless, Stereo. [label] names "immersive", "hires", "lossless" and "stereo".
+     */
+    fun bestSound(c: IndexConcert, label: (String) -> String?): String? {
+        val tags = c.sound
+        val codec = c.audioCodec?.lowercase()
+        val channels = listOf("7.1", "5.1").firstOrNull { it in tags }
+        fun withChannels(name: String) = listOfNotNull(name, channels).joinToString(" ")
+        return when {
+            "immersive" in tags -> when (codec) {
+                "truehd", "eac3" -> "Dolby Atmos"
+                "dts" -> "DTS:X"
+                else -> label("immersive")
+            }
+            codec == "dts" -> withChannels(if ("lossless" in tags) "DTS-HD" else "DTS")
+            codec == "truehd" -> withChannels("Dolby TrueHD")
+            channels != null -> channels
+            "hires" in tags -> label("hires")
+            "lossless" in tags -> label("lossless")
+            "stereo" in tags -> label("stereo")
+            else -> null
+        }
     }
 }

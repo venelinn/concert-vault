@@ -50,31 +50,41 @@ import app.concertvault.tv.ui.theme.Palette
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Date
 
 /** How long each concert stays on screen. */
 private const val SLIDE_MS = 20_000L
 private const val FADE_MS = 1_800
 
+/** Left and right on the remote while the screensaver shows: one concert back or forward. */
+class ScreensaverSteps {
+    internal val requests = Channel<Int>(capacity = 8)
+    fun step(by: Int) { requests.trySend(by) }
+}
+
 /**
  * The screensaver (spec 008), like Google TV's ambient mode: one concert's backdrop at a time, slowly
- * drifting, with what it is and how it sounds, and the time. Keys are handled by the caller (any key
- * leaves, OK opens the concert shown, Play plays it); [onShowing] reports the concert on screen.
+ * drifting, with what it is and how it sounds, and the time. Keys are handled by the caller (left and
+ * right step through [steps], OK opens the concert shown, Play plays it, any other key leaves); [onShowing] reports the concert on screen.
  */
 @Composable
-fun Screensaver(concerts: List<IndexConcert>, onShowing: (IndexConcert) -> Unit) {
+fun Screensaver(concerts: List<IndexConcert>, steps: ScreensaverSteps, clock: Boolean, shade: Boolean, onShowing: (IndexConcert) -> Unit) {
     val backend = LocalBackend.current
     val context = LocalContext.current
     var index by remember { mutableIntStateOf(0) }
     val current = concerts[index % concerts.size]
     LaunchedEffect(current.id) { onShowing(current) }
     LaunchedEffect(concerts) {
+        while (steps.requests.tryReceive().isSuccess) Unit // nothing left over from the last time it showed
         while (true) {
             // Fetch the next picture while this one shows, so the change is a clean fade.
             val next = concerts[(index + 1) % concerts.size]
             next.ambient?.let { backend.images.enqueue(ImageRequest.Builder(context).data(backend.api.resolve(it)).build()) }
-            delay(SLIDE_MS)
-            index = (index + 1) % concerts.size
+            // A step from the remote moves at once and the next concert again gets its full time.
+            val by = withTimeoutOrNull(SLIDE_MS) { steps.requests.receive() } ?: 1
+            index = (index + by).mod(concerts.size)
         }
     }
 
@@ -85,14 +95,14 @@ fun Screensaver(concerts: List<IndexConcert>, onShowing: (IndexConcert) -> Unit)
             contentKey = { it.id },
             label = "screensaver",
         ) { concert ->
-            Slide(concert, index)
+            Slide(concert, index, shade)
         }
-        Clock(Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 40.dp))
+        if (clock) Clock(Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 40.dp))
     }
 }
 
 @Composable
-private fun Slide(concert: IndexConcert, n: Int) {
+private fun Slide(concert: IndexConcert, n: Int, shade: Boolean) {
     val backend = LocalBackend.current
     // Ken Burns: a slow zoom, panning one way or the other per slide.
     val drift = remember { Animatable(0f) }
@@ -113,9 +123,9 @@ private fun Slide(concert: IndexConcert, n: Int) {
                 translationX = dir * (drift.value - 0.5f) * size.width * 0.03f
             },
         )
-        // Shade under the text (bottom left) and the clock (bottom right).
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.55f), 0.5f to Color.Transparent)))
+        // Optional shade so the text and the clock stay readable: the bottom 40%, 75% dark at the edge
+        // fading to clear (eased, so it has no visible top line).
+        if (shade) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 0.8f to Color.Black.copy(alpha = 0.4f), 1f to Color.Black.copy(alpha = 0.75f))))
         Details(concert, Modifier.align(Alignment.BottomStart).padding(start = 56.dp, bottom = 44.dp))
     }
 }
@@ -128,12 +138,12 @@ private fun Details(concert: IndexConcert, modifier: Modifier) {
     val meta = listOfNotNull(concert.date.prettyDate(), listOfNotNull(place, concert.city).joinToString(", ").ifBlank { null }).joinToString(" · ")
     val tagLabels = mapOf(
         "immersive" to stringResource(R.string.screensaver_sound_immersive),
-        "7.1" to "7.1",
-        "5.1" to "5.1",
         "lossless" to stringResource(R.string.screensaver_sound_lossless),
         "hires" to stringResource(R.string.screensaver_sound_hires),
+        "stereo" to stringResource(R.string.screensaver_sound_stereo),
     )
-    val badges = Ambient.soundBadges(concert) { tagLabels[it] }
+    // One badge: the best of the sound (spec 008 FR-003).
+    val badges = listOfNotNull(Ambient.bestSound(concert) { tagLabels[it] })
     Column(modifier.widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val logo = concert.logo
         // A logo file that isn't on the TV yet (mid-sync) shows the band's name instead.

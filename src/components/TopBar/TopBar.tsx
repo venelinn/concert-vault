@@ -46,7 +46,7 @@ export function TopBar({ actions, items, duplicates = 0 }: TopBarProps) {
   return (
     <header className={styles.topbar} data-scrolled={String(scrolled)}>
       <Link href="/" className={styles.topbar__logo} aria-label={t("logo")}>
-        <Logo name={t("logoName")} accent={t("logoAccent")} />
+        <Logo />
       </Link>
       <nav aria-label={t("label")} className={styles.topbar__nav}>
         <Suspense fallback={<NavLinks items={items} duplicates={duplicates} list={false} />}>

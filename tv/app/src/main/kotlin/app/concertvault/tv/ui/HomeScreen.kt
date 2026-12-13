@@ -44,6 +44,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -287,13 +289,8 @@ fun TopNav(current: NavPage, onHome: () -> Unit, onConcerts: () -> Unit, onMyLis
     Box(Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 18.dp)) {
         Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BrandMark(Modifier.size(30.dp))
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(color = Palette.Text)) { append("Concert ") }
-                    withStyle(SpanStyle(color = Palette.Accent)) { append("Vault") }
-                },
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-            )
+            // The outlined wordmark (design/brand/wordmark.svg): white letters, the dot on the "i" in red.
+            Image(painterResource(R.drawable.wordmark), contentDescription = stringResource(R.string.app_name), modifier = Modifier.height(14.dp))
             // The shared copy's sync, for a few seconds (beside the logo, so the header stays one line).
             SyncBadge(LocalSyncStatus.current, Modifier.padding(start = 6.dp))
         }

@@ -3,6 +3,7 @@ package app.concertvault.tv.data
 import app.concertvault.tv.data.search.IndexConcert
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,9 +36,18 @@ class AmbientTest {
     }
 
     @Test
-    fun badgesNameSurroundAndCodec() {
-        val badges = Ambient.soundBadges(c("x", sound = listOf("5.1", "stereo", "lossless"), codec = "dts")) { it.uppercase() }
-        assertEquals(listOf("5.1", "LOSSLESS", "DTS"), badges)
-        assertTrue(Ambient.soundBadges(c("y", codec = "aac")) { it }.isEmpty())
+    fun bestSoundIsOneSummary() {
+        fun best(sound: List<String>, codec: String? = null) = Ambient.bestSound(c("x", sound = sound, codec = codec)) { it.uppercase() }
+        assertEquals("Dolby Atmos", best(listOf("immersive", "7.1", "lossless", "hires"), "truehd"))
+        assertEquals("DTS:X", best(listOf("immersive", "7.1"), "dts"))
+        assertEquals("IMMERSIVE", best(listOf("immersive")))
+        assertEquals("DTS-HD 7.1", best(listOf("7.1", "lossless"), "dts"))
+        assertEquals("DTS 5.1", best(listOf("5.1"), "dts"))
+        assertEquals("Dolby TrueHD 5.1", best(listOf("5.1", "lossless"), "truehd"))
+        assertEquals("5.1", best(listOf("5.1"), "ac3"))
+        assertEquals("HIRES", best(listOf("stereo", "lossless", "hires"), "flac"))
+        assertEquals("LOSSLESS", best(listOf("stereo", "lossless"), "flac"))
+        assertEquals("STEREO", best(listOf("stereo"), "aac"))
+        assertNull(best(emptyList(), "aac"))
     }
 }
