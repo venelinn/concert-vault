@@ -55,7 +55,9 @@ fun buildPlayer(
         .build()
     val http = OkHttpDataSource.Factory(client)
     // smb:// files straight from file shares (spec 003); everything else over HTTP.
-    val dataSource = if (smb != null) SchemeDataSource.Factory(http, SmbDataSource.Factory(smb)) else http
+    val sources = if (smb != null) SchemeDataSource.Factory(http, SmbDataSource.Factory(smb)) else http
+    // MKVs whose header only points to a second seek table (mkvpropedit) stay seekable.
+    val dataSource = MkvSeekFix.Factory(sources)
 
     // Buffer by size, not time: the default (up to 50 s) holds ~130 MB of a 36 Mbit/s Blu-ray remux in
     // the app's heap, on a 2 GB device that has far less to spare. 48 MB is ~10 s of the heaviest files
