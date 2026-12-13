@@ -16,8 +16,10 @@ better sound (5.1, DTS). A way to start it straight away.
 - **FR-002** "Start screensaver now" in Settings → Screensaver starts it at once; the row says how many
   concerts it has.
 - **FR-003** One concert at a time, 20 s each: its backdrop full screen with a slow zoom and pan, a
-  crossfade to the next, the artist logo (or name), show, date and place, sound badges (5.1, 7.1,
-  Atmos · DTS:X, Lossless, Hi-Res, DTS, Dolby TrueHD, Dolby Digital (Plus)), and the time (bottom right).
+  crossfade to the next, the artist logo (or name), show, date and place, a picture badge (4K, HD or
+  SD: the cards' tier, Full HD counts as HD; from `quality` in `GET /index`), then the best sound badge
+  (5.1, 7.1, Atmos · DTS:X, Lossless, Hi-Res, DTS, Dolby TrueHD, Dolby Digital (Plus)), and the time
+  (bottom right).
 - **FR-004** Order: shuffled; concerts not watched yet come up earlier more often.
 - **FR-005** Left and right step to the previous or next concert (the one stepped to gets its full
   time on screen), OK opens the concert shown, Play plays it, Volume keys work as usual, any other key

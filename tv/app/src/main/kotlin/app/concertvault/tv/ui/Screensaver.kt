@@ -142,8 +142,8 @@ private fun Details(concert: IndexConcert, modifier: Modifier) {
         "hires" to stringResource(R.string.screensaver_sound_hires),
         "stereo" to stringResource(R.string.screensaver_sound_stereo),
     )
-    // One badge: the best of the sound (spec 008 FR-003).
-    val badges = listOfNotNull(Ambient.bestSound(concert) { tagLabels[it] })
+    // The picture tier (4K · HD · SD, as on the cards), then the best of the sound (spec 008 FR-003).
+    val badges = listOfNotNull(concert.quality, Ambient.bestSound(concert) { tagLabels[it] })
     Column(modifier.widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val logo = concert.logo
         // A logo file that isn't on the TV yet (mid-sync) shows the band's name instead.

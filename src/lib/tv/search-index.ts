@@ -11,6 +11,7 @@ import { getArtwork } from "../artwork/repo.ts"
 import { soundTags, type SoundTag } from "../scan/quality.ts"
 import { playCounts } from "../history/sessions.ts"
 import { tvPlaylist } from "./playlist.ts"
+import type { ResolutionTier } from "../resolution-tone.ts"
 import { toPlayableFile, type ConcertSummary, type PlayableFile } from "./present.ts"
 
 export type IndexSong = { f: number; s: number; e: number | null; t: string }
@@ -31,6 +32,8 @@ export type IndexConcert = {
   sound: SoundTag[]
   /** The first file's audio codec as ffprobe names it ("dts", "truehd", "ac3"…). */
   audioCodec: string | null
+  /** Picture tier as on the cards: 4K, HD (Full HD too) or SD (resolutionTier). */
+  quality: ResolutionTier | null
 }
 export type CatalogIndex = { version: string; concerts: IndexConcert[] }
 
@@ -79,6 +82,7 @@ export function buildIndex(db: Db, summaries: ConcertSummary[]): CatalogIndex {
       logo: c.logo,
       sound: soundTags(parseQuality(quality.get(c.id) ?? null)),
       audioCodec: playlist[0]?.audioCodec ?? null,
+      quality: c.quality,
     }
   })
   const version = createHash("sha256").update(JSON.stringify(concerts)).digest("hex").slice(0, 16)

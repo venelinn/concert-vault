@@ -27,6 +27,8 @@ data class IndexConcert(
     val sound: List<String> = emptyList(),
     /** The first file's audio codec as ffprobe names it ("dts", "truehd", "ac3"…). */
     val audioCodec: String? = null,
+    /** Picture tier as on the cards: "4K", "HD" (Full HD too) or "SD"; older Macs: null. */
+    val quality: String? = null,
 )
 
 /** The whole index with the Mac's version (ETag), cached on the TV when paired. */
@@ -38,7 +40,7 @@ fun ConcertNas.toIndex(): IndexConcert = IndexConcert(
     id = id, artist = artist, title = title, date = date, venue = venue, city = city, poster = poster,
     playCount = playCount, lastPlayedAt = lastPlayedAt,
     ambient = backdrop?.takeIf { ambient }, logo = logo, sound = sound,
-    audioCodec = playlist.firstOrNull()?.audioCodec,
+    audioCodec = playlist.firstOrNull()?.audioCodec, quality = quality,
     songs = buildList {
         playlist.forEachIndexed { f, file ->
             if (file.chapters.isNotEmpty()) {

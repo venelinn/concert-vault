@@ -63,5 +63,6 @@ Request `{ "sessions": Session[] }` (≤ 50). `200 { "stored": ["<id>", …] }` 
   index in the playlist, `s`/`e` start/end seconds (`e` null when unknown).
 - Screensaver fields (spec 008, additive): `ambient` (large backdrop URL `art/<id>/lg?v=…`, only when
   `isAmbientBackdrop` passes, else null), `logo`, `sound` (sound filter tags) and `audioCodec` (the
-  first file's codec as ffprobe names it).
+  first file's codec as ffprobe names it), `quality` (picture tier `4K` / `HD` / `SD`, as on the
+  cards; null when unknown).
 - Never: paths, source names, notes, keys (spec 002 FR-010).
