@@ -25,7 +25,7 @@ const PARTS: Part[] = [
   },
   {
     key: "publish",
-    steps: [{ key: "folder" }, { key: "switch", shot: { src: "/guide-img/mac-settings-tv.jpg", width: 1467, height: 1600 } }],
+    steps: [{ key: "folder" }, { key: "switch", shot: { src: "/guide-img/mac-settings-tv.jpg", width: 1468, height: 1745 } }],
   },
   { key: "tv", steps: [{ key: "install" }, { key: "connect" }] },
   { key: "watch", steps: [{ key: "remote", shot: { src: "/guide-img/tv-now.jpg", width: 1600, height: 900 } }] },

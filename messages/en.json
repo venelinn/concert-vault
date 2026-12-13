@@ -1268,7 +1268,7 @@
               "a": "The sync finds every concert, reads names and dates from folder names and any Kodi <code>.nfo</code> files, and picks up <code>poster.jpg</code> and <code>fanart.jpg</code> next to the media.",
               "b": "Later, press <ui>Sync</ui> on a source (or <ui>Sync all</ui>) after adding concerts."
             },
-            "alt": "The Sources page after a sync: Last sync done, 6 added, and the list of concerts found.",
+            "alt": "The Sources page after a sync: Last sync done, 7 added, and the list of concerts found.",
             "caption": "“Last sync” lists what was added."
           },
           "browse": {
@@ -1278,7 +1278,7 @@
               "b": "For real posters and band photos, turn on <ui>Settings → Posters & band info</ui>. It is off by default; when on, it sends only the artist, title and year to TMDb, MusicBrainz and TheAudioDB. TMDb needs your own free key.",
               "c": "A wrong name or poster? Open the concert and use <ui>Fix details & artwork</ui>."
             },
-            "alt": "The Concerts page with six concerts, filters on the left and generated posters.",
+            "alt": "The Concerts page with seven concerts, filters on the left and generated posters.",
             "caption": "A sample library: generated posters until you add artwork."
           }
         }
