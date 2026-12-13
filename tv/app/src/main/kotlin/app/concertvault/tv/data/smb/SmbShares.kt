@@ -62,7 +62,14 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
         val key = "$sessionKey/$name"
         shares[key]?.takeIf { it.isConnected }?.let { return it }
         val session = sessions[sessionKey]?.takeIf { it.connection.isConnected } ?: run {
-            client.connect(host).authenticate(AuthenticationContext(login.user, login.password.toCharArray(), login.domain)).also { sessions[sessionKey] = it }
+            val connection = client.connect(host)
+            try {
+                connection.authenticate(AuthenticationContext(login.user, login.password.toCharArray(), login.domain)).also { sessions[sessionKey] = it }
+            } catch (e: Exception) {
+                // Never leave a failed connection in smbj's pool: the next connect would get it back.
+                runCatching { connection.close(true) }
+                throw e
+            }
         }
         val share = session.connectShare(name) as? DiskShare ?: throw IOException("$name on $host isn't a shared folder")
         shares[key] = share
@@ -70,13 +77,16 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
     }
 
     /**
-     * Forgets the connection to [host] after a dropped socket ("Broken pipe"), so the next open
-     * connects afresh. Not used after a refused login: that is never retried.
+     * Forgets the connection to [host] after a dropped socket ("Broken pipe", or a link that went
+     * silent during a long pause), so the next open connects afresh. The socket is force-closed: a
+     * polite logoff would wait on the dead link, and smbj's client hands a still-open connection back
+     * from [SMBClient.connect], so the reconnect would hang on the same dead socket. Not used after a
+     * refused login: that is never retried.
      */
     @Synchronized
     fun forget(host: String) {
         shares.keys.filter { it.substringAfter('@').startsWith("$host/") }.forEach { shares.remove(it) }
-        sessions.keys.filter { it.endsWith("@$host") }.forEach { k -> sessions.remove(k)?.let { runCatching { it.close() } } }
+        sessions.keys.filter { it.endsWith("@$host") }.forEach { k -> sessions.remove(k)?.let { runCatching { it.connection.close(true) } } }
     }
 
     /**

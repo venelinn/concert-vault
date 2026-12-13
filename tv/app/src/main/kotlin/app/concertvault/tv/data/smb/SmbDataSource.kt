@@ -46,6 +46,8 @@ class SmbDataSource(private val shares: SmbShares) : BaseDataSource(/* isNetwork
     private var chunk = BUFFER
     /** End of the range being read (exclusive). */
     private var end = 0L
+    /** When the NAS last answered a read (System.nanoTime), to spot a resume after a long pause. */
+    private var lastAnswer = 0L
 
     override fun open(dataSpec: DataSpec): Long {
         uri = dataSpec.uri
@@ -67,6 +69,8 @@ class SmbDataSource(private val shares: SmbShares) : BaseDataSource(/* isNetwork
             }
         }
         file = f
+        // The open just talked to the NAS, so the link is alive now.
+        lastAnswer = System.nanoTime()
         Stats.opened()
         val size = f.getFileInformation(FileStandardInformation::class.java).endOfFile
         if (dataSpec.position > size) throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
@@ -86,6 +90,18 @@ class SmbDataSource(private val shares: SmbShares) : BaseDataSource(/* isNetwork
         if (remaining == 0L) return C.RESULT_END_OF_INPUT
         if (file == null) throw DataSourceException(PlaybackException.ERROR_CODE_IO_UNSPECIFIED)
         if (position < bufferStart || position >= bufferStart + bufferLength) {
+            // Resuming after a long pause: the link to the NAS has usually gone silent without
+            // closing, and a read on it only fails after READ_TIMEOUT_S. Connect afresh straight away.
+            if (lastAnswer != 0L && System.nanoTime() - lastAnswer > IDLE_RECONNECT_NS) {
+                Log.i("SmbRead", "idle ${(System.nanoTime() - lastAnswer) / 1_000_000_000} s, reconnecting before reading at $position")
+                lastAnswer = 0L
+                try {
+                    reopen()
+                } catch (e: Exception) {
+                    SmbTarget.parse(uri ?: Uri.EMPTY)?.let { shares.forget(it.host) }
+                    throw e as? DataSourceException ?: DataSourceException(e, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
+                }
+            }
             // After a long pause the server may have closed the share ("DiskShare has already been
             // closed") or dropped the socket: reconnect, reopen the file and carry on from here, once.
             val more = try {
@@ -139,6 +155,7 @@ class SmbDataSource(private val shares: SmbShares) : BaseDataSource(/* isNetwork
         }
         val n = response.dataLength
         if (n <= 0) return false
+        lastAnswer = System.nanoTime()
         Stats.read(n, System.nanoTime() - started)
         buffer = response.data
         bufferStart = offset
@@ -205,6 +222,8 @@ class SmbDataSource(private val shares: SmbShares) : BaseDataSource(/* isNetwork
         /** Reads in flight at once. */
         const val DEPTH = 4
         const val READ_TIMEOUT_S = 30L
+        /** Idle longer than this (a pause) and the next read reconnects first. */
+        const val IDLE_RECONNECT_NS = 60_000_000_000L
     }
 
     /** Diagnostics: every 5 s, how fast the NAS delivered and how long reads waited on it (logcat "SmbRead"). */
