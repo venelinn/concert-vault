@@ -14,6 +14,8 @@ import app.concertvault.tv.data.nas.SnapshotStore
 import app.concertvault.tv.data.nas.NasSource
 import app.concertvault.tv.data.NasCheck
 import app.concertvault.tv.data.CatalogSource
+import app.concertvault.tv.data.clock
+import app.concertvault.tv.player.PlayerWake
 import java.io.File
 import app.concertvault.tv.data.smb.SmbLogin
 import app.concertvault.tv.data.smb.SmbShares
@@ -431,9 +433,13 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
 
     val s = settings
     val current = stack.last()
-    // Not over playback, typing or set-up screens.
+    // A concert paused by the viewer: where (seconds), so the screensaver may start over it (FR-010).
+    var playerPausedAt by remember { mutableStateOf<Double?>(null) }
+    var playerWake by remember { mutableStateOf<PlayerWake?>(null) }
+    val overPausedPlayer = current is Screen.Player && !current.test && playerPausedAt != null
+    // Not over playing video, typing or set-up screens.
     val idleAllowed = backend != null && (current == Screen.Home || current is Screen.Concert || current == Screen.Concerts ||
-        current == Screen.MyList || current == Screen.Search || current is Screen.Song || current == Screen.Settings)
+        current == Screen.MyList || current == Screen.Search || current is Screen.Song || current == Screen.Settings || overPausedPlayer)
     LaunchedEffect(s?.screensaverMinutes, idleAllowed, screensaver == null, searchIndex) {
         val minutes = s?.screensaverMinutes ?: 0
         if (!idleAllowed || minutes <= 0 || screensaver != null) return@LaunchedEffect
@@ -465,6 +471,12 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
             }
             val shown = onScreen
             screensaver = null
+            // Over a paused concert every key goes back to it, at the paused spot; Play plays on.
+            if (stack.last() is Screen.Player) {
+                val resume = ev.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY || ev.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                playerWake = PlayerWake((playerWake?.n ?: 0) + 1, resume)
+                return@intercept true
+            }
             when (ev.keyCode) {
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
                     shown?.let { c -> scope.launch { call { it.concert(c.id) }?.let { push(Screen.Concert(it)) } } }
@@ -747,6 +759,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                         onUnpaired = { if (!current.test && b.api is Api) scope.launch { afterFailure(s.address, ApiResult.Unauthorized) } },
                         audioTrack = s.audioTrack,
                         songNameSeconds = s.songNameSeconds,
+                        onPaused = { playerPausedAt = it },
+                        wake = playerWake,
                         rememberedAudio = s.audioChoices[current.concert.id],
                         onAudioChoice = { sig -> if (!current.test) scope.launch { repo.setAudioChoice(current.concert.id, sig) } },
                         onBack = {
@@ -828,7 +842,9 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
             view.keepScreenOn = false
         }
         CompositionLocalProvider(LocalBackend provides b) {
-            Screensaver(saver, saverSteps, clock = s?.screensaverClock != false, shade = s?.screensaverShade != false, onShowing = { onScreen = it })
+            val paused = (current as? Screen.Player)?.concert?.takeIf { overPausedPlayer }
+            val hint = paused?.let { c -> stringResource(R.string.screensaver_paused_hint, c.artist ?: c.show.orEmpty(), clock(playerPausedAt ?: 0.0)) }
+            Screensaver(saver, saverSteps, clock = s?.screensaverClock != false, shade = s?.screensaverShade != false, hint = hint, onShowing = { onScreen = it })
         }
     }
 

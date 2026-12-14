@@ -68,9 +68,10 @@ class ScreensaverSteps {
  * The screensaver (spec 008), like Google TV's ambient mode: one concert's backdrop at a time, slowly
  * drifting, with what it is and how it sounds, and the time. Keys are handled by the caller (left and
  * right step through [steps], OK opens the concert shown, Play plays it, any other key leaves); [onShowing] reports the concert on screen.
+ * [hint] replaces the key hint (over a paused concert: where it stopped and how to go back).
  */
 @Composable
-fun Screensaver(concerts: List<IndexConcert>, steps: ScreensaverSteps, clock: Boolean, shade: Boolean, onShowing: (IndexConcert) -> Unit) {
+fun Screensaver(concerts: List<IndexConcert>, steps: ScreensaverSteps, clock: Boolean, shade: Boolean, hint: String? = null, onShowing: (IndexConcert) -> Unit) {
     val backend = LocalBackend.current
     val context = LocalContext.current
     var index by remember { mutableIntStateOf(0) }
@@ -95,14 +96,14 @@ fun Screensaver(concerts: List<IndexConcert>, steps: ScreensaverSteps, clock: Bo
             contentKey = { it.id },
             label = "screensaver",
         ) { concert ->
-            Slide(concert, index, shade)
+            Slide(concert, index, shade, hint)
         }
         if (clock) Clock(Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 40.dp))
     }
 }
 
 @Composable
-private fun Slide(concert: IndexConcert, n: Int, shade: Boolean) {
+private fun Slide(concert: IndexConcert, n: Int, shade: Boolean, hint: String?) {
     val backend = LocalBackend.current
     // Ken Burns: a slow zoom, panning one way or the other per slide.
     val drift = remember { Animatable(0f) }
@@ -126,12 +127,12 @@ private fun Slide(concert: IndexConcert, n: Int, shade: Boolean) {
         // Optional shade so the text and the clock stay readable: the bottom 40%, 75% dark at the edge
         // fading to clear (eased, so it has no visible top line).
         if (shade) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 0.8f to Color.Black.copy(alpha = 0.4f), 1f to Color.Black.copy(alpha = 0.75f))))
-        Details(concert, Modifier.align(Alignment.BottomStart).padding(start = 56.dp, bottom = 44.dp))
+        Details(concert, hint, Modifier.align(Alignment.BottomStart).padding(start = 56.dp, bottom = 44.dp))
     }
 }
 
 @Composable
-private fun Details(concert: IndexConcert, modifier: Modifier) {
+private fun Details(concert: IndexConcert, hint: String?, modifier: Modifier) {
     val backend = LocalBackend.current
     val show = concert.title ?: concert.venue
     val place = concert.venue?.takeIf { t -> concert.title != null && !sameShow(t, concert.title) }
@@ -177,7 +178,7 @@ private fun Details(concert: IndexConcert, modifier: Modifier) {
                 }
             }
         }
-        Text(stringResource(R.string.screensaver_hint), style = MaterialTheme.typography.labelSmall, color = Palette.TextMuted, modifier = Modifier.padding(top = 10.dp))
+        Text(hint ?: stringResource(R.string.screensaver_hint), style = MaterialTheme.typography.labelSmall, color = Palette.TextMuted, modifier = Modifier.padding(top = 10.dp))
     }
 }
 

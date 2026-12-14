@@ -12,7 +12,8 @@ better sound (5.1, DTS). A way to start it straight away.
 
 - **FR-001** After N minutes without a key press (Settings → Screensaver: 1, 5 (default), 10, Never) on
   Home, a concert page, Concerts, My list, Search, a song's versions or Settings, the app shows the
-  screensaver. Never over playback, pairing, file-server or sync screens.
+  screensaver. Also over a concert the viewer paused (FR-010); never over playing video, pairing,
+  file-server or sync screens.
 - **FR-002** "Start screensaver now" in Settings → Screensaver starts it at once; the row says how many
   concerts it has.
 - **FR-003** One concert at a time, 20 s each: its backdrop full screen with a slow zoom and pan, a
@@ -33,6 +34,10 @@ better sound (5.1, DTS). A way to start it straight away.
 - **FR-009** Settings → Screensaver → Options: "Show clock" (default on) hides the time; "Show shade"
   (default on) is a fade along the bottom 40% of the screen, 75% dark at the edge, so the text
   and clock stay readable. Off shows the backdrop untouched.
+- **FR-010** Over a paused concert the hint says which concert is paused and where ("Vasco Rossi paused
+  at 1:02:13 · Any key to go back · Play to resume"); left and right still browse. Any other key
+  closes it and shows the player at the paused spot with its controls and Play focused; Play (or
+  Play/Pause) on the remote closes it and plays on. A NAS test playback never gets it.
 
 ## Notes
 

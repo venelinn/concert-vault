@@ -39,6 +39,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,6 +114,9 @@ import app.concertvault.tv.data.history.Session
 import app.concertvault.tv.data.history.SessionTracker
 
 private const val HIDE_AFTER_MS = 5_000L
+
+/** The screensaver over a paused concert closed ([n] makes each one new): show where it stopped, or [resume] it. */
+data class PlayerWake(val n: Int, val resume: Boolean)
 private const val SEEK_STEP_MS = 10_000L
 
 /**
@@ -148,6 +153,10 @@ fun PlayerScreen(
     onAudioChoice: (String?) -> Unit = {},
     /** Settings → Playback: seconds the song name shows when a new song starts; 0 = off. */
     songNameSeconds: Int = DEFAULT_SONG_NAME_SECONDS,
+    /** Paused by the viewer (not buffering): the position in seconds, so the screensaver can start over it (spec 008 FR-010); null while playing. */
+    onPaused: (Double?) -> Unit = {},
+    /** Set when the screensaver over this paused concert closes: show the controls with Play focused, or play on. */
+    wake: PlayerWake? = null,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -277,8 +286,17 @@ fun PlayerScreen(
     }
 
     // Clock: position for the bar and the current song; hide the controls after a while.
+    val pausedListener by rememberUpdatedState(onPaused)
+    DisposableEffect(player) { onDispose { pausedListener(null) } }
     LaunchedEffect(player) {
+        var pausedAt: Double? = null
         while (true) {
+            val paused = !player.isPlaying && !player.playWhenReady && player.playbackState == Player.STATE_READY
+            val at = if (paused) player.currentPosition / 1000.0 else null
+            if (at != pausedAt) {
+                pausedAt = at
+                pausedListener(at)
+            }
             position = player.currentPosition
             duration = player.duration.takeIf { it > 0 } ?: ((concert.playlist.getOrNull(player.currentMediaItemIndex)?.durationSeconds ?: 0.0) * 1000).toLong()
             fileIndex = player.currentMediaItemIndex
@@ -367,6 +385,19 @@ fun PlayerScreen(
     LaunchedEffect(controls, setlistOpen, audioOpen) {
         if (!controls && !(setlistOpen || audioOpen)) runCatching { root.requestFocus() }
         if (controls && !(setlistOpen || audioOpen)) runCatching { bar.requestFocus() }
+    }
+
+    // Back from the screensaver over this paused concert: where it stopped, with Play ready (or playing on).
+    LaunchedEffect(wake) {
+        val w = wake ?: return@LaunchedEffect
+        lastInput = System.currentTimeMillis()
+        if (w.resume) {
+            player.play()
+        } else {
+            controls = true
+            withFrameNanos { }
+            if (!(setlistOpen || audioOpen)) runCatching { playPause.requestFocus() }
+        }
     }
 
     // Fallback if a key ever reaches the activity instead of Compose; normally Back is handled below.

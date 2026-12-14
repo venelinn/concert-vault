@@ -319,6 +319,7 @@
     <string name="screensaver_shade_hint">A soft dark fade along the bottom, so the text stays readable</string>
     <string name="screensaver_none">No concert has a sharp backdrop yet</string>
     <string name="screensaver_hint">◀ ▶ to browse · OK to open · Play to watch</string>
+    <string name="screensaver_paused_hint">%1$s paused at %2$s · Any key to go back · Play to resume</string>
     <string name="screensaver_sound_immersive">Atmos · DTS:X</string>
     <string name="screensaver_sound_lossless">Lossless</string>
     <string name="screensaver_sound_hires">Hi-Res</string>
