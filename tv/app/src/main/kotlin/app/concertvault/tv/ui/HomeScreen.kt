@@ -1,6 +1,11 @@
 package app.concertvault.tv.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -149,11 +154,28 @@ fun HomeScreen(
     val railsFocus = remember { FocusRequester() }
     val play = remember { FocusRequester() }
     if (featured == null && state.row < 0 && home.shelves.isNotEmpty()) state.row = 0
+    // Up again at the top nav: the hero takes the whole screen (the nav and rails slide away). Down or
+    // Back from its buttons brings them back.
+    var immersive by remember { mutableStateOf(false) }
+    if (featured == null || state.row >= 0) immersive = false
+    val immersion by animateFloatAsState(if (immersive) 1f else 0f, tween(ImmersiveMs, easing = FastOutSlowInEasing), label = "immersive")
     LaunchedEffect(Unit) {
         runCatching { if (state.row >= 0) railsFocus.requestFocus() else play.requestFocus() }
     }
 
-    Box(Modifier.fillMaxSize().background(Palette.Background)) {
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(Palette.Background).onPreviewKeyEvent { e ->
+            if (!immersive) return@onPreviewKeyEvent false
+            when (e.key) {
+                // Back closes the full-screen hero (on release, like everywhere else); Up has nowhere to go.
+                Key.Back, Key.Escape -> { if (e.type == KeyEventType.KeyUp) immersive = false; true }
+                Key.DirectionDown -> { if (e.type == KeyEventType.KeyDown) immersive = false; true }
+                Key.DirectionUp -> true
+                else -> false
+            }
+        },
+    ) {
+        val screen = maxHeight
         // The featured backdrop belongs to the hero: it fades out as the rails come up.
         val heroAlpha by animateFloatAsState(if (state.row < 0) 1f else 0f, tween(400), label = "hero")
         if (featured != null && heroAlpha > 0f) {
@@ -171,12 +193,32 @@ fun HomeScreen(
                     }
                 }
                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Palette.Background.copy(alpha = 0.95f), 0.55f to Palette.Background.copy(alpha = 0.35f), 1f to Palette.Background.copy(alpha = 0.1f))))
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Palette.Background.copy(alpha = 0f), 0.62f to Palette.Background.copy(alpha = 0.85f), 1f to Palette.Background)))
+                // Full screen: the shade only behind the text at the bottom, so more of the picture shows.
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    (0.35f + 0.25f * immersion) to Palette.Background.copy(alpha = 0f),
+                    (0.62f + 0.2f * immersion) to Palette.Background.copy(alpha = 0.85f - 0.25f * immersion),
+                    1f to Palette.Background.copy(alpha = 1f - 0.15f * immersion),
+                )))
             }
         }
 
         Column(Modifier.fillMaxSize()) {
-            TopNav(NavPage.Home, onHome = {}, onConcerts = onConcerts, onMyList = onMyList, onSettings = onSettings, onSearch = onSearch)
+            AnimatedVisibility(
+                !immersive,
+                enter = expandVertically(tween(ImmersiveMs, easing = FastOutSlowInEasing)) + fadeIn(tween(ImmersiveMs)),
+                exit = shrinkVertically(tween(ImmersiveMs, easing = FastOutSlowInEasing)) + fadeOut(tween(ImmersiveMs / 2)),
+            ) {
+                // Up at the nav (from the hero below it) opens the hero full screen, with Play picked.
+                Box(Modifier.onPreviewKeyEvent { e ->
+                    if (e.key != Key.DirectionUp || featured == null || state.row >= 0) return@onPreviewKeyEvent false
+                    if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) {
+                        if (runCatching { play.requestFocus() }.isSuccess) immersive = true
+                    }
+                    true
+                }) {
+                    TopNav(NavPage.Home, onHome = {}, onConcerts = onConcerts, onMyList = onMyList, onSettings = onSettings, onSearch = onSearch)
+                }
+            }
             RailStack(
                 shelves = home.shelves,
                 state = state,
@@ -187,7 +229,8 @@ fun HomeScreen(
                 onRemove = onRemove,
                 onExitTop = { featured != null && runCatching { play.requestFocus() }.isSuccess },
                 modifier = Modifier.padding(top = 10.dp),
-                headerHeight = if (featured != null) HeroHeight else 0.dp,
+                // Full screen, the hero grows to the bottom edge and pushes the rails off it.
+                headerHeight = if (featured != null) HeroHeight + (screen - 10.dp - HeroHeight) * immersion else 0.dp,
             ) {
                 if (featured != null) {
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = heroAlpha }) {
@@ -200,7 +243,7 @@ fun HomeScreen(
                                 },
                                 contentAlignment = Alignment.BottomStart,
                                 label = "hero-info",
-                            ) { f -> SpotlightInfo(f.spotlight()) }
+                            ) { f -> SpotlightInfo(f.spotlight(), plotLines = if (immersive) 4 else 2) }
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 // ◀ on Play: the previous concert; ▶ on More info: the next one.
                                 PillButton(
@@ -229,6 +272,8 @@ fun HomeScreen(
 /** How long each featured concert stays, and how long the crossfade takes (ms). */
 private const val HeroInterval = 30_000
 private const val HeroFade = 1_100
+/** How long the hero takes to open to (or close from) the full screen (ms). */
+private const val ImmersiveMs = 650
 
 /** [key] on this button moves the hero to another concert instead of moving focus (when there are several). */
 private fun Modifier.heroStep(key: Key, count: Int, onStep: () -> Unit) = onPreviewKeyEvent {
@@ -254,7 +299,7 @@ private fun HeroPills(count: Int, current: Int, progress: Float, modifier: Modif
 }
 
 @Composable
-private fun SpotlightInfo(s: Spotlight) {
+private fun SpotlightInfo(s: Spotlight, plotLines: Int = 2) {
     Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             stringResource(R.string.featured_tonight).uppercase(),
@@ -277,7 +322,7 @@ private fun SpotlightInfo(s: Spotlight) {
                 durationLabel(s.left)?.let { Text(stringResource(R.string.time_left, it), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted) }
             }
         }
-        s.plot?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextMuted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        s.plot?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextMuted, maxLines = plotLines, overflow = TextOverflow.Ellipsis) }
     }
 }
 

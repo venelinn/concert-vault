@@ -99,6 +99,9 @@
   keep working.
 - **Rationale**: one press (SC-007), no new gesture to learn, scrub is still one hold away.
 - **Alternatives**: Up/Down (Down already opens the setlist); double press (slower, timing-sensitive).
+- **Superseded (2026-12-16, TV 0.5.23)**: the owner asked for a short press to jump **10 s** back/on instead
+  (right away, with a "−10 s" / "+10 s" hint that adds up over quick presses), on every concert. Songs stay
+  one step away with the previous/next buttons, the remote's media keys and the setlist. Holding still scrubs.
 
 ## R9 — Song versions playback
 

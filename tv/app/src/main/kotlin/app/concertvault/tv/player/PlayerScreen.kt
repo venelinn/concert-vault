@@ -202,6 +202,9 @@ fun PlayerScreen(
     var scrubTarget by remember { mutableStateOf<Long?>(null) }
     // A Left/Right press waiting for its release: -1/1, or 0 (spec 007 US6).
     var tapPending by remember { mutableIntStateOf(0) }
+    // The last quick jumps added up ("+30 s"), shown for a moment on that side; 0 = none.
+    var jumped by remember { mutableLongStateOf(0L) }
+    var jumpTick by remember { mutableLongStateOf(0L) }
     var scrubTick by remember { mutableLongStateOf(0L) }
     val scope = rememberCoroutineScope()
     // Chapters flagged for a review on the Mac (spec 010), and the line confirming a press.
@@ -357,6 +360,18 @@ fun PlayerScreen(
         player.seekTo((player.currentPosition + ms).coerceIn(0L, (player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE)))
         position = player.currentPosition
     }
+    /** A quick press of Left/Right on the clean picture: 10 s back or on, right away, with a hint. */
+    fun jump(direction: Int) {
+        val ms = direction * SEEK_STEP_MS
+        seekBy(ms)
+        jumped = if (jumped == 0L || (jumped > 0) == (ms > 0)) jumped + ms else ms
+        val tick = System.nanoTime()
+        jumpTick = tick
+        scope.launch {
+            delay(JUMP_HINT_MS)
+            if (jumpTick == tick) jumped = 0L
+        }
+    }
     fun jumpTo(song: Song) {
         player.seekTo(song.fileIndex, (song.startSeconds * 1000).toLong())
         player.play()
@@ -442,10 +457,10 @@ fun PlayerScreen(
                     if (e.type == KeyEventType.KeyUp) back()
                     return@onPreviewKeyEvent true
                 }
-                // Clean picture, concert with songs (spec 007 US6, research R8): a short press of Left/Right
-                // jumps a song when released; holding it scrubs as before.
+                // Clean picture: a short press of Left/Right jumps 10 s back or on when released; holding it
+                // scrubs as before. Songs are a step away with the remote's previous/next keys and the buttons.
                 val sideways = e.key == Key.DirectionLeft || e.key == Key.DirectionRight
-                if (sideways && songs.isNotEmpty() && (tapPending != 0 || (!controls && !(setlistOpen || audioOpen)))) {
+                if (sideways && (tapPending != 0 || (!controls && !(setlistOpen || audioOpen)))) {
                     val direction = if (e.key == Key.DirectionRight) 1 else -1
                     when {
                         e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 && tapPending == 0 -> tapPending = direction
@@ -455,7 +470,7 @@ fun PlayerScreen(
                             scrub(direction, e.nativeKeyEvent.repeatCount)
                         }
                         e.type == KeyEventType.KeyUp && tapPending == direction -> {
-                            if (!controls) step(direction)
+                            if (!controls) jump(direction)
                             tapPending = 0
                         }
                         e.type == KeyEventType.KeyUp -> tapPending = 0
@@ -562,11 +577,11 @@ fun PlayerScreen(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             // Playback on the left: previous song, play/pause, next song.
                             GlassPill {
-                                if (songs.isNotEmpty()) IconControl(Icons.Previous, stringResource(R.string.player_previous_song), Modifier.focusProperties { up = bar }) { step(-1) }
+                                if (songs.isNotEmpty()) IconControl(Icons.Previous, stringResource(R.string.player_previous_song), Modifier.focusProperties { up = bar }.stopAt(Key.DirectionLeft)) { step(-1) }
                                 IconControl(
                                     if (playing) Icons.Pause else Icons.Play,
                                     stringResource(if (playing) R.string.player_pause else R.string.play),
-                                    Modifier.focusRequester(playPause).focusProperties { up = bar },
+                                    Modifier.focusRequester(playPause).focusProperties { up = bar }.let { if (songs.isEmpty()) it.stopAt(Key.DirectionLeft) else it },
                                 ) { togglePlay() }
                                 if (songs.isNotEmpty()) IconControl(Icons.Next, stringResource(R.string.player_next_song), Modifier.focusProperties { up = bar }) { step(1) }
                             }
@@ -591,7 +606,8 @@ fun PlayerScreen(
                                         selected = chaptersFlagged,
                                     ) { toggleChaptersFlag() }
                                 }
-                                IconControl(Icons.Info, stringResource(R.string.player_stats), selected = stats) { stats = !stats }
+                                // The last button: Right stops here instead of wrapping round to the first.
+                                IconControl(Icons.Info, stringResource(R.string.player_stats), Modifier.stopAt(Key.DirectionRight), selected = stats) { stats = !stats }
                             }
                         }
                     }
@@ -655,6 +671,15 @@ fun PlayerScreen(
                     )
                 }
             }
+        }
+
+        // A quick jump: "−10 s" on the left or "+10 s" on the right, added up over quick presses.
+        val jumpShown = jumped != 0L && !(setlistOpen || audioOpen)
+        AnimatedVisibility(jumpShown && jumped < 0, modifier = Modifier.align(Alignment.CenterStart), enter = fadeIn(), exit = fadeOut()) {
+            JumpHint(stringResource(R.string.player_jump_back, -jumped / 1000), Modifier.padding(start = 72.dp))
+        }
+        AnimatedVisibility(jumpShown && jumped > 0, modifier = Modifier.align(Alignment.CenterEnd), enter = fadeIn(), exit = fadeOut()) {
+            JumpHint(stringResource(R.string.player_jump_forward, jumped / 1000), Modifier.padding(end = 72.dp))
         }
 
         // The song that just started, while the controls are hidden.
@@ -830,6 +855,22 @@ private fun GlassPill(content: @Composable () -> Unit) {
 }
 
 private enum class FlagNotice { Flagged, Unflagged, Failed }
+
+/** How long the "+10 s" hint stays after the last quick jump. */
+private const val JUMP_HINT_MS = 900L
+
+@Composable
+private fun JumpHint(label: String, modifier: Modifier = Modifier) {
+    Text(
+        label,
+        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+        color = Color.White,
+        modifier = modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 10.dp),
+    )
+}
+
+/** Swallows [key] here, so focus doesn't wrap round from the end of a row to its other end. */
+private fun Modifier.stopAt(key: Key) = onKeyEvent { it.key == key }
 
 private const val FLAG_NOTICE_MS = 4_000L
 

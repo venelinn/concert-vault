@@ -17,7 +17,7 @@ from a new `GET /index` when paired, and drives everything that must work with t
 suggestions (artists, songs, places, years), song search that starts playback at the song, Song versions
 (a playlist of clipped media items), "On this day" and "Recently watched". Paused concerts are published to
 Google TV's **Watch Next** row through the TV provider with a deep link back into playback. A short press of
-Left/Right on a clean picture jumps a song; holding still scrubs. Song names are matched through one
+Left/Right on a clean picture jumps 10 s (was: a song; see research R8); holding still scrubs. Song names are matched through one
 **song key** normalisation shared by the Mac (TypeScript) and the TV (Kotlin) via common test vectors.
 
 ## Technical Context
