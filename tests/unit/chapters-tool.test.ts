@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { mainVideo, pageUrl, toolArgs } from "../../src/lib/chapters/tool.ts"
+import { chapterVideos, mainVideo, pageUrl, toolArgs } from "../../src/lib/chapters/tool.ts"
 
 test("the longest video long enough to be a concert is the one to chapter", () => {
   const files = [
@@ -18,6 +18,19 @@ test("a short video that already has chapters can have them named", () => {
   assert.equal(mainVideo([{ rel_path: "promo.mkv", duration_seconds: 960, chapters }]), "promo.mkv")
   assert.equal(mainVideo([{ rel_path: "promo.mkv", duration_seconds: 960, chapters: null }]), null)
   assert.equal(mainVideo([{ rel_path: "promo.mkv", duration_seconds: 960, chapters: "[]" }]), null)
+})
+
+test("a concert on several discs has a video to chapter per disc, in name order", () => {
+  const files = [
+    { rel_path: "Show/Show - DVD10.mkv", duration_seconds: 3000 },
+    { rel_path: "Show/Show - DVD2.mkv", duration_seconds: 3200 },
+    { rel_path: "Show/Show - DVD1.mkv", duration_seconds: 3400 },
+    { rel_path: "Show/clip.mkv", duration_seconds: 240 },
+    { rel_path: "Show/album.flac", duration_seconds: 9000 },
+  ]
+  assert.deepEqual(chapterVideos(files), ["Show/Show - DVD1.mkv", "Show/Show - DVD2.mkv", "Show/Show - DVD10.mkv"])
+  assert.equal(mainVideo(files), "Show/Show - DVD1.mkv")
+  assert.deepEqual(chapterVideos([{ rel_path: "clip.mp4", duration_seconds: 240 }]), [])
 })
 
 test("the tool is started with the video and only the details it may look up", () => {

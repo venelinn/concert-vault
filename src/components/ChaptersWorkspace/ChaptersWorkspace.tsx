@@ -10,7 +10,16 @@ import { Button } from "@/components/ui/Button"
 import { Heading } from "@/components/ui/Heading"
 import styles from "./ChaptersWorkspace.module.scss"
 
-type ChaptersWorkspaceProps = { concertId: string; backHref: string; frameTitle: string; autoStart: boolean }
+type ChaptersWorkspaceProps = {
+  concertId: string
+  /** The video this page is for; the concert's other videos are in `parts`. */
+  video?: string
+  /** Every video of the concert that can be chaptered. More than one (a concert on two discs) shows a switch. */
+  parts?: { video: string; name: string }[]
+  backHref: string
+  frameTitle: string
+  autoStart: boolean
+}
 
 type Tone = "busy" | "success" | "error"
 type Message = { tone: Tone; text: string }
@@ -21,7 +30,10 @@ const APP = { ready: "concert-chapters:ready", embed: "concert-chapters:embed", 
 // The concert-chapters app, shown as it is: Concert Vault starts it for this concert's video and
 // frames its page. Drafting is heavy, so nothing starts until the owner asks (here, or with
 // "Fix chapters" in Settings → Chapters). "Done" saves the chapters beside the video and leaves.
-export function ChaptersWorkspace({ concertId, backHref, frameTitle, autoStart }: ChaptersWorkspaceProps) {
+// A concert on several discs: each disc's video has its own chapters, so the page is for one of them
+// and a switch at the top goes to the others (the page is mounted again for each, see `key` in the page).
+export function ChaptersWorkspace({ concertId, video, parts = [], backHref, frameTitle, autoStart }: ChaptersWorkspaceProps) {
+  const several = parts.length > 1
   const t = useTranslations("Chapters")
   const tErr = useTranslations("Errors")
   const router = useRouter()
@@ -46,13 +58,13 @@ export function ChaptersWorkspace({ concertId, backHref, frameTitle, autoStart }
       if (e.data?.type === APP.ready) setDraftOpen(true)
       // It wrote chapters into the video: read them from the file, so the concert has its songs now.
       if (e.data?.type === APP.written) {
-        void refreshChapters(concertId).then((result) => {
+        void refreshChapters(concertId, video).then((result) => {
           if (result.ok && result.count > 0) setMessage({ tone: "success", text: t("adopted", { count: result.count }) })
         })
       }
       // It converted the video to MKV and the original went to the Trash: the concert plays the MKV now.
       if (e.data?.type === APP.converted && e.data.trashed === true && typeof e.data.from === "string" && typeof e.data.to === "string") {
-        void adoptConvertedVideo(concertId, { from: e.data.from, to: e.data.to }).then((result) => {
+        void adoptConvertedVideo(concertId, { from: e.data.from, to: e.data.to }, video).then((result) => {
           setMessage(result.ok ? { tone: "success", text: t("converted", { count: result.count }) } : { tone: "error", text: tErr(result.error, result.values) })
         })
       }
@@ -62,7 +74,7 @@ export function ChaptersWorkspace({ concertId, backHref, frameTitle, autoStart }
       window.removeEventListener("message", onMessage)
       setDraftOpen(false)
     }
-  }, [url, concertId, t, tErr])
+  }, [url, concertId, video, t, tErr])
 
   // Leaving the page (any link) closes the app; there is nothing to remember to press.
   const opened = useRef(false)
@@ -71,10 +83,13 @@ export function ChaptersWorkspace({ concertId, backHref, frameTitle, autoStart }
   }, [url])
   useEffect(
     () => () => {
-      if (opened.current) void closeChapters(concertId)
+      if (opened.current) void closeChapters(concertId, video)
     },
-    [concertId],
+    [concertId, video],
   )
+
+  // The address of this page for one of the concert's videos (the plain address when there is only one).
+  const partHref = (index: number) => (several && index >= 0 ? `${pathname}?part=${index + 1}` : pathname)
 
   const embed = () => {
     if (url) frame.current?.contentWindow?.postMessage({ type: APP.embed }, new URL(url).origin)
@@ -83,7 +98,7 @@ export function ChaptersWorkspace({ concertId, backHref, frameTitle, autoStart }
   const start = useCallback(async () => {
     setPhase("starting")
     setMessage({ tone: "busy", text: t("starting") })
-    const result = await openChapters(concertId).catch(() => null)
+    const result = await openChapters(concertId, video).catch(() => null)
     if (result?.ok) {
       setUrl(result.url)
       setPhase("open")
@@ -92,12 +107,12 @@ export function ChaptersWorkspace({ concertId, backHref, frameTitle, autoStart }
       setPhase("idle")
       setMessage({ tone: "error", text: result ? tErr(result.error, result.values) : tErr("chaptersStartFailed") })
     }
-  }, [concertId, t, tErr])
+  }, [concertId, video, t, tErr])
 
   // On arrival: show a session that is still open; start one only when asked to (?start=1).
   useEffect(() => {
     let current = true
-    chaptersState(concertId)
+    chaptersState(concertId, video)
       .then((state) => {
         if (!current) return
         if (state.ok) setHasDraft(state.hasDraft)
@@ -106,7 +121,7 @@ export function ChaptersWorkspace({ concertId, backHref, frameTitle, autoStart }
           setPhase("open")
         } else if (autoStart) {
           // The request is used up: reloading the page must not start the work again.
-          router.replace(pathname, { scroll: false })
+          router.replace(partHref(parts.findIndex((p) => p.video === video)), { scroll: false })
           void start()
         } else if (state.ok && state.quick) {
           // Nothing heavy to wait for (a draft, or chapters that already have names): open it now.
@@ -126,10 +141,11 @@ export function ChaptersWorkspace({ concertId, backHref, frameTitle, autoStart }
       setRunning("save")
       setMessage({ tone: "busy", text: t("saving") })
       try {
-        const result = await saveChapters(concertId)
+        const result = await saveChapters(concertId, video)
         setMessage(result.ok ? { tone: "success", text: t("saved", { count: result.count }) } : { tone: "error", text: tErr(result.error, result.values) })
         // Done: the video has its songs and is off the list; back to where the owner came from.
-        if (result.ok) router.push(returnHref)
+        // With several videos the owner stays, to go on to the next one.
+        if (result.ok && !several) router.push(returnHref)
       } finally {
         setRunning(null)
       }
@@ -139,6 +155,25 @@ export function ChaptersWorkspace({ concertId, backHref, frameTitle, autoStart }
 
   return (
     <div className={styles.workspace}>
+      {several && (
+        <div className={styles.workspace__parts} role="group" aria-label={t("parts.label")}>
+          <span className={styles["workspace__parts-label"]} aria-hidden="true">
+            {t("parts.label")}
+          </span>
+          {parts.map((part, index) => (
+            <Button
+              key={part.video}
+              label={part.name}
+              variant={part.video === video ? "tinted" : "outline"}
+              size="sm"
+              isRounded
+              aria-pressed={part.video === video}
+              disabled={pending}
+              onClick={() => part.video !== video && router.push(partHref(index), { scroll: false })}
+            />
+          ))}
+        </div>
+      )}
       <div className={styles.workspace__bar}>
         {/* To check which recording this is, outside the frame. */}
         <PlayButton concertId={concertId} available />
@@ -157,7 +192,7 @@ export function ChaptersWorkspace({ concertId, backHref, frameTitle, autoStart }
           <Button icon={Film} label={t("embed")} variant="tinted" isRounded disabled={!draftOpen || pending} onClick={embed} />
         </div>
       </div>
-      <p className={styles.workspace__hint}>{t("hint")}</p>
+      <p className={styles.workspace__hint}>{t(several ? "hintParts" : "hint")}</p>
       {phase === "idle" && (
         <section className={styles.workspace__start} aria-labelledby="chapters-start-title">
           <Heading as="h2" size="h4" id="chapters-start-title">

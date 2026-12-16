@@ -5,6 +5,20 @@
   gap: var(--spacing-3);
   min-inline-size: 0;
 
+  // A concert on several discs: which video this page is for, and the way to the others.
+  &__parts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2);
+  }
+
+  &__parts-label {
+    @include typo.ui-small($bold: true);
+
+    color: var(--on-surface-variant);
+  }
+
   &__bar {
     display: flex;
     flex-wrap: wrap;

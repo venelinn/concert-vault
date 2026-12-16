@@ -71,6 +71,9 @@ enhancement (the page must work without them). No polyfill packages.
   owner presses "Fix chapters". Its drafts stay in its own `out/vault/`; "Done: save chapters"
   (`src/actions/chapters.ts`) writes `<video>.chapters.txt` through `writeChapterFile`, and chapters
   the app writes into the video are read back from the file. `/settings/chapters` lists videos without songs.
+  A concert on several discs has a video per disc (`chapterVideos`, name order): the Chapters page is
+  for one of them (`?part=2`; the longest when none is named), a switch at the top goes to the others,
+  and every action in `src/actions/chapters.ts` takes that video. Done then stays on the page.
   A video qualifies when it is 20 minutes or longer or already has chapters of its own (`mainVideo`);
   placeholder chapter names in any language ("Chapter 01", "Епизод 02") count as unnamed (`GENERIC` in
   `src/lib/setlist.ts`). Bar order: Play in VLC, then Done (`outline`) and Put chapters into the video

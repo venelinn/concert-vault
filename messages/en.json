@@ -944,6 +944,10 @@
     "frameTitle": "Concert Chapters app for {artist}",
     "starting": "Starting the Concert Chapters app…",
     "hint": "Corrections are kept as you make them. Done saves the chapters in a small file next to the video and takes the video off the list; the video itself is not changed. To write them into the video file instead, use Put chapters into the video.",
+    "hintParts": "This concert has more than one video, and each has its own chapters: choose the video above, then finish it with Done or Put chapters into the video before moving to the next. Corrections are kept as you make them.",
+    "parts": {
+      "label": "Video"
+    },
     "start": {
       "title": "Draft the chapters for this video",
       "body": "The app listens to the whole video to find where each song starts, and looks the song list up online. This takes a few minutes and keeps this Mac busy, so it starts only when you ask.",

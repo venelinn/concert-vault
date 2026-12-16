@@ -37,11 +37,27 @@ export async function toolInstalled(): Promise<boolean> {
  * The video to chapter: the concert's longest video file, if it is long enough to be a concert or
  * already has chapters of its own (a short film cut into "Episode 1, 2, 3" still wants their names).
  */
-export function mainVideo(files: { rel_path: string; duration_seconds: number | null; chapters?: unknown }[]): string | null {
-  const hasChapters = (chapters: unknown) => (typeof chapters === "string" ? chapters.length > 2 : Array.isArray(chapters) && chapters.length > 0)
-  const videos = files.filter((f) => classify(f.rel_path) === "video" && ((f.duration_seconds ?? 0) >= MIN_VIDEO_SECONDS || hasChapters(f.chapters)))
+export function mainVideo(files: VideoFile[]): string | null {
+  const videos = qualifying(files)
   if (videos.length === 0) return null
   return videos.reduce((a, b) => ((b.duration_seconds ?? 0) > (a.duration_seconds ?? 0) ? b : a)).rel_path
+}
+
+/**
+ * Every video of the concert that can be chaptered, in name order ("DVD1" before "DVD2", "Part 2"
+ * before "Part 10"). A concert on two discs has two: each gets its own chapters.
+ */
+export function chapterVideos(files: VideoFile[]): string[] {
+  return qualifying(files)
+    .map((f) => f.rel_path)
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }))
+}
+
+type VideoFile = { rel_path: string; duration_seconds: number | null; chapters?: unknown }
+
+function qualifying(files: VideoFile[]): VideoFile[] {
+  const hasChapters = (chapters: unknown) => (typeof chapters === "string" ? chapters.length > 2 : Array.isArray(chapters) && chapters.length > 0)
+  return files.filter((f) => classify(f.rel_path) === "video" && ((f.duration_seconds ?? 0) >= MIN_VIDEO_SECONDS || hasChapters(f.chapters)))
 }
 
 /** Folder (inside the tool's own project) holding one concert's drafts. */
@@ -87,7 +103,7 @@ export function pageUrl(output: string): string | null {
 }
 
 /** `built` is the app's build time when the session started: a rebuilt app means a stale session. */
-type Session = { concertId: string; child: ChildProcess; url: Promise<string>; built: number }
+type Session = { concertId: string; videoPath: string; child: ChildProcess; url: Promise<string>; built: number }
 
 function builtAt(): number {
   try {
@@ -97,10 +113,14 @@ function builtAt(): number {
   }
 }
 
-/** The running session for this concert, unless the app was rebuilt since it started (then it is closed). */
-function liveSession(concertId: string): Session | null {
+/**
+ * The running session for this concert (and this video of it, when one is named), unless the app was
+ * rebuilt since it started (then it is closed).
+ */
+function liveSession(concertId: string, videoPath?: string): Session | null {
   const current = store.__chaptersSession
   if (!current || current.concertId !== concertId || current.child.exitCode !== null) return null
+  if (videoPath !== undefined && current.videoPath !== videoPath) return null
   if (current.built !== builtAt()) {
     stopSession()
     return null
@@ -111,9 +131,9 @@ function liveSession(concertId: string): Session | null {
 // One session at a time, kept across dev reloads.
 const store = globalThis as typeof globalThis & { __chaptersSession?: Session | null; __chaptersExitHook?: boolean }
 
-/** The page address of the session already open for this concert, or null. Starts nothing. */
-export function openSession(concertId: string): Promise<string> | null {
-  return liveSession(concertId)?.url ?? null
+/** The page address of the session already open for this concert (and video, when named), or null. Starts nothing. */
+export function openSession(concertId: string, videoPath?: string): Promise<string> | null {
+  return liveSession(concertId, videoPath)?.url ?? null
 }
 
 export function stopSession(): void {
@@ -123,11 +143,12 @@ export function stopSession(): void {
 }
 
 /**
- * Starts the tool for one concert (or reuses the session already open for it) and resolves with the
- * address of its page. Opening another concert closes the previous session.
+ * Starts the tool for one video of a concert (or reuses the session already open for it) and resolves
+ * with the address of its page. Opening another concert, or another video of this one, closes the
+ * previous session.
  */
 export function startSession(request: ChaptersRequest): Promise<string> {
-  const current = liveSession(request.concertId)
+  const current = liveSession(request.concertId, request.videoPath)
   if (current) return current.url
   stopSession()
   const built = builtAt()
@@ -167,7 +188,7 @@ export function startSession(request: ChaptersRequest): Promise<string> {
   })
   // A failed start is reported to whoever awaits it; this stops Node flagging it as unhandled.
   url.catch(() => {})
-  store.__chaptersSession = { concertId: request.concertId, child, url, built }
+  store.__chaptersSession = { concertId: request.concertId, videoPath: request.videoPath, child, url, built }
   if (!store.__chaptersExitHook) {
     store.__chaptersExitHook = true
     process.once("exit", stopSession)

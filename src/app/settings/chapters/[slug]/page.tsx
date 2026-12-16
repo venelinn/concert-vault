@@ -4,7 +4,8 @@ import { getFormatter, getTranslations } from "next-intl/server"
 import { ChaptersWorkspace } from "@/components/ChaptersWorkspace"
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs"
 import { Heading } from "@/components/ui/Heading"
-import { effective, effectiveTitle } from "@/lib/db/concerts"
+import { chapterVideos, mainVideo } from "@/lib/chapters/tool"
+import { effective, effectiveTitle, listMediaFiles } from "@/lib/db/concerts"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
 import { formatConcertDate } from "@/lib/format-date"
 import { stripArtistPrefix } from "@/lib/slug"
@@ -24,11 +25,13 @@ export async function generateMetadata(): Promise<Metadata> {
 // Settings → Chapters → one concert: the concert-chapters app, framed (editing only), beside the
 // Settings menu (which shrinks to icons on a laptop-sized window to leave it room). Drafting is
 // heavy, so it starts from a button: the one on this page, or "Fix chapters" in the list (?start=1).
+// A concert on several discs has a video per disc: ?part=2 is the second one in name order, and with
+// no part named the longest video is shown (the one the list and the concert page mean).
 export default async function ChaptersPage({ params, searchParams }: ChaptersPageProps) {
   if (!EDITING_ENABLED) notFound()
   const loaded = load((await params).slug)
   if (!loaded) notFound()
-  const { concert } = loaded
+  const { db, concert } = loaded
   const t = await getTranslations("Chapters")
   const tConcert = await getTranslations("Concert")
   const tCommon = await getTranslations("Common")
@@ -39,6 +42,12 @@ export default async function ChaptersPage({ params, searchParams }: ChaptersPag
   const show = [stripArtistPrefix(effectiveTitle(concert), e.artist) ?? e.venue, formatConcertDate(format, e.date)].filter(Boolean).join(" · ")
   const concertHref = `/concerts/${canonicalSlug(concert)}`
   const query = await searchParams
+  const files = listMediaFiles(db, concert.id)
+  const videos = chapterVideos(files)
+  const asked = typeof query.part === "string" && /^\d+$/.test(query.part) ? videos[Number(query.part) - 1] : undefined
+  const video = asked ?? mainVideo(files) ?? undefined
+  // Shown as the file's name without its folder or ending ("… - DVD2").
+  const parts = videos.map((relPath) => ({ video: relPath, name: (relPath.split("/").pop() ?? relPath).replace(/\.[^.]+$/, "") }))
 
   return (
     <div className={settings.settings__page}>
@@ -52,7 +61,7 @@ export default async function ChaptersPage({ params, searchParams }: ChaptersPag
         </Heading>
         {show && <p className={styles.chapters__show}>{show}</p>}
       </header>
-      <ChaptersWorkspace concertId={concert.id} backHref={query.from === "list" ? "/settings/chapters" : concertHref} frameTitle={t("frameTitle", { artist })} autoStart={query.start === "1"} />
+      <ChaptersWorkspace key={video} concertId={concert.id} video={video} parts={parts} backHref={query.from === "list" ? "/settings/chapters" : concertHref} frameTitle={t("frameTitle", { artist })} autoStart={query.start === "1"} />
     </div>
   )
 }

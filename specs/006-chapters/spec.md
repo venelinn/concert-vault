@@ -81,6 +81,12 @@ until the button is pressed, then that its page appears and belongs to that vide
 6. **Given** the owner wants to see which recording this is, **When** they press "Play in VLC" (first in
    the bar), **Then** the concert opens in VLC as on the concert page.
 
+7. **Given** a concert with more than one video that qualifies (a show on two discs), **When** the
+   Chapters page opens, **Then** a "Video" switch at the top names each video, the page is for one of
+   them (`?part=N` in name order; the longest when none is named), and choosing another closes the open
+   session and shows that video's draft. Starting, Done and "Put chapters into the video…" all act on
+   the chosen video, and Done keeps the owner on the page to go on to the next video. *(added 2026-12-16)*
+
 ---
 
 ### User Story 3 - Finish: keep the result (Priority: P1)
