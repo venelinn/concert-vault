@@ -16,7 +16,7 @@
   display: grid;
   border: 1px solid var(--_border);
   border-radius: var(--radius-lg);
-  background: var(--surface-container-low);
+  background: var(--_group-bg, var(--surface-container-low));
   overflow: clip;
   scroll-margin-block-start: calc(var(--topbar-height) + var(--spacing-4));
 
@@ -33,6 +33,13 @@
     background: radial-gradient(closest-side, var(--_tint), transparent);
     opacity: 0.3;
     pointer-events: none;
+  }
+
+  // Work waiting for the owner: the accent red for the glow and icon, a red edge and a faint red wash.
+  &[data-attention="true"] {
+    --_tint: var(--primary);
+    --_border: color-mix(in oklch, var(--primary) 45%, transparent);
+    --_group-bg: color-mix(in oklch, var(--primary) 7%, var(--surface-container-low));
   }
 
   // Briefly mark the group a menu link jumped to.

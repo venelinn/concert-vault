@@ -287,6 +287,18 @@
     <string name="player_pause">Pause</string>
     <string name="player_stats">Stats</string>
     <string name="player_source">From: %1$s</string>
+    <string name="player_info_title">File information</string>
+    <string name="player_info_source">Source</string>
+    <string name="player_info_file">File name</string>
+    <string name="player_info_folder">Folder</string>
+    <string name="player_info_format">Format</string>
+    <string name="player_info_picture">Picture</string>
+    <string name="player_info_frame_rate">Frame rate</string>
+    <string name="player_info_sound">Sound</string>
+    <string name="player_info_output">Sound output</string>
+    <string name="player_info_buffered">Buffered</string>
+    <string name="player_info_dropped">Dropped frames</string>
+    <string name="player_info_decoder">Video decoder</string>
     <string name="player_source_mac">Mac (Concertio)</string>
     <string name="player_source_local">This TV</string>
     <string name="player_video_track">Video: %1$s</string>
@@ -324,4 +336,11 @@
     <string name="screensaver_sound_lossless">Lossless</string>
     <string name="screensaver_sound_hires">Hi-Res</string>
     <string name="screensaver_sound_stereo">Stereo</string>
+    <!-- Chapters review (spec 010) -->
+    <string name="player_flag_chapters">Flag wrong chapters</string>
+    <string name="player_unflag_chapters">Chapters flagged · press to unflag</string>
+    <string name="player_chapters_flagged">Chapters flagged · fix them in Concertio on the Mac</string>
+    <string name="player_chapters_unflagged">Chapters flag removed</string>
+    <string name="player_chapters_flag_failed">Couldn\'t reach the Mac · try again</string>
+    <string name="concert_chapters_flagged">Chapters flagged</string>
 </resources>

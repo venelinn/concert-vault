@@ -83,15 +83,15 @@ private var sting: MediaPlayer? = null
  * Opening animation on black: the waveform's bars spring up from the centre outward, the red peak
  * first, then the name fades up; while the app loads, the bars jump like the web logo on hover, bar by
  * bar, and settle again, on repeat. With [sound] (the start-up sound setting; null while settings
- * load) a short sting plays as the bars rise. It stays until [ready] (Home loaded, or pairing shown)
- * and at least [MIN_SHOW_MS], then fades out and calls [onDone].
+ * load) a short sting plays as the bars rise. It stays until [ready] (Home loaded, or pairing shown),
+ * the sting has finished and at least [MIN_SHOW_MS] has passed, then calls [onDone] at once: the app
+ * screen replaces it with no fade.
  */
 @Composable
 fun Intro(ready: Boolean, sound: Boolean?, onDone: () -> Unit) {
     val context = LocalContext.current
     val bars = remember { List(Bars.size) { Animatable(0f) } }
     val name = remember { Animatable(0f) }
-    val fade = remember { Animatable(1f) }
     val start = remember { System.currentTimeMillis() }
 
     LaunchedEffect(Unit) {
@@ -125,24 +125,34 @@ fun Intro(ready: Boolean, sound: Boolean?, onDone: () -> Unit) {
     }
     // The sting, once, as the bars rise; skipped if the settings took too long to tell (it would lag).
     var played by remember { mutableStateOf(false) }
+    // Until the sting has played out (or there is none): the app shows only after it.
+    var soundDone by remember { mutableStateOf(false) }
     LaunchedEffect(sound) {
-        if (sound != true || played) return@LaunchedEffect
+        if (sound == null || played) return@LaunchedEffect
         played = true
-        if (System.currentTimeMillis() - start > 500) return@LaunchedEffect
-        val player = MediaPlayer.create(context.applicationContext, R.raw.intro_sting) ?: return@LaunchedEffect
-        // Held until it has played out (the intro itself is gone before the sound ends).
+        val player = if (sound && System.currentTimeMillis() - start <= 500) MediaPlayer.create(context.applicationContext, R.raw.intro_sting) else null
+        if (player == null) {
+            soundDone = true
+            return@LaunchedEffect
+        }
         sting = player
-        player.setOnCompletionListener { it.release(); if (sting === it) sting = null }
+        player.setOnCompletionListener {
+            it.release()
+            if (sting === it) sting = null
+            soundDone = true
+        }
         player.start()
+        // Never kept waiting by a sound that doesn't report its end.
+        delay(player.duration.coerceAtLeast(0) + 1_000L)
+        soundDone = true
     }
-    LaunchedEffect(ready) {
-        if (!ready) return@LaunchedEffect
+    LaunchedEffect(ready, soundDone) {
+        if (!ready || !soundDone) return@LaunchedEffect
         delay((MIN_SHOW_MS - (System.currentTimeMillis() - start)).coerceAtLeast(0))
-        fade.animateTo(0f, tween(450, easing = FastOutSlowInEasing))
         onDone()
     }
 
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.background(Color.Black), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
             Canvas(Modifier.size(132.dp)) { drawWaveform(1f, bars.map { it.value }) }
             // The outlined wordmark (design/brand/wordmark.svg): white letters, the dot on the "i" in red.

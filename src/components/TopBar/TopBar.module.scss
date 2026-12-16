@@ -143,8 +143,19 @@
     margin-inline-start: var(--spacing-1);
     padding-inline: 4px;
     border-radius: var(--radius-pill);
-    background: var(--chip-surface-strong);
+    background: var(--_count-bg, var(--chip-surface-strong));
+    color: var(--_count-color, inherit);
     @include typo.ui-small($bold: true);
     font-variant-numeric: tabular-nums;
+
+    // Something waits for the owner (chapters flagged on a TV, spec 010).
+    &[data-tone="alert"] {
+      --_count-bg: var(--primary);
+      --_count-color: var(--on-primary);
+    }
+  }
+
+  &__hidden {
+    @include shared.visually-hidden;
   }
 }

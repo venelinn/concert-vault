@@ -90,11 +90,14 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.concertvault.tv.R
 import app.concertvault.tv.data.CatalogSource
+import app.concertvault.tv.data.soundLabel
 import app.concertvault.tv.data.smb.SmbShares
 import app.concertvault.tv.data.AudioMode
 import app.concertvault.tv.data.DEFAULT_SONG_NAME_SECONDS
 import app.concertvault.tv.data.ConcertDetail
 import app.concertvault.tv.data.ProgressReport
+import app.concertvault.tv.data.ApiResult
+import app.concertvault.tv.data.ReviewMark
 import app.concertvault.tv.data.Song
 import app.concertvault.tv.data.StartAt
 import app.concertvault.tv.data.playedAcross
@@ -104,6 +107,7 @@ import app.concertvault.tv.data.songAt
 import app.concertvault.tv.data.songsOf
 import app.concertvault.tv.ui.BandTitle
 import app.concertvault.tv.ui.Chip
+import app.concertvault.tv.ui.OutlineChip
 import app.concertvault.tv.ui.durationLabel
 import app.concertvault.tv.data.PlayableFile
 import app.concertvault.tv.ui.Icons
@@ -162,9 +166,9 @@ fun PlayerScreen(
     val context = LocalContext.current
     val songs = remember(concert.id) { songsOf(concert.playlist) }
     var error by remember { mutableStateOf<String?>(null) }
-    var audioFormat by remember { mutableStateOf<String?>(null) }
+    var audioIn by remember { mutableStateOf<AudioIn?>(null) }
     var audioPath by remember { mutableStateOf<String?>(null) }
-    var videoFormat by remember { mutableStateOf<String?>(null) }
+    var videoIn by remember { mutableStateOf<VideoIn?>(null) }
     var droppedFrames by remember { mutableStateOf(0) }
     val passthrough = stringResource(R.string.player_audio_passthrough)
     val decoded = stringResource(R.string.player_audio_decoded)
@@ -200,6 +204,9 @@ fun PlayerScreen(
     var tapPending by remember { mutableIntStateOf(0) }
     var scrubTick by remember { mutableLongStateOf(0L) }
     val scope = rememberCoroutineScope()
+    // Chapters flagged for a review on the Mac (spec 010), and the line confirming a press.
+    var chaptersFlagged by remember(concert.id) { mutableStateOf(concert.chaptersFlagged) }
+    var flagNotice by remember { mutableStateOf<FlagNotice?>(null) }
 
     // Progress for resume and Continue watching (FR-020): every 15 s while playing, on pause, at the end, on leaving.
     val total = remember(concert.id) { concert.totalSeconds() }
@@ -242,16 +249,15 @@ fun PlayerScreen(
         }
         val analytics = object : AnalyticsListener {
             override fun onAudioInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
-                audioFormat = listOfNotNull(format.sampleMimeType?.substringAfter('/'), format.codecs, "${format.channelCount} ch").joinToString(" · ")
+                audioIn = AudioIn(format.channelCount.takeIf { it > 0 }, format.sampleRate.takeIf { it > 0 })
             }
 
             override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
-                val fps = if (format.frameRate > 0) "%.3f fps".format(format.frameRate) else null
-                videoFormat = listOfNotNull(format.sampleMimeType?.substringAfter('/'), format.codecs, "${format.width}×${format.height}", fps).joinToString(" · ")
+                videoIn = VideoIn(format.width, format.height, format.frameRate.takeIf { it > 0 }, videoIn?.decoder)
             }
 
             override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
-                videoFormat = listOfNotNull(videoFormat, decoderName).joinToString(" — ")
+                videoIn = (videoIn ?: VideoIn(0, 0, null, null)).copy(decoder = decoderName)
             }
 
             override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, count: Int, elapsedMs: Long) {
@@ -259,7 +265,7 @@ fun PlayerScreen(
             }
 
             override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
-                audioPath = "$decoded ($decoderName)"
+                audioPath = "$decoded · $decoderName"
             }
 
             override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
@@ -323,6 +329,27 @@ fun PlayerScreen(
             toast = current
             delay(songNameSeconds * 1000L)
             toast = null
+        }
+    }
+
+    LaunchedEffect(flagNotice) {
+        if (flagNotice != null) {
+            delay(FLAG_NOTICE_MS)
+            flagNotice = null
+        }
+    }
+
+    /** Flags (or unflags) the chapters, with where playback is: the song and the time in this file. */
+    fun toggleChaptersFlag() {
+        val flag = !chaptersFlagged
+        val at = position / 1000.0
+        val mark = ReviewMark(positionSeconds = at, song = songAt(songs, fileIndex, at)?.title)
+        chaptersFlagged = flag
+        lastInput = System.currentTimeMillis()
+        scope.launch {
+            val ok = api.setChaptersFlag(concert.id, flag, mark) is ApiResult.Ok
+            if (!ok) chaptersFlagged = !flag
+            flagNotice = if (!ok) FlagNotice.Failed else if (flag) FlagNotice.Flagged else FlagNotice.Unflagged
         }
     }
 
@@ -504,8 +531,8 @@ fun PlayerScreen(
                             if (concert.metaLine.isNotBlank()) Text(concert.metaLine, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 concert.quality?.let { Chip(it, strong = true) }
+                                concert.soundLabel?.let { OutlineChip(it) }
                                 durationLabel(concert.durationSeconds)?.let { Chip(it) }
-                                if (concert.formatLabel.isNotBlank()) Text(concert.formatLabel, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             concert.plot?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), maxLines = 4, overflow = TextOverflow.Ellipsis) }
                         }
@@ -530,34 +557,40 @@ fun PlayerScreen(
                             onScrub = { dir, repeat -> scrub(dir, repeat); lastInput = System.currentTimeMillis() },
                             onSelect = { if (scrubTarget != null) commitScrub() else togglePlay() },
                         )
-                        // Under the bar, YouTube-style glass pills: play on its own, the time, the current song;
-                        // on the right one pill holding the song and view buttons.
+                        // Under the bar, YouTube-style glass pills: playback (previous, play, next), the time, the
+                        // current song; on the right one pill holding the view buttons.
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            // Playback on the left: previous song, play/pause, next song.
                             GlassPill {
+                                if (songs.isNotEmpty()) IconControl(Icons.Previous, stringResource(R.string.player_previous_song), Modifier.focusProperties { up = bar }) { step(-1) }
                                 IconControl(
                                     if (playing) Icons.Pause else Icons.Play,
                                     stringResource(if (playing) R.string.player_pause else R.string.play),
                                     Modifier.focusRequester(playPause).focusProperties { up = bar },
                                 ) { togglePlay() }
+                                if (songs.isNotEmpty()) IconControl(Icons.Next, stringResource(R.string.player_next_song), Modifier.focusProperties { up = bar }) { step(1) }
                             }
                             GlassPill {
                                 Text(
                                     clock(shown / 1000.0) + " / " + clock(duration / 1000.0),
                                     style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                                     color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp),
                                 )
                             }
                             val playingSong = songAt(songs, fileIndex, shown / 1000.0)
                             if (playingSong != null) SongPill(playingSong.title) { setlistOpen = true }
                             Box(Modifier.weight(1f))
                             GlassPill {
-                                if (songs.isNotEmpty()) {
-                                    IconControl(Icons.Previous, stringResource(R.string.player_previous_song)) { step(-1) }
-                                    IconControl(Icons.Next, stringResource(R.string.player_next_song)) { step(1) }
-                                    IconControl(Icons.Setlist, stringResource(R.string.setlist)) { setlistOpen = true }
-                                }
+                                if (songs.isNotEmpty()) IconControl(Icons.Setlist, stringResource(R.string.setlist)) { setlistOpen = true }
                                 if (audioOptions.size > 1) IconControl(Icons.Audio, stringResource(R.string.player_audio)) { audioOpen = true }
+                                if (concert.mediaType == "video") {
+                                    IconControl(
+                                        Icons.Flag,
+                                        stringResource(if (chaptersFlagged) R.string.player_unflag_chapters else R.string.player_flag_chapters),
+                                        selected = chaptersFlagged,
+                                    ) { toggleChaptersFlag() }
+                                }
                                 IconControl(Icons.Info, stringResource(R.string.player_stats), selected = stats) { stats = !stats }
                             }
                         }
@@ -600,6 +633,30 @@ fun PlayerScreen(
             )
         }
 
+        // "Flagged for a chapters review" after the Flag button, above the controls (spec 010).
+        AnimatedVisibility(flagNotice != null, modifier = Modifier.align(Alignment.TopEnd), enter = fadeIn(), exit = fadeOut()) {
+            flagNotice?.let { notice ->
+                Row(
+                    Modifier.padding(top = 32.dp, end = 48.dp).background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(24.dp)).padding(horizontal = 18.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(Icons.Flag, contentDescription = null, tint = if (notice == FlagNotice.Failed) Palette.Error else Palette.Accent, modifier = Modifier.size(18.dp))
+                    Text(
+                        stringResource(
+                            when (notice) {
+                                FlagNotice.Flagged -> R.string.player_chapters_flagged
+                                FlagNotice.Unflagged -> R.string.player_chapters_unflagged
+                                FlagNotice.Failed -> R.string.player_chapters_flag_failed
+                            },
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color.White,
+                    )
+                }
+            }
+        }
+
         // The song that just started, while the controls are hidden.
         AnimatedVisibility(toast != null && !controls && !(setlistOpen || audioOpen), modifier = Modifier.align(Alignment.BottomStart), enter = fadeIn(), exit = fadeOut()) {
             toast?.let {
@@ -614,27 +671,149 @@ fun PlayerScreen(
             }
         }
 
-        // Stats: what the receiver is getting (Phase 0 checks), off by default.
-        if (stats || error != null) {
-            Column(
-                Modifier.align(Alignment.TopEnd).padding(24.dp).background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp)).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                if (stats) {
-                    val small = MaterialTheme.typography.labelMedium
-                    Text(stringResource(R.string.player_source, sourceLabel(api.resolve(concert.playlist.getOrNull(fileIndex)?.url ?: ""), serverName)), style = small, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 520.dp))
-                    Text(concert.formatLabel, style = small, color = Color.White)
-                    videoFormat?.let { Text(stringResource(R.string.player_video_track, it), style = small, color = Color.White) }
-                    audioFormat?.let { Text(stringResource(R.string.player_audio_track, listOfNotNull(it, audioPath).joinToString(" — ")), style = MaterialTheme.typography.labelMedium, color = Color.White) }
+        // File information: where the file is, what it is and how it plays (the Info button), off by default.
+        AnimatedVisibility(
+            stats,
+            modifier = Modifier.align(Alignment.TopEnd),
+            enter = slideInHorizontally { it / 3 } + fadeIn(),
+            exit = slideOutHorizontally { it / 3 } + fadeOut(),
+        ) {
+            val file = concert.playlist.getOrNull(fileIndex)
+            InfoPanel(
+                file = file,
+                url = api.resolve(file?.url ?: ""),
+                serverName = serverName,
+                video = videoIn,
+                audio = audioIn,
+                audioPath = audioPath,
+                // Re-read with each position tick (every 250 ms).
+                buffered = position.let { player.totalBufferedDuration / 1000 },
+                dropped = droppedFrames,
+                error = error,
+            )
+        }
+        if (!stats && error != null) {
+            Text(
+                stringResource(R.string.player_error, error.orEmpty()),
+                style = MaterialTheme.typography.labelMedium,
+                color = Palette.Error,
+                modifier = Modifier.align(Alignment.TopEnd).padding(24.dp).background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp)).padding(12.dp),
+            )
+        }
+    }
+}
+
+/** The picture as the decoder gets it. */
+private data class VideoIn(val width: Int, val height: Int, val fps: Float?, val decoder: String?)
+
+/** The sound as the decoder (or the receiver) gets it. */
+private data class AudioIn(val channels: Int?, val sampleRate: Int?)
+
+private val VIDEO_CODECS = mapOf("h264" to "H.264", "hevc" to "HEVC", "mpeg2video" to "MPEG-2", "mpeg4" to "MPEG-4", "av1" to "AV1", "vp9" to "VP9")
+
+/**
+ * The Info button's panel, on the right like the setlist: a title, then labelled rows (label above
+ * value) in two groups, the file (where it comes from, its name and folder, container) and how it
+ * plays (picture, frame rate, sound, sound output, buffer and dropped frames). Short values pair up.
+ */
+@Composable
+private fun InfoPanel(
+    file: PlayableFile?,
+    url: String,
+    serverName: (String) -> String?,
+    video: VideoIn?,
+    audio: AudioIn?,
+    audioPath: String?,
+    buffered: Long,
+    dropped: Int,
+    error: String?,
+) {
+    val uri = remember(url) { android.net.Uri.parse(url) }
+    val smb = uri.scheme.equals("smb", ignoreCase = true)
+    val segments = uri.pathSegments.orEmpty()
+    Column(
+        // A third of the screen, as tall as its rows, top right: clear of the screen edge and of the
+        // controls bar underneath.
+        Modifier
+            .padding(top = 32.dp, end = 48.dp, bottom = 100.dp)
+            .width(300.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.Black.copy(alpha = 0.72f))
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(R.string.player_info_title), style = MaterialTheme.typography.titleMedium, color = Color.White)
+        error?.let { Text(stringResource(R.string.player_error, it), style = MaterialTheme.typography.bodySmall, color = Palette.Error) }
+
+        // Where it comes from.
+        InfoLabel(stringResource(R.string.player_info_source)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val icon = when {
+                    smb -> Icons.Nas
+                    uri.scheme.equals("file", ignoreCase = true) -> Icons.Folder
+                    else -> Icons.Computer
                 }
-                if (stats) {
-                    // Re-read with each position tick (every 250 ms).
-                    val buffered = position.let { player.totalBufferedDuration / 1000 }
-                    Text(stringResource(R.string.player_frames, droppedFrames, buffered), style = MaterialTheme.typography.labelMedium, color = Color.White)
+                Box(Modifier.size(24.dp).background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
                 }
-                error?.let { Text(stringResource(R.string.player_error, it), style = MaterialTheme.typography.labelMedium, color = Palette.Error) }
+                val name = when {
+                    smb -> serverName(uri.host.orEmpty()) ?: uri.host.orEmpty()
+                    uri.scheme.equals("file", ignoreCase = true) -> stringResource(R.string.player_source_local)
+                    else -> stringResource(R.string.player_source_mac)
+                }
+                InfoValue(name)
             }
         }
+        if (smb && segments.isNotEmpty()) {
+            InfoRow(stringResource(R.string.player_info_file), segments.last())
+            if (segments.size > 1) InfoRow(stringResource(R.string.player_info_folder), segments.dropLast(1).joinToString("/"))
+        }
+
+        // How it plays.
+        InfoPair(
+            stringResource(R.string.player_info_format) to listOfNotNull(file?.container?.uppercase(), file?.videoCodec?.let { VIDEO_CODECS[it] ?: it.uppercase() }).joinToString(" · ").ifBlank { null },
+            stringResource(R.string.player_info_picture) to video?.takeIf { it.width > 0 }?.let { "${it.width}×${it.height}" },
+        )
+        InfoPair(
+            stringResource(R.string.player_info_frame_rate) to video?.fps?.let { "%.3f fps".format(it) },
+            stringResource(R.string.player_info_sound) to (soundLabel(file?.audioCodec, audio?.channels ?: file?.audioChannels)?.let { s ->
+                listOfNotNull(s, audio?.sampleRate?.let { "%.1f kHz".format(it / 1000.0).replace(".0 kHz", " kHz") }).joinToString(" · ")
+            }),
+        )
+        audioPath?.let { InfoRow(stringResource(R.string.player_info_output), it) }
+        InfoPair(
+            stringResource(R.string.player_info_buffered) to "$buffered s",
+            stringResource(R.string.player_info_dropped) to dropped.toString(),
+        )
+        video?.decoder?.let { InfoRow(stringResource(R.string.player_info_decoder), it, small = true) }
+    }
+}
+
+@Composable
+private fun InfoLabel(label: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Palette.TextMuted)
+        content()
+    }
+}
+
+@Composable
+private fun InfoValue(value: String, small: Boolean = false) {
+    Text(value, style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+private fun InfoRow(label: String, value: String, small: Boolean = false) = InfoLabel(label) { InfoValue(value, small) }
+
+/** Two short rows side by side; a missing value leaves its half empty (or the row out, when both are). */
+@Composable
+private fun InfoPair(left: Pair<String, String?>, right: Pair<String, String?>) {
+    val shown = listOf(left, right).mapNotNull { (label, value) -> value?.let { label to it } }
+    // One of the two unknown (e.g. no frame rate yet): the other takes the whole row, no gap beside it.
+    shown.singleOrNull()?.let { (label, value) -> return InfoRow(label, value) }
+    if (shown.isEmpty()) return
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        for ((label, value) in shown) Box(Modifier.weight(1f)) { InfoRow(label, value) }
     }
 }
 
@@ -644,29 +823,33 @@ private val Glass = Color.Black.copy(alpha = 0.42f)
 @Composable
 private fun GlassPill(content: @Composable () -> Unit) {
     Row(
-        Modifier.height(44.dp).background(Glass, RoundedCornerShape(50)).padding(horizontal = 2.dp),
+        Modifier.height(40.dp).background(Glass, RoundedCornerShape(50)).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) { content() }
 }
+
+private enum class FlagNotice { Flagged, Unflagged, Failed }
+
+private const val FLAG_NOTICE_MS = 4_000L
 
 /** A bare icon inside a [GlassPill]; focus fills it white. [selected] keeps a faint fill (Stats on). */
 @Composable
 private fun IconControl(icon: ImageVector, label: String, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = modifier.size(40.dp),
+        modifier = modifier.size(32.dp),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) Color.White.copy(alpha = 0.2f) else Color.Transparent,
-            focusedContainerColor = Color.White,
+            containerColor = if (selected) Color.White.copy(alpha = 0.12f) else Color.Transparent,
+            focusedContainerColor = Color.White.copy(alpha = 0.26f),
             contentColor = Color.White,
-            focusedContentColor = Palette.Background,
+            focusedContentColor = Color.White,
         ),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = label, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -751,14 +934,14 @@ private fun SeekBar(
 private fun SongPill(title: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.height(44.dp),
+        modifier = Modifier.height(40.dp),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Glass,
-            focusedContainerColor = Color.White,
+            focusedContainerColor = Color.White.copy(alpha = 0.26f),
             contentColor = Color.White,
-            focusedContentColor = Palette.Background,
+            focusedContentColor = Color.White,
         ),
     ) {
         Row(Modifier.fillMaxHeight().padding(start = 16.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -916,22 +1099,5 @@ private fun AudioRow(title: String, hint: String?, marked: Boolean, modifier: Mo
             }
             if (marked) Icon(Icons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
         }
-    }
-}
-
-/**
- * Where a file plays from: "NAS · disk/Music Video/…/Part 1.mkv" for a file server (its saved
- * name, or its address), "Mac" for the paired Mac.
- */
-@Composable
-private fun sourceLabel(url: String, serverName: (String) -> String?): String {
-    val uri = android.net.Uri.parse(url)
-    return when (uri.scheme?.lowercase()) {
-        "smb" -> {
-            val host = uri.host.orEmpty()
-            listOf(serverName(host) ?: host, uri.path.orEmpty().trimStart('/')).joinToString(" · ")
-        }
-        "file" -> stringResource(R.string.player_source_local)
-        else -> stringResource(R.string.player_source_mac)
     }
 }

@@ -16,7 +16,7 @@ class SmbSyncFiles(private val shares: SmbShares, private val host: String, fold
 
     override suspend fun text(path: String): Pair<String?, NasCheck> = withContext(Dispatchers.IO) { shares.readText(host, share, prefix + path) }
 
-    override suspend fun download(path: String, to: File): Boolean = withContext(Dispatchers.IO) { shares.download(host, share, prefix + path, to) }
+    override suspend fun download(path: String, to: File, size: Long?): Boolean = withContext(Dispatchers.IO) { shares.download(host, share, prefix + path, to, size) }
 
     /** Writes this TV's viewing file (contract "viewing file"). */
     suspend fun write(path: String, bytes: ByteArray): Boolean = withContext(Dispatchers.IO) { shares.write(host, share, prefix + path, bytes) }

@@ -9,6 +9,7 @@ import { access } from "node:fs/promises"
 import path from "node:path"
 import { adoptConvertedFile, adoptFileChapters } from "@/lib/chapters/refresh"
 import { mainVideo, openSession, readDraft, startSession, stopSession, toolInstalled } from "@/lib/chapters/tool"
+import { clearReview } from "@/lib/db/chapter-review"
 import { effective, getConcert, listMediaFiles } from "@/lib/db/concerts"
 import { getDb } from "@/lib/db/connection"
 import { getSettings } from "@/lib/db/settings"
@@ -77,8 +78,9 @@ export async function saveChapters(concertId: string): Promise<Result<{ count: n
   const outcome = await writeChapterFile(getDb(), concertId, found.target.relPath, chapters)
   if ("error" in outcome) return err(outcome.error === "offline" ? "sourceOffline" : "concertNotFound")
   if (outcome.result === "skipped-not-ours") return err("chaptersFileNotOurs")
-  revalidatePath("/concerts/[slug]", "page")
-  revalidatePath("/settings/chapters")
+  // Fixed: a flag from the TV (spec 010) is done.
+  clearReview(getDb(), concertId)
+  revalidatePath("/", "layout")
   return ok({ count: chapters.length })
 }
 
@@ -89,8 +91,8 @@ export async function refreshChapters(concertId: string): Promise<Result<{ count
   if (!found.ok) return found
   const count = await adoptFileChapters(getDb(), concertId, found.target.relPath, found.target.absPath)
   if (count > 0) {
-    revalidatePath("/concerts/[slug]", "page")
-    revalidatePath("/settings/chapters")
+    clearReview(getDb(), concertId)
+    revalidatePath("/", "layout")
   }
   return ok({ count })
 }
@@ -117,6 +119,7 @@ export async function adoptConvertedVideo(concertId: string, input: { from: stri
   const db = getDb()
   if (!(await adoptConvertedFile(db, concertId, relPath, newRel, newAbs))) return err("chaptersConvertedNotFound")
   const count = await adoptFileChapters(db, concertId, newRel, newAbs)
+  if (count > 0) clearReview(db, concertId)
   revalidatePath("/", "layout")
   return ok({ count })
 }
@@ -125,5 +128,16 @@ export async function adoptConvertedVideo(concertId: string, input: { from: stri
 export async function closeChapters(concertId: string): Promise<Result> {
   if (!EDITING_ENABLED) return err("readOnly")
   if (openSession(concertId)) stopSession()
+  return ok()
+}
+
+/**
+ * Settings → Chapters "Dismiss": the owner looked and the chapters are fine (spec 010). Owner viewing
+ * data, so it isn't limited to editing (constitution 3.1.0).
+ */
+export async function dismissReview(concertId: string): Promise<Result> {
+  if (!getConcert(getDb(), concertId)) return err("concertNotFound")
+  clearReview(getDb(), concertId)
+  revalidatePath("/", "layout")
   return ok()
 }

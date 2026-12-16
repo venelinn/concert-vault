@@ -11,12 +11,12 @@ import androidx.compose.ui.unit.dp
 
 /** The few icons the app needs, drawn on a 24×24 grid (no icon library). Tinted by the caller. */
 object Icons {
-    private fun icon(name: String, filled: Boolean = true, block: PathBuilder.() -> Unit): ImageVector =
+    private fun icon(name: String, filled: Boolean = true, stroke: Float = 2.2f, block: PathBuilder.() -> Unit): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
             if (filled) {
                 path(fill = SolidColor(Color.White), pathBuilder = block)
             } else {
-                path(stroke = SolidColor(Color.White), strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round, pathBuilder = block)
+                path(stroke = SolidColor(Color.White), strokeLineWidth = stroke, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round, pathBuilder = block)
             }
         }.build()
 
@@ -28,6 +28,8 @@ object Icons {
     val Plus = icon("plus", filled = false) { moveTo(12f, 5f); lineTo(12f, 19f); moveTo(5f, 12f); lineTo(19f, 12f) }
     val Close = icon("close", filled = false) { moveTo(6.5f, 6.5f); lineTo(17.5f, 17.5f); moveTo(17.5f, 6.5f); lineTo(6.5f, 17.5f) }
     val Check = icon("check", filled = false) { moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 6.5f) }
+    /** A heavier check for small badges (My list on cards). */
+    val CheckBold = icon("check-bold", filled = false, stroke = 3.4f) { moveTo(5.5f, 12.5f); lineTo(10f, 17f); lineTo(18.5f, 7f) }
     val Search = icon("search", filled = false) {
         moveTo(10.5f, 4f)
         arcTo(6.5f, 6.5f, 0f, true, true, 10.49f, 4f)
@@ -82,6 +84,12 @@ object Icons {
         moveTo(12f, 3.5f)
         arcTo(8.5f, 8.5f, 0f, true, true, 11.99f, 3.5f)
         moveTo(12f, 11f); lineTo(12f, 16.5f); moveTo(12f, 7.6f); lineTo(12f, 7.7f)
+    }
+    /** A flag on a pole: chapters flagged for a review (spec 010). */
+    val Flag = icon("flag", filled = false) {
+        moveTo(5f, 21f); lineTo(5f, 4f)
+        curveTo(8f, 2.5f, 10.5f, 3f, 12.5f, 4f); curveTo(14.5f, 5f, 17f, 5.5f, 19.5f, 4.5f)
+        lineTo(19.5f, 13f); curveTo(17f, 14f, 14.5f, 13.5f, 12.5f, 12.5f); curveTo(10.5f, 11.5f, 8f, 11f, 5f, 12.5f)
     }
     /** Rows with bullets: the list view. */
     val ListView = icon("list-view", filled = false) {

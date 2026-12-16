@@ -11,13 +11,15 @@ type SettingsGroupProps = {
   description?: ReactNode
   /** Muted colour (1–6), matching the area's entry in the Settings menu. */
   tone?: 1 | 2 | 3 | 4 | 5 | 6
+  /** Work waiting for the owner (e.g. chapters to fix): the card turns red-ish to stand out. */
+  attention?: boolean
   children: ReactNode
 }
 
 // One area of Settings as a card: a tinted icon (the same muted colour as its menu entry), a title, one line on what it's for, then rows split by dividers.
-export function SettingsGroup({ id, icon: Icon, title, description, tone = 1, children }: SettingsGroupProps) {
+export function SettingsGroup({ id, icon: Icon, title, description, tone = 1, attention = false, children }: SettingsGroupProps) {
   return (
-    <section id={id} className={cx(styles.group, styles[`group--tone-${tone}`])} aria-labelledby={`${id}-title`}>
+    <section id={id} className={cx(styles.group, styles[`group--tone-${tone}`])} data-attention={String(attention)} aria-labelledby={`${id}-title`}>
       <header className={styles.group__header}>
         <span className={styles.group__icon} aria-hidden="true">
           <Icon />

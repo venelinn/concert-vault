@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -78,13 +79,12 @@ fun PosterCard(
                     )
                 }
                 if (concert.inMyList) {
-                    Text(
-                        "✓",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Palette.Text,
-                        modifier = Modifier.align(Alignment.TopStart).padding(4.dp)
-                            .background(Palette.Accent, RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 1.dp),
-                    )
+                    Box(
+                        Modifier.align(Alignment.TopStart).padding(4.dp).size(22.dp).background(Palette.Accent, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.CheckBold, contentDescription = null, tint = Palette.Text, modifier = Modifier.size(14.dp))
+                    }
                 }
                 val progress = concert.progress
                 if (progress?.watched == true) {

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -250,13 +251,12 @@ private fun RailCard(
         }
         // Marks, on the card's visible right edge.
         if (inList) {
-            Text(
-                "✓",
-                style = MaterialTheme.typography.labelLarge,
-                color = Palette.Text,
-                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
-                    .background(Palette.Accent, RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 1.dp),
-            )
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).background(Palette.Accent, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.CheckBold, contentDescription = null, tint = Palette.Text, modifier = Modifier.size(14.dp))
+            }
         }
         val progress = concert.progress
         if (progress?.watched == true) {

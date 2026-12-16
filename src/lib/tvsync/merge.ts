@@ -7,6 +7,7 @@
 import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 import type { Db } from "../db/connection.ts"
+import { clearReview, flagForReview } from "../db/chapter-review.ts"
 import { stmt } from "../db/statements.ts"
 import { recordRemoval, removedAt } from "../db/viewing-removal.ts"
 import { parseSession, storeSession } from "../history/sessions.ts"
@@ -15,7 +16,7 @@ const DEVICE_ID = /^[A-Za-z0-9-]{8,64}$/
 
 export type ViewingChange = {
   concertId: string
-  kind: "list" | "progress" | "watched" | "clear" | "session"
+  kind: "list" | "progress" | "watched" | "clear" | "session" | "review"
   at: string
   inList?: boolean
   fileId?: string | null
@@ -25,6 +26,9 @@ export type ViewingChange = {
   watched?: boolean
   /** kind "session": one viewing (spec 007 contracts/viewing-sessions.md). */
   session?: unknown
+  /** kind "review": flagged (true) or unflagged for a chapters review, with where playback was (spec 010). */
+  review?: boolean
+  song?: string | null
 }
 
 export type MergeReport = {
@@ -45,17 +49,29 @@ function parseChanges(raw: unknown): ViewingChange[] {
   if (!Array.isArray(raw)) return []
   return raw.filter(
     (c): c is ViewingChange =>
-      c !== null && typeof c === "object" && typeof c.concertId === "string" && ["list", "progress", "watched", "clear", "session"].includes(c.kind) && isTime(c.at),
+      c !== null && typeof c === "object" && typeof c.concertId === "string" && ["list", "progress", "watched", "clear", "session", "review"].includes(c.kind) && isTime(c.at),
   )
 }
 
 type ProgressRow = { updated_at: string; watched: number; watched_at: string | null }
 
 /** Applies one change if it is newer than what the catalog has. Returns whether it changed anything. */
-export function applyChange(db: Db, c: ViewingChange): boolean {
+export function applyChange(db: Db, c: ViewingChange, device: string | null = null): boolean {
   if (c.kind === "session") return false
   const known = stmt(db, "SELECT 1 FROM concert WHERE id = ?").get(c.concertId)
   if (!known) return false
+
+  if (c.kind === "review") {
+    const row = stmt(db, "SELECT flagged_at FROM chapter_review WHERE concert_id = ?").get(c.concertId) as { flagged_at: string } | undefined
+    if (row && row.flagged_at >= c.at) return false
+    if (c.review === false) {
+      clearReview(db, c.concertId, c.at)
+      return row !== undefined
+    }
+    const cleared = removedAt(db, c.concertId, "review")
+    if (cleared && cleared >= c.at) return false
+    return flagForReview(db, c.concertId, { positionSeconds: num(c.position), song: typeof c.song === "string" ? c.song : null, device }, c.at)
+  }
 
   if (c.kind === "list") {
     const entry = stmt(db, "SELECT added_at FROM watchlist_entry WHERE concert_id = ?").get(c.concertId) as { added_at: string } | undefined
@@ -154,7 +170,7 @@ export async function mergeViewing(db: Db, folder: string): Promise<MergeReport>
           const session = parseSession(c.session)
           if (session && storeSession(db, deviceId, session, "nas")) report.sessions++
           else report.skipped++
-        } else if (applyChange(db, c)) report.applied++
+        } else if (applyChange(db, c, typeof file.name === "string" ? file.name : null)) report.applied++
         else report.skipped++
       }
       const newest = changes[changes.length - 1].at

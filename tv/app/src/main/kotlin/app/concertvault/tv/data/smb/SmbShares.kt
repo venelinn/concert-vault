@@ -171,12 +171,29 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
         null to NasCheck.Unreachable
     }
 
-    /** Copies a file to [to] (through a temporary file); false on any failure. */
-    fun download(host: String, share: String, path: String, to: java.io.File): Boolean = try {
+    /**
+     * Copies a file to [to] (through a temporary file); false on any failure. With its [size] known the
+     * reads stop there: a stream would ask once more just to hear "end of file", one more round trip
+     * per file (most snapshot files are a single read).
+     */
+    fun download(host: String, share: String, path: String, to: java.io.File, size: Long? = null): Boolean = try {
         to.parentFile?.mkdirs()
         val tmp = java.io.File(to.path + ".part")
         share(host, share).openFile(smbPath(path), setOf(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null).use { f ->
-            f.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it, 1 shl 16) } }
+            tmp.outputStream().use { out ->
+                if (size == null) {
+                    f.inputStream.use { it.copyTo(out, 1 shl 16) }
+                } else {
+                    val buffer = ByteArray(1 shl 16)
+                    var at = 0L
+                    while (at < size) {
+                        val n = f.read(buffer, at, 0, minOf(buffer.size.toLong(), size - at).toInt())
+                        if (n <= 0) break
+                        out.write(buffer, 0, n)
+                        at += n
+                    }
+                }
+            }
         }
         tmp.renameTo(to)
     } catch (_: Exception) {

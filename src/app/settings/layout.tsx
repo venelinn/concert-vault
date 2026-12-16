@@ -1,6 +1,8 @@
 import { cookies } from "next/headers"
 import type { ReactNode } from "react"
 import { SETTINGS_NAV_COOKIE, SettingsNav } from "@/components/SettingsNav"
+import { reviewCount } from "@/lib/db/chapter-review"
+import { getDb } from "@/lib/db/connection"
 import page from "../page.module.scss"
 import styles from "./settings.module.scss"
 
@@ -12,7 +14,7 @@ export default async function SettingsLayout({ children }: { children: ReactNode
   return (
     <div className={page.page}>
       <div className={styles.settings}>
-        <SettingsNav initialCollapsed={saved === "1" ? true : saved === "0" ? false : null} />
+        <SettingsNav initialCollapsed={saved === "1" ? true : saved === "0" ? false : null} reviews={reviewCount(getDb())} />
         <div className={styles.settings__content}>{children}</div>
       </div>
     </div>

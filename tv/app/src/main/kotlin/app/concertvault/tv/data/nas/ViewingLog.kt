@@ -28,6 +28,9 @@ class ViewingLog(private val file: File) {
         val watched: Boolean? = null,
         /** kind "session": one viewing (spec 007 contracts/viewing-sessions.md). */
         val session: Session? = null,
+        /** kind "review": flagged (true) or unflagged for a chapters review, with where playback was (spec 010). */
+        val review: Boolean? = null,
+        val song: String? = null,
     )
 
     data class ListState(val inList: Boolean, val at: String)
@@ -64,6 +67,18 @@ class ViewingLog(private val file: File) {
         add(Change(id, "progress", now(), fileId = fileId, position = position, played = played, duration = duration, watched = watched))
 
     fun clearProgress(id: String) = add(Change(id, "clear", now()))
+
+    /** The last chapters flag made on this TV and not merged yet, or null. */
+    @Synchronized fun reviewChange(id: String): Boolean? =
+        changes.lastOrNull { it.concertId == id && it.kind == "review" }?.review
+
+    fun setReview(id: String, flagged: Boolean, position: Double?, song: String?) {
+        add(Change(id, "review", now(), review = flagged, position = position?.takeIf { flagged }, song = song?.take(200)?.takeIf { flagged }))
+        onUrgent?.invoke()
+    }
+
+    /** Called after a change the owner waits to see on the Mac (a chapters flag): the app sends the file at once. */
+    @Volatile var onUrgent: (() -> Unit)? = null
 
     /** Viewings per concert still waiting for the Mac to merge them (not in the snapshot's counts yet). */
     @Synchronized fun pendingSessionCounts(): Map<String, Int> =
@@ -105,6 +120,7 @@ class ViewingLog(private val file: File) {
     @Synchronized private fun add(change: Change) {
         // Progress reports come every few seconds: keep only the newest for a concert.
         if (change.kind == "progress") changes.removeAll { it.concertId == change.concertId && it.kind == "progress" }
+        if (change.kind == "review") changes.removeAll { it.concertId == change.concertId && it.kind == "review" }
         changes.add(change)
         save()
     }

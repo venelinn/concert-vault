@@ -54,6 +54,8 @@ data class ConcertNas(
     val logo: String? = null,
     val color: String? = null,
     val inMyList: Boolean = false,
+    /** Flagged for a chapters review when the Mac published (spec 010). */
+    val chaptersFlagged: Boolean = false,
     val progress: Progress? = null,
     val plot: String? = null,
     val formatLabel: String = "",

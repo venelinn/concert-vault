@@ -105,7 +105,9 @@ fun ConcertScreen(
                     if (concert.metaLine.isNotBlank()) Text(concert.metaLine, style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     durationLabel(concert.durationSeconds)?.let { Chip(it) }
                     concert.quality?.let { Chip(it, strong = true) }
+                    concert.soundLabel?.let { OutlineChip(it) }
                     if (concert.progress?.watched == true) Chip(stringResource(R.string.watched))
+                    if (concert.chaptersFlagged) FlagChip(stringResource(R.string.concert_chapters_flagged))
                 }
                 // Left part-way: how far, and how much is left.
                 val resume = concert.resumeAt()
@@ -119,7 +121,6 @@ fun ConcertScreen(
                         durationLabel(total - played)?.let { Text(stringResource(R.string.time_left, it), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted) }
                     }
                 }
-                if (concert.formatLabel.isNotBlank()) Text(concert.formatLabel, style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted)
                 concert.plot?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Text.copy(alpha = 0.85f), maxLines = 3, overflow = TextOverflow.Ellipsis) }
                 Spacer(Modifier.height(2.dp))
                 val playable = concert.available && concert.playlist.isNotEmpty()

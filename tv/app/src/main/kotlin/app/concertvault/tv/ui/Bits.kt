@@ -1,7 +1,10 @@
 package app.concertvault.tv.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.tv.material3.Icon
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -42,6 +46,32 @@ fun Chip(text: String, strong: Boolean = false) {
             .background(if (strong) Palette.Text else Palette.Text.copy(alpha = 0.14f), RoundedCornerShape(4.dp))
             .padding(horizontal = 7.dp, vertical = 2.dp),
     )
+}
+
+/** An outlined badge, as on the screensaver: the sound next to the picture tier. */
+@Composable
+fun OutlineChip(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        color = Palette.Text,
+        modifier = Modifier
+            .border(1.dp, Palette.Text.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}
+
+/** Chapters flagged for a review on the Mac (spec 010): accent-outlined, with the flag. */
+@Composable
+fun FlagChip(text: String) {
+    Row(
+        Modifier.border(1.dp, Palette.Accent.copy(alpha = 0.7f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(Icons.Flag, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(12.dp))
+        Text(text, style = MaterialTheme.typography.labelSmall, color = Palette.Text)
+    }
 }
 
 /**

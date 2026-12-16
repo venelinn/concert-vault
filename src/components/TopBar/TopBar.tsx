@@ -29,10 +29,12 @@ type TopBarProps = {
   items?: readonly NavKey[]
   /** Open duplicate groups; the Duplicates pill only shows when there are some. */
   duplicates?: number
+  /** Concerts flagged on a TV for a chapters review (spec 010): a badge on Settings. */
+  reviews?: number
 }
 
 // Fixed bar, transparent over the hero, blurred surface once the page scrolls (contracts/ui-screens.md).
-export function TopBar({ actions, items, duplicates = 0 }: TopBarProps) {
+export function TopBar({ actions, items, duplicates = 0, reviews = 0 }: TopBarProps) {
   const t = useTranslations("Nav")
   const [scrolled, setScrolled] = useState(false)
 
@@ -49,8 +51,8 @@ export function TopBar({ actions, items, duplicates = 0 }: TopBarProps) {
         <Logo />
       </Link>
       <nav aria-label={t("label")} className={styles.topbar__nav}>
-        <Suspense fallback={<NavLinks items={items} duplicates={duplicates} list={false} />}>
-          <NavLinksWithParams items={items} duplicates={duplicates} />
+        <Suspense fallback={<NavLinks items={items} duplicates={duplicates} reviews={reviews} list={false} />}>
+          <NavLinksWithParams items={items} duplicates={duplicates} reviews={reviews} />
         </Suspense>
       </nav>
       <div className={styles.topbar__actions}>{actions}</div>
@@ -58,12 +60,12 @@ export function TopBar({ actions, items, duplicates = 0 }: TopBarProps) {
   )
 }
 
-type NavLinksProps = Pick<TopBarProps, "items" | "duplicates"> & {
+type NavLinksProps = Pick<TopBarProps, "items" | "duplicates" | "reviews"> & {
   /** The catalog is showing My list only (`?list=1`): My list is current, not Concerts. */
   list: boolean
 }
 
-function NavLinks({ items, duplicates = 0, list }: NavLinksProps) {
+function NavLinks({ items, duplicates = 0, reviews = 0, list }: NavLinksProps) {
   const t = useTranslations("Nav")
   const pathname = usePathname()
   const isActive = (key: NavKey, href: string) => {
@@ -82,6 +84,12 @@ function NavLinks({ items, duplicates = 0, list }: NavLinksProps) {
       <item.icon className={styles.topbar__icon} aria-hidden="true" />
       <span className={styles.topbar__label}>{t(item.key)}</span>
       {item.key === "duplicates" && <span className={styles.topbar__count}>{duplicates}</span>}
+      {item.key === "settings" && reviews > 0 && (
+        <span className={styles.topbar__count} data-tone="alert">
+          <span aria-hidden="true">{reviews}</span>
+          <span className={styles.topbar__hidden}>{t("reviews", { count: reviews })}</span>
+        </span>
+      )}
     </Link>
   ))
 }

@@ -44,6 +44,10 @@ data class Resume(val fileId: String, val positionSeconds: Double)
 @Serializable
 data class ProgressReport(val fileId: String?, val positionSeconds: Double, val playedSeconds: Double, val durationSeconds: Double?)
 
+/** PUT /review/:concertId body (spec 010): where playback was when the chapters were flagged. */
+@Serializable
+data class ReviewMark(val positionSeconds: Double? = null, val song: String? = null)
+
 @Serializable
 data class ConcertDetail(
     val id: String,
@@ -66,8 +70,13 @@ data class ConcertDetail(
     val formatLabel: String = "",
     val playlist: List<PlayableFile> = emptyList(),
     val resume: Resume? = null,
+    /** Flagged for a chapters review (spec 010); the owner fixes it on the Mac. */
+    val chaptersFlagged: Boolean = false,
 ) {
     val show get() = title ?: venue
+
+    /** The first file's sound ("Dolby Digital 5.1"): the format label without the container and picture codec. */
+    val soundLabel: String? get() = playlist.firstOrNull()?.let { soundLabel(it.audioCodec, it.audioChannels) }
 
     /** "Nov 18, 1994 · Madison Square Garden, New York" style line (the date in the TV's language). */
     val metaLine: String
@@ -223,3 +232,21 @@ data class Home(
 
 @Serializable
 data class ApiErrorBody(val error: String)
+
+private val AUDIO_CODECS = mapOf(
+    "aac" to "AAC", "ac3" to "Dolby Digital", "eac3" to "Dolby Digital Plus", "truehd" to "Dolby TrueHD", "dts" to "DTS",
+    "flac" to "FLAC", "mp3" to "MP3", "mp2" to "MP2", "pcm_bluray" to "PCM", "pcm_s16le" to "PCM", "pcm_s24le" to "PCM",
+    "alac" to "ALAC", "opus" to "Opus", "vorbis" to "Vorbis",
+)
+
+/** "DTS 5.1", "AAC Stereo": the codec as the Mac's format label names it (src/lib/tv/present.ts), then the channels. */
+fun soundLabel(codec: String?, channels: Int?): String? {
+    val name = codec?.let { AUDIO_CODECS[it] ?: it.uppercase() }
+    val layout = when {
+        channels == null || channels <= 0 -> null
+        channels == 1 -> "Mono"
+        channels == 2 -> "Stereo"
+        else -> "${channels - 1}.1"
+    }
+    return listOfNotNull(name, layout).joinToString(" ").ifBlank { null }
+}

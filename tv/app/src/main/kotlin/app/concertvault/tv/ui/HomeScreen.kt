@@ -227,7 +227,7 @@ fun HomeScreen(
 }
 
 /** How long each featured concert stays, and how long the crossfade takes (ms). */
-private const val HeroInterval = 9_000
+private const val HeroInterval = 30_000
 private const val HeroFade = 1_100
 
 /** [key] on this button moves the hero to another concert instead of moving focus (when there are several). */

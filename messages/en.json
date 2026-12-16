@@ -28,7 +28,8 @@
     "suggestBand": "Band · {count, plural, one {# concert} other {# concerts}}",
     "suggestAll": "Search for “{q}”",
     "skip": "Skip to main content",
-    "guide": "Guide"
+    "guide": "Guide",
+    "reviews": "{count, plural, one {# concert to review} other {# concerts to review}}"
   },
   "Poster": {
     "missing": "Missing",
@@ -934,7 +935,8 @@
       "backup": "Keep a copy of your catalog (sources, details, notes and duplicate choices) or move it to another database.",
       "publish": "Builds a password-protected, read-only copy of your catalog (posters, band info and notes, with no folder paths, drive names or file details) and puts it on your Netlify site. Your Mac stays the only source.",
       "tv": "Play your concerts on a Google TV at home with the Concertio TV app. Files stream from this Mac as they are. Nothing leaves your home network, and only TVs you pair can connect."
-    }
+    },
+    "reviews": "{count, plural, one {# flagged on TV} other {# flagged on TV}}"
   },
   "Chapters": {
     "title": "Chapters",
@@ -977,6 +979,15 @@
       "draftFor": "Fix chapters for {name}",
       "empty": "Every concert video has its songs.",
       "more": "{count, plural, one {And # more.} other {And # more.}}"
+    },
+    "review": {
+      "title": "{count, plural, one {# concert flagged on TV} other {# concerts flagged on TV}}",
+      "description": "Concerts you flagged on the TV because their chapters are wrong. Saving the chapters again takes a concert off this list.",
+      "at": "At {time}",
+      "atSong": "At {time}, in {song}",
+      "flagged": "Flagged {when}",
+      "flaggedOn": "Flagged on {device} {when}",
+      "dismissFor": "Dismiss: the chapters of {name} are fine"
     }
   },
   "BandArt": {

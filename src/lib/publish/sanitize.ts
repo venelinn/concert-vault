@@ -39,6 +39,7 @@ export function sanitizeDatabase(db: Db): void {
       DELETE FROM sidecar_file;
       DELETE FROM duplicate_dismissal;
       DELETE FROM watchlist_entry;
+      DELETE FROM chapter_review;
       DELETE FROM viewing_removal;
       DELETE FROM nas_device;
       DELETE FROM playback_progress;

@@ -184,8 +184,19 @@ CREATE INDEX IF NOT EXISTS playback_progress_updated_at ON playback_progress (up
 CREATE TABLE IF NOT EXISTS viewing_removal (
   concert_id uuid PRIMARY KEY REFERENCES concert (id) ON DELETE CASCADE,
   list_removed_at timestamptz,
-  progress_removed_at timestamptz
+  progress_removed_at timestamptz,
+  review_removed_at timestamptz
 );
+
+-- Chapters flagged on a TV for a review (spec 010).
+CREATE TABLE IF NOT EXISTS chapter_review (
+  concert_id uuid PRIMARY KEY REFERENCES concert (id) ON DELETE CASCADE,
+  flagged_at timestamptz NOT NULL,
+  position_seconds double precision,
+  song text,
+  device text
+);
+CREATE INDEX IF NOT EXISTS chapter_review_flagged_at ON chapter_review (flagged_at);
 
 CREATE TABLE IF NOT EXISTS nas_device (
   id text PRIMARY KEY CHECK (length(id) BETWEEN 8 AND 64),

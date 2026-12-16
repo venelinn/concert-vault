@@ -16,7 +16,8 @@ import kotlinx.serialization.json.Json
 /** Where a sync reads the snapshot from (the sync folder's share). */
 interface SyncFiles {
     suspend fun text(path: String): Pair<String?, NasCheck>
-    suspend fun download(path: String, to: File): Boolean
+    /** [size]: the length the manifest gives, so a reader can stop there instead of asking past the end. */
+    suspend fun download(path: String, to: File, size: Long? = null): Boolean
 }
 
 /** The result of a sync: a new copy, nothing new, or why it failed (the previous copy stays). */
@@ -27,6 +28,13 @@ sealed interface SyncResult {
 }
 
 private val json = Json { ignoreUnknownKeys = true }
+
+/**
+ * Downloads at once. Most snapshot files are small song previews, so a sync waits on round trips, not
+ * bandwidth: over the TV's Wi-Fi one round trip to the NAS took 80 ms (0.5 ms from a wired Mac), and
+ * each file needs three. More at once hides that wait; 16 stays well within what an SMB server allows.
+ */
+private const val PARALLEL = 16
 
 /**
  * The TV's read-only copy of the shared snapshot (spec 003 research N4, data-model.md "Local
@@ -50,10 +58,9 @@ class SnapshotStore(private val dir: File) {
         runCatching { json.decodeFromString<NasCatalog>(File(files, m.catalog).readText()) }.getOrNull()
     }
 
-    /** Fetches the manifest and downloads missing files (4 at a time). Never two at once. */
     /**
      * Fetches the manifest, then the catalog file, and switches to the new copy at once ([onReady]: the
-     * screens can show it). Artwork and song previews follow in the background, 4 at a time; [onProgress]
+     * screens can show it). Artwork and song previews follow in the background, [PARALLEL] at a time; [onProgress]
      * gets (bytes on the TV, bytes of the whole copy). A copy with files still missing isn't "up to date",
      * so the next sync fetches the rest. Never two syncs at once.
      */
@@ -74,7 +81,7 @@ class SnapshotStore(private val dir: File) {
         fun inside(target: File) = target.canonicalPath.startsWith(files.canonicalPath + File.separator)
         suspend fun fetch(f: SnapshotFile): Boolean = withContext(Dispatchers.IO) {
             val target = File(files, f.path)
-            inside(target) && (present(f) || (client.download(f.path, target) && target.length() == f.size))
+            inside(target) && (present(f) || (client.download(f.path, target, f.size) && target.length() == f.size))
         }
 
         // 1. The catalog itself (about a megabyte): then the new copy can be shown.
@@ -93,7 +100,7 @@ class SnapshotStore(private val dir: File) {
         val done = java.util.concurrent.atomic.AtomicLong(total - missing.sumOf { it.size })
         onProgress(done.get(), total)
         val ok = coroutineScope {
-            val gate = Semaphore(4)
+            val gate = Semaphore(PARALLEL)
             missing.filter { it.path != manifest.catalog }.map { f ->
                 async(Dispatchers.IO) {
                     gate.withPermit {
@@ -113,6 +120,8 @@ class SnapshotStore(private val dir: File) {
             }
             listOf("current", "staging", "old").forEach { File(dir, it).deleteRecursively() }
         }
+        val fetched = missing.filter { it.path != manifest.catalog }
+        android.util.Log.i("Sync", "fetched ${fetched.size} files, ${fetched.sumOf { it.size } / 1024} KB")
         if (!ok) android.util.Log.w("Sync", "some artwork or previews didn't arrive; the next sync fetches them")
         SyncResult.Updated
     }

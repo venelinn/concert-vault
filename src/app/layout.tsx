@@ -6,6 +6,7 @@ import { SkipLink } from "@/components/SkipLink"
 import { Suspense } from "react"
 import { TopBar } from "@/components/TopBar"
 import { TopBarSearch } from "@/components/TopBarSearch"
+import { reviewCount } from "@/lib/db/chapter-review"
 import { getDb } from "@/lib/db/connection"
 import { openGroupCount } from "@/lib/duplicates/queries"
 import { BRAND_METADATA, BRAND_VIEWPORT } from "@/lib/brand"
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
           <TopBar
             items={["home", "catalog", "myList", "duplicates", "settings"]}
             duplicates={openGroupCount(getDb())}
+            reviews={reviewCount(getDb())}
             actions={
               <Suspense>
                 <TopBarSearch />

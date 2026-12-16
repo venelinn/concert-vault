@@ -283,6 +283,20 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     }
 
     /**
+     * Sends this TV's viewing file now, without a full sync (a chapters flag shouldn't wait up to 15
+     * minutes for the next one). A sync in progress sends it anyway; a failure waits for the next sync.
+     */
+    fun sendViewingNow() = scope.launch {
+        val fs = settings?.shares?.takeIf { it.configured } ?: return@launch
+        if (syncing) return@launch
+        val host = hostOf(fs, fs.syncShare.substringBefore('/')) ?: return@launch
+        val payload = viewingLog.payload(deviceName(context)) ?: return@launch
+        val sent = SmbSyncFiles(smbShares, host, fs.syncShare).write("viewing/${viewingLog.deviceId}.json", payload.toByteArray())
+        android.util.Log.i("Sync", "viewing sent at once: $sent")
+    }
+    LaunchedEffect(Unit) { viewingLog.onUrgent = { sendViewingNow() } }
+
+    /**
      * Syncs with the shares: finds the server of each share the catalog needs (one try per server,
      * remembered), downloads what changed, sends this TV's viewing changes. A new copy replaces the
      * catalog in place (the current screen stays).

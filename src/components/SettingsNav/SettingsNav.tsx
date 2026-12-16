@@ -43,12 +43,16 @@ function onLaptop(change: () => void) {
   return () => query.removeEventListener("change", change)
 }
 
-type SettingsNavProps = { initialCollapsed: boolean | null }
+type SettingsNavProps = {
+  initialCollapsed: boolean | null
+  /** Concerts flagged on a TV for a chapters review (spec 010): a count on Chapters. */
+  reviews?: number
+}
 
 // Side menu on wide screens, which can shrink to a column of icons; on narrow screens a row of chips
 // that scrolls sideways and snaps (scroll-carousel playground), with the current page scrolled into
 // view by the browser's own focus.
-export function SettingsNav({ initialCollapsed }: SettingsNavProps) {
+export function SettingsNav({ initialCollapsed, reviews = 0 }: SettingsNavProps) {
   const t = useTranslations("SettingsNav")
   const pathname = usePathname()
   const laptop = useSyncExternalStore(onLaptop, () => window.matchMedia(LAPTOP).matches, () => false)
@@ -80,6 +84,8 @@ export function SettingsNav({ initialCollapsed }: SettingsNavProps) {
             {group.items.map((item) => {
               const Icon = item.icon
               const current = pathname.startsWith(item.href)
+              const count = item.key === "chapters" ? reviews : 0
+              const name = count > 0 ? `${t(`item.${item.key}`)}, ${t("reviews", { count })}` : t(`item.${item.key}`)
               return (
                 <li key={item.key} className={styles.nav__item}>
                   <Link
@@ -87,14 +93,18 @@ export function SettingsNav({ initialCollapsed }: SettingsNavProps) {
                     className={cx(styles.nav__link, styles[`nav__link--tone-${item.tone}`])}
                     aria-current={current ? "page" : undefined}
                     // As icons only, the name is the tooltip and the accessible name.
-                    title={collapsed ? t(`item.${item.key}`) : undefined}
-                    aria-label={collapsed ? t(`item.${item.key}`) : undefined}
+                    title={collapsed ? name : undefined}
+                    aria-label={collapsed ? name : undefined}
                   >
                     <span className={styles.nav__icon} aria-hidden="true">
                       <Icon />
+                      {count > 0 && <span className={styles.nav__badge}>{count}</span>}
                     </span>
                     <span className={styles.nav__text}>
-                      <span className={styles.nav__label}>{t(`item.${item.key}`)}</span>
+                      <span className={styles.nav__label}>
+                        {t(`item.${item.key}`)}
+                        {count > 0 && <span className={styles.nav__hidden}>, {t("reviews", { count })}</span>}
+                      </span>
                       <span className={styles.nav__hint}>{t(`hint.${item.key}`)}</span>
                     </span>
                   </Link>

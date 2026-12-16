@@ -258,7 +258,22 @@ export const TABLES: Table[] = [
       { name: "concert_id", type: "uuid", primaryKey: true, references: { table: "concert", column: "id", onDelete: "CASCADE" } },
       { name: "list_removed_at", type: "timestamp", nullable: true },
       { name: "progress_removed_at", type: "timestamp", nullable: true },
+      { name: "review_removed_at", type: "timestamp", nullable: true },
     ],
+  },
+  {
+    // Concerts the owner flagged on a TV because their chapters are wrong (spec 010 data-model.md
+    // chapter_review): where they were when they flagged it, so they know what to fix. Owner data:
+    // exported in backups, wiped when publishing. Cleared when the chapters are saved again.
+    name: "chapter_review",
+    columns: [
+      { name: "concert_id", type: "uuid", primaryKey: true, references: { table: "concert", column: "id", onDelete: "CASCADE" } },
+      { name: "flagged_at", type: "timestamp" },
+      { name: "position_seconds", type: "real", nullable: true },
+      { name: "song", type: "text", nullable: true },
+      { name: "device", type: "text", nullable: true },
+    ],
+    indexes: [{ name: "chapter_review_flagged_at", columns: "flagged_at" }],
   },
   {
     // TVs whose viewing files the Mac merges (spec 003 data-model.md nas_device). Not exported.
@@ -412,6 +427,7 @@ export const ADDED_COLUMNS: { table: string; column: string }[] = [
   { table: "artwork", column: "kept_backdrop" },
   { table: "concert", column: "performers" },
   { table: "concert", column: "content_type" },
+  { table: "viewing_removal", column: "review_removed_at" },
 ]
 
 export function columnDdl(table: string, column: string): string {

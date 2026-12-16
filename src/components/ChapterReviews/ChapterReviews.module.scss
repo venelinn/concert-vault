@@ -1,0 +1,79 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins" as shared;
+
+.reviews {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-3);
+    padding-block: var(--spacing-3);
+    border-block-end: 1px solid var(--outline-variant);
+
+    &:last-child {
+      border-block-end: 0;
+    }
+  }
+
+  &__body {
+    display: grid;
+    flex: 1 1 auto;
+    gap: var(--spacing-1);
+    min-inline-size: 0;
+  }
+
+  // The concert's name: opens the concert, starts nothing.
+  &__link {
+    --_reviews-link-columns: minmax(0, 1fr);
+
+    display: grid;
+    grid-template-columns: var(--_reviews-link-columns);
+    align-items: baseline;
+    gap: 0 var(--spacing-3);
+    border-radius: var(--radius-sm);
+    color: var(--_reviews-artist-color, var(--on-surface));
+    text-decoration: none;
+    @include shared.focus-ring;
+
+    &:hover {
+      --_reviews-artist-color: var(--primary);
+    }
+
+    @media (width >= 48rem) {
+      --_reviews-link-columns: minmax(0, 14rem) minmax(0, 1fr);
+    }
+  }
+
+  &__artist {
+    @include typo.ui-body($bold: true);
+
+    overflow-wrap: anywhere;
+  }
+
+  &__show {
+    @include typo.ui-caption;
+
+    overflow-wrap: anywhere;
+    color: var(--on-surface-variant);
+  }
+
+  // Where the owner was and when: "At 42:10, in Run to You · Flagged on Living room TV, 2 days ago".
+  &__note {
+    @include typo.ui-caption;
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--spacing-2);
+    margin: 0;
+    color: var(--on-surface-variant);
+  }
+
+  &__where {
+    color: var(--on-surface);
+    font-variant-numeric: tabular-nums;
+  }
+}

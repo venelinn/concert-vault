@@ -1,12 +1,14 @@
 import type { Metadata } from "next"
-import { CircleAlert, CircleCheck, ListMusic, ListTodo } from "lucide-react"
+import { CircleAlert, CircleCheck, Flag, ListMusic, ListTodo } from "lucide-react"
 import { getTranslations } from "next-intl/server"
+import { ChapterReviews } from "@/components/ChapterReviews"
 import { ChaptersQueue } from "@/components/ChaptersQueue"
 import { SettingsGroup, SettingsRow } from "@/components/SettingsGroup"
 import { Button } from "@/components/ui/Button"
 import { Chip } from "@/components/ui/Chip"
 import { Heading } from "@/components/ui/Heading"
 import { videosWithoutSongs } from "@/lib/chapters/queue"
+import { reviewQueue } from "@/lib/db/chapter-review"
 import { toolInstalled } from "@/lib/chapters/tool"
 import { getDb } from "@/lib/db/connection"
 import { getSettings } from "@/lib/db/settings"
@@ -30,6 +32,7 @@ export default async function ChaptersSettingsPage() {
   const installed = await toolInstalled()
   const online = getSettings(db).online_artwork
   const queue = videosWithoutSongs(db)
+  const reviews = reviewQueue(db)
   return (
     <div className={styles.settings__page}>
       <header className={styles.settings__header}>
@@ -38,6 +41,16 @@ export default async function ChaptersSettingsPage() {
         </Heading>
         <p className={styles.settings__lead}>{t("lead.chapters")}</p>
       </header>
+      {reviews.length > 0 && (
+        <SettingsGroup id="chapters-review" icon={Flag} title={tc("review.title", { count: reviews.length })} description={tc("review.description")} tone={3} attention>
+          <SettingsRow>
+            <ChapterReviews items={reviews} canFix={EDITING_ENABLED} />
+          </SettingsRow>
+        </SettingsGroup>
+      )}
+      <SettingsGroup id="chapters-queue" icon={ListTodo} title={tc("queue.title", { count: queue.length })} description={tc("queue.description")} tone={3} attention={queue.length > 0}>
+        <SettingsRow>{queue.length > 0 && EDITING_ENABLED ? <ChaptersQueue items={queue.slice(0, SHOWN)} total={queue.length} /> : <p>{tc(queue.length > 0 ? "app.readOnly" : "queue.empty")}</p>}</SettingsRow>
+      </SettingsGroup>
       <SettingsGroup id="chapters-app" icon={ListMusic} title={tc("app.title")} description={tc("app.description")} tone={3}>
         <SettingsRow
           label={tc("app.tool")}
@@ -62,9 +75,6 @@ export default async function ChaptersSettingsPage() {
           }
         />
         {!EDITING_ENABLED && <SettingsRow description={tc("app.readOnly")} />}
-      </SettingsGroup>
-      <SettingsGroup id="chapters-queue" icon={ListTodo} title={tc("queue.title", { count: queue.length })} description={tc("queue.description")} tone={3}>
-        <SettingsRow>{queue.length > 0 && EDITING_ENABLED ? <ChaptersQueue items={queue.slice(0, SHOWN)} total={queue.length} /> : <p>{tc(queue.length > 0 ? "app.readOnly" : "queue.empty")}</p>}</SettingsRow>
       </SettingsGroup>
     </div>
   )

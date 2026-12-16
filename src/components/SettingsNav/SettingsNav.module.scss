@@ -145,6 +145,7 @@ $roomy: 100rem; // below this (a laptop), "auto" shows icons only; SettingsNav.t
   }
 
   &__icon {
+    position: relative;
     display: grid;
     place-items: center;
     flex-shrink: 0;
@@ -169,6 +170,29 @@ $roomy: 100rem; // below this (a laptop), "auto" shows icons only; SettingsNav.t
         background-color var(--motion-fast) var(--ease-out),
         translate var(--motion-fast) var(--ease-out);
     }
+  }
+
+  // How many concerts wait for a review (spec 010), on the icon's corner so it shows as icons only too.
+  &__badge {
+    @include typo.ui-small(true);
+
+    position: absolute;
+    inset-block-start: calc(-1 * var(--spacing-1));
+    inset-inline-end: calc(-1 * var(--spacing-1));
+    display: grid;
+    place-items: center;
+    min-inline-size: 1.125rem;
+    block-size: 1.125rem;
+    padding-inline: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--primary);
+    color: var(--on-primary);
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+
+  &__hidden {
+    @include mixins.visually-hidden;
   }
 
   &__text {

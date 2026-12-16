@@ -13,6 +13,7 @@ import app.concertvault.tv.data.Home
 import app.concertvault.tv.data.PlayableFile
 import app.concertvault.tv.data.Progress
 import app.concertvault.tv.data.ProgressReport
+import app.concertvault.tv.data.ReviewMark
 import app.concertvault.tv.data.Resume
 import app.concertvault.tv.data.Samples
 import app.concertvault.tv.data.Shelf
@@ -129,6 +130,7 @@ class NasSource(
             )
         },
         resume = resumeOf(c),
+        chaptersFlagged = viewing.reviewChange(c.id) ?: c.chaptersFlagged,
     )
 
     override suspend fun home(): ApiResult<Home> {
@@ -215,6 +217,13 @@ class NasSource(
 
     override suspend fun setInMyList(id: String, inList: Boolean): ApiResult<Unit> {
         viewing.setInList(id, inList)
+        return ApiResult.Ok(Unit)
+    }
+
+    /** Kept in the viewing file; the Mac merges it on its next publish (spec 010). */
+    override suspend fun setChaptersFlag(id: String, flagged: Boolean, mark: ReviewMark): ApiResult<Unit> {
+        if (byId[id] == null) return ApiResult.Failed("notFound")
+        viewing.setReview(id, flagged, mark.positionSeconds, mark.song)
         return ApiResult.Ok(Unit)
     }
 

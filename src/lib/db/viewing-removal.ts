@@ -4,9 +4,9 @@
 import { nowIso, type Db } from "./connection.ts"
 import { stmt } from "./statements.ts"
 
-export type RemovalKind = "list" | "progress"
+export type RemovalKind = "list" | "progress" | "review"
 
-const COLUMN: Record<RemovalKind, string> = { list: "list_removed_at", progress: "progress_removed_at" }
+const COLUMN: Record<RemovalKind, string> = { list: "list_removed_at", progress: "progress_removed_at", review: "review_removed_at" }
 
 /** Records a removal at [at] (keeps the later of the stored time and [at]). Unknown concerts: no-op. */
 export function recordRemoval(db: Db, concertId: string, kind: RemovalKind, at = nowIso()): void {

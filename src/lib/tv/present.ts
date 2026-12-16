@@ -55,6 +55,8 @@ export type ConcertDetail = ConcertSummary & {
   formatLabel: string
   playlist: PlayableFile[]
   resume: { fileId: string; positionSeconds: number } | null
+  /** Flagged on a TV for a chapters review (spec 010). */
+  chaptersFlagged: boolean
 }
 
 /** Viewing data joined in by the caller (watch list and progress arrive with US2/US5). */
@@ -155,6 +157,7 @@ export function toDetail(input: {
   playlist: MediaFileRow[]
   viewing?: ViewingData
   resume?: { fileId: string; positionSeconds: number } | null
+  chaptersFlagged?: boolean
 }): ConcertDetail {
   const playlist = input.playlist.map((f) => toPlayableFile(f, input.playlist.length > 1))
   const summary = toSummary(input.item, { poster: input.poster, backdrop: input.backdrop, logo: input.logo }, input.viewing)
@@ -167,5 +170,6 @@ export function toDetail(input: {
     formatLabel: formatLabel(input.item.format, playlist[0]),
     playlist,
     resume: input.resume ?? null,
+    chaptersFlagged: input.chaptersFlagged ?? false,
   }
 }
