@@ -76,10 +76,6 @@ class NasSource(
     override fun resolve(path: String): String =
         if (Regex("^[a-z][a-z0-9+.-]*://", RegexOption.IGNORE_CASE).containsMatchIn(path)) path else Uri.fromFile(store.file(path)).toString()
 
-    override fun thumbUrl(fileId: String, second: Int): String {
-        val file = catalog.concerts.firstNotNullOfOrNull { c -> c.playlist.firstOrNull { it.id == fileId } }
-        return file?.previews?.get(second.toString())?.let { resolve(it) } ?: ""
-    }
 
     // ---- Viewing data: the snapshot's (merged on the Mac) with this TV's newer changes on top.
 

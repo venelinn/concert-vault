@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import app.concertvault.tv.data.PlayableFile
 import app.concertvault.tv.data.Song
-import app.concertvault.tv.data.previewSecond
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -170,32 +169,3 @@ fun IconPillButton(
     }
 }
 
-private const val PREVIEW_W = 192
-private const val PREVIEW_H = 108
-
-/**
- * A song's preview frame from the Mac (GET /thumbs), on a dark tile while it loads; audio-only
- * files keep the plain tile.
- */
-@Composable
-fun SongPreview(songs: List<Song>, song: Song, files: List<PlayableFile>, modifier: Modifier = Modifier, second: Int? = null) {
-    val backend = LocalBackend.current
-    val file = files.getOrNull(song.fileIndex)
-    Box(modifier.clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.08f))) {
-        if (file != null && file.videoCodec != null) {
-            val context = coil3.compose.LocalPlatformContext.current
-            val url = backend.api.thumbUrl(file.id, second ?: previewSecond(songs, song, files))
-            // Small and fixed: decoded at tile size, no fade (lists of songs scroll fast on a TV).
-            val request = androidx.compose.runtime.remember(url) {
-                coil3.request.ImageRequest.Builder(context).data(url).size(PREVIEW_W, PREVIEW_H).crossfade(false).build()
-            }
-            AsyncImage(
-                model = request,
-                imageLoader = backend.images,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-    }
-}

@@ -10,13 +10,15 @@ Format version **1**. All JSON is UTF-8; times are ISO 8601 UTC (`2026-12-01T20:
 ├── manifest.json                  replaced last, by rename (atomic for readers)
 ├── catalog-<sha256-16>.json       immutable
 ├── art/<artworkId>-<version>-<sm|lg>.webp      immutable (the Mac's cached artwork files)
-├── thumbs/<fileId>-<second>.jpg                immutable (song previews)
+├── thumbs/                        no longer written (song previews removed 2026-12-17); emptied on publish
 └── viewing/<deviceId>.json        one per TV, written only by that TV
 ```
 
-Publish order (FR-006): new `art/`, `thumbs/` and `catalog-*.json` files first → `manifest.json.tmp` →
+Publish order (FR-006): new `art/` and `catalog-*.json` files first → `manifest.json.tmp` →
 rename to `manifest.json` → delete files referenced by neither the new nor the previous manifest.
 A reader that loaded the previous manifest can still finish downloading its files.
+Files already there aren't checked one by one: one listing per folder plus the previous manifest's sizes
+(names are versioned, so a file never changes once written).
 
 ## `manifest.json`
 
@@ -62,8 +64,7 @@ A reader that loaded the previous manifest can still finish downloading its file
   - each `playlist[]` item has `location` instead of `url`: the file's place as
     `"<share>/<path inside share>"` (unencoded, `/`-separated) on an SMB share the Mac mounts or shares
     itself, or `null` when its source is on neither (the TV shows the concert as unavailable).
-  - each `playlist[]` item may have `previews`: `{ "<second>": "thumbs/<fileId>-<second>.jpg" }` for the
-    preview seconds the TV asks for (`previewSecond`, spec 002); missing ones show no picture.
+  - each `playlist[]` item has `previews`: always `{}` since 2026-12-17 (kept for TVs before 0.5.26).
   - extra browse fields: `addedAt`, `sortDate`, `sortArtist`, `artistKey`, `genres` (string[]),
     `progressAt` and `listedAt` (when the Mac last saved progress / added to My list: shelf order),
     `searchText` (artist, show, venue, city and date, normalized like the Mac's search: NFD, marks

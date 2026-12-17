@@ -59,8 +59,6 @@ class Api(
     override val authHeader: Map<String, String> get() = token?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()
 
     /** Absolute URL for a path the API returned ("media/<id>", "art/<id>/sm?v=…"). */
-    /** A setlist preview frame of [fileId] at [second] (GET /thumbs). */
-    override fun thumbUrl(fileId: String, second: Int): String = resolve("thumbs/$fileId?t=$second")
 
     override fun resolve(path: String): String =
         // Absolute addresses (http, smb, file) pass through; API paths resolve against the Mac.

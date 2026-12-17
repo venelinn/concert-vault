@@ -3,6 +3,23 @@ package app.concertvault.tv.data
 /** A song in a concert: a named chapter inside a file, or a whole file when there's one per song. */
 data class Song(val number: Int, val title: String, val fileIndex: Int, val startSeconds: Double)
 
+/** A guest named at the end of a song's chapter: "Hands of Gold (feat. Alissa White-Gluz)". */
+private val GUESTS = Regex("""\s*[(\[]\s*(?:feat(?:uring)?|fea|ft)\.?\s+([^)\]]+)[)\]]\s*$""", RegexOption.IGNORE_CASE)
+
+/** The song's name without its guests, and the guests (null when none are named). */
+fun Song.splitGuests(): Pair<String, String?> {
+    val m = GUESTS.find(title) ?: return title to null
+    val name = title.substring(0, m.range.first).trim()
+    return if (name.isEmpty()) title to null else name to m.groupValues[1].trim()
+}
+
+/** How long [song] lasts: to the next song in the same file, else to the file's end (null if unknown). */
+fun songLength(songs: List<Song>, song: Song, files: List<PlayableFile>): Double? {
+    val next = songs.firstOrNull { it.fileIndex == song.fileIndex && it.startSeconds > song.startSeconds }
+    val end = next?.startSeconds ?: files.getOrNull(song.fileIndex)?.durationSeconds ?: return null
+    return (end - song.startSeconds).coerceAtLeast(0.0)
+}
+
 /** The concert's songs in playing order; empty when the files have no song names. */
 fun songsOf(playlist: List<PlayableFile>): List<Song> {
     val out = mutableListOf<Song>()
@@ -46,13 +63,3 @@ fun playedAcross(playlist: List<PlayableFile>, fileIndex: Int, positionSeconds: 
 fun ConcertDetail.totalSeconds(): Double? =
     durationSeconds ?: playlist.mapNotNull { it.durationSeconds }.takeIf { it.size == playlist.size && it.isNotEmpty() }?.sum()
 
-/**
- * Where to take a song's preview frame: a little into the song (its first seconds are often a
- * cut or black), but never past its end. Whole seconds, so the Mac's cache gets reused.
- */
-fun previewSecond(songs: List<Song>, song: Song, files: List<PlayableFile>): Int {
-    val next = songs.firstOrNull { it.fileIndex == song.fileIndex && it.startSeconds > song.startSeconds }
-    val end = next?.startSeconds ?: files.getOrNull(song.fileIndex)?.durationSeconds ?: (song.startSeconds + 60)
-    val into = ((end - song.startSeconds) / 3).coerceIn(0.0, 15.0)
-    return (song.startSeconds + into).toInt().coerceAtLeast(0)
-}

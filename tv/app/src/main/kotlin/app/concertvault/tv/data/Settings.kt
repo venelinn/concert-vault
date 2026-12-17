@@ -21,6 +21,9 @@ private val settingsJson = Json { ignoreUnknownKeys = true }
 /** The result of a connection check or a sync (spec 003 N8). */
 enum class NasCheck { Ok, Unreachable, WrongLogin, NoFolder, NoCatalog, BadFormat, Failed }
 
+/** How the concert page shows its setlist: text cards, one-line pills, or the whole show as a bar. */
+enum class SetlistStyle { Cards, Pills, Timeline }
+
 /** How multichannel audio reaches the speakers (research T5). */
 enum class AudioMode { Auto, DecodeOnTv }
 
@@ -68,6 +71,8 @@ data class TvSettings(
     val startupSound: Boolean = true,
     /** Seconds the song name shows when a new song starts in the player; 0 = off. */
     val songNameSeconds: Int = DEFAULT_SONG_NAME_SECONDS,
+    /** How the concert page shows its setlist. */
+    val setlistStyle: SetlistStyle = SetlistStyle.Cards,
 ) {
     val isConnected get() = address.isNotBlank() && token.isNotBlank()
 }
@@ -108,6 +113,7 @@ private val SCREENSAVER_CLOCK = booleanPreferencesKey("screensaver_clock")
 private val SCREENSAVER_SHADE = booleanPreferencesKey("screensaver_shade")
 private val STARTUP_SOUND = booleanPreferencesKey("startup_sound")
 private val SONG_NAME_SECONDS = intPreferencesKey("song_name_seconds")
+private val SETLIST_STYLE = stringPreferencesKey("setlist_style")
 
 class SettingsRepository(private val context: Context) {
     val settings: Flow<TvSettings> = context.store.data.map { p -> settingsOf(p) }
@@ -136,6 +142,7 @@ class SettingsRepository(private val context: Context) {
             screensaverShade = p[SCREENSAVER_SHADE] ?: true,
             startupSound = p[STARTUP_SOUND] ?: true,
             songNameSeconds = p[SONG_NAME_SECONDS] ?: DEFAULT_SONG_NAME_SECONDS,
+            setlistStyle = runCatching { SetlistStyle.valueOf(p[SETLIST_STYLE] ?: "") }.getOrDefault(SetlistStyle.Cards),
         )
 
     suspend fun saveConnection(address: String, token: String) {
@@ -220,6 +227,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setSongNameSeconds(seconds: Int) {
         context.store.edit { it[SONG_NAME_SECONDS] = seconds }
+    }
+
+    suspend fun setSetlistStyle(style: SetlistStyle) {
+        context.store.edit { it[SETLIST_STYLE] = style.name }
     }
 
     suspend fun setScreensaverBetterSound(on: Boolean) {

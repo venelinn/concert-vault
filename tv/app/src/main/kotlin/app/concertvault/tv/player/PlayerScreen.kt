@@ -321,7 +321,7 @@ fun PlayerScreen(
 
     val current = songAt(songs, fileIndex, position / 1000.0)
     // One callback for the setlist's whole life: a new lambda each clock tick (250 ms) would rebuild
-    // every row of the open panel, previews included.
+    // every row of the open panel.
     val pickSong = remember(player) {
         { song: Song ->
             player.seekTo(song.fileIndex, (song.startSeconds * 1000).toLong())
@@ -1040,8 +1040,7 @@ private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, currentNu
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     // Start times across the whole concert, worked out once (so a one-file-per-song folder still reads
-    // 0:00, 4:12, …). No preview pictures here: text rows scroll instantly beside the playing video;
-    // the concert page shows the previews.
+    // 0:00, 4:12, …).
     val starts = remember(songs, files) {
         val offsets = files.runningFold(0.0) { acc, f -> acc + (f.durationSeconds ?: 0.0) }
         songs.map { (offsets.getOrNull(it.fileIndex) ?: 0.0) + it.startSeconds }

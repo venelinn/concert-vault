@@ -59,7 +59,6 @@ enhancement (the page must work without them). No polyfill packages.
   the data directory; `src/lib/sidecar/write.ts` is the ONLY code that writes next to media —
   Kodi/Jellyfin sidecars, opt-in per source or "Save to folder", never overwriting files it
   didn't write (tracked in `sidecar_file`).
-  TV song previews (`src/lib/tv/thumbs.ts`) are ffmpeg frames cached in `<data>/thumbs/`.
   Exception (constitution 3.8.0): the concert-chapters app's "Convert to MKV (lossless)" writes a
   checked MKV beside an MP4/M4V/MOV and, on the owner's confirm, moves the original to the Trash. The
   vault then only repoints the same `media_file` row (`adoptConvertedVideo`, id kept so progress stays).

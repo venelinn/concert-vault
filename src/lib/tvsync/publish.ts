@@ -10,7 +10,7 @@ import { listSources } from "../db/sources.ts"
 import { normalizeText } from "../search/normalize.ts"
 import type { SmbMount } from "./nas-paths.ts"
 import { findLeaks } from "./scan.ts"
-import { buildCatalog, SNAPSHOT_FORMAT, type MissingPreview, type NasCatalog } from "./snapshot.ts"
+import { buildCatalog, SNAPSHOT_FORMAT, type NasCatalog } from "./snapshot.ts"
 
 export type Manifest = {
   format: number
@@ -80,9 +80,15 @@ export async function writeSnapshot(
     written++
   }
   entries.push({ path: catalogName, size: Buffer.byteLength(json) })
+  // Snapshot files never change once written (their names carry a version), so one listing per folder
+  // and the last manifest's sizes say what's there: no per-file round trip to the NAS on every run.
+  const known = new Map((previous?.files ?? []).map((f) => [f.path, f.size]))
+  const present = new Set(
+    (await Promise.all(SUBDIRS.map(async (d) => (await readdir(inside(root, d)).catch(() => [] as string[])).map((n) => `${d}/${n}`)))).flat(),
+  )
   for (const [name, source] of [...files].sort(([a], [b]) => a.localeCompare(b))) {
     const target = inside(root, name)
-    let size = await sizeOf(target)
+    let size = present.has(name) ? (known.get(name) ?? (await sizeOf(target))) : null
     if (size === null) {
       await copyFile(source, target + ".tmp")
       await rename(target + ".tmp", target)
@@ -130,8 +136,8 @@ export async function publish(
   folder: string,
   mounts: SmbMount[],
   merged: Record<string, string> = {},
-): Promise<PublishResult & { missingPreviews: MissingPreview[] }> {
-  const { catalog, files, missingPreviews } = await buildCatalog(db, mounts)
+): Promise<PublishResult> {
+  const { catalog, files } = await buildCatalog(db, mounts)
   const leaks = findLeaks(catalog, listSources(db))
   // Notes never leave the Mac: refuse if any note's text turns up anywhere, even normalized. A note
   // that only repeats its own concert's public details (e.g. the show's name) holds nothing private.
@@ -150,5 +156,5 @@ export async function publish(
     if (!own.includes(note)) leaks.push({ at: `concert ${n.id}`, reason: "notes" })
   }
   if (leaks.length > 0) throw new PublishError(`snapshot not published: ${leaks.length} forbidden value(s), first at ${leaks[0].at} (${leaks[0].reason})`)
-  return { ...(await writeSnapshot(folder, catalog, files, merged)), missingPreviews }
+  return writeSnapshot(folder, catalog, files, merged)
 }

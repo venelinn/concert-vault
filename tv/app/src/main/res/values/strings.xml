@@ -307,6 +307,17 @@
     <string name="player_frames">Dropped frames: %1$d · Buffered: %2$d s</string>
     <string name="player_current">Now playing</string>
     <string name="setlist">Setlist</string>
+    <string name="setlist_with">with %1$s</string>
+    <string name="setlist_song_keys">song</string>
+    <string name="setlist_play_keys">play from here</string>
+    <string name="settings_concert_page">Concert page</string>
+    <string name="setlist_style_label">Setlist</string>
+    <string name="setlist_style_cards">Cards</string>
+    <string name="setlist_style_cards_hint">A card per song with its number, name and guests</string>
+    <string name="setlist_style_pills">Pills</string>
+    <string name="setlist_style_pills_hint">One line per song: more songs on screen, more of the picture</string>
+    <string name="setlist_style_timeline">Timeline</string>
+    <string name="setlist_style_timeline_hint">The whole show as one bar, a part per song</string>
     <string name="player_nothing">This concert has no playable files.</string>
     <!-- Screensaver (spec 008) -->
     <string name="screensaver_title">Screensaver</string>

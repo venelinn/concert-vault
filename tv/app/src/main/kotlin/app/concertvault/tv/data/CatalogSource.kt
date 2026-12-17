@@ -17,9 +17,6 @@ interface CatalogSource {
     /** Absolute URL (or file URI) for a path the source returned: artwork, media. */
     fun resolve(path: String): String
 
-    /** A setlist preview frame of [fileId] at [second]. */
-    fun thumbUrl(fileId: String, second: Int): String
-
     suspend fun home(): ApiResult<Home>
     suspend fun search(query: String): ApiResult<CatalogPage>
 

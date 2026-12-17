@@ -49,6 +49,9 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.concertvault.tv.R
 import app.concertvault.tv.data.ConcertDetail
+import app.concertvault.tv.data.SetlistStyle
+import app.concertvault.tv.data.songLength
+import app.concertvault.tv.data.splitGuests
 import app.concertvault.tv.data.Song
 import app.concertvault.tv.data.clock
 import app.concertvault.tv.data.StartAt
@@ -73,6 +76,8 @@ fun ConcertScreen(
     /** Clears the watched mark (and progress) without playing. */
     onMarkUnwatched: () -> Unit,
     onToggleList: suspend (inList: Boolean) -> Boolean,
+    /** How the setlist shows (Settings → Playback → Concert page). */
+    setlistStyle: SetlistStyle = SetlistStyle.Cards,
 ) {
     val backend = LocalBackend.current
     val scope = rememberCoroutineScope()
@@ -177,44 +182,21 @@ fun ConcertScreen(
                     Text(stringResource(R.string.setlist), style = MaterialTheme.typography.titleSmall)
                     Text(stringResource(R.string.songs_count, songs.size), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted)
                 }
-                LazyRow(contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    items(songs, key = { it.number }) { song ->
-                        SongCard(song, start = (offsets.getOrNull(song.fileIndex) ?: 0.0) + song.startSeconds, enabled = concert.available, preview = { SongPreview(songs, song, concert.playlist, it) }) { onPlay(song.startAt()) }
+                val played = concert.progress?.takeIf { !it.watched }?.playedSeconds ?: 0.0
+                val items = remember(concert.id, played) {
+                    songs.map { song ->
+                        val (name, guests) = song.splitGuests()
+                        val start = (offsets.getOrNull(song.fileIndex) ?: 0.0) + song.startSeconds
+                        val length = songLength(songs, song, concert.playlist)
+                        SetlistItem(song, name, guests, start, length, played > 0 && length != null && start + length <= played + 1)
                     }
                 }
+                val total = concert.totalSeconds() ?: items.lastOrNull()?.let { it.start + (it.length ?: 0.0) } ?: 0.0
+                // The timeline rests on the song you stopped in.
+                val startAt = items.indexOfLast { played > 0 && it.start <= played }.coerceAtLeast(0)
+                SetlistView(setlistStyle, items, total, startAt, enabled = concert.available) { onPlay(it.startAt()) }
             }
         }
     }
 }
 
-@Composable
-private fun SongCard(song: Song, start: Double, enabled: Boolean, preview: @Composable (Modifier) -> Unit, onClick: () -> Unit) {
-    // Just the frame: the title and time sit on a black-to-clear gradient over its lower part.
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.width(160.dp).height(90.dp),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
-        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(10.dp))),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.Black,
-            focusedContainerColor = Color.Black,
-            contentColor = Color.White,
-            focusedContentColor = Color.White,
-        ),
-    ) {
-        Box(Modifier.fillMaxSize()) {
-            preview(Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.9f))))
-            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(song.title, style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    "${song.number} · ${clock(start)}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = Color.White.copy(alpha = 0.7f),
-                )
-            }
-        }
-    }
-}

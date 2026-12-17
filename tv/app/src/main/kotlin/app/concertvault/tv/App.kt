@@ -7,6 +7,7 @@ import app.concertvault.tv.ui.ServerScreen
 import app.concertvault.tv.data.smb.SmbTarget
 import app.concertvault.tv.data.smb.SmbSyncFiles
 import app.concertvault.tv.data.FileShares
+import app.concertvault.tv.data.SetlistStyle
 import app.concertvault.tv.data.DEFAULT_SONG_NAME_SECONDS
 import app.concertvault.tv.data.nas.ViewingLog
 import app.concertvault.tv.data.nas.SyncResult
@@ -547,6 +548,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
             }
             is Screen.Concert -> ConcertScreen(
                 concert = current.detail,
+                setlistStyle = s?.setlistStyle ?: SetlistStyle.Cards,
                 onPlay = { start -> push(Screen.Player(current.detail, start)) },
                 onStartOver = {
                     backend?.api?.let { api -> scope.launch { api.clearProgress(current.detail.id) } }
@@ -631,6 +633,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 onScreensaverMinutes = { m -> scope.launch { repo.setScreensaverMinutes(m) } },
                 songNameSeconds = s?.songNameSeconds ?: DEFAULT_SONG_NAME_SECONDS,
                 onSongNameSeconds = { sec -> scope.launch { repo.setSongNameSeconds(sec) } },
+                setlistStyle = s?.setlistStyle ?: SetlistStyle.Cards,
+                onSetlistStyle = { st -> scope.launch { repo.setSetlistStyle(st) } },
                 screensaverBetterSound = s?.screensaverBetterSound == true,
                 onScreensaverBetterSound = { on -> scope.launch { repo.setScreensaverBetterSound(on) } },
                 screensaverClock = s?.screensaverClock != false,

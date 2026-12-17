@@ -63,6 +63,7 @@ import androidx.tv.material3.Text
 import app.concertvault.tv.BuildConfig
 import app.concertvault.tv.R
 import app.concertvault.tv.data.AudioMode
+import app.concertvault.tv.data.SetlistStyle
 import app.concertvault.tv.data.FileShares
 import app.concertvault.tv.data.NasCheck
 import app.concertvault.tv.data.SCREENSAVER_CHOICES
@@ -141,6 +142,9 @@ fun SettingsScreen(
     /** Player: seconds the song name shows when a new song starts (0 = off). */
     songNameSeconds: Int,
     onSongNameSeconds: (Int) -> Unit,
+    /** Concert page: how the setlist shows. */
+    setlistStyle: SetlistStyle,
+    onSetlistStyle: (SetlistStyle) -> Unit,
     /** The sound with the opening animation. */
     startupSound: Boolean,
     onStartupSound: (Boolean) -> Unit,
@@ -276,6 +280,17 @@ fun SettingsScreen(
                         Group(stringResource(R.string.settings_player)) {
                             SongNameRow(songNameSeconds, onSongNameSeconds, pickers = pickers)
                             SettingRow(stringResource(R.string.startup_sound), stringResource(R.string.startup_sound_hint), toggle = startupSound, onClick = { onStartupSound(!startupSound) })
+                        }
+                        Group(stringResource(R.string.settings_concert_page)) {
+                            val styles = SetlistStyle.entries.map { st ->
+                                val (title, hint) = when (st) {
+                                    SetlistStyle.Cards -> R.string.setlist_style_cards to R.string.setlist_style_cards_hint
+                                    SetlistStyle.Pills -> R.string.setlist_style_pills to R.string.setlist_style_pills_hint
+                                    SetlistStyle.Timeline -> R.string.setlist_style_timeline to R.string.setlist_style_timeline_hint
+                                }
+                                Option(stringResource(title), stringResource(hint), st == setlistStyle) { onSetlistStyle(st) }
+                            }
+                            ChoiceRow(stringResource(R.string.setlist_style_label), styles, pickers = pickers)
                         }
                     }
                     Section.Screensaver -> {

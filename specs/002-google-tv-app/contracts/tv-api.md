@@ -136,13 +136,10 @@ Streams the file unchanged (research T3).
 
 `size` ∈ `sm`, `lg`. Same bytes and caching as the web app's `/art/[id]/[size]`. `404` if unknown.
 
-### `GET /thumbs/:fileId?t=<second>`
+### ~~`GET /thumbs/:fileId?t=<second>`~~ (removed 2026-12-17)
 
-A setlist preview: one JPEG frame (320 px wide) of the file at whole second `t` (0–86400), grabbed with
-the system ffmpeg on first request and cached in `<data>/thumbs/<fileId>/<t>.jpg` (frames are taken one
-at a time). `Cache-Control: private, max-age=31536000, immutable`. 400 `invalidRequest` for a bad `t`;
-404 `unavailable` when the file is offline, ffmpeg is missing or there's no frame there (audio-only).
-The TV asks for a few seconds into each song (`previewSecond` in `tv/…/data/Setlist.kt`).
+Song preview frames are gone: the concert page's setlist is text only (Cards, Pills or Timeline, a TV
+setting), so the Mac no longer makes frames with ffmpeg.
 
 ### Dev only (playback test, removed when the TV browse screens ship in US3)
 
