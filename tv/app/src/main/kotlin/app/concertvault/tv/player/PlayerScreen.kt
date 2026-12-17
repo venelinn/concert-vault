@@ -202,10 +202,13 @@ fun PlayerScreen(
     var scrubTarget by remember { mutableStateOf<Long?>(null) }
     // A Left/Right press waiting for its release: -1/1, or 0 (spec 007 US6).
     var tapPending by remember { mutableIntStateOf(0) }
-    // The last quick jumps added up ("+30 s"), shown for a moment on that side; 0 = none.
+    // The last quick jump ("+10 s"), shown for a moment on that side; 0 = none.
     var jumped by remember { mutableLongStateOf(0L) }
     var jumpTick by remember { mutableLongStateOf(0L) }
     var scrubTick by remember { mutableLongStateOf(0L) }
+    // The last move of the seek target ("+10 s"), shown above it while seeking.
+    var scrubStep by remember { mutableLongStateOf(0L) }
+    var barFocused by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     // Chapters flagged for a review on the Mac (spec 010), and the line confirming a press.
     var chaptersFlagged by remember(concert.id) { mutableStateOf(concert.chaptersFlagged) }
@@ -364,7 +367,7 @@ fun PlayerScreen(
     fun jump(direction: Int) {
         val ms = direction * SEEK_STEP_MS
         seekBy(ms)
-        jumped = if (jumped == 0L || (jumped > 0) == (ms > 0)) jumped + ms else ms
+        jumped = ms
         val tick = System.nanoTime()
         jumpTick = tick
         scope.launch {
@@ -402,6 +405,7 @@ fun PlayerScreen(
         }
         val limit = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
         scrubTarget = ((scrubTarget ?: player.currentPosition) + direction * step).coerceIn(0L, limit)
+        scrubStep = direction * step
         val tick = System.nanoTime()
         scrubTick = tick
         scope.launch {
@@ -477,6 +481,15 @@ fun PlayerScreen(
                         else -> {}
                     }
                     lastInput = System.currentTimeMillis()
+                    return@onPreviewKeyEvent true
+                }
+                // Up on the progress bar (nothing is above it): hide everything for a clean picture, paused or
+                // not. Left/Right then jump 10 s, Up brings the controls back.
+                if (e.key == Key.DirectionUp && barFocused && controls && scrubTarget == null && !(setlistOpen || audioOpen)) {
+                    if (e.type == KeyEventType.KeyDown) {
+                        controls = false
+                        stats = false
+                    }
                     return@onPreviewKeyEvent true
                 }
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -568,7 +581,10 @@ fun PlayerScreen(
                                 val song = songAt(songs, fileIndex, t / 1000.0)
                                 listOfNotNull(clock(t / 1000.0), song?.title).joinToString(" · ")
                             },
-                            modifier = Modifier.focusRequester(bar).focusProperties { down = playPause },
+                            step = scrubTarget?.let { scrubStep }?.takeIf { it != 0L }?.let {
+                                stringResource(if (it > 0) R.string.player_jump_forward else R.string.player_jump_back, kotlin.math.abs(it) / 1000)
+                            },
+                            modifier = Modifier.focusRequester(bar).focusProperties { down = playPause }.onFocusChanged { barFocused = it.hasFocus },
                             onScrub = { dir, repeat -> scrub(dir, repeat); lastInput = System.currentTimeMillis() },
                             onSelect = { if (scrubTarget != null) commitScrub() else togglePlay() },
                         )
@@ -898,7 +914,7 @@ private fun IconControl(icon: ImageVector, label: String, modifier: Modifier = M
 /**
  * Progress split into one segment per song (YouTube-style chapters). Focused: taller, the current
  * segment taller still, with a thumb; Left/Right move the seek target ([preview] shows its time and
- * song above the thumb); OK plays/pauses or confirms the seek.
+ * song above the thumb, [step] by how much it just moved); OK plays/pauses or confirms the seek.
  */
 @Composable
 private fun SeekBar(
@@ -906,6 +922,8 @@ private fun SeekBar(
     duration: Long,
     starts: List<Long>,
     preview: String?,
+    /** The last move of the target ("+10 s"), above [preview] while seeking. */
+    step: String? = null,
     modifier: Modifier = Modifier,
     onScrub: (direction: Int, repeat: Int) -> Unit,
     onSelect: () -> Unit,
@@ -915,13 +933,23 @@ private fun SeekBar(
     // Segment edges in ms: [0, s1), [s1, s2) … [sn, duration].
     val edges = remember(starts, duration) { (listOf(0L) + starts.filter { it in 1 until duration } + listOf(duration)).distinct().sorted() }
 
-    BoxWithConstraints(modifier.fillMaxWidth().height(if (preview != null) 56.dp else 18.dp)) {
+    BoxWithConstraints(modifier.fillMaxWidth().height(if (preview == null) 18.dp else if (step != null) 90.dp else 56.dp)) {
         val width = maxWidth
         if (preview != null) {
-            // Bubble above the thumb, kept on screen.
+            // Bubble above the thumb, kept on screen; the step ("+10 s") above it.
             val bubbleWidth = 220.dp
             val x = (width * fraction - bubbleWidth / 2).coerceIn(0.dp, width - bubbleWidth)
-            Box(Modifier.offset(x = x).width(bubbleWidth), contentAlignment = Alignment.Center) {
+            if (step != null) {
+                Box(Modifier.offset(x = x).width(bubbleWidth), contentAlignment = Alignment.Center) {
+                    Text(
+                        step,
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        color = Color.White,
+                        modifier = Modifier.background(Palette.Progress, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            Box(Modifier.offset(x = x, y = if (step != null) 34.dp else 0.dp).width(bubbleWidth), contentAlignment = Alignment.Center) {
                 Text(
                     preview,
                     style = MaterialTheme.typography.labelLarge,
