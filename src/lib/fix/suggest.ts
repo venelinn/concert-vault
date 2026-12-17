@@ -299,6 +299,8 @@ const FILM_CLEAR = /\b(this documentary|documentary film|an? documentary (?:that
 /** A documentary that comes with a concert release, as an extra. */
 const BONUS = /\b(also|features?|contains|includes|bonus|extras?|packaged|alongside)\b/i
 const LIVE = /\b(concerts?|performances?)\b/i
+/** A numbered list item ("2. Suckerpunch"): three or more mean the description lists tracks or extras. */
+const LIST_ITEM = /(?:^|\s)\d{1,2}\.\s+\S/g
 
 /** "film" when the title, file name or description reads like a documentary or movie, else null. */
 export function suggestType(input: { title: string | null; plot: string | null; relPath: string }): Suggestion | null {
@@ -309,8 +311,12 @@ export function suggestType(input: { title: string | null; plot: string | null; 
     // The sentence that says so, from the description.
     ...(input.plot ? input.plot.split(/(?<=[.!?])\s+/).map((text) => ({ source: "plot" as const, text })) : []),
   ]
+  // A description listing tracks or disc extras ("1. … A Decade of Delain documentary 2. …") is a release
+  // with a documentary on it; only a clear phrase counts there.
+  const listed = (input.plot?.match(LIST_ITEM)?.length ?? 0) >= 3
   for (const { source, text } of texts) {
     if (!FILM.test(text)) continue
+    if (source === "plot" && listed && !FILM_CLEAR.test(text)) continue
     // In a description, a passing "documentary" is often a bonus on a concert release ("also features a
     // documentary", "concert DVD & TV documentary"); only a clear phrase counts there.
     if (source === "plot" && (BONUS.test(text) || (!FILM_CLEAR.test(text) && LIVE.test(text)))) continue

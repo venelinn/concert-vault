@@ -59,6 +59,8 @@ test("suggestType: documentaries and movies, not concerts that come with a docum
   assert.equal(typeOf(null, "A documentary that follows Madonna on her 2004 Re-Invention World Tour."), "film")
   assert.equal(typeOf(null, "The BluRay/DVD/CD release also features a documentary that takes fans through Extreme's story."), null)
   assert.equal(typeOf(null, "It was a unique concert DVD & TV documentary shot from fans' perspective."), null)
+  // A documentary among a release's numbered extras (Delain, Live At Paradiso).
+  assert.equal(typeOf(null, "Delain 10th Anniversary Show and Live  1. Intro (The Monarch)  2. Hands of Gold  3. Suckerpunch  Bonus  1. We Are the Others – A Decade of Delain documentary  2. Suckerpunch (video)"), null)
   assert.equal(typeOf("Live at Wembley", "Recorded live at Wembley Stadium in 1986."), null)
 })
 
