@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -581,9 +582,7 @@ fun PlayerScreen(
                                 val song = songAt(songs, fileIndex, t / 1000.0)
                                 listOfNotNull(clock(t / 1000.0), song?.title).joinToString(" · ")
                             },
-                            step = scrubTarget?.let { scrubStep }?.takeIf { it != 0L }?.let {
-                                stringResource(if (it > 0) R.string.player_jump_forward else R.string.player_jump_back, kotlin.math.abs(it) / 1000)
-                            },
+                            step = scrubTarget?.let { scrubStep } ?: 0L,
                             modifier = Modifier.focusRequester(bar).focusProperties { down = playPause }.onFocusChanged { barFocused = it.hasFocus },
                             onScrub = { dir, repeat -> scrub(dir, repeat); lastInput = System.currentTimeMillis() },
                             onSelect = { if (scrubTarget != null) commitScrub() else togglePlay() },
@@ -914,7 +913,7 @@ private fun IconControl(icon: ImageVector, label: String, modifier: Modifier = M
 /**
  * Progress split into one segment per song (YouTube-style chapters). Focused: taller, the current
  * segment taller still, with a thumb; Left/Right move the seek target ([preview] shows its time and
- * song above the thumb, [step] by how much it just moved); OK plays/pauses or confirms the seek.
+ * song above the thumb, with how much it just moved beside it: before going back, after going on); OK plays/pauses or confirms the seek.
  */
 @Composable
 private fun SeekBar(
@@ -922,8 +921,8 @@ private fun SeekBar(
     duration: Long,
     starts: List<Long>,
     preview: String?,
-    /** The last move of the target ("+10 s"), above [preview] while seeking. */
-    step: String? = null,
+    /** The last move of the target in ms ("+10 s" / "−10 s" beside [preview]); 0 = none. */
+    step: Long = 0L,
     modifier: Modifier = Modifier,
     onScrub: (direction: Int, repeat: Int) -> Unit,
     onSelect: () -> Unit,
@@ -933,31 +932,30 @@ private fun SeekBar(
     // Segment edges in ms: [0, s1), [s1, s2) … [sn, duration].
     val edges = remember(starts, duration) { (listOf(0L) + starts.filter { it in 1 until duration } + listOf(duration)).distinct().sorted() }
 
-    BoxWithConstraints(modifier.fillMaxWidth().height(if (preview == null) 18.dp else if (step != null) 90.dp else 56.dp)) {
+    BoxWithConstraints(modifier.fillMaxWidth().height(if (preview != null) 56.dp else 18.dp)) {
         val width = maxWidth
         if (preview != null) {
-            // Bubble above the thumb, kept on screen; the step ("+10 s") above it.
+            // One row above the thumb, kept on screen: the time (and song) centred on it, the step on
+            // the side it moved to ("−10 s" before it, "+10 s" after it).
+            val side = 84.dp
             val bubbleWidth = 220.dp
-            val x = (width * fraction - bubbleWidth / 2).coerceIn(0.dp, width - bubbleWidth)
-            if (step != null) {
-                Box(Modifier.offset(x = x).width(bubbleWidth), contentAlignment = Alignment.Center) {
+            val rowWidth = bubbleWidth + side * 2
+            val x = (width * fraction - rowWidth / 2).coerceIn(-side, width - rowWidth + side)
+            val label = if (step == 0L) null else stringResource(if (step > 0) R.string.player_jump_forward else R.string.player_jump_back, kotlin.math.abs(step) / 1000)
+            Box(Modifier.offset(x = x).width(rowWidth), contentAlignment = Alignment.Center) {
+                // The chip on both sides, the unused one invisible, so the time stays centred on the thumb.
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (label != null) StepChip(label, Modifier.graphicsLayer { alpha = if (step < 0) 1f else 0f })
                     Text(
-                        step,
-                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        preview,
+                        style = MaterialTheme.typography.labelLarge,
                         color = Color.White,
-                        modifier = Modifier.background(Palette.Progress, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 4.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = bubbleWidth).background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
                     )
+                    if (label != null) StepChip(label, Modifier.graphicsLayer { alpha = if (step > 0) 1f else 0f })
                 }
-            }
-            Box(Modifier.offset(x = x, y = if (step != null) 34.dp else 0.dp).width(bubbleWidth), contentAlignment = Alignment.Center) {
-                Text(
-                    preview,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
-                )
             }
         }
         Canvas(
@@ -996,6 +994,18 @@ private fun SeekBar(
             if (focused) drawCircle(Palette.Progress, radius = 6.dp.toPx(), center = Offset(playedX, size.height / 2))
         }
     }
+}
+
+/** How far a seek step moved ("+10 s"), beside the time above the progress bar. */
+@Composable
+private fun StepChip(label: String, modifier: Modifier = Modifier) {
+    Text(
+        label,
+        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+        color = Color.White,
+        maxLines = 1,
+        modifier = modifier.background(Palette.Progress, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp),
+    )
 }
 
 /** The current song as a pill under the bar ("Animal ›"); OK opens the setlist. */
