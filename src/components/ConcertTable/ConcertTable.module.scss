@@ -114,7 +114,16 @@
     min-inline-size: 0;
   }
 
+  // The name, then Missing / Offline right after it.
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    min-inline-size: 0;
+  }
+
   &__link {
+    min-inline-size: 0;
     overflow: hidden;
     color: var(--_title-color);
     text-decoration: none;
@@ -180,11 +189,24 @@
   }
 
   &__flag {
-    padding: 1px var(--spacing-2);
+    --_flag-bg: var(--chip-surface);
+    --_flag-color: var(--on-surface);
+    --_flag-border: transparent;
+
+    flex-shrink: 0;
+    padding: 0 var(--spacing-2);
+    border: 1px solid var(--_flag-border);
     border-radius: var(--radius-sm);
-    background: var(--chip-surface);
-    color: var(--on-surface);
+    background: var(--_flag-bg);
+    color: var(--_flag-color);
     @include typo.ui-small($bold: true);
+
+    // Missing: the files are gone. Red, so it doesn't read like the amber SD badge beside it.
+    &[data-tone="error"] {
+      --_flag-bg: color-mix(in srgb, var(--error) 14%, transparent);
+      --_flag-color: var(--error);
+      --_flag-border: color-mix(in srgb, var(--error) 45%, transparent);
+    }
   }
 
   &__end {

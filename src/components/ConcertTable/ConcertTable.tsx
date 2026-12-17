@@ -84,10 +84,11 @@ export function ConcertTable<T extends CatalogItem>({ items, posters, offlineSou
             // Band rows: the count is in the Length column already.
             const detail = group ? null : [show, item.city, metas?.[item.id]].filter(Boolean).join(" · ")
             const genre = item.artistKey ? genres?.[item.artistKey] : undefined
+            // Can it play? Missing (red) / Offline sit beside the name; what it is stays with the format.
+            const missing = item.status === "missing"
+            const isOffline = offline.has(item.sourceId)
             const flags = [
               !group && item.film ? tPoster("film") : null,
-              item.status === "missing" ? tPoster("missing") : null,
-              offline.has(item.sourceId) ? tPoster("offline") : null,
               !group && duplicateCounts?.[item.id] ? tPoster("copies", { count: duplicateCounts[item.id] }) : null,
             ].filter((f): f is string => Boolean(f))
             return (
@@ -105,10 +106,18 @@ export function ConcertTable<T extends CatalogItem>({ items, posters, offlineSou
                       )}
                     </span>
                     <span className={styles.table__text}>
-                      <Link href={href} className={styles.table__link}>
-                        {article && <span className={styles.table__article}>{article} </span>}
-                        {rest}
-                      </Link>
+                      <span className={styles.table__title}>
+                        <Link href={href} className={styles.table__link}>
+                          {article && <span className={styles.table__article}>{article} </span>}
+                          {rest}
+                        </Link>
+                        {missing && (
+                          <span className={styles.table__flag} data-tone="error">
+                            {tPoster("missing")}
+                          </span>
+                        )}
+                        {isOffline && <span className={styles.table__flag}>{tPoster("offline")}</span>}
+                      </span>
                       {detail && <span className={styles.table__detail}>{detail}</span>}
                     </span>
                   </span>
