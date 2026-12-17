@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { mkdirSync, mkdtempSync, realpathSync, renameSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { openDatabase, type Db } from "../../src/lib/db/connection.ts"
@@ -142,4 +142,29 @@ test("a second sync cannot start while one is running", async () => {
   assert.ok(first.ok)
   assert.deepEqual(second, { ok: false, error: "syncRunning" })
   await first.done
+})
+
+test("a folder left with one video after the other is removed keeps that concert (same id, owner data)", async () => {
+  const { root, db } = setup()
+  const lib = path.join(root, "a")
+  makeShow(lib, "Judas Priest", ["Judas Priest - British Steel 2010.mkv", "Judas Priest - Epitaph 2012.mkv"])
+  insertSource(db, { path: lib, name: "A" })
+
+  await syncAll(db)
+  const steel = all(db).find((c) => c.rel_path.includes("British Steel"))!
+  assert.ok(steel, "two videos in one folder: one concert per file")
+  assert.equal(steel.kind, "file")
+  setOverrides(db, steel.id, { city: "Hollywood" })
+
+  rmSync(path.join(lib, "Judas Priest", "Judas Priest - Epitaph 2012.mkv"))
+  await syncAll(db)
+
+  const rows = all(db)
+  const present = rows.filter((c) => c.status === "present")
+  assert.equal(present.length, 1)
+  assert.equal(present[0].id, steel.id, "the same concert, not a new one")
+  assert.equal(present[0].rel_path, "Judas Priest")
+  assert.equal(present[0].kind, "folder")
+  assert.equal(present[0].city_override, "Hollywood")
+  assert.equal(rows.filter((c) => c.rel_path.includes("British Steel")).length, 0, "no row left behind as missing")
 })
