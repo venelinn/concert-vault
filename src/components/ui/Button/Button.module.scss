@@ -121,6 +121,14 @@
     --_btn-border: color-mix(in srgb, var(--primary) 55%, transparent);
   }
 
+  // A step that just worked, shown on the button that did it for a moment (same muted tint, in green).
+  &--success {
+    --_btn-bg: color-mix(in srgb, var(--success) 14%, transparent);
+    --_btn-bg-hover: color-mix(in srgb, var(--success) 14%, transparent);
+    --_btn-color: var(--success);
+    --_btn-border: color-mix(in srgb, var(--success) 55%, transparent);
+  }
+
   &--secondary {
     --_btn-bg: var(--on-surface);
     --_btn-bg-hover: color-mix(in srgb, var(--on-surface) 82%, transparent);

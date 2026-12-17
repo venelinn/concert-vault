@@ -957,6 +957,7 @@
       "buttonDraft": "Open the draft"
     },
     "save": "Done: save chapters",
+    "savedButton": "Saved",
     "saving": "Saving the chapters…",
     "saved": "{count, plural, one {# chapter saved} other {# chapters saved}} next to the video.",
     "adopted": "{count, plural, one {The concert now shows # chapter from the video.} other {The concert now shows the # chapters from the video.}}",

@@ -25,6 +25,8 @@ type Tone = "busy" | "success" | "error"
 type Message = { tone: Tone; text: string }
 const TONE_ICON: Record<Tone, LucideIcon> = { busy: LoaderCircle, success: CircleCheck, error: CircleAlert }
 // What the framed app and this page say to each other: "a draft is open", "open your write dialog".
+// How long "Done" stays green after saving, before the page moves on: long enough to read.
+const SAVED_PAUSE_MS = 1800
 const APP = { ready: "concert-chapters:ready", embed: "concert-chapters:embed", written: "concert-chapters:written", converted: "concert-chapters:converted" }
 
 // The concert-chapters app, shown as it is: Concert Vault starts it for this concert's video and
@@ -44,6 +46,9 @@ export function ChaptersWorkspace({ concertId, video, parts = [], backHref, fram
   const [message, setMessage] = useState<Message | null>(null)
   const [pending, startTransition] = useTransition()
   const [running, setRunning] = useState<"save" | null>(null)
+  const [saved, setSaved] = useState(false)
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => void (savedTimer.current && clearTimeout(savedTimer.current)), [])
   const [draftOpen, setDraftOpen] = useState(false)
   // Kept from arrival: the address loses its "came from the list" mark once the work has started.
   const [returnHref] = useState(backHref)
@@ -143,9 +148,16 @@ export function ChaptersWorkspace({ concertId, video, parts = [], backHref, fram
       try {
         const result = await saveChapters(concertId, video)
         setMessage(result.ok ? { tone: "success", text: t("saved", { count: result.count }) } : { tone: "error", text: tErr(result.error, result.values) })
-        // Done: the video has its songs and is off the list; back to where the owner came from.
+        // Done: the button turns green for a moment, so the result is seen before anything moves. Then,
+        // the video has its songs and is off the list: back to where the owner came from.
         // With several videos the owner stays, to go on to the next one.
-        if (result.ok && !several) router.push(returnHref)
+        if (result.ok) {
+          setSaved(true)
+          savedTimer.current = setTimeout(() => {
+            if (several) setSaved(false)
+            else router.push(returnHref)
+          }, SAVED_PAUSE_MS)
+        }
       } finally {
         setRunning(null)
       }
@@ -188,8 +200,17 @@ export function ChaptersWorkspace({ concertId, video, parts = [], backHref, fram
         </span>
         {/* The two ways to finish sit apart, at the end: the red-tinted one writes into the video (the usual last step), the quiet one keeps the video as it is. */}
         <div className={styles.workspace__finish}>
-          <Button icon={Check} label={t("save")} variant="outline" isRounded loading={running === "save"} disabled={(!url && !hasDraft) || pending} onClick={save} />
-          <Button icon={Film} label={t("embed")} variant="tinted" isRounded disabled={!draftOpen || pending} onClick={embed} />
+          <Button
+            icon={saved ? CircleCheck : Check}
+            label={t(saved ? "savedButton" : "save")}
+            variant={saved ? "success" : "outline"}
+            isRounded
+            loading={running === "save"}
+            disabled={(!url && !hasDraft) || pending}
+            // Green and still: not dimmed like a disabled button, but a second press does nothing.
+            onClick={saved ? undefined : save}
+          />
+          <Button icon={Film} label={t("embed")} variant="tinted" isRounded disabled={!draftOpen || pending || saved} onClick={embed} />
         </div>
       </div>
       <p className={styles.workspace__hint}>{t(several ? "hintParts" : "hint")}</p>
