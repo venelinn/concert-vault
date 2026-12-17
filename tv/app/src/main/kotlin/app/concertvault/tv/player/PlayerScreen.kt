@@ -931,6 +931,8 @@ private fun SeekBar(
     val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
     // Segment edges in ms: [0, s1), [s1, s2) … [sn, duration].
     val edges = remember(starts, duration) { (listOf(0L) + starts.filter { it in 1 until duration } + listOf(duration)).distinct().sorted() }
+    // The dot: small while the bar is picked, bigger while Left/Right move it (a seek preview shows).
+    val dot by androidx.compose.animation.core.animateDpAsState(if (preview != null) 7.dp else 4.dp, label = "seekDot")
 
     BoxWithConstraints(modifier.fillMaxWidth().height(if (preview != null) 56.dp else 18.dp)) {
         val width = maxWidth
@@ -991,7 +993,7 @@ private fun SeekBar(
                 val filled = (playedX.coerceIn(x0, x1) - x0)
                 if (filled > 0) drawRoundRect(Palette.Progress, Offset(x0, top), Size(filled, h), radius)
             }
-            if (focused) drawCircle(Palette.Progress, radius = 3.dp.toPx(), center = Offset(playedX, size.height / 2))
+            if (focused) drawCircle(Palette.Progress, radius = dot.toPx(), center = Offset(playedX, size.height / 2))
         }
     }
 }
