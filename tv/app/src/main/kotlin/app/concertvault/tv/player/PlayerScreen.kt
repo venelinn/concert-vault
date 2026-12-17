@@ -977,7 +977,7 @@ private fun SeekBar(
         ) {
             if (duration <= 0) return@Canvas
             val gap = if (edges.size > 2) 3.dp.toPx() else 0f
-            val base = if (focused) 3.dp.toPx() else 2.dp.toPx()
+            val base = if (focused) 1.5.dp.toPx() else 1.dp.toPx()
             val playedX = size.width * fraction
             for (i in 0 until edges.size - 1) {
                 val x0 = size.width * edges[i] / duration
@@ -991,7 +991,7 @@ private fun SeekBar(
                 val filled = (playedX.coerceIn(x0, x1) - x0)
                 if (filled > 0) drawRoundRect(Palette.Progress, Offset(x0, top), Size(filled, h), radius)
             }
-            if (focused) drawCircle(Palette.Progress, radius = 6.dp.toPx(), center = Offset(playedX, size.height / 2))
+            if (focused) drawCircle(Palette.Progress, radius = 3.dp.toPx(), center = Offset(playedX, size.height / 2))
         }
     }
 }
