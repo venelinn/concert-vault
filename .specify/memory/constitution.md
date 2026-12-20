@@ -1,4 +1,11 @@
 <!--
+Sync Impact Report (3.8.0 → 3.9.0, MINOR, 2026-12-20, owner request)
+- Principle I: new "Owner's computers" exception. The dev server, only when started with
+  `pnpm dev:lan`, also serves the whole app to private home-network addresses, so the owner can use it
+  from their own laptops. Off unless that command is used; never in production; never public addresses.
+- Technology Constraints, Runtime: mentions it.
+- Templates: no change needed. Follow-up: none.
+
 Sync Impact Report (3.7.0 → 3.8.0, MINOR, 2026-12-10, spec 006 FR-013–FR-016)
 - Principle IV: new "Convert to MKV" exception. The owner's concert-chapters app may write a lossless
   MKV copy beside a video, and, only after the owner checks it and confirms, move the original to
@@ -49,6 +56,11 @@ Concert Vault is a single-user catalog of the owner's downloaded concerts.
   the owner's viewing data (watch list, playback progress, watched marks, watch history). Nothing served to them
   MAY include local folder paths or source/drive names, and nothing is sent to third parties.
   Access from outside the local network is not allowed.
+- **Owner's computers exception**: the owner MAY open the app from their own computers on the home
+  network. Only the development server does this, and only when started for it (`pnpm dev:lan`);
+  otherwise it stays off. It answers private home-network addresses only (never public ones), with the
+  same app the owner gets on the Mac, editing included, and sends nothing to third parties. The
+  owner's home network is trusted for this: anyone on it can use the app while it runs that way.
 - **Home file-shares exception**: the owner MAY have the Mac app publish a read-only snapshot of the
   catalog (database copy, artwork, song previews) to a shared folder on the home network (for example
   on the owner's NAS), and the owner's TV devices MAY sync that snapshot, keep it as a local read-only
@@ -147,7 +159,8 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
 - **Styling**: SCSS modules, following the owner's frontend rules (`frontend-rules` skill).
 - **Runtime**: the app runs on the owner's machine (for example `next start` on localhost). When
   the owner turns on paired-device access (Principle I), it also listens on the local network,
-  answering paired devices only, and MAY publish the shared snapshot (Principle I). A TV MAY run
+  answering paired devices only (and, in development started with `pnpm dev:lan`, the owner's
+  computers on the home network), and MAY publish the shared snapshot (Principle I). A TV MAY run
   while the Mac app is off, from that snapshot and the home file shares. The only hosted form is the owner-published, password-protected,
   read-only static snapshot (Principle I); the hosted copy never syncs, edits or contacts external
   services, apart from sending friend pick lists to its own host's form handling (Principle I).
@@ -192,4 +205,4 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
   design, and `/speckit-analyze` flags violations. Exceptions MUST be written down with a
   justification and never introduced silently.
 
-**Version**: 3.8.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-10
+**Version**: 3.9.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-20

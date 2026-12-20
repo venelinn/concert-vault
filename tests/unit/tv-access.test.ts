@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { allowRequest, isLoopback, normalizePath } from "../../src/lib/tv/access.ts"
+import { allowRequest, isLoopback, isPrivateLan, normalizePath } from "../../src/lib/tv/access.ts"
 
 const lan = "192.168.1.40"
 const allow = (remoteAddress: string | undefined, raw: string, tvAccess = true, isServerAction = false) => {
@@ -25,6 +25,20 @@ test("from the LAN only the TV API answers, and only with TV access on", () => {
   for (const p of ["/", "/settings", "/catalog?q=x", "/art/abc/sm", "/api/export", "/_next/static/x.js", "/api/tv/v2/info", "/api/tv/v1"]) {
     assert.equal(allow(lan, p), false, p)
   }
+})
+
+test("home-network addresses only, never public ones", () => {
+  for (const a of ["10.0.1.20", "172.16.0.5", "172.31.255.1", "192.168.1.40", "::ffff:192.168.1.40", "fe80::1", "fd12:3456::1"]) assert.equal(isPrivateLan(a), true, a)
+  for (const a of ["8.8.8.8", "172.32.0.1", "192.169.0.1", "11.0.0.1", "2001:db8::1", "::ffff:8.8.8.8", "10.0.0.256", "", undefined]) assert.equal(isPrivateLan(a), false, String(a))
+})
+
+test("dev:lan: the owner's laptops get the whole app, public addresses still nothing", () => {
+  const lanAll = (remoteAddress: string, raw: string, isServerAction = false) =>
+    allowRequest({ remoteAddress, pathname: normalizePath(raw)!.pathname, tvAccess: false, isServerAction, lanBrowsers: true })
+  for (const p of ["/", "/settings/publish", "/_next/static/x.js", "/art/abc/sm"]) assert.equal(lanAll(lan, p), true, p)
+  assert.equal(lanAll(lan, "/settings/sources", true), true)
+  assert.equal(lanAll("8.8.8.8", "/"), false)
+  assert.equal(lanAll("8.8.8.8", "/api/tv/v1/info"), false)
 })
 
 test("server actions are refused from the LAN even on a TV path", () => {

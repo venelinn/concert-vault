@@ -93,4 +93,5 @@ enhancement (the page must work without them). No polyfill packages.
 
 ## Commands
 
-`pnpm dev` · `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm fixture` · `pnpm brand:icons`
+`pnpm dev` · `pnpm dev:tv` (TV API on the LAN) · `pnpm dev:lan` (dev:tv, and the whole app opens on the
+owner's laptops at the Mac's address; constitution 3.9.0) · `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm fixture` · `pnpm brand:icons`
