@@ -177,6 +177,23 @@
     @include typo.ui-caption;
   }
 
+  &__recentLink {
+    color: inherit;
+    @include typo.ui-caption($bold: true);
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 2px;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration-color: currentcolor;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: text-decoration-color 150ms var(--ease-out);
+    }
+  }
+
   &__missing {
     color: var(--warning);
     @include typo.ui-caption($bold: true);

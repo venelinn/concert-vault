@@ -16,7 +16,7 @@ import { createLimiter } from "./limit.ts"
 import { readConcertMedia, type TagInfo } from "./tags.ts"
 import { readFile } from "node:fs/promises"
 import { parseNfo, type NfoInfo } from "./nfo.ts"
-import { recomputeDerived } from "../db/concerts.ts"
+import { TITLE_SQL, recomputeDerived } from "../db/concerts.ts"
 import { walkSource, type Skipped } from "./walk.ts"
 import { measureBackdropsInUse } from "../artwork/backdrop-check.ts"
 
@@ -51,7 +51,7 @@ export type SyncStatus = {
   finishedAt: string | null
   sources: SyncSourceStatus[]
   /** Newest concerts added by this run ("Just added"). */
-  recent: { id: string; artist: string | null; date: string | null; venue: string | null; sourceName: string }[]
+  recent: { id: string; artist: string | null; title: string | null; date: string | null; venue: string | null; sourceName: string }[]
 }
 
 /** Called after each concert is merged (US6 attaches the artwork step here). */
@@ -394,7 +394,7 @@ export function getLatestSyncStatus(db: Db): SyncStatus | null {
     })),
     recent: stmt(
       db,
-      `SELECT c.id, COALESCE(c.artist_override, c.scanned_artist) AS artist,
+      `SELECT c.id, COALESCE(c.artist_override, c.scanned_artist) AS artist, ${TITLE_SQL} AS title,
               COALESCE(c.date_override, c.scanned_date) AS date,
               NULLIF(COALESCE(c.venue_override, c.scanned_venue), '') AS venue, s.name AS sourceName
        FROM concert c JOIN source s ON s.id = c.source_id

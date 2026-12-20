@@ -5,6 +5,7 @@ import { CircleCheck, CircleStop, RefreshCw } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useFormatter, useTranslations } from "next-intl"
 import { formatConcertDate } from "@/lib/format-date"
+import { concertHref } from "@/lib/slug"
 import { useEffect, useState, useTransition } from "react"
 import { cancelSync, startSync } from "@/actions/sync"
 import { Button } from "@/components/ui/Button"
@@ -175,7 +176,9 @@ export function SyncPanel({ initial, showSyncAll = true, total }: SyncPanelProps
           <ul className={styles.sync__recentList}>
             {status.recent.map((c) => (
               <li key={c.id} className={styles.sync__recentItem}>
-                <span className={styles.sync__name}>{c.artist ?? tCommon("unknownArtist")}</span>
+                <Link href={concertHref(c)} className={styles.sync__recentLink}>
+                  {c.artist ?? tCommon("unknownArtist")}
+                </Link>
                 <span className={styles.sync__counts}>
                   {[formatConcertDate(format, c.date, "short"), c.venue, c.sourceName].filter(Boolean).join(" · ")}
                 </span>
