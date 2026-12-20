@@ -8,7 +8,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1026,11 +1028,19 @@ private fun SongPill(title: String, onClick: () -> Unit) {
         ),
     ) {
         Row(Modifier.fillMaxHeight().padding(start = 16.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 300.dp))
+            // A title too long for the pill slides slowly while the controls are up.
+            Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.widthIn(max = 300.dp).slowMarquee())
             Icon(Icons.ChevronRight, contentDescription = null, modifier = Modifier.padding(start = 4.dp).size(16.dp))
         }
     }
 }
+
+/**
+ * Slides text that doesn't fit, slowly enough to read: a pause, then it scrolls through and starts
+ * again after a gap. Text that fits stays still.
+ */
+private fun Modifier.slowMarquee(): Modifier =
+    basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1_200, repeatDelayMillis = 2_000, spacing = MarqueeSpacing(40.dp), velocity = 28.dp)
 
 /** The songs, with the current one marked; OK on a song plays from there. */
 /** Fastest a held Up/Down steps through the setlist. */
@@ -1072,9 +1082,11 @@ private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, currentNu
             itemsIndexed(songs, key = { _, s -> s.number }) { i, song ->
                 val isCurrent = song.number == currentNumber
                 val start = starts[i]
+                var focused by remember { mutableStateOf(false) }
                 Surface(
                     onClick = { onPick(song) },
-                    modifier = if (isCurrent || (currentNumber == null && song.number == 1)) Modifier.focusRequester(first) else Modifier,
+                    modifier = (if (isCurrent || (currentNumber == null && song.number == 1)) Modifier.focusRequester(first) else Modifier)
+                        .onFocusChanged { focused = it.isFocused },
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                     colors = ClickableSurfaceDefaults.colors(
@@ -1090,7 +1102,14 @@ private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, currentNu
                     val numbers = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum", fontSize = 11.sp)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("${song.number}", style = numbers, color = dim, modifier = Modifier.width(18.dp))
-                        Text(song.title, style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.5.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        // The row the remote is on slides a title too long to fit; the others end in "…".
+                        Text(
+                            song.title,
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.5.sp),
+                            maxLines = 1,
+                            overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).then(if (focused) Modifier.slowMarquee() else Modifier),
+                        )
                         if (isCurrent) {
                             Text(
                                 stringResource(R.string.player_current),
