@@ -38,8 +38,10 @@ data class Playlist(
     val updatedAt: String,
     val deletedAt: String? = null,
     val items: List<PlaylistItem> = emptyList(),
-    /** Read-only on the TV (smart playlists, spec 012). */
+    /** A collection built from data on the Mac (spec 012): read-only on the TV. */
     val auto: Boolean = false,
+    /** For collections: "documentary", "series", "festival", "venue" or "decade". */
+    val category: String? = null,
 )
 
 @Serializable

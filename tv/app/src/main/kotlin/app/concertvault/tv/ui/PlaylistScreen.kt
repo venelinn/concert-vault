@@ -50,7 +50,7 @@ import kotlinx.coroutines.delay
 /**
  * One playlist (spec 011 US3/US4): its cover, name, count and length, Play all and Shuffle, and its
  * entries. OK on an entry plays the playlist from there; holding OK opens Move up / Move down /
- * Remove (not on Most played songs). Delete asks for a second OK.
+ * Remove. Delete asks for a second OK. A collection (spec 012) is read-only and has Surprise me.
  */
 @Composable
 fun PlaylistScreen(
@@ -60,6 +60,8 @@ fun PlaylistScreen(
     onMove: (from: Int, to: Int) -> Unit,
     onRemove: (PlaylistItem) -> Unit,
     onDelete: () -> Unit,
+    /** Collections: plays one of its concerts at random. */
+    onSurprise: (() -> Unit)? = null,
 ) {
     val backend = LocalBackend.current
     val play = remember { FocusRequester() }
@@ -82,7 +84,7 @@ fun PlaylistScreen(
             Column(Modifier.width(300.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 PlaylistCover(playlist, concerts, 220.dp)
                 Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.playlist_kind).uppercase(), style = MaterialTheme.typography.labelMedium, color = Palette.Accent)
+                Text(stringResource(if (playlist.auto) R.string.collection_kind else R.string.playlist_kind).uppercase(), style = MaterialTheme.typography.labelMedium, color = Palette.Accent)
                 Text(playlistName(playlist), style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 playlist.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextMuted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
                 Text(playlistMeta(playlist, concerts), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted)
@@ -91,6 +93,9 @@ fun PlaylistScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PillButton(stringResource(R.string.playlist_play_all), onClick = { onPlay(0, false) }, icon = Icons.Play, primary = true, enabled = playable, modifier = Modifier.focusRequester(play))
                     PillButton(stringResource(R.string.playlist_shuffle), onClick = { onPlay(0, true) }, enabled = playable)
+                }
+                if (playlist.auto && onSurprise != null) {
+                    PillButton(stringResource(R.string.collection_surprise), onClick = onSurprise, icon = Icons.Shuffle, enabled = playable)
                 }
                 if (!playlist.auto) {
                     PillButton(

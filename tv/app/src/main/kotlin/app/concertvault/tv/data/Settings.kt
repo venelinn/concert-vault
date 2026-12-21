@@ -73,6 +73,8 @@ data class TvSettings(
     val songNameSeconds: Int = DEFAULT_SONG_NAME_SECONDS,
     /** How the concert page shows its setlist. */
     val setlistStyle: SetlistStyle = SetlistStyle.Cards,
+    /** Collections (spec 012) under Playlists; off hides them all on this TV. */
+    val showCollections: Boolean = true,
 ) {
     val isConnected get() = address.isNotBlank() && token.isNotBlank()
 }
@@ -111,6 +113,7 @@ private val SCREENSAVER_MINUTES = intPreferencesKey("screensaver_minutes")
 private val SCREENSAVER_SOUND = booleanPreferencesKey("screensaver_better_sound")
 private val SCREENSAVER_CLOCK = booleanPreferencesKey("screensaver_clock")
 private val SCREENSAVER_SHADE = booleanPreferencesKey("screensaver_shade")
+private val SHOW_COLLECTIONS = booleanPreferencesKey("show_collections")
 private val STARTUP_SOUND = booleanPreferencesKey("startup_sound")
 private val SONG_NAME_SECONDS = intPreferencesKey("song_name_seconds")
 private val SETLIST_STYLE = stringPreferencesKey("setlist_style")
@@ -140,6 +143,7 @@ class SettingsRepository(private val context: Context) {
             screensaverBetterSound = p[SCREENSAVER_SOUND] ?: false,
             screensaverClock = p[SCREENSAVER_CLOCK] ?: true,
             screensaverShade = p[SCREENSAVER_SHADE] ?: true,
+            showCollections = p[SHOW_COLLECTIONS] ?: true,
             startupSound = p[STARTUP_SOUND] ?: true,
             songNameSeconds = p[SONG_NAME_SECONDS] ?: DEFAULT_SONG_NAME_SECONDS,
             setlistStyle = runCatching { SetlistStyle.valueOf(p[SETLIST_STYLE] ?: "") }.getOrDefault(SetlistStyle.Cards),
@@ -243,6 +247,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setScreensaverShade(on: Boolean) {
         context.store.edit { it[SCREENSAVER_SHADE] = on }
+    }
+
+    suspend fun setShowCollections(on: Boolean) {
+        context.store.edit { it[SHOW_COLLECTIONS] = on }
     }
 
     suspend fun setStartupSound(on: Boolean) {

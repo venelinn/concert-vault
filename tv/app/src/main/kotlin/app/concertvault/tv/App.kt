@@ -278,7 +278,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         val ok = b.api.savePlaylist(p) is ApiResult.Ok
         if (ok) {
             val others = playlists.orEmpty().filterNot { it.id == p.id }
-            playlists = if (p.deletedAt != null) others else others.filter { it.auto } + p + others.filterNot { it.auto }
+            playlists = if (p.deletedAt != null) others else listOf(p) + others
             loadPlaylists()
         }
         return ok
@@ -570,7 +570,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.home_empty)) }
                 } else {
                     // "Your playlists" (spec 011) after Continue watching and My list, as cards that open the playlist.
-                    val withPlaylists = playlists.orEmpty().filter { it.items.isNotEmpty() }.takeIf { it.isNotEmpty() }?.let { list ->
+                    val withPlaylists = playlists.orEmpty().filter { !it.auto && it.items.isNotEmpty() }.takeIf { it.isNotEmpty() }?.let { list ->
                         val cards = list.map { p -> playlistCard(p, playlistTitle(res, p), playlistConcerts) }
                         val at = h.shelves.indexOfFirst { it.id != CONTINUE_SHELF && it.id != "my-list" }.let { if (it < 0) h.shelves.size else it }
                         h.copy(shelves = h.shelves.take(at) + app.concertvault.tv.data.Shelf(PLAYLISTS_SHELF, res.getString(R.string.home_your_playlists), cards) + h.shelves.drop(at))
@@ -668,7 +668,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 onPlayAll = { hits -> push(Screen.Versions(hits, current.song.label)) },
             )
             Screen.Playlists -> PlaylistsScreen(
-                playlists = playlists,
+                playlists = playlists?.filterNot { it.auto },
+                collections = if (s?.showCollections == false) emptyList() else playlists.orEmpty().filter { it.auto && it.items.isNotEmpty() },
                 concerts = playlistConcerts,
                 onOpen = { p -> push(Screen.PlaylistPage(p.id)) },
                 onPlay = { p -> push(Screen.PlaylistPlay(playlistTitle(res, p), p.items, 0, false)) },
@@ -689,6 +690,9 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                     onMove = { from, to -> scope.launch { savePlaylist(p.moved(from, to)) } },
                     onRemove = { item -> scope.launch { savePlaylist(p.without(item)) } },
                     onDelete = { scope.launch { if (savePlaylist(p.deleted())) pop() } },
+                    onSurprise = if (!p.auto) null else ({
+                        p.items.randomOrNull()?.let { item -> scope.launch { call { it.concert(item.concertId) }?.let { push(Screen.Player(it, it.resumeAt())) } } }
+                    }),
                 )
             }
             is Screen.PlaylistPlay -> {
@@ -766,6 +770,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 onScreensaverShade = { on -> scope.launch { repo.setScreensaverShade(on) } },
                 startupSound = s?.startupSound != false,
                 onStartupSound = { on -> scope.launch { repo.setStartupSound(on) } },
+                showCollections = s?.showCollections != false,
+                onShowCollections = { on -> scope.launch { repo.setShowCollections(on) } },
                 screensaverCount = searchIndex?.let { screensaverPool().size },
                 onStartScreensaver = { if (!startScreensaver()) notice = res.getString(R.string.screensaver_none) },
                 onAddServer = { push(Screen.Server(null)) },
@@ -1011,7 +1017,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         SavePlaylistDialog(
             item = item,
             song = song,
-            playlists = playlists.orEmpty(),
+            playlists = playlists.orEmpty().filterNot { it.auto },
             onSave = ::savePlaylist,
             onDismiss = { saving = null },
         )

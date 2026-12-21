@@ -148,6 +148,9 @@ fun SettingsScreen(
     /** The sound with the opening animation. */
     startupSound: Boolean,
     onStartupSound: (Boolean) -> Unit,
+    /** Collections (spec 012) under Playlists. */
+    showCollections: Boolean,
+    onShowCollections: (Boolean) -> Unit,
     /** How many concerts it would show; null while the catalog loads. */
     screensaverCount: Int?,
     onStartScreensaver: () -> Unit,
@@ -291,6 +294,9 @@ fun SettingsScreen(
                                 Option(stringResource(title), stringResource(hint), st == setlistStyle) { onSetlistStyle(st) }
                             }
                             ChoiceRow(stringResource(R.string.setlist_style_label), styles, pickers = pickers)
+                        }
+                        Group(stringResource(R.string.nav_playlists)) {
+                            SettingRow(stringResource(R.string.collections_show), stringResource(R.string.collections_show_hint), toggle = showCollections, onClick = { onShowCollections(!showCollections) })
                         }
                     }
                     Section.Screensaver -> {

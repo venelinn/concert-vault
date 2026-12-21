@@ -110,9 +110,11 @@ Idempotent. `204` · `404 { "error": "notFound" }` (unknown concert).
 
 ### `GET /playlists` (spec 011)
 
-`{ playlists: Playlist[] }`: the owner's playlists, most recently changed first. `auto` is reserved
-for read-only (smart, spec 012) playlists and is false for now.
-`Playlist = { id, name, description?, createdAt?, updatedAt, deletedAt?, auto, items: PlaylistItem[] }`,
+`{ playlists: Playlist[] }`: the owner's playlists, most recently changed first, then the collections
+the owner chose to show (spec 012): `auto: true`, a slug id (`documentary`, `series-mtv-unplugged`…),
+`category` (`documentary` | `series` | `festival` | `venue` | `decade`), whole-concert items oldest
+show first, and a fixed `updatedAt`. Collections are read-only; `PUT` refuses their ids.
+`Playlist = { id, name, description?, createdAt?, updatedAt, deletedAt?, auto, category?, items: PlaylistItem[] }`,
 `PlaylistItem = { concertId, fileId?, songKey?, title?, start?, seconds?, addedAt? }`: a whole concert
 when it has no song fields, else one song (file id, song key, title and start as saved; the TV finds the
 chapter again by song key, then by start ±3 s, and plays from 1.5 s before it).

@@ -1,6 +1,6 @@
 # Spec 012: Collections (smart playlists from data)
 
-Status: agreed with the owner (2026-12-21), being built. Builds on spec 011 (playlists). TV 0.7.0.
+Status: built (Mac, web, TV 0.7.0), 2026-12-21; phase 2 (song searches) not started. Builds on spec 011.
 Replaces the first draft (a rules editor): the owner asked for something "data based", after the
 Cinaura Pro model (docs.cinaura.tv/library/collections: own collections, film series from TMDb,
 curated collections matched against the library, shown only when there are enough titles, the owner
@@ -53,7 +53,8 @@ cache table.
    remove, delete) with Play all, Shuffle and **Surprise me** (plays one at random).
 4. **It keeps up** (P1). Collections are computed when read and when the NAS copy is published: new
    concerts with a matching series, type, venue or date join; removed ones leave.
-5. **TV switch** (P1). TV Settings → **Collections** (on by default). Off: that TV shows no collections.
+5. **TV switch** (P1). TV Settings → Playback → **Show collections** (on by default). Off: that TV
+   shows no collections.
 6. **Mac off** (P2). Collections are in the NAS copy, so the TV shows them with the Mac asleep.
 
 ## Requirements
@@ -70,7 +71,7 @@ cache table.
 - **FR-005** TV API `GET /playlists` and the NAS snapshot send the shown collections after the
   playlists, as playlists with `auto: true`, `category` (`documentary` | `series` | `festival` |
   `decade`) and whole-concert items, oldest show first. `PUT /playlists/:id` refuses a collection id.
-- **FR-006** TV setting `showCollections` (DataStore, default true, in the TV settings backup).
+- **FR-006** TV setting `showCollections` (DataStore, default true), Settings → Playback → Playlists.
 - **FR-007** Settings → Collections editing (approve, look up) only when `EDITING_ENABLED`; the ticks
   are a viewing preference and work in production too.
 

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -84,12 +85,13 @@ fun PlaylistCover(p: Playlist, concerts: Map<String, ConcertSummary>, size: Dp, 
 }
 
 /**
- * The Playlists tab (spec 011 US4): the owner's playlists, as cards. OK opens
- * one; the remote's play key plays it from the start.
+ * The Playlists tab (spec 011 US4): the owner's playlists, then the collections the Mac builds from
+ * data (spec 012), as cards. OK opens one; the remote's play key plays it from the start.
  */
 @Composable
 fun PlaylistsScreen(
     playlists: List<Playlist>?,
+    collections: List<Playlist>,
     concerts: Map<String, ConcertSummary>,
     onOpen: (Playlist) -> Unit,
     onPlay: (Playlist) -> Unit,
@@ -100,21 +102,38 @@ fun PlaylistsScreen(
     onSettings: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(playlists?.isNotEmpty()) { if (playlists?.isNotEmpty() == true) runCatching { first.requestFocus() } }
+    val firstId = playlists?.firstOrNull()?.id ?: collections.firstOrNull()?.id
+    LaunchedEffect(firstId) { if (firstId != null) runCatching { first.requestFocus() } }
     Column(Modifier.fillMaxSize().background(Palette.Background)) {
         TopNav(NavPage.Playlists, onHome = onHome, onConcerts = onConcerts, onMyList = onMyList, onSettings = onSettings, onSearch = onSearch, onPlaylists = {})
-        Text(stringResource(R.string.playlists_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 48.dp, top = 20.dp, bottom = 8.dp))
-        when {
-            playlists == null -> Text(stringResource(R.string.loading), color = Palette.TextMuted, modifier = Modifier.padding(start = 48.dp))
-            playlists.isEmpty() -> Text(stringResource(R.string.playlists_none), style = MaterialTheme.typography.bodyLarge, color = Palette.TextMuted, modifier = Modifier.padding(start = 48.dp, end = 48.dp).width(640.dp))
-            else -> LazyVerticalGrid(
-                columns = GridCells.Adaptive(176.dp),
-                contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 12.dp, bottom = 32.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
-            ) {
-                itemsIndexed(playlists, key = { _, p -> p.id }) { i, p ->
-                    PlaylistCard(p, concerts, onClick = { onOpen(p) }, onPlay = { onPlay(p) }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier)
+        if (playlists == null) {
+            Text(stringResource(R.string.playlists_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 48.dp, top = 20.dp, bottom = 8.dp))
+            Text(stringResource(R.string.loading), color = Palette.TextMuted, modifier = Modifier.padding(start = 48.dp))
+            return@Column
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(176.dp),
+            contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 20.dp, bottom = 32.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }, contentType = "title") {
+                Text(stringResource(R.string.playlists_title), style = MaterialTheme.typography.headlineMedium)
+            }
+            if (playlists.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }, contentType = "none") {
+                    Text(stringResource(R.string.playlists_none), style = MaterialTheme.typography.bodyLarge, color = Palette.TextMuted, modifier = Modifier.width(640.dp))
+                }
+            }
+            itemsIndexed(playlists, key = { _, p -> p.id }) { _, p ->
+                PlaylistCard(p, concerts, onClick = { onOpen(p) }, onPlay = { onPlay(p) }, modifier = if (p.id == firstId) Modifier.focusRequester(first) else Modifier)
+            }
+            if (collections.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }, contentType = "title") {
+                    Text(stringResource(R.string.collections_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 12.dp))
+                }
+                itemsIndexed(collections, key = { _, p -> p.id }) { _, p ->
+                    PlaylistCard(p, concerts, onClick = { onOpen(p) }, onPlay = { onPlay(p) }, modifier = if (p.id == firstId) Modifier.focusRequester(first) else Modifier)
                 }
             }
         }

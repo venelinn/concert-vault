@@ -30,6 +30,14 @@ object Icons {
     val Close = icon("close", filled = false) { moveTo(6.5f, 6.5f); lineTo(17.5f, 17.5f); moveTo(17.5f, 6.5f); lineTo(6.5f, 17.5f) }
     val Check = icon("check", filled = false) { moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 6.5f) }
     /** A heavier check for small badges (My list on cards). */
+    /** Crossing arrows (lucide "shuffle", ISC licence), for Surprise me. */
+    val Shuffle = icon("shuffle", filled = false, stroke = 2f) {
+        moveTo(2f, 18f); horizontalLineTo(3.4f); curveTo(4.7f, 18f, 5.9f, 17.4f, 6.6f, 16.3f); lineTo(13.4f, 7.7f); curveTo(14.1f, 6.6f, 15.3f, 6f, 16.6f, 6f); horizontalLineTo(22f)
+        moveTo(18f, 2f); lineTo(22f, 6f); lineTo(18f, 10f)
+        moveTo(2f, 6f); horizontalLineTo(3.4f); curveTo(4.7f, 6f, 5.9f, 6.6f, 6.6f, 7.7f); lineTo(7.5f, 9f)
+        moveTo(22f, 18f); horizontalLineTo(16.6f); curveTo(15.3f, 18f, 14.1f, 17.4f, 13.4f, 16.3f); lineTo(12.5f, 15f)
+        moveTo(18f, 14f); lineTo(22f, 18f); lineTo(18f, 22f)
+    }
     val CheckBold = icon("check-bold", filled = false, stroke = 3.4f) { moveTo(5.5f, 12.5f); lineTo(10f, 17f); lineTo(18.5f, 7f) }
     val Search = icon("search", filled = false) {
         moveTo(10.5f, 4f)

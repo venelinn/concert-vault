@@ -111,6 +111,11 @@
     <string name="nav_playlists">Playlists</string>
     <string name="playlists_title">Playlists</string>
     <string name="playlist_kind">Playlist</string>
+    <string name="collection_kind">Collection</string>
+    <string name="collections_title">Collections</string>
+    <string name="collection_surprise">Surprise me</string>
+    <string name="collections_show">Show collections</string>
+    <string name="collections_show_hint">Documentaries, MTV Unplugged and the other lists your Mac fills from your catalog</string>
     <plurals name="playlist_items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

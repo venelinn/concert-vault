@@ -111,8 +111,8 @@ Files already there aren't checked one by one: one listing per folder plus the p
 
 Kind `playlist` (spec 011): `concertId` is the playlist id and `playlist` the whole playlist as the TV
 has it (same shape as `GET /playlists`), or its deletion (`deletedAt`); `at` is its `updatedAt` (or
-`deletedAt`). The TV keeps only its newest change per playlist. The catalog carries `playlists` (Most
-played songs, then the owner's, deleted ones as tombstones without items); the TV shows the catalog's
+`deletedAt`). The TV keeps only its newest change per playlist. The catalog carries `playlists` (the
+owner's, deleted ones as tombstones without items, then the shown collections of spec 012); the TV shows the catalog's
 playlists with its own unmerged changes on top, newest wins. A Mac older than spec 011 skips the kind.
 
 ### Merge on the Mac (newest wins)
