@@ -3,7 +3,7 @@
 // and the fields the TV needs to sort, filter, group and search on its own.
 
 import { tvPlaylists, type TvPlaylist } from "../tv/playlists.ts"
-import { STATS_PERIODS, tvStats, type TvStats } from "../history/tv-stats.ts"
+import { STATS_PERIODS, tvStats, type TvStatsView } from "../history/tv-stats.ts"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { existingCachePath } from "../artwork/process.ts"
@@ -69,7 +69,7 @@ export type NasCatalog = {
   /** Playlists (spec 011): Most played songs, then the owner's, deleted ones as tombstones (no items). */
   playlists: TvPlaylist[]
   /** The TV's stats screen for each period ("7", "30", "180"), as GET /stats answers. */
-  stats?: Record<string, TvStats>
+  stats?: Record<string, TvStatsView>
 }
 
 /**
@@ -180,5 +180,17 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
     .map((s) => ({ id: s.id, title: shelfTitle(s.titleKey, s.titleValues), ids: s.items.map((i) => i.id) }))
   const { genres, sounds } = catalogQuery(db, { ...DEFAULT_STATE, group: false }, 1)
   const featuredIds = featuredConcertIds(db)
-  return { catalog: { featuredId: featuredIds[0] ?? null, featuredIds, genres, sounds, shelves, concerts, playlists: tvPlaylists(db, true), stats: Object.fromEntries(STATS_PERIODS.map((d) => [String(d), tvStats(db, d)])) }, files }
+  // The stats screen's band images and posters, as NAS files like every other image.
+  const stats = Object.fromEntries(
+    STATS_PERIODS.map((d) => {
+      const st = tvStats(db, d)
+      const top = st.top.map((t) => ({
+        ...t,
+        backdrop: snapshotArt(db, t.backdrop, files),
+        posters: t.posters.map((u) => snapshotArt(db, u, files)).filter((u): u is string => u !== null),
+      }))
+      return [String(d), { ...st, top }]
+    }),
+  )
+  return { catalog: { featuredId: featuredIds[0] ?? null, featuredIds, genres, sounds, shelves, concerts, playlists: tvPlaylists(db, true), stats }, files }
 }

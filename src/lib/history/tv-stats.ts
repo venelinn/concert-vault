@@ -108,8 +108,11 @@ export function summarize(sessions: StatsSession[], songs: number, days: number)
   }
 }
 
+/** What GET /stats answers: the numbers, with the top bands' artwork. */
+export type TvStatsView = Omit<TvStats, "top"> & { top: TopArtist[] }
+
 /** The stats for the last `days` days, with the top bands' artwork. */
-export function tvStats(db: Db, days: number, now = new Date()): TvStats & { top: TopArtist[] } {
+export function tvStats(db: Db, days: number, now = new Date()): TvStatsView {
   const since = new Date(now.getTime() - days * 86_400_000).toISOString()
   const rows = stmt(
     db,
