@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@fontsource-variable/urbanist':
+        specifier: ^5.3.1
+        version: 5.3.1
       lucide-react:
         specifier: 1.84.0
         version: 1.84.0(@types/react@19.3.3)(react@19.3.1)
@@ -183,6 +186,9 @@ packages:
   '@eslint/plugin-kit@0.7.3':
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+
+  '@fontsource-variable/urbanist@5.3.1':
+    resolution: {integrity: sha512-AFSOQIHZRTNhKOG1u8ci9E3aQW1kYQ7k7VaCU7zL4nLYL1wEB+LG6SYFpRFjmaBJjWS9pNNSzUrcUttRPG6MBA==}
 
   '@formatjs/fast-memoize@3.1.7':
     resolution: {integrity: sha512-zXfhLpvA6T7+efdt9JLbBwZ00tT7NsBMDVnDu8rpHeNNv8KfRZAMo2gkG0k9lK/Nzc//3kJ9pImsfuJxk3KhUA==}
@@ -2420,6 +2426,8 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
+  '@fontsource-variable/urbanist@5.3.1': {}
+
   '@formatjs/fast-memoize@3.1.7': {}
 
   '@formatjs/fast-memoize@3.1.8': {}
@@ -3389,8 +3397,8 @@ snapshots:
       '@next/eslint-plugin-next': 16.4.6(eslint@10.16.0)
       eslint: 10.16.0
       eslint-import-resolver-node: 0.3.10
-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@10.16.0)
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0)
+      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint@10.16.0))(eslint@10.16.0)
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint@10.16.0))(eslint@10.16.0))(eslint@10.16.0)
       eslint-plugin-jsx-a11y: 6.10.2(eslint@10.16.0)
       eslint-plugin-react: 7.37.5(eslint@10.16.0)
       eslint-plugin-react-hooks: 7.1.1(eslint@10.16.0)
@@ -3413,7 +3421,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0)(eslint@10.16.0):
+  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint@10.16.0))(eslint@10.16.0):
     dependencies:
       '@nolyfill/is-core-module': 1.0.39
       debug: 4.4.3
@@ -3424,22 +3432,22 @@ snapshots:
       tinyglobby: 0.2.17
       unrs-resolver: 1.13.0
     optionalDependencies:
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0)
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint@10.16.0))(eslint@10.16.0))(eslint@10.16.0)
     transitivePeerDependencies:
       - supports-color
 
-  eslint-module-utils@2.14.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0):
+  eslint-module-utils@2.14.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint@10.16.0))(eslint@10.16.0))(eslint@10.16.0):
     dependencies:
       debug: 3.2.7
     optionalDependencies:
       '@typescript-eslint/parser': 8.74.0(eslint@10.16.0)(typescript@5.9.3)
       eslint: 10.16.0
       eslint-import-resolver-node: 0.3.10
-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@10.16.0)
+      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint@10.16.0))(eslint@10.16.0)
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0):
+  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint@10.16.0))(eslint@10.16.0))(eslint@10.16.0):
     dependencies:
       '@rtsao/scc': 1.1.0
       array-includes: 3.2.0
@@ -3450,7 +3458,7 @@ snapshots:
       doctrine: 2.1.0
       eslint: 10.16.0
       eslint-import-resolver-node: 0.3.10
-      eslint-module-utils: 2.14.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0)
+      eslint-module-utils: 2.14.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.9.3))(eslint@10.16.0))(eslint@10.16.0))(eslint@10.16.0)
       hasown: 2.0.4
       is-core-module: 2.18.0
       is-glob: 4.0.3

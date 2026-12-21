@@ -8,6 +8,7 @@ import { Suspense } from "react"
 import { TopBar } from "@/components/TopBar"
 import { TopBarSearch } from "@/components/TopBarSearch"
 import { BRAND_METADATA, BRAND_VIEWPORT } from "@/lib/brand"
+import { urbanist } from "./fonts"
 import "@/styles/globals.scss"
 import styles from "./layout.module.scss"
 
@@ -21,7 +22,7 @@ export const viewport = BRAND_VIEWPORT
 
 export default function PublishedLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={urbanist.variable}>
       <body>
         <NextIntlClientProvider>
           <SkipLink />

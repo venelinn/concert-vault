@@ -90,8 +90,9 @@
   --radius-pill: 999px;
 
   // Typography scale (consumed via styles/typo-mixins, not directly)
-  --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    sans-serif;
+  // Urbanist (src/app/fonts.ts), with the system stack until it loads.
+  --font-family: var(--font-urbanist, -apple-system), -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
   --hero-font-size: clamp(2.25rem, 4.5vw, 3.5rem);
   --heading-size-1-font-size: 2.25rem;
   --heading-size-2-font-size: 1.75rem;

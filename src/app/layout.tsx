@@ -9,6 +9,7 @@ import { TopBarSearch } from "@/components/TopBarSearch"
 import { reviewCount } from "@/lib/db/chapter-review"
 import { getDb } from "@/lib/db/connection"
 import { BRAND_METADATA, BRAND_VIEWPORT } from "@/lib/brand"
+import { urbanist } from "./fonts"
 import "@/styles/globals.scss"
 import styles from "./layout.module.scss"
 
@@ -23,7 +24,7 @@ type RootLayoutProps = { children: ReactNode }
 
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
-    <html lang="en">
+    <html lang="en" className={urbanist.variable}>
       <body>
         <NextIntlClientProvider>
           <SkipLink />
