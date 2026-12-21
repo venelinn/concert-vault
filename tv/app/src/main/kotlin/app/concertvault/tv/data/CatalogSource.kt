@@ -38,7 +38,7 @@ interface CatalogSource {
      */
     suspend fun deliverSessions(sessions: List<Session>): ApiResult<List<String>>
 
-    /** Playlists (spec 011): Most played songs first (when there's history), then the owner's, newest change first. */
+    /** Playlists (spec 011): the owner's, newest change first. */
     suspend fun playlists(): ApiResult<List<Playlist>> = ApiResult.Failed("unsupported")
 
     /** Saves a whole playlist as the TV now has it (created, changed or deleted: [Playlist.deletedAt]). */

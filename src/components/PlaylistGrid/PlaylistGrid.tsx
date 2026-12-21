@@ -24,9 +24,9 @@ export function PlaylistGrid({ playlists }: { playlists: PlaylistCardView[] }) {
         <li key={p.id} className={styles.grid__item}>
           <Link href={`/playlists/${p.id}`} className={styles.grid__link}>
             <PlaylistCover covers={p.covers} />
-            <span className={styles.grid__name}>{p.auto ? t("mostPlayed") : p.name}</span>
+            <span className={styles.grid__name}>{p.name}</span>
             <span className={styles.grid__meta}>
-              {p.auto ? t("auto") : t("count", { count: p.count })}
+              {t("count", { count: p.count })}
               {p.seconds > 0 && ` · ${length(p.seconds)}`}
             </span>
           </Link>

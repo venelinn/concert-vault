@@ -17,8 +17,8 @@ playlist can hold single songs too. The TV can already play every version of a s
 - TV: a **Playlists** tab beside My list, and a **Your playlists** row on Home.
 - Local only: never in the published friends' copy.
 - A song starts **1.5 s before** its chapter so its first note isn't cut.
-- One automatic playlist for now: **Most played songs** (built from viewing history, not editable).
-  Other automatic playlists (every version of a song, artist mixtape) and party mode wait.
+- No automatic playlists here. A built-in "Most played songs" shipped briefly and was removed on
+  2026-12-21 at the owner's request; rule-based lists are spec 012 (smart playlists). Party mode waits.
 
 ## User stories
 
@@ -38,9 +38,7 @@ playlist can hold single songs too. The TV can already play every version of a s
    TV: hold OK on an item → Move up, Move down, Remove; Delete playlist asks for a second OK; names
    are typed on the TV only when creating ("New playlist"). Save to playlist on the TV is a sidebar in
    the style of the player's setlist panel.
-5. **Most played songs** (P3). An automatic playlist listing the songs the owner played most (from
-   `watch_session` song time), top 50, shown first in Playlists when there is any history.
-6. **Mac off** (P2). With the Mac off, the TV changes playlists in its NAS copy; the Mac merges them on
+5. **Mac off** (P2). With the Mac off, the TV changes playlists in its NAS copy; the Mac merges them on
    its next publish, newest change per playlist wins (as My list).
 
 ## Requirements
@@ -69,5 +67,5 @@ playlist can hold single songs too. The TV can already play every version of a s
 
 ## Out of scope (for now)
 
-Sharing or publishing playlists; other automatic playlists; party mode; playlists of audio-only
+Sharing or publishing playlists; automatic playlists (see spec 012); party mode; playlists of audio-only
 files without chapters (they can still be added as whole concerts).

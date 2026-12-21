@@ -53,7 +53,7 @@ export function PlaylistHeader({ id, name, description, auto, meta, covers }: Pl
     <header className={styles.header}>
       <PlaylistCover covers={covers} size="hero" className={styles.header__cover} />
       <div className={styles.header__body}>
-        <p className={styles.header__kind}>{t(auto ? "auto" : "kind")}</p>
+        <p className={styles.header__kind}>{t("kind")}</p>
         <Heading as="h1" size="h1">
           {name}
         </Heading>

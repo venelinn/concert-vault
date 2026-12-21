@@ -110,8 +110,6 @@
     <string name="nav_my_list">My list</string>
     <string name="nav_playlists">Playlists</string>
     <string name="playlists_title">Playlists</string>
-    <string name="playlist_most_played">Most played songs</string>
-    <string name="playlist_made_for_you">Made for you</string>
     <string name="playlist_kind">Playlist</string>
     <plurals name="playlist_items">
         <item quantity="one">%d item</item>

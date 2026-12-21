@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") }
 }
 
-// Playlists (spec 011 US4): Most played songs, then the owner's playlists, newest change first.
+// Playlists (spec 011 US4): the owner's playlists, newest change first.
 export default async function PlaylistsPage() {
   const t = await getTranslations("Playlists")
   const cards = playlistCards(getDb())

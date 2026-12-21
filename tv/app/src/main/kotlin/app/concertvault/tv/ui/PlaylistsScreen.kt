@@ -46,19 +46,18 @@ import app.concertvault.tv.data.Playlist
 import app.concertvault.tv.ui.theme.Palette
 import coil3.compose.AsyncImage
 
-/** A playlist's name as shown: the automatic one is named by the TV. */
-@Composable
-fun playlistName(p: Playlist): String = if (p.auto) stringResource(R.string.playlist_most_played) else p.name
+/** A playlist's name as shown. */
+fun playlistName(p: Playlist): String = p.name
 
 /** Total length: songs by their saved length, concerts by theirs. */
 fun playlistSeconds(p: Playlist, concerts: Map<String, ConcertSummary>): Double =
     p.items.sumOf { if (it.isSong) it.seconds ?: 0.0 else concerts[it.concertId]?.durationSeconds ?: 0.0 }
 
-/** "12 items · 2 h 05 min" (or "Made for you · …" for the automatic one). */
+/** "12 items · 2 h 05 min". */
 @Composable
 fun playlistMeta(p: Playlist, concerts: Map<String, ConcertSummary>): String =
     listOfNotNull(
-        if (p.auto) stringResource(R.string.playlist_made_for_you) else pluralStringResource(R.plurals.playlist_items, p.items.size, p.items.size),
+        pluralStringResource(R.plurals.playlist_items, p.items.size, p.items.size),
         durationLabel(playlistSeconds(p, concerts)),
     ).joinToString(" · ")
 
@@ -85,7 +84,7 @@ fun PlaylistCover(p: Playlist, concerts: Map<String, ConcertSummary>, size: Dp, 
 }
 
 /**
- * The Playlists tab (spec 011 US4): Most played songs, then the owner's playlists, as cards. OK opens
+ * The Playlists tab (spec 011 US4): the owner's playlists, as cards. OK opens
  * one; the remote's play key plays it from the start.
  */
 @Composable

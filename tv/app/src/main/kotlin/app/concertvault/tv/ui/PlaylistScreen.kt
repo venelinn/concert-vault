@@ -82,7 +82,7 @@ fun PlaylistScreen(
             Column(Modifier.width(300.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 PlaylistCover(playlist, concerts, 220.dp)
                 Spacer(Modifier.height(4.dp))
-                Text(stringResource(if (playlist.auto) R.string.playlist_made_for_you else R.string.playlist_kind).uppercase(), style = MaterialTheme.typography.labelMedium, color = Palette.Accent)
+                Text(stringResource(R.string.playlist_kind).uppercase(), style = MaterialTheme.typography.labelMedium, color = Palette.Accent)
                 Text(playlistName(playlist), style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 playlist.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextMuted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
                 Text(playlistMeta(playlist, concerts), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted)

@@ -38,7 +38,7 @@ data class Playlist(
     val updatedAt: String,
     val deletedAt: String? = null,
     val items: List<PlaylistItem> = emptyList(),
-    /** Made by the Mac (Most played songs): not editable, named by the TV. */
+    /** Read-only on the TV (smart playlists, spec 012). */
     val auto: Boolean = false,
 )
 

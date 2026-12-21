@@ -1018,9 +1018,9 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     }
 }
 
-/** A playlist's name for the player: the automatic one is named by the TV. */
-fun playlistTitle(res: android.content.res.Resources, p: app.concertvault.tv.data.Playlist): String =
-    if (p.auto) res.getString(R.string.playlist_most_played) else p.name
+/** A playlist's name for the player. */
+@Suppress("UNUSED_PARAMETER")
+fun playlistTitle(res: android.content.res.Resources, p: app.concertvault.tv.data.Playlist): String = p.name
 
 /** Hands undelivered viewings to the Mac (spec 007); the rest wait for the next try. */
 suspend fun deliverSessions(source: CatalogSource, store: SessionStore) {

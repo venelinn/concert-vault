@@ -223,9 +223,6 @@
   "Playlists": {
     "title": "Playlists",
     "kind": "Playlist",
-    "auto": "Made for you",
-    "mostPlayed": "Most played songs",
-    "mostPlayedDescription": "The songs you've watched most, each in the concert you played it most. Updates as you watch.",
     "count": "{count, plural, one {# item} other {# items}}",
     "lengthHours": "{hours}h {minutes}m",
     "lengthMinutes": "{minutes}m",

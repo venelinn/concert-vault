@@ -110,8 +110,8 @@ Idempotent. `204` · `404 { "error": "notFound" }` (unknown concert).
 
 ### `GET /playlists` (spec 011)
 
-`{ playlists: Playlist[] }`: Most played songs first (`auto: true`, `id: "most-played"`, named by the
-TV) when there is watch history, then the owner's playlists, most recently changed first.
+`{ playlists: Playlist[] }`: the owner's playlists, most recently changed first. `auto` is reserved
+for read-only (smart, spec 012) playlists and is false for now.
 `Playlist = { id, name, description?, createdAt?, updatedAt, deletedAt?, auto, items: PlaylistItem[] }`,
 `PlaylistItem = { concertId, fileId?, songKey?, title?, start?, seconds?, addedAt? }`: a whole concert
 when it has no song fields, else one song (file id, song key, title and start as saved; the TV finds the

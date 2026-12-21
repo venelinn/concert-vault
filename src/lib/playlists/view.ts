@@ -5,7 +5,6 @@ import { postersFor, type ArtworkView } from "../artwork/repo.ts"
 import type { Db } from "../db/connection.ts"
 import { getPlaylist, listPlaylists, type PlaylistItem } from "../db/playlists.ts"
 import { stmt } from "../db/statements.ts"
-import { MOST_PLAYED_ID, mostPlayedSongs } from "./most-played.ts"
 import { isSongItem } from "./item-key.ts"
 import { concertSongs, findSong } from "./songs.ts"
 
@@ -63,23 +62,9 @@ function distinct(items: PlaylistItem[]): string[] {
   return [...new Set(items.map((i) => i.concertId))]
 }
 
-/** Most played songs first (when there's history), then the owner's playlists. */
+/** The owner's playlists, most recently changed first. */
 export function playlistCards(db: Db): PlaylistCardView[] {
   const cards: PlaylistCardView[] = []
-  const auto = mostPlayedSongs(db)
-  if (auto.length > 0) {
-    const ids = distinct(auto)
-    cards.push({
-      id: MOST_PLAYED_ID,
-      name: null,
-      description: null,
-      auto: true,
-      count: auto.length,
-      seconds: auto.reduce((n, i) => n + (i.seconds ?? 0), 0),
-      covers: coversOf(db, ids.slice(0, 4)),
-      coverArtist: concertRow(db, ids[0])?.artist ?? null,
-    })
-  }
   for (const p of listPlaylists(db)) {
     cards.push({
       id: p.id,
@@ -96,10 +81,10 @@ export function playlistCards(db: Db): PlaylistCardView[] {
 }
 
 export function playlistView(db: Db, id: string): PlaylistView | null {
-  const auto = id === MOST_PLAYED_ID
-  const playlist = auto ? null : getPlaylist(db, id)
-  if (!auto && !playlist) return null
-  const items = auto ? mostPlayedSongs(db) : playlist!.items
+  const auto = false
+  const playlist = getPlaylist(db, id)
+  if (!playlist) return null
+  const items = playlist.items
   const ids = distinct(items)
   const posters = postersFor(db, ids)
   const files = stmt(db, "SELECT id, rel_path, bytes, duration_seconds, chapters FROM media_file WHERE concert_id = ?")
@@ -130,10 +115,10 @@ export function playlistView(db: Db, id: string): PlaylistView | null {
   }
   return {
     id,
-    name: playlist?.name ?? null,
-    description: playlist?.description ?? null,
+    name: playlist.name,
+    description: playlist.description,
     auto,
-    updatedAt: playlist?.updatedAt ?? null,
+    updatedAt: playlist.updatedAt,
     entries,
     seconds: entries.reduce((n, e) => n + (e.missing ? 0 : (e.seconds ?? 0)), 0),
     covers: coversOf(db, ids.slice(0, 4)),

@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: PlaylistPageProps): Promise<M
   const view = playlistView(getDb(), (await params).id)
   if (!view) return {}
   const t = await getTranslations("Playlists")
-  return { title: view.auto ? t("mostPlayed") : view.name }
+  return { title: view.name ?? t("title") }
 }
 
 // One playlist (spec 011 US4): header with cover and actions, then its entries in order.
@@ -30,7 +30,7 @@ export default async function PlaylistPage({ params }: PlaylistPageProps) {
   const meta = [t("count", { count: view.entries.length }), length].filter(Boolean).join(" · ")
   return (
     <div className={styles.page}>
-      <PlaylistHeader id={view.id} name={view.auto ? t("mostPlayed") : (view.name ?? "")} description={view.auto ? t("mostPlayedDescription") : view.description} auto={view.auto} meta={meta} covers={view.covers} />
+      <PlaylistHeader id={view.id} name={view.name ?? ""} description={view.description} auto={view.auto} meta={meta} covers={view.covers} />
       <PlaylistEntries playlistId={view.id} entries={view.entries} auto={view.auto} />
     </div>
   )
