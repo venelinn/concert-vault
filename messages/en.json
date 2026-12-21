@@ -986,6 +986,47 @@
     },
     "reviews": "{count, plural, one {# flagged on TV} other {# flagged on TV}}"
   },
+  "WatchingOverview": {
+    "title": "Your watching",
+    "periods": "Period",
+    "lastDays": "Last {days} days",
+    "hours": "hours",
+    "minutes": "minutes",
+    "minutesShort": "{n} min",
+    "none": "Nothing watched in the last {days} days.",
+    "concerts": "Concerts",
+    "documentaries": "Documentaries",
+    "splitLabel": "Time on concerts against documentaries",
+    "busiestDay": "Most active day",
+    "busiestTime": "Most active time of the day",
+    "timeRange": "{from}h to {to}h",
+    "average": "Average length",
+    "days": {
+      "0": "Mondays",
+      "1": "Tuesdays",
+      "2": "Wednesdays",
+      "3": "Thursdays",
+      "4": "Fridays",
+      "5": "Saturdays",
+      "6": "Sundays"
+    },
+    "letters": {
+      "0": "M",
+      "1": "T",
+      "2": "W",
+      "3": "T",
+      "4": "F",
+      "5": "S",
+      "6": "S"
+    },
+    "concertsCount": "{count, plural, one {# concert} other {# concerts}}",
+    "songsCount": "{count, plural, one {# song} other {# songs}}",
+    "bandsCount": "{count, plural, one {# band} other {# bands}}",
+    "heatCaption": "When you watch: day of the week by hour",
+    "heatLabel": "When you watch, by weekday and hour; brighter means more",
+    "most": "What you watched the most",
+    "share": "{share}%"
+  },
   "Collections": {
     "showTitle": "Show under Playlists",
     "showDescription": "On this Mac and on your TVs. Documentaries, MTV Unplugged and Classic Albums start switched on.",

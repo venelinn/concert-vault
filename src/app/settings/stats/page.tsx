@@ -9,6 +9,7 @@ import { MeterList, type MeterItem } from "@/components/MeterList"
 import { SegmentedBar, type Segment } from "@/components/SegmentedBar"
 import { InfoTip } from "@/components/InfoTip"
 import { StatTile } from "@/components/StatTile"
+import { WatchingOverview } from "@/components/WatchingOverview"
 import { WatchingStats } from "@/components/WatchingStats"
 import { Button } from "@/components/ui/Button"
 import { Heading } from "@/components/ui/Heading"
@@ -21,6 +22,7 @@ import { serializeCatalogState } from "@/lib/search/url-state"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
 import { concertSuggestions, suggestionCount, venueFixCount } from "@/lib/fix/suggestions"
 import { watchingStats } from "@/lib/history/stats"
+import { STATS_PERIODS, tvStats } from "@/lib/history/tv-stats"
 import { COMPLETE_KEYS, libraryStats, type MissingFilter, type MissingKey } from "@/lib/stats/library"
 import page from "../settings.module.scss"
 import styles from "./stats.module.scss"
@@ -42,8 +44,11 @@ const OPTIONAL_KEYS = ["city", "setlist"] as const
 const RESOLUTION_TONES: Record<string, Segment["tone"]> = { "4K": 1, HD: 3, SD: 4 }
 
 // Stats (FR-067, FR-068): one headline (how complete), what to fix, then what the collection holds.
-export default async function StatsPage() {
+export default async function StatsPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const db = getDb()
+  const asked = Number((await searchParams).days)
+  // Your watching, as on the TV's stats screen: the last 7, 30 (default) or 180 days.
+  const overview = tvStats(db, STATS_PERIODS.find((d) => d === asked) ?? 30)
   const stats = libraryStats(db)
   // Various Artists (multi-artist events) isn't a band, so it isn't ranked with them.
   const bands = listBands(db, "concerts")
@@ -111,6 +116,8 @@ export default async function StatsPage() {
         </Heading>
         <p className={styles.stats__lead}>{t("lead")}</p>
       </header>
+
+      <WatchingOverview stats={overview} slugs={slugs} />
 
       <div className={styles.stats__overview}>
         {/* The whole percent drives the card's colour in CSS (red → amber → green). */}

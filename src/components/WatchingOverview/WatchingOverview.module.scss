@@ -1,0 +1,331 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/mixins";
+
+// Your watching (TV stats screen style): a dark panel with the top band's image faintly behind.
+.overview {
+  position: relative;
+  display: grid;
+  gap: var(--spacing-5);
+  padding: var(--_overview-padding, var(--spacing-5));
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-low);
+  overflow: hidden;
+  isolation: isolate;
+
+  @media (width >= 48rem) {
+    --_overview-padding: var(--spacing-6);
+  }
+
+  &__backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    opacity: 0.12;
+    mask-image: linear-gradient(to bottom, black, transparent 70%);
+  }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-3);
+  }
+
+  &__periods {
+    display: flex;
+    gap: var(--spacing-1);
+    padding: var(--spacing-1);
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--color-black), transparent 55%);
+  }
+
+  &__period {
+    @include typo.ui-body;
+    @include mixins.focus-ring;
+
+    padding: var(--spacing-2) var(--spacing-4);
+    border-radius: var(--radius-pill);
+    background: var(--_overview-period-bg, transparent);
+    color: var(--_overview-period-color, var(--on-surface-variant));
+    text-decoration: none;
+
+    &:hover {
+      --_overview-period-color: var(--on-surface);
+    }
+
+    &[aria-current="true"] {
+      --_overview-period-bg: var(--on-surface);
+      --_overview-period-color: var(--surface);
+    }
+  }
+
+  &__none {
+    @include typo.ui-body;
+
+    color: var(--on-surface-variant);
+  }
+
+  &__top {
+    display: grid;
+    grid-template-columns: var(--_overview-top-columns, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--spacing-6);
+
+    @media (width >= 72rem) {
+      --_overview-top-columns: minmax(14rem, 1fr) minmax(16rem, 1.2fr) minmax(0, 2fr);
+    }
+  }
+
+  &__totals {
+    display: grid;
+    gap: var(--spacing-3);
+  }
+
+  &__big {
+    display: flex;
+    align-items: baseline;
+    gap: var(--spacing-2);
+    margin: 0;
+  }
+
+  &__value {
+    @include typo.hero;
+  }
+
+  &__unit {
+    @include typo.h3;
+  }
+
+  &__split {
+    @include typo.ui-caption;
+
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--spacing-3);
+    color: var(--on-surface-variant);
+  }
+
+  &__bar {
+    appearance: none;
+    inline-size: 100%;
+    block-size: 0.25rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--on-surface), transparent 85%);
+    overflow: hidden;
+
+    &::-webkit-progress-bar {
+      background: color-mix(in srgb, var(--on-surface), transparent 85%);
+    }
+
+    &::-webkit-progress-value {
+      background: var(--on-surface);
+    }
+
+    &::-moz-progress-bar {
+      background: var(--on-surface);
+    }
+  }
+
+  &__facts {
+    display: grid;
+    gap: var(--spacing-4);
+  }
+
+  &__list {
+    display: grid;
+    gap: var(--spacing-3);
+    margin: 0;
+  }
+
+  &__fact {
+    @include typo.ui-body;
+
+    display: flex;
+    justify-content: space-between;
+    gap: var(--spacing-3);
+
+    dt {
+      color: var(--on-surface-variant);
+    }
+
+    dd {
+      margin: 0;
+      color: var(--on-surface);
+    }
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      @include typo.ui-caption;
+
+      padding: var(--spacing-1) var(--spacing-3);
+      border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--on-surface), transparent 88%);
+      color: var(--on-surface);
+    }
+  }
+
+  &__heat {
+    display: grid;
+    gap: var(--spacing-2);
+    margin: 0;
+    min-inline-size: 0;
+  }
+
+  &__heat-caption {
+    @include typo.ui-small;
+
+    color: var(--on-surface-variant);
+  }
+
+  &__grid {
+    display: grid;
+    gap: 0.1875rem;
+    overflow-x: auto;
+  }
+
+  &__grid-row {
+    display: grid;
+    grid-template-columns: 1rem repeat(24, minmax(0.5rem, 1fr));
+    gap: 0.1875rem;
+  }
+
+  &__grid-day,
+  &__grid-hour {
+    @include typo.ui-small;
+
+    color: var(--on-surface-variant);
+  }
+
+  &__cell {
+    aspect-ratio: 1;
+    border-radius: 0.125rem;
+    background: var(--_overview-cell-bg, color-mix(in srgb, var(--on-surface), transparent 93%));
+
+    &[data-level="1"] {
+      --_overview-cell-bg: color-mix(in srgb, var(--primary), transparent 75%);
+    }
+
+    &[data-level="2"] {
+      --_overview-cell-bg: color-mix(in srgb, var(--primary), transparent 60%);
+    }
+
+    &[data-level="3"] {
+      --_overview-cell-bg: color-mix(in srgb, var(--primary), transparent 45%);
+    }
+
+    &[data-level="4"] {
+      --_overview-cell-bg: color-mix(in srgb, var(--primary), transparent 25%);
+    }
+
+    &[data-level="5"] {
+      --_overview-cell-bg: var(--primary);
+    }
+  }
+
+  &__cards {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(18rem, 22rem);
+    gap: var(--spacing-4);
+    margin: 0;
+    padding: 0 0 var(--spacing-2);
+    list-style: none;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+
+    li {
+      scroll-snap-align: start;
+    }
+  }
+
+  &__card {
+    @include mixins.focus-ring;
+
+    position: relative;
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    gap: var(--spacing-2);
+    min-block-size: 11rem;
+    padding: var(--spacing-4);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container);
+    color: var(--on-surface);
+    text-decoration: none;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  &__card-art {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    opacity: var(--_overview-card-art-opacity, 0.45);
+    mask-image: linear-gradient(to right, transparent, black 60%);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: opacity 200ms ease;
+    }
+  }
+
+  &__card:hover &__card-art,
+  &__card:focus-visible &__card-art {
+    --_overview-card-art-opacity: 0.65;
+  }
+
+  &__card-time {
+    @include typo.h3;
+  }
+
+  &__card-share {
+    @include typo.ui-body;
+
+    color: var(--on-surface-variant);
+  }
+
+  &__card-name {
+    @include typo.ui-body($bold: true);
+
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+  }
+
+  &__card-genre {
+    @include typo.ui-caption;
+
+    padding: 0 var(--spacing-2);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--on-surface), transparent 85%);
+  }
+
+  &__card-posters {
+    display: flex;
+    align-self: end;
+    gap: var(--spacing-2);
+  }
+
+  &__card-poster {
+    flex-shrink: 0;
+    inline-size: 2.75rem;
+    block-size: 4rem;
+    border-radius: var(--radius-sm);
+    object-fit: cover;
+  }
+}
