@@ -1,6 +1,6 @@
 "use client"
 
-import { BarChart3, BookOpen, CloudDownload, Folder, Globe, HardDriveDownload, ListMusic, PanelLeftClose, PanelLeftOpen, Tv, type LucideIcon } from "lucide-react"
+import { BarChart3, BookOpen, CloudDownload, Folder, Globe, HardDriveDownload, Library, ListMusic, PanelLeftClose, PanelLeftOpen, Tv, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -9,7 +9,7 @@ import { cx } from "@/lib/cx"
 import { SETTINGS_NAV_COOKIE } from "./cookie"
 import styles from "./SettingsNav.module.scss"
 
-type Item = { key: "sources" | "stats" | "chapters" | "online" | "backup" | "publish" | "tv" | "install"; href: string; icon: LucideIcon; tone: 1 | 2 | 3 | 4 | 5 | 6 }
+type Item = { key: "sources" | "stats" | "chapters" | "collections" | "online" | "backup" | "publish" | "tv" | "install"; href: string; icon: LucideIcon; tone: 1 | 2 | 3 | 4 | 5 | 6 }
 
 /** The Settings menu. `tone` matches each page's card colour (SettingsGroup). */
 export const SETTINGS_GROUPS: { key: "library" | "data"; items: Item[] }[] = [
@@ -19,6 +19,7 @@ export const SETTINGS_GROUPS: { key: "library" | "data"; items: Item[] }[] = [
       { key: "stats", href: "/settings/stats", icon: BarChart3, tone: 2 },
       { key: "sources", href: "/settings/sources", icon: Folder, tone: 1 },
       { key: "chapters", href: "/settings/chapters", icon: ListMusic, tone: 3 },
+      { key: "collections", href: "/settings/collections", icon: Library, tone: 4 },
     ],
   },
   {

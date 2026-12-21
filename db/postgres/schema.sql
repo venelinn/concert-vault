@@ -193,6 +193,29 @@ CREATE TABLE IF NOT EXISTS playlist_item (
 );
 CREATE INDEX IF NOT EXISTS playlist_item_concert ON playlist_item (concert_id);
 
+CREATE TABLE IF NOT EXISTS concert_series (
+  concert_id uuid NOT NULL REFERENCES concert(id) ON DELETE CASCADE,
+  series text NOT NULL,
+  decision text NOT NULL CHECK (decision IN ('yes', 'no')),
+  decided_at timestamptz NOT NULL,
+  UNIQUE (concert_id, series)
+);
+CREATE INDEX IF NOT EXISTS concert_series_series ON concert_series (series);
+
+CREATE TABLE IF NOT EXISTS collection_choice (
+  id text PRIMARY KEY,
+  shown boolean NOT NULL DEFAULT true,
+  decided_at timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tmdb_facts (
+  match_id text PRIMARY KEY,
+  genres jsonb NOT NULL,
+  keywords jsonb NOT NULL,
+  companies jsonb NOT NULL,
+  fetched_at timestamptz NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS playback_progress (
   concert_id uuid PRIMARY KEY REFERENCES concert(id) ON DELETE CASCADE,
   media_file_id uuid REFERENCES media_file(id) ON DELETE SET NULL,

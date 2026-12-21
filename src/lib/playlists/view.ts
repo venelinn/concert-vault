@@ -2,6 +2,8 @@
 // the concert they come from. Songs are looked up again in the concert's current chapters (FR-002).
 
 import { postersFor, type ArtworkView } from "../artwork/repo.ts"
+import { allCollections, shownCollections } from "../collections/repo.ts"
+import type { Category } from "../collections/definitions.ts"
 import type { Db } from "../db/connection.ts"
 import { getPlaylist, listPlaylists, type PlaylistItem } from "../db/playlists.ts"
 import { stmt } from "../db/statements.ts"
@@ -18,6 +20,8 @@ export type PlaylistCardView = {
   covers: ArtworkView[]
   /** Concerts behind the cover, for a generated tile when there's no artwork. */
   coverArtist: string | null
+  /** Set for collections (spec 012). */
+  category?: Category
 }
 
 export type PlaylistEntryView = {
@@ -40,6 +44,8 @@ export type PlaylistView = {
   entries: PlaylistEntryView[]
   seconds: number
   covers: ArtworkView[]
+  /** Set for collections (spec 012). */
+  category?: Category
 }
 
 type ConcertRow = PlaylistEntryView["concert"] & { duration_seconds: number | null }
@@ -80,11 +86,30 @@ export function playlistCards(db: Db): PlaylistCardView[] {
   return cards
 }
 
+/** The collections the owner chose to show (spec 012), as cards. */
+export function collectionCards(db: Db): PlaylistCardView[] {
+  return shownCollections(db).map((c) => {
+    const seconds = c.concertIds.reduce((n, id) => n + (concertRow(db, id)?.duration_seconds ?? 0), 0)
+    return { id: c.id, name: c.name, description: null, auto: true, count: c.concertIds.length, seconds, covers: coversOf(db, c.concertIds.slice(0, 4)), coverArtist: null, category: c.category }
+  })
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export function playlistView(db: Db, id: string): PlaylistView | null {
-  const auto = false
+  if (!UUID.test(id)) {
+    // A collection (spec 012): read-only, whole concerts, oldest first. Hidden ones still open by link.
+    const c = allCollections(db).find((x) => x.id === id)
+    if (!c) return null
+    const epoch = new Date(0).toISOString()
+    return { ...entriesView(db, c.concertIds.map((concertId) => ({ concertId, fileId: null, songKey: null, title: null, start: null, seconds: null, addedAt: epoch }))), id, name: c.name, description: null, auto: true, updatedAt: null, category: c.category }
+  }
   const playlist = getPlaylist(db, id)
   if (!playlist) return null
-  const items = playlist.items
+  return { ...entriesView(db, playlist.items), id, name: playlist.name, description: playlist.description, auto: false, updatedAt: playlist.updatedAt }
+}
+
+function entriesView(db: Db, items: PlaylistItem[]): Pick<PlaylistView, "entries" | "seconds" | "covers"> {
   const ids = distinct(items)
   const posters = postersFor(db, ids)
   const files = stmt(db, "SELECT id, rel_path, bytes, duration_seconds, chapters FROM media_file WHERE concert_id = ?")
@@ -114,11 +139,6 @@ export function playlistView(db: Db, id: string): PlaylistView | null {
     })
   }
   return {
-    id,
-    name: playlist.name,
-    description: playlist.description,
-    auto,
-    updatedAt: playlist.updatedAt,
     entries,
     seconds: entries.reduce((n, e) => n + (e.missing ? 0 : (e.seconds ?? 0)), 0),
     covers: coversOf(db, ids.slice(0, 4)),

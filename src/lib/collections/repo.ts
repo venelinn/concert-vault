@@ -1,0 +1,131 @@
+// Collections (spec 012): the owner's series answers and ticks, the TMDb details cache, and the
+// collections built from them.
+
+import type { Db } from "../db/connection.ts"
+import { stmt } from "../db/statements.ts"
+import { buildCollections, DOCUMENTARY, suggestDocumentaries, suggestSeries, type Collection, type CollectionConcert, type Facts, type SeriesSuggestion } from "./build.ts"
+
+type ConcertRow = {
+  id: string
+  artist: string | null
+  title: string | null
+  rel_path: string
+  venue: string | null
+  date: string | null
+  content_type: string | null
+  match_provider: string | null
+  match_id: string | null
+}
+
+function concertRows(db: Db): ConcertRow[] {
+  return stmt(
+    db,
+    `SELECT id, COALESCE(artist_override, scanned_artist) AS artist, title, rel_path,
+            NULLIF(COALESCE(venue_override, scanned_venue), '') AS venue, COALESCE(date_override, scanned_date) AS date,
+            content_type, match_provider, match_id
+     FROM concert WHERE status = 'present'`,
+  ).all() as ConcertRow[]
+}
+
+const toConcert = (r: ConcertRow): CollectionConcert => ({
+  id: r.id,
+  artist: r.artist,
+  title: r.title,
+  name: r.rel_path.split("/").pop() ?? null,
+  venue: r.venue,
+  date: r.date,
+  contentType: r.content_type,
+})
+
+/** Concert id → TMDb id, for concerts matched on TMDb. */
+function tmdbIds(rows: ConcertRow[]): Map<string, string> {
+  return new Map(rows.filter((r) => r.match_provider === "tmdb" && r.match_id).map((r) => [r.id, r.match_id as string]))
+}
+
+const parseList = (json: string): string[] => {
+  try {
+    const v = JSON.parse(json) as unknown
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").map((x) => x.toLowerCase()) : []
+  } catch {
+    return []
+  }
+}
+
+export function factsMap(db: Db): Map<string, Facts> {
+  const rows = stmt(db, "SELECT match_id, genres, keywords, companies FROM tmdb_facts").all() as { match_id: string; genres: string; keywords: string; companies: string }[]
+  return new Map(rows.map((r) => [r.match_id, { genres: parseList(r.genres), keywords: parseList(r.keywords), companies: parseList(r.companies) }]))
+}
+
+export function saveFacts(db: Db, matchId: string, facts: Facts): void {
+  stmt(
+    db,
+    `INSERT INTO tmdb_facts (match_id, genres, keywords, companies, fetched_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (match_id) DO UPDATE SET genres = excluded.genres, keywords = excluded.keywords, companies = excluded.companies, fetched_at = excluded.fetched_at`,
+  ).run(matchId, JSON.stringify(facts.genres), JSON.stringify(facts.keywords), JSON.stringify(facts.companies), new Date().toISOString())
+}
+
+/** TMDb ids of present concerts whose details haven't been looked up yet. */
+export function missingFacts(db: Db): string[] {
+  const have = factsMap(db)
+  return [...new Set(tmdbIds(concertRows(db)).values())].filter((id) => !have.has(id))
+}
+
+type Decision = { concert_id: string; series: string; decision: "yes" | "no" }
+
+function decisions(db: Db): Decision[] {
+  return stmt(db, "SELECT concert_id, series, decision FROM concert_series").all() as Decision[]
+}
+
+export function setSeriesDecision(db: Db, concertId: string, series: string, decision: "yes" | "no"): void {
+  stmt(
+    db,
+    `INSERT INTO concert_series (concert_id, series, decision, decided_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT (concert_id, series) DO UPDATE SET decision = excluded.decision, decided_at = excluded.decided_at`,
+  ).run(concertId, series, decision, new Date().toISOString())
+}
+
+/** Series the owner said yes to, by concert. */
+export function seriesOf(db: Db): Map<string, string[]> {
+  const yes = new Map<string, string[]>()
+  for (const d of decisions(db)) if (d.decision === "yes" && d.series !== DOCUMENTARY) yes.set(d.concert_id, [...(yes.get(d.concert_id) ?? []), d.series])
+  return yes
+}
+
+/** Accepting a Documentary suggestion: the concert's type becomes Documentary ("film"). */
+export function markDocumentary(db: Db, concertId: string): void {
+  stmt(db, "UPDATE concert SET content_type = 'film' WHERE id = ?").run(concertId)
+}
+
+export function setCollectionShown(db: Db, id: string, shown: boolean): void {
+  stmt(
+    db,
+    `INSERT INTO collection_choice (id, shown, decided_at) VALUES (?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET shown = excluded.shown, decided_at = excluded.decided_at`,
+  ).run(id, shown ? 1 : 0, new Date().toISOString())
+}
+
+function choices(db: Db): Map<string, boolean> {
+  const rows = stmt(db, "SELECT id, shown FROM collection_choice").all() as { id: string; shown: number | boolean }[]
+  return new Map(rows.map((r) => [r.id, Boolean(r.shown)]))
+}
+
+/** Every collection the library has enough concerts for, shown or not. */
+export function allCollections(db: Db): Collection[] {
+  return buildCollections(concertRows(db).map(toConcert), seriesOf(db), choices(db))
+}
+
+export function shownCollections(db: Db): Collection[] {
+  return allCollections(db).filter((c) => c.shown)
+}
+
+export type Suggestions = { series: SeriesSuggestion[]; documentaries: string[] }
+
+/** What Settings → Collections asks the owner about. */
+export function collectionSuggestions(db: Db): Suggestions {
+  const rows = concertRows(db)
+  const concerts = rows.map(toConcert)
+  const facts = factsMap(db)
+  const ids = tmdbIds(rows)
+  const decided = new Set(decisions(db).map((d) => `${d.concert_id}|${d.series}`))
+  return { series: suggestSeries(concerts, facts, ids, decided), documentaries: suggestDocumentaries(concerts, facts, ids, decided) }
+}

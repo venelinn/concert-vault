@@ -5,3 +5,9 @@
   justify-content: space-between;
   gap: var(--spacing-4);
 }
+
+.playlists__collections {
+  display: grid;
+  gap: var(--spacing-4);
+  margin-block-start: var(--spacing-6);
+}

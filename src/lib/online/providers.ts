@@ -444,6 +444,19 @@ export async function tmdbImages(key: string, movieId: string): Promise<{ poster
   return { posters: map(data.posters, "poster", "w342"), backdrops: map(data.backdrops, "backdrop", "w780") }
 }
 
+/** A matched film's TMDb genres, keywords and studios, lower case (spec 012 FR-002). Sends only the TMDb id. */
+export async function tmdbFacts(key: string, movieId: string): Promise<{ genres: string[]; keywords: string[]; companies: string[] } | null> {
+  if (!/^\d+$/.test(movieId)) return { genres: [], keywords: [], companies: [] }
+  const url = new URL(`https://api.themoviedb.org/3/movie/${movieId}`)
+  url.searchParams.set("api_key", key)
+  url.searchParams.set("append_to_response", "keywords")
+  type Named = { name?: string }
+  const data = await tryJson<{ genres?: Named[]; production_companies?: Named[]; keywords?: { keywords?: Named[] } }>(url.toString())
+  if (!data) return null
+  const names = (list: Named[] | undefined) => (list ?? []).map((x) => x.name?.toLowerCase().trim()).filter((x): x is string => Boolean(x))
+  return { genres: names(data.genres), keywords: names(data.keywords?.keywords), companies: names(data.production_companies) }
+}
+
 /** fanart.tv images as Fix-modal options (previews are made small by the app's thumbnail route). */
 export function fanartOptions(images: FanartImages, releaseGroupId: string | null): { posters: OnlineImage[]; backdrops: OnlineImage[] } {
   const opt = (url: string, kind: OnlineImage["kind"]): OnlineImage => ({ url, thumb: url, width: null, height: null, source: "fanart", kind })

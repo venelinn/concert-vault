@@ -218,8 +218,6 @@
     "missingLink": "Show the {count, plural, one {# missing concert} other {# missing concerts}}",
     "total": "{count, plural, one {# concert in total} other {# concerts in total}}"
   },
-  "Errors": {
-    "notAbsolute": "Enter a full path, starting with /.",
   "Playlists": {
     "title": "Playlists",
     "kind": "Playlist",
@@ -250,8 +248,14 @@
     "songMissing": "Song not found in this concert's chapters any more",
     "moveUp": "Move “{title}” up",
     "moveDown": "Move “{title}” down",
-    "remove": "Remove “{title}” from the playlist"
+    "remove": "Remove “{title}” from the playlist",
+    "collectionKind": "Collection",
+    "collectionsTitle": "Collections",
+    "collectionsChoose": "Choose collections",
+    "surprise": "Surprise me"
   },
+  "Errors": {
+    "notAbsolute": "Enter a full path, starting with /.",
     "notFound": "That folder doesn't exist.",
     "notDirectory": "That's a file, not a folder.",
     "notReadable": "Concertio isn't allowed to read that folder.",
@@ -271,6 +275,8 @@
     "saveFailed": "Couldn't save that setting. Please try again.",
     "notesTooLong": "Notes are too long (100,000 characters max).",
     "playlistNotFound": "That playlist no longer exists.",
+    "invalidRequest": "That request isn't valid.",
+    "noTmdbKey": "Add a TMDb key in Online lookups first.",
     "invalidField": "That field can't be corrected.",
     "valueTooLong": "Use at most 200 characters.",
     "invalidDate": "Use YYYY, YYYY-MM or YYYY-MM-DD (a real date).",
@@ -946,6 +952,7 @@
       "sources": "Sources",
       "stats": "Stats",
       "chapters": "Chapters",
+      "collections": "Collections",
       "online": "Posters & band info",
       "backup": "Backup & export",
       "publish": "Publish to the web",
@@ -956,6 +963,7 @@
       "sources": "Folders Concertio reads",
       "stats": "What's in the library",
       "chapters": "Song titles for your videos",
+      "collections": "Lists that fill themselves",
       "online": "Official posters, photos and bios",
       "backup": "Download or restore your catalog",
       "publish": "A read-only copy online",
@@ -963,6 +971,7 @@
       "install": "Install Concertio and the TV app"
     },
     "lead": {
+      "collections": "Collections fill themselves from your catalog: documentaries, series like MTV Unplugged, festivals, venues and decades. Choose which ones show under Playlists, here and on your TVs. A collection needs at least 3 concerts.",
       "chapters": "Give a concert video its songs: the Concert Chapters app listens to the video, looks up the setlist and drafts where each song starts. You check the draft, then save it next to the video. The video itself is never changed.",
       "online": "Concertio works fully offline. Turn this on to look up official posters, band photos, bios and genres when you ask for them.",
       "backup": "Keep a copy of your catalog (sources, details, notes and duplicate choices) or move it to another database.",
@@ -970,6 +979,43 @@
       "tv": "Play your concerts on a Google TV at home with the Concertio TV app. Files stream from this Mac as they are. Nothing leaves your home network, and only TVs you pair can connect."
     },
     "reviews": "{count, plural, one {# flagged on TV} other {# flagged on TV}}"
+  },
+  "Collections": {
+    "showTitle": "Show under Playlists",
+    "showDescription": "On this Mac and on your TVs. Documentaries, MTV Unplugged and Classic Albums start switched on.",
+    "none": "No collection has 3 concerts yet.",
+    "count": "{count, plural, one {# concert} other {# concerts}}",
+    "category": {
+      "documentary": "Documentaries",
+      "series": "Series",
+      "festival": "Festivals",
+      "venue": "Venues",
+      "decade": "Decades"
+    },
+    "suggestTitle": "Suggestions",
+    "suggestDescription": "Which concerts belong to a series, and which are documentaries, worked out from names and TMDb details. Answer each once.",
+    "lookUpLabel": "TMDb details",
+    "lookUpMissing": "{count, plural, one {# matched film not looked up yet} other {# matched films not looked up yet}}. Only the TMDb id is sent.",
+    "lookUpDone": "All matched films are looked up.",
+    "lookUp": "Look up",
+    "lookedUp": "Looked up {done}, {left} left{failed, plural, =0 {} other {, # failed}}.",
+    "seriesLabel": "Series",
+    "seriesCount": "{count, plural, one {# suggestion} other {# suggestions}}",
+    "seriesNone": "Nothing to check.",
+    "documentaryLabel": "Documentaries",
+    "documentaryCount": "{count, plural, one {# concert TMDb calls a documentary} other {# concerts TMDb calls a documentary}}",
+    "documentaryNone": "Nothing to check.",
+    "documentaryWhat": "a documentary",
+    "reason": {
+      "name": "the name says “{phrase}”",
+      "keyword": "TMDb keyword “{value}”",
+      "studio": "TMDb studio “{value}”",
+      "genre": "TMDb genre Documentary"
+    },
+    "yes": "Yes",
+    "no": "No",
+    "yesFor": "Yes, {name} is {what}",
+    "noFor": "No, {name} isn't {what}"
   },
   "Chapters": {
     "title": "Chapters",

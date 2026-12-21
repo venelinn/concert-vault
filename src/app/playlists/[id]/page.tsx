@@ -5,6 +5,7 @@ import { PlaylistEntries } from "@/components/PlaylistEntries"
 import { PlaylistHeader } from "@/components/PlaylistHeader"
 import { getDb } from "@/lib/db/connection"
 import { playlistView } from "@/lib/playlists/view"
+import { concertHref } from "@/lib/slug"
 import styles from "../../page.module.scss"
 
 export const dynamic = "force-dynamic"
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }: PlaylistPageProps): Promise<M
   return { title: view.name ?? t("title") }
 }
 
-// One playlist (spec 011 US4): header with cover and actions, then its entries in order.
+// One playlist (spec 011 US4) or collection (spec 012): header with cover and actions, then its entries in order.
 export default async function PlaylistPage({ params }: PlaylistPageProps) {
   const { id } = await params
   const view = playlistView(getDb(), id)
@@ -30,7 +31,15 @@ export default async function PlaylistPage({ params }: PlaylistPageProps) {
   const meta = [t("count", { count: view.entries.length }), length].filter(Boolean).join(" · ")
   return (
     <div className={styles.page}>
-      <PlaylistHeader id={view.id} name={view.name ?? ""} description={view.description} auto={view.auto} meta={meta} covers={view.covers} />
+      <PlaylistHeader
+        id={view.id}
+        name={view.name ?? ""}
+        description={view.description}
+        auto={view.auto}
+        meta={meta}
+        covers={view.covers}
+        surprise={view.auto ? view.entries.map((e) => concertHref(e.concert)) : undefined}
+      />
       <PlaylistEntries playlistId={view.id} entries={view.entries} auto={view.auto} />
     </div>
   )

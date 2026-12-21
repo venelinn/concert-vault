@@ -1,6 +1,6 @@
 "use client"
 
-import { Pencil, Trash2 } from "lucide-react"
+import { Pencil, Shuffle, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useState, useTransition, type FormEvent } from "react"
@@ -17,15 +17,17 @@ type PlaylistHeaderProps = {
   id: string
   name: string
   description: string | null
-  /** Most played songs: no editing. */
+  /** A collection (spec 012): no editing. */
   auto: boolean
+  /** Concert pages for "Surprise me" (collections). */
+  surprise?: string[]
   meta: string
   covers: ArtworkView[]
 }
 
 // A playlist page's header (spec 011 US4): cover, name, description, count · length, and for the
-// owner's own playlists Edit (name, description) and Delete.
-export function PlaylistHeader({ id, name, description, auto, meta, covers }: PlaylistHeaderProps) {
+// owner's own playlists Edit (name, description) and Delete; for a collection (spec 012), Surprise me.
+export function PlaylistHeader({ id, name, description, auto, meta, covers, surprise = [] }: PlaylistHeaderProps) {
   const t = useTranslations("Playlists")
   const tErr = useTranslations("Errors")
   const router = useRouter()
@@ -53,12 +55,17 @@ export function PlaylistHeader({ id, name, description, auto, meta, covers }: Pl
     <header className={styles.header}>
       <PlaylistCover covers={covers} size="hero" className={styles.header__cover} />
       <div className={styles.header__body}>
-        <p className={styles.header__kind}>{t("kind")}</p>
+        <p className={styles.header__kind}>{t(auto ? "collectionKind" : "kind")}</p>
         <Heading as="h1" size="h1">
           {name}
         </Heading>
         {description && <p className={styles.header__description}>{description}</p>}
         <p className={styles.header__meta}>{meta}</p>
+        {auto && surprise.length > 0 && (
+          <div className={styles.header__actions}>
+            <Button icon={Shuffle} label={t("surprise")} variant="secondary" size="sm" onClick={() => router.push(surprise[Math.floor(Math.random() * surprise.length)])} />
+          </div>
+        )}
         {!auto && (
           <div className={styles.header__actions}>
             <Button icon={Pencil} label={t("edit")} variant="secondary" size="sm" onClick={() => setDialog("edit")} />

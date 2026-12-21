@@ -267,6 +267,38 @@ export const TABLES: Table[] = [
     indexes: [{ name: "playlist_item_concert", columns: "concert_id" }],
   },
   {
+    // Collections (spec 012 FR-001): the owner's yes or no to a suggested series for a concert.
+    name: "concert_series",
+    columns: [
+      { name: "concert_id", type: "uuid", references: { table: "concert", column: "id", onDelete: "CASCADE" } },
+      { name: "series", type: "text" },
+      { name: "decision", type: "text", check: "decision IN ('yes', 'no')" },
+      { name: "decided_at", type: "timestamp" },
+    ],
+    uniques: [["concert_id", "series"]],
+    indexes: [{ name: "concert_series_series", columns: "series" }],
+  },
+  {
+    // Collections (spec 012 FR-004): which collections show (no row = the default for that collection).
+    name: "collection_choice",
+    columns: [
+      { name: "id", type: "text", primaryKey: true },
+      bool("shown", "1"),
+      { name: "decided_at", type: "timestamp" },
+    ],
+  },
+  {
+    // Cache of TMDb details by TMDb id (spec 012 FR-002): genres, keywords, studios. Not backed up.
+    name: "tmdb_facts",
+    columns: [
+      { name: "match_id", type: "text", primaryKey: true },
+      { name: "genres", type: "json" },
+      { name: "keywords", type: "json" },
+      { name: "companies", type: "json" },
+      { name: "fetched_at", type: "timestamp" },
+    ],
+  },
+  {
     // How far a concert was played (spec 002 US5, data-model.md playback_progress). Shared by all TVs.
     name: "playback_progress",
     columns: [

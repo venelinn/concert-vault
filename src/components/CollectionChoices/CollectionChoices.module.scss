@@ -1,0 +1,30 @@
+@use "styles/typo-mixins" as typo;
+
+.choices {
+  display: grid;
+  gap: var(--spacing-6);
+
+  &__group {
+    display: grid;
+    gap: var(--spacing-3);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-inline-size: 0;
+  }
+
+  &__legend {
+    @include typo.ui-small($bold: true);
+
+    margin-block-end: var(--spacing-3);
+    padding: 0;
+    color: var(--on-surface-variant);
+    text-transform: uppercase;
+  }
+
+  &__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: var(--spacing-3) var(--spacing-6);
+  }
+}

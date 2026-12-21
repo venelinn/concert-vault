@@ -1,16 +1,40 @@
-// Playlists as the TV API and the NAS snapshot carry them (spec 011, contracts/tv-api.md "Playlists").
+// Playlists as the TV API and the NAS snapshot carry them (spec 011, contracts/tv-api.md "Playlists"),
+// followed by the collections the owner chose to show (spec 012 FR-005).
 
+import { shownCollections } from "../collections/repo.ts"
+import type { Category } from "../collections/definitions.ts"
 import type { Db } from "../db/connection.ts"
 import { allPlaylistRecords, type PlaylistRecord } from "../db/playlists.ts"
 
 export type TvPlaylist = PlaylistRecord & {
-  /** Read-only on the TV (smart playlists, spec 012); always false for now. */
+  /** Read-only on the TV: a collection built from data (spec 012). */
   auto: boolean
+  /** Set for collections: what they're built from. */
+  category?: Category
 }
 
-/** Every playlist for a TV, most recently changed first (deleted ones included when asked, for the NAS copy). */
+/** Collections never change on a TV; a fixed time keeps the NAS copy the same between publishes. */
+const COLLECTION_STAMP = "2000-01-01T00:00:00.000Z"
+
+/** Collections as read-only playlists of whole concerts, oldest show first. */
+export function tvCollections(db: Db): TvPlaylist[] {
+  return shownCollections(db).map((c) => ({
+    id: c.id,
+    name: c.name,
+    description: null,
+    updatedAt: COLLECTION_STAMP,
+    createdAt: COLLECTION_STAMP,
+    deletedAt: null,
+    items: c.concertIds.map((concertId) => ({ concertId })),
+    auto: true,
+    category: c.category,
+  }))
+}
+
+/** Every playlist for a TV, most recently changed first (deleted ones included when asked, for the NAS copy), then the collections. */
 export function tvPlaylists(db: Db, withDeleted = false): TvPlaylist[] {
-  return allPlaylistRecords(db)
+  const own = allPlaylistRecords(db)
     .filter((p) => withDeleted || !p.deletedAt)
     .map((p) => ({ ...p, auto: false }))
+  return [...own, ...tvCollections(db)]
 }
