@@ -347,6 +347,7 @@ fun TopNav(current: NavPage, onHome: () -> Unit, onConcerts: () -> Unit, onMyLis
             NavTab(stringResource(R.string.nav_playlists), selected = current == NavPage.Playlists, onClick = onPlaylists)
         }
         Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LocalOpenStats.current?.let { NavIcon(Icons.Stats, stringResource(R.string.stats_title), it) }
             NavIcon(Icons.Search, stringResource(R.string.search_title), onSearch)
             NavIcon(Icons.Settings, stringResource(R.string.settings_title), onSettings)
         }

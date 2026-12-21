@@ -231,6 +231,9 @@ class NasSource(
         return ApiResult.Ok(Unit)
     }
 
+    override suspend fun stats(days: Int): ApiResult<app.concertvault.tv.data.TvStats> =
+        catalog.stats[days.toString()]?.let { ApiResult.Ok(it) } ?: ApiResult.Failed("notFound")
+
     /** Kept in the viewing file; the Mac saves and fills it on its next publish. */
     override suspend fun saveSongList(list: app.concertvault.tv.data.SongList): ApiResult<Boolean> {
         viewing.setSongList(list)

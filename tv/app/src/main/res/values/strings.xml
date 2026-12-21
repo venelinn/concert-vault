@@ -125,6 +125,49 @@
     <string name="song_list_guest_kicker">Songs with</string>
     <string name="suggestion_guest">Guest</string>
     <string name="search_recent">Recent</string>
+    <string name="stats_title">Your stats</string>
+    <string name="stats_days">Last %1$d days</string>
+    <string name="stats_hours_unit">hours</string>
+    <string name="stats_minutes_unit">minutes</string>
+    <string name="stats_concerts_label">Concerts</string>
+    <string name="stats_docs_label">Documentaries</string>
+    <string name="stats_busiest_day">Most active day</string>
+    <string name="stats_busiest_time">Most active time of the day</string>
+    <string name="stats_time_range">%1$dh to %2$dh</string>
+    <string name="stats_average">Average length</string>
+    <string name="stats_most">What you watched the most</string>
+    <string name="stats_none">Nothing watched in the last %1$d days.</string>
+    <string name="stats_unavailable">Stats aren\'t available yet. They come from your Mac.</string>
+    <plurals name="stats_concerts">
+        <item quantity="one">%d concert</item>
+        <item quantity="other">%d concerts</item>
+    </plurals>
+    <plurals name="stats_songs">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
+    <plurals name="stats_bands">
+        <item quantity="one">%d band</item>
+        <item quantity="other">%d bands</item>
+    </plurals>
+    <string-array name="stats_weekdays">
+        <item>Mondays</item>
+        <item>Tuesdays</item>
+        <item>Wednesdays</item>
+        <item>Thursdays</item>
+        <item>Fridays</item>
+        <item>Saturdays</item>
+        <item>Sundays</item>
+    </string-array>
+    <string-array name="stats_weekday_letters">
+        <item>M</item>
+        <item>T</item>
+        <item>W</item>
+        <item>T</item>
+        <item>F</item>
+        <item>S</item>
+        <item>S</item>
+    </string-array>
     <string name="collections_show_hint">Documentaries, MTV Unplugged and the other lists your Mac fills from your catalog</string>
     <plurals name="playlist_items">
         <item quantity="one">%d item</item>

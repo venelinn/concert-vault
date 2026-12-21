@@ -138,6 +138,7 @@ private sealed interface Screen {
     data object MyList : Screen
     /** Spec 011: the Playlists tab, one playlist, and a playlist playing. */
     data object Playlists : Screen
+    data object Stats : Screen
     data class PlaylistPage(val id: String) : Screen
     data class PlaylistPlay(val name: String, val items: List<app.concertvault.tv.data.PlaylistItem>, val startAt: Int, val shuffle: Boolean) : Screen
     data object Settings : Screen
@@ -691,6 +692,10 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                     onOpenList = { push(Screen.PlaylistPage(listId)) },
                 )
             }
+            Screen.Stats -> app.concertvault.tv.ui.StatsScreen(
+                load = { d -> call { it.stats(d) } },
+                onOpenConcert = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
+            )
             Screen.Playlists -> PlaylistsScreen(
                 playlists = playlists?.filterNot { it.auto },
                 collections = if (s?.showCollections == false) emptyList() else playlists.orEmpty().filter { it.auto && it.items.isNotEmpty() },
@@ -1000,6 +1005,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     val b = backend
     CompositionLocalProvider(
         LocalSyncStatus provides syncBadge,
+        app.concertvault.tv.ui.LocalOpenStats provides (if (backend != null) ({ if (stack.lastOrNull() != Screen.Stats) push(Screen.Stats) }) else null),
         LocalSyncPercent provides syncProgress?.let { (d, t) -> if (t > 0) (d * 100 / t).toInt() else null },
     ) {
         if (b != null) CompositionLocalProvider(LocalBackend provides b) { content() } else content()

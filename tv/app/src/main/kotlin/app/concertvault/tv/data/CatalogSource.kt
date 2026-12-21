@@ -50,6 +50,9 @@ interface CatalogSource {
      */
     suspend fun saveSongList(list: SongList): ApiResult<Boolean> = ApiResult.Failed("unsupported")
 
+    /** The stats screen for the last [days] days (7, 30 or 180). */
+    suspend fun stats(days: Int): ApiResult<TvStats> = ApiResult.Failed("unsupported")
+
     /** The catalog as the TV searches it (spec 007): artists, places, dates and songs of every concert. */
     suspend fun catalogIndex(): ApiResult<List<IndexConcert>>
 }

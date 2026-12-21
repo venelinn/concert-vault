@@ -97,4 +97,6 @@ data class NasCatalog(
     val concerts: List<ConcertNas> = emptyList(),
     /** Playlists (spec 011), deleted ones as tombstones; older snapshots have none. */
     val playlists: List<app.concertvault.tv.data.Playlist> = emptyList(),
+    /** The stats screen by period ("7", "30", "180"), as of the Mac's last publish. */
+    val stats: Map<String, app.concertvault.tv.data.TvStats> = emptyMap(),
 )

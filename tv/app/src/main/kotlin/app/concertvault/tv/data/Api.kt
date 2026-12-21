@@ -201,6 +201,8 @@ class Api(
     override suspend fun savePlaylist(playlist: Playlist): ApiResult<Unit> =
         unit(send("playlists/${playlist.id}", json.encodeToString(playlist), "PUT"))
 
+    override suspend fun stats(days: Int): ApiResult<TvStats> = decode(get("stats?days=$days"))
+
     /** PUT song-lists/:id (spec 012 phase 2); the Mac keeps the newest. */
     override suspend fun saveSongList(list: SongList): ApiResult<Boolean> =
         when (val r = unit(send("song-lists/${list.id}", json.encodeToString(list), "PUT"))) {
