@@ -315,7 +315,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         docFilms = browse?.rails?.flatMap { it.items }?.filter { it.id !in episodes }.orEmpty()
     }
     fun openDocumentaries() {
-        scope.launch { loadDocumentaries() }
+        // The episodes' progress too: the shows' cards show how far into each one.
+        scope.launch { loadDocumentaries(); refreshEpisodes() }
         if (stack.lastOrNull() == Screen.Documentaries) return
         if (stack.lastOrNull() == Screen.Home) push(Screen.Documentaries) else stack[stack.lastIndex] = Screen.Documentaries
     }

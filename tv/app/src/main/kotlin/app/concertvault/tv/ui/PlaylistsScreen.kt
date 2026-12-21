@@ -159,10 +159,23 @@ fun PlaylistCard(p: Playlist, concerts: Map<String, ConcertSummary>, onClick: ()
             border = ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, Palette.Text), shape = RoundedCornerShape(12.dp))),
             colors = ClickableSurfaceDefaults.colors(containerColor = Palette.SurfaceRaised, focusedContainerColor = Palette.SurfaceRaised),
         ) {
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) { PlaylistCover(p, concerts, maxWidth) }
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                PlaylistCover(p, concerts, maxWidth)
+                // A show (spec 013): how far into it, on the cover; a check once every episode is watched.
+                showProgress(p, concerts)?.let { sp ->
+                    if (sp.watched == sp.total) {
+                        Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(30.dp).clip(RoundedCornerShape(50)).background(Palette.Accent), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Check, contentDescription = stringResource(R.string.show_all_watched), modifier = Modifier.size(18.dp), tint = Palette.Text)
+                        }
+                    }
+                    ShowProgressBar(sp, Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp))
+                }
+            }
         }
         Text(playlistName(p), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(meta ?: playlistMeta(p, concerts), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted, maxLines = 1)
+        val sp = showProgress(p, concerts)
+        if (sp != null) Text(showProgressLabel(sp), style = MaterialTheme.typography.labelMedium, color = Palette.Text, maxLines = 1)
+        else Text(meta ?: playlistMeta(p, concerts), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted, maxLines = 1)
     }
 }
 

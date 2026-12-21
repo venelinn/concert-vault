@@ -90,6 +90,10 @@ fun PlaylistScreen(
                 Text(playlistName(playlist), style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 playlist.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextMuted, maxLines = if (playlist.isShow) 5 else 3, overflow = TextOverflow.Ellipsis) }
                 Text(playlistMeta(playlist, concerts), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted)
+                if (playlist.isShow) showProgress(playlist, concerts)?.let { sp ->
+                    Text(showProgressLabel(sp), style = MaterialTheme.typography.labelMedium, color = Palette.Text)
+                    ShowProgressBar(sp, Modifier.width(220.dp))
+                }
                 Spacer(Modifier.height(4.dp))
                 val playable = playlist.items.isNotEmpty()
                 if (playlist.isShow) {
@@ -184,6 +188,37 @@ fun nextEpisodeIndex(progress: List<app.concertvault.tv.data.Progress?>): Int {
     return if (unwatched >= 0) unwatched else 0
 }
 
+/** How far into a show (spec 013): episodes watched, and the share of it seen (started ones count in part). */
+data class ShowProgress(val watched: Int, val total: Int, val share: Float)
+
+/** Null until something of the show has been watched. */
+fun showProgress(p: Playlist, concerts: Map<String, ConcertSummary>): ShowProgress? {
+    if (!p.isShow || p.items.isEmpty()) return null
+    val progress = p.items.map { concerts[it.concertId]?.progress }
+    val parts = progress.map { pr ->
+        when {
+            pr == null -> 0f
+            pr.watched -> 1f
+            (pr.durationSeconds ?: 0.0) > 0 && pr.playedSeconds >= 30 -> (pr.playedSeconds / pr.durationSeconds!!).toFloat().coerceIn(0f, 1f)
+            else -> 0f
+        }
+    }
+    if (parts.all { it == 0f }) return null
+    return ShowProgress(progress.count { it?.watched == true }, p.items.size, parts.sum() / p.items.size)
+}
+
+@Composable
+fun showProgressLabel(sp: ShowProgress): String =
+    if (sp.watched == sp.total) stringResource(R.string.show_all_watched) else stringResource(R.string.show_watched_count, sp.watched, sp.total)
+
+/** A thin bar: how much of the show has been seen. */
+@Composable
+fun ShowProgressBar(sp: ShowProgress, modifier: Modifier = Modifier) {
+    Box(modifier.height(4.dp).clip(RoundedCornerShape(2.dp)).background(Palette.Text.copy(alpha = 0.25f))) {
+        Box(Modifier.fillMaxWidth(sp.share.coerceIn(0.02f, 1f)).height(4.dp).background(Palette.Accent))
+    }
+}
+
 /** A TV show's episode (spec 013): a wide frame with how far it was watched, number, name, length and what it's about. */
 @Composable
 private fun EpisodeRow(item: PlaylistItem, concert: ConcertSummary?, onClick: () -> Unit) {
@@ -205,9 +240,12 @@ private fun EpisodeRow(item: PlaylistItem, concert: ConcertSummary?, onClick: ()
                 (concert?.backdrop ?: concert?.poster)?.let { AsyncImage(model = backend.api.resolve(it), imageLoader = backend.images, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                 val p = concert?.progress
                 if (p?.watched == true) {
-                    Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).clip(RoundedCornerShape(50)).background(Palette.Background.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Check, contentDescription = stringResource(R.string.show_watched), modifier = Modifier.size(14.dp), tint = Palette.Text)
+                    // Watched: the frame dimmed, a filled check in the middle and a full bar under it.
+                    Box(Modifier.fillMaxSize().background(Palette.Background.copy(alpha = 0.5f)))
+                    Box(Modifier.align(Alignment.Center).size(34.dp).clip(RoundedCornerShape(50)).background(Palette.Accent), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Check, contentDescription = stringResource(R.string.show_watched), modifier = Modifier.size(20.dp), tint = Palette.Text)
                     }
+                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Palette.Accent))
                 } else if (p != null && p.playedSeconds >= 30 && (p.durationSeconds ?: 0.0) > 0) {
                     val share = (p.playedSeconds / p.durationSeconds!!).toFloat().coerceIn(0f, 1f)
                     Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Palette.Text.copy(alpha = 0.3f))) {
@@ -219,6 +257,12 @@ private fun EpisodeRow(item: PlaylistItem, concert: ConcertSummary?, onClick: ()
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     item.episode?.let { Text("$it", style = MaterialTheme.typography.titleSmall, color = Palette.TextMuted) }
                     Text(item.episodeName ?: stringResource(R.string.show_episode_number, item.episode ?: 0), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (concert?.progress?.watched == true) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Check, contentDescription = null, modifier = Modifier.size(14.dp), tint = Palette.Accent)
+                            Text(stringResource(R.string.show_watched), style = MaterialTheme.typography.labelMedium, color = Palette.Accent)
+                        }
+                    }
                     concert?.durationSeconds?.let { Text(durationLabel(it).orEmpty(), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted) }
                 }
                 item.episodePlot?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextMuted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
