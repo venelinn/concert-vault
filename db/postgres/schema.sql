@@ -215,6 +215,8 @@ CREATE TABLE IF NOT EXISTS show (
   folder text,
   plot text,
   tmdb_id text,
+  poster_artwork_id uuid,
+  backdrop_artwork_id uuid,
   created_at timestamptz NOT NULL,
   updated_at timestamptz NOT NULL
 );
@@ -228,6 +230,22 @@ CREATE TABLE IF NOT EXISTS show_episode (
   origin text NOT NULL CHECK (origin IN ('scan', 'owner'))
 );
 CREATE INDEX IF NOT EXISTS show_episode_show ON show_episode (show_id);
+
+CREATE TABLE IF NOT EXISTS show_artwork (
+  id uuid PRIMARY KEY,
+  show_id uuid NOT NULL REFERENCES show(id) ON DELETE CASCADE,
+  origin text NOT NULL CHECK (origin IN ('manual', 'online')),
+  role text NOT NULL CHECK (role IN ('poster', 'backdrop')),
+  source_ref text NOT NULL,
+  cache_key text NOT NULL,
+  width bigint NOT NULL,
+  height bigint NOT NULL,
+  fit text,
+  dominant_color text NOT NULL,
+  placeholder text NOT NULL,
+  created_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS show_artwork_show ON show_artwork (show_id);
 
 CREATE TABLE IF NOT EXISTS song_list (
   id text PRIMARY KEY,

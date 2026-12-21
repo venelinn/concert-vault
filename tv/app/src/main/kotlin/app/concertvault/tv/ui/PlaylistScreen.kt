@@ -76,7 +76,7 @@ fun PlaylistScreen(
         }
     }
     LaunchedEffect(playlist.id) { runCatching { play.requestFocus() } }
-    val backdrop = playlist.items.firstNotNullOfOrNull { concerts[it.concertId]?.backdrop }
+    val backdrop = playlist.backdrop ?: playlist.items.firstNotNullOfOrNull { concerts[it.concertId]?.backdrop }
 
     Box(Modifier.fillMaxSize().background(Palette.Background)) {
         backdrop?.let {

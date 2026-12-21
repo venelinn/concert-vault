@@ -66,7 +66,7 @@ fun playlistMeta(p: Playlist, concerts: Map<String, ConcertSummary>): String =
 @Composable
 fun PlaylistCover(p: Playlist, concerts: Map<String, ConcertSummary>, size: Dp, modifier: Modifier = Modifier) {
     val backend = LocalBackend.current
-    val posters = p.items.map { it.concertId }.distinct().mapNotNull { concerts[it]?.poster }.let { if (it.size >= 4) it.take(4) else it.take(1) }
+    val posters = p.cover?.let { listOf(it) } ?: p.items.map { it.concertId }.distinct().mapNotNull { concerts[it]?.poster }.let { if (it.size >= 4) it.take(4) else it.take(1) }
     Box(modifier.size(size).clip(RoundedCornerShape(12.dp)).background(Palette.SurfaceRaised), contentAlignment = Alignment.Center) {
         when (posters.size) {
             0 -> Icon(Icons.Setlist, contentDescription = null, modifier = Modifier.size(size * 0.35f), tint = Palette.TextMuted)

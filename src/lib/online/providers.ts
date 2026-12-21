@@ -421,9 +421,10 @@ export type OnlineImage = { url: string; thumb: string; width: number | null; he
 type TmdbImage = { file_path: string; width?: number; height?: number; vote_average?: number; vote_count?: number; iso_639_1?: string | null }
 
 /** All posters and backdrops TMDb has for a matched film (English or no text first), best voted first. */
-export async function tmdbImages(key: string, movieId: string): Promise<{ posters: OnlineImage[]; backdrops: OnlineImage[] } | null> {
+export async function tmdbImages(key: string, movieId: string, kind: "movie" | "tv" = "movie"): Promise<{ posters: OnlineImage[]; backdrops: OnlineImage[] } | null> {
   if (!/^\d+$/.test(movieId)) return { posters: [], backdrops: [] }
-  const url = new URL(`https://api.themoviedb.org/3/movie/${movieId}/images`)
+  // "tv": a TV show's images (spec 013), by its TMDb TV id.
+  const url = new URL(`https://api.themoviedb.org/3/${kind}/${movieId}/images`)
   url.searchParams.set("api_key", key)
   url.searchParams.set("include_image_language", "en,null")
   const data = await tryJson<{ posters?: TmdbImage[]; backdrops?: TmdbImage[] }>(url.toString())

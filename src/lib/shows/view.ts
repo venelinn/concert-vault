@@ -5,6 +5,7 @@ import { backdropsFor, postersFor, type ArtworkView } from "../artwork/repo.ts"
 import type { Db } from "../db/connection.ts"
 import { progressMap } from "../db/progress.ts"
 import { stmt } from "../db/statements.ts"
+import { pickedShowArt } from "./art.ts"
 import { getShow, listShows, showEpisodesOf } from "./repo.ts"
 
 export type ShowCard = {
@@ -88,13 +89,15 @@ export function showCards(db: Db): ShowCard[] {
   return listShows(db).map((s) => {
     const ids = showEpisodesOf(db, s.id).map((e) => e.concertId)
     const posters = postersFor(db, ids.slice(0, 4))
+    // The owner's cover (Show images), else a 2×2 of the first episodes' posters.
+    const cover = pickedShowArt(db, s.id).poster
     return {
       id: s.id,
       name: s.name,
       episodes: s.episodes,
       seasons: s.seasons,
       seconds: ids.reduce((n, id) => n + ((get.get(id) as EpisodeConcert | undefined)?.seconds ?? 0), 0),
-      covers: ids.slice(0, 4).map((id) => posters.get(id)).filter((p): p is ArtworkView => Boolean(p)),
+      covers: cover ? [cover] : ids.slice(0, 4).map((id) => posters.get(id)).filter((p): p is ArtworkView => Boolean(p)),
     }
   })
 }
@@ -130,17 +133,18 @@ export function showView(db: Db, id: string): ShowView | null {
     })
   }
   const next = nextEpisode(episodes)
+  const picked = pickedShowArt(db, id)
   const years = [...new Set(episodes.map((e) => e.concert.date?.slice(0, 4)).filter((y): y is string => Boolean(y)))].sort()
   return {
     id: show.id,
     name: show.name,
     plot: show.plot,
-    backdrop: next?.still ?? episodes.find((e) => e.still)?.still ?? null,
+    backdrop: picked.backdrop ?? next?.still ?? episodes.find((e) => e.still)?.still ?? null,
     years: years.length === 0 ? null : years.length === 1 ? years[0] : `${years[0]}–${years[years.length - 1]}`,
     episodes,
     seasons: new Set(episodes.map((e) => e.season)).size,
     seconds: episodes.reduce((n, e) => n + (e.seconds ?? 0), 0),
-    covers: episodes.slice(0, 4).map((e) => e.poster).filter((p): p is ArtworkView => Boolean(p)),
+    covers: picked.poster ? [picked.poster] : episodes.slice(0, 4).map((e) => e.poster).filter((p): p is ArtworkView => Boolean(p)),
     next,
   }
 }

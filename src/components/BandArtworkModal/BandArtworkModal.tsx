@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useEffect, useId, useMemo, useState, useTransition, type DragEvent } from "react"
 import { chooseBandArtwork, listBandArtwork, onlineBandImages, pickOnlineBandImage, removeBandArtwork, uploadBandArtwork, type BandArtOption, type BandOnlineNote } from "@/actions/band-art"
+import { chooseShowArtwork, listShowArtwork, onlineShowImages, pickOnlineShowImage, removeShowArtwork, uploadShowArtwork } from "@/actions/show-art"
 import { onlineImageSizes } from "@/actions/fix"
 import { Button, type ButtonVariant } from "@/components/ui/Button"
 import { GradeBadge } from "@/components/ui/GradeBadge"
@@ -19,19 +20,45 @@ import styles from "./BandArtworkModal.module.scss"
 type Use = "photo" | "backdrop"
 const USES: readonly Use[] = ["photo", "backdrop"]
 type Outcome = { ok: boolean; error?: string; values?: Record<string, string | number> }
-type Found = { photo: OnlineImage[]; backdrop: OnlineImage[]; notes: BandOnlineNote[] }
 
 // "Band images" (dev only): pick the band card photo (catalog band card, Bands list, About) and the band
 // page backdrop from the band's own images or its concerts' images, or add your own once for both.
+// With `showId`, the same for a TV show (spec 013 "Show images"): its cover and backdrop, from its
+// episodes' images or its own, and TMDb instead of fanart.tv.
 type BandArtworkModalProps = {
-  artistKey: string
   name: string
   /** The trigger's look: over the band hero by default. */
   triggerVariant?: ButtonVariant
+} & ({ artistKey: string; showId?: undefined } | { showId: string; artistKey?: undefined })
+
+type Found = { photo: OnlineImage[]; backdrop: OnlineImage[]; notes: string[] }
+
+/** The six things the modal does, for a band or for a show. */
+function actionsFor(artistKey: string | undefined, showId: string | undefined) {
+  if (showId)
+    return {
+      list: () => listShowArtwork(showId),
+      choose: (use: Use, artworkId: string | null) => chooseShowArtwork({ showId, use, artworkId }),
+      upload: (fd: FormData) => (fd.set("showId", showId), uploadShowArtwork(fd)),
+      remove: (artworkId: string) => removeShowArtwork({ showId, artworkId }),
+      online: () => onlineShowImages(showId),
+      pickOnline: (use: Use, url: string) => pickOnlineShowImage({ showId, use, url }),
+    }
+  const key = artistKey ?? ""
+  return {
+    list: () => listBandArtwork(key),
+    choose: (use: Use, artworkId: string | null) => chooseBandArtwork({ artistKey: key, use, artworkId }),
+    upload: (fd: FormData) => (fd.set("artistKey", key), uploadBandArtwork(fd)),
+    remove: (artworkId: string) => removeBandArtwork({ artistKey: key, artworkId }),
+    online: () => onlineBandImages(key),
+    pickOnline: (use: Use, url: string) => pickOnlineBandImage({ artistKey: key, use, url }),
+  }
 }
 
-export function BandArtworkModal({ artistKey, name, triggerVariant = "overlay" }: BandArtworkModalProps) {
-  const t = useTranslations("BandArt")
+export function BandArtworkModal({ artistKey, showId, name, triggerVariant = "overlay" }: BandArtworkModalProps) {
+  // The show's copy has the same keys as the band's.
+  const t = useTranslations((showId ? "ShowArt" : "BandArt") as "BandArt")
+  const api = useMemo(() => actionsFor(artistKey, showId), [artistKey, showId])
   const tErr = useTranslations("Errors")
   const tGrade = useTranslations("Backdrops")
   const router = useRouter()
@@ -53,18 +80,18 @@ export function BandArtworkModal({ artistKey, name, triggerVariant = "overlay" }
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview])
 
   const load = async () => {
-    const r = await listBandArtwork(artistKey)
+    const r = await api.list()
     if (r.ok) setOptions({ photo: r.photo, backdrop: r.backdrop })
     else setMessage({ text: tErr(r.error, r.values), kind: "error" })
   }
   useEffect(() => {
     if (!open) return
-    void listBandArtwork(artistKey).then((r) => {
+    void api.list().then((r) => {
       if (!r.ok) return
       setOptions({ photo: r.photo, backdrop: r.backdrop })
       setOnline(r.online)
     })
-  }, [open, artistKey])
+  }, [open, api])
 
   const run = (key: string, fn: () => Promise<Outcome>, doneText: string) => {
     setBusy(key)
@@ -94,13 +121,12 @@ export function BandArtworkModal({ artistKey, name, triggerVariant = "overlay" }
   const upload = () => {
     if (!file) return
     const fd = new FormData()
-    fd.set("artistKey", artistKey)
     fd.set("file", file)
     for (const u of uses) fd.append("use", u)
     run(
       "upload",
       async () => {
-        const r = await uploadBandArtwork(fd)
+        const r = await api.upload(fd)
         if (r.ok) setFile(null)
         return r
       },
@@ -112,7 +138,7 @@ export function BandArtworkModal({ artistKey, name, triggerVariant = "overlay" }
   const findOnline = async () => {
     setSearching(true)
     setMessage(null)
-    const r = await onlineBandImages(artistKey)
+    const r = await api.online()
     setSearching(false)
     if (!r.ok) return setMessage({ text: tErr(r.error, r.values), kind: "error" })
     setFound(r)
@@ -132,7 +158,7 @@ export function BandArtworkModal({ artistKey, name, triggerVariant = "overlay" }
     <>
       <Button icon={Images} label={t("open")} variant={triggerVariant} size="sm" isRounded onClick={() => setOpen(true)} />
       {open && (
-        <Modal id={`band-art-${id}`} open={open} onClose={() => setOpen(false)} title={t("title", { name })} size="xl">
+        <Modal id={`${showId ? "show" : "band"}-art-${id}`} open={open} onClose={() => setOpen(false)} title={t("title", { name })} size="xl">
           <div className={styles.band}>
             <p className={cx(styles.band__message, message && styles[`band__message--${message.kind}`])} aria-live="polite">
               {message?.text}
@@ -228,7 +254,7 @@ export function BandArtworkModal({ artistKey, name, triggerVariant = "overlay" }
                   {found.notes.length > 0 && (
                     <ul className={styles.band__notes}>
                       {found.notes.map((n) => (
-                        <li key={n}>{t(`onlineNote.${n}`)}</li>
+                        <li key={n}>{t(`onlineNote.${n as BandOnlineNote}`)}</li>
                       ))}
                     </ul>
                   )}
@@ -251,7 +277,7 @@ export function BandArtworkModal({ artistKey, name, triggerVariant = "overlay" }
                                   aria-pressed={inUse}
                                   disabled={pending || inUse}
                                   aria-label={t("useAs", { use: t(`use.${use}`).toLowerCase(), from: t("fromFanart") })}
-                                  onClick={() => run(key, () => pickOnlineBandImage({ artistKey, use, url: image.url }), t("nowInUse"))}
+                                  onClick={() => run(key, () => api.pickOnline(use, image.url), t("nowInUse"))}
                                 >
                                   <img src={`/api/online/thumb?url=${encodeURIComponent(image.thumb)}`} alt="" className={cx(styles.band__img, styles[`band__img--${use}`])} loading="lazy" />
                                   {image.width && image.height ? (
@@ -303,7 +329,7 @@ export function BandArtworkModal({ artistKey, name, triggerVariant = "overlay" }
                         <p className={styles.band__hint}>{t(`hint.${use}`)}</p>
                       </div>
                       {pinned && (
-                        <Button label={t("auto")} size="sm" variant="ghost" disabled={pending} onClick={() => run("auto", () => chooseBandArtwork({ artistKey, use, artworkId: null }), t("autoDone"))} />
+                        <Button label={t("auto")} size="sm" variant="ghost" disabled={pending} onClick={() => run("auto", () => api.choose(use, null), t("autoDone"))} />
                       )}
                     </header>
                     {options === null ? (
@@ -320,7 +346,7 @@ export function BandArtworkModal({ artistKey, name, triggerVariant = "overlay" }
                               aria-pressed={o.inUse}
                               disabled={pending || o.inUse}
                               aria-label={t("useAs", { use: t(`use.${use}`).toLowerCase(), from: o.concertLabel ?? t("fromBand") })}
-                              onClick={() => run(`choose:${o.id}`, () => chooseBandArtwork({ artistKey, use, artworkId: o.id }), t("nowInUse"))}
+                              onClick={() => run(`choose:${o.id}`, () => api.choose(use, o.id), t("nowInUse"))}
                             >
                               <img src={`/art/${o.id}/sm?v=${o.version}`} alt="" className={cx(styles.band__img, styles[`band__img--${use}`])} loading="lazy" />
                               <span className={styles.band__label}>{o.from === "band" ? t("fromBand") : o.concertLabel}</span>
@@ -354,7 +380,7 @@ export function BandArtworkModal({ artistKey, name, triggerVariant = "overlay" }
                                 isRounded
                                 className={styles.band__remove}
                                 disabled={pending}
-                                onClick={() => run(`remove:${o.id}`, () => removeBandArtwork({ artistKey, artworkId: o.id }), t("removed"))}
+                                onClick={() => run(`remove:${o.id}`, () => api.remove(o.id), t("removed"))}
                               />
                             )}
                           </li>

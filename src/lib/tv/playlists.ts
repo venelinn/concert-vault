@@ -5,7 +5,9 @@ import { shownCollections, songLists } from "../collections/repo.ts"
 import type { Category } from "../collections/definitions.ts"
 import type { Db } from "../db/connection.ts"
 import { allPlaylistRecords, type PlaylistRecord } from "../db/playlists.ts"
+import { pickedShowArt } from "../shows/art.ts"
 import { showView } from "../shows/view.ts"
+import { artUrl } from "./present.ts"
 import { listShows } from "../shows/repo.ts"
 
 export type TvEpisodeItem = { season?: number; episode?: number; episodeName?: string | null; episodePlot?: string | null }
@@ -16,6 +18,9 @@ export type TvPlaylist = Omit<PlaylistRecord, "items"> & {
   auto: boolean
   /** Set for collections: what they're built from; "song" / "guest" for song lists (the owner may delete those); "show" for a TV show. */
   category?: Category | "song" | "guest" | "show"
+  /** A show's own cover and backdrop (Show images), when the owner picked them. */
+  cover?: string | null
+  backdrop?: string | null
 }
 
 /** A TV show's id on the TV ("show-<uuid>"): never mistaken for a playlist's. */
@@ -26,6 +31,7 @@ export function tvShows(db: Db): TvPlaylist[] {
   return listShows(db).flatMap((s) => {
     const view = showView(db, s.id)
     if (!view || view.episodes.length === 0) return []
+    const art = pickedShowArt(db, s.id)
     return [{
       id: SHOW_PREFIX + s.id,
       name: s.name,
@@ -36,6 +42,8 @@ export function tvShows(db: Db): TvPlaylist[] {
       items: view.episodes.map((e) => ({ concertId: e.concertId, season: e.season, episode: e.episode, episodeName: e.name, episodePlot: e.plot })),
       auto: true,
       category: "show" as const,
+      cover: artUrl(art.poster, "sm"),
+      backdrop: artUrl(art.backdrop, "lg"),
     }]
   })
 }

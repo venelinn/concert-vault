@@ -73,7 +73,20 @@ export function listArtworkFor(db: Db, concertId: string, artistKey: string | nu
 }
 
 export function getArtwork(db: Db, id: string): ArtworkRow | undefined {
-  return stmt(db, "SELECT * FROM artwork WHERE id = ?").get(id) as ArtworkRow | undefined
+  return (stmt(db, "SELECT * FROM artwork WHERE id = ?").get(id) as ArtworkRow | undefined) ?? showArtwork(db, id)
+}
+
+/** A show's own image (spec 013, table show_artwork) in the artwork row's shape, so /art and the TV copy serve it alike. */
+function showArtwork(db: Db, id: string): ArtworkRow | undefined {
+  const r = stmt(db, "SELECT * FROM show_artwork WHERE id = ?").get(id) as
+    | { id: string; origin: ArtworkOrigin; role: Role; source_ref: string; cache_key: string; width: number; height: number; fit: "crop" | "fill" | null; dominant_color: string; placeholder: string; created_at: string }
+    | undefined
+  if (!r) return undefined
+  return {
+    id: r.id, concert_id: null, artist_key: null, origin: r.origin, role: r.role, rank: 0,
+    source_ref: r.source_ref, source_size: null, source_mtime: null, cache_key: r.cache_key, width: r.width, height: r.height,
+    dominant_color: r.dominant_color, placeholder: r.placeholder, created_at: r.created_at, fit: r.fit, backdrop_check: null, kept_backdrop: 0,
+  }
 }
 
 /** Inserts or refreshes concert artwork, keeping the id (and so the cache key) stable. */

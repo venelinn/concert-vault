@@ -299,6 +299,9 @@ export const TABLES: Table[] = [
       { name: "plot", type: "text", nullable: true },
       /** The show on TMDb (TV), once looked up. */
       { name: "tmdb_id", type: "text", nullable: true },
+      /** The owner's picks (Show images): any episode's image or the show's own (show_artwork); null = automatic. */
+      { name: "poster_artwork_id", type: "uuid", nullable: true },
+      { name: "backdrop_artwork_id", type: "uuid", nullable: true },
       { name: "created_at", type: "timestamp" },
       { name: "updated_at", type: "timestamp" },
     ],
@@ -315,6 +318,26 @@ export const TABLES: Table[] = [
       { name: "origin", type: "text", check: "origin IN ('scan', 'owner')" },
     ],
     indexes: [{ name: "show_episode_show", columns: "show_id" }],
+  },
+  {
+    // A show's own images (spec 013 "Show images"): uploaded or picked on TMDb. Kept apart from `artwork`,
+    // whose owner is always a concert or a band; served and shipped to the TV by the same ids.
+    name: "show_artwork",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "show_id", type: "uuid", references: { table: "show", column: "id", onDelete: "CASCADE" } },
+      { name: "origin", type: "text", check: "origin IN ('manual', 'online')" },
+      { name: "role", type: "text", check: "role IN ('poster', 'backdrop')" },
+      { name: "source_ref", type: "text" },
+      { name: "cache_key", type: "text" },
+      { name: "width", type: "integer" },
+      { name: "height", type: "integer" },
+      { name: "fit", type: "text", nullable: true },
+      { name: "dominant_color", type: "text" },
+      { name: "placeholder", type: "text" },
+      { name: "created_at", type: "timestamp" },
+    ],
+    indexes: [{ name: "show_artwork_show", columns: "show_id" }],
   },
   {
     // Song lists (spec 012 phase 2): "Every Comfortably Numb", "Songs with Richie Sambora", saved from a
@@ -536,6 +559,8 @@ export const ADDED_COLUMNS: { table: string; column: string }[] = [
   { table: "viewing_removal", column: "review_removed_at" },
   { table: "show", column: "plot" },
   { table: "show", column: "tmdb_id" },
+  { table: "show", column: "poster_artwork_id" },
+  { table: "show", column: "backdrop_artwork_id" },
 ]
 
 export function columnDdl(table: string, column: string): string {

@@ -47,6 +47,9 @@ data class Playlist(
     val auto: Boolean = false,
     /** For collections: "documentary", "series", "festival", "venue" or "decade"; "show" for a TV show (spec 013). */
     val category: String? = null,
+    /** A show's own cover and backdrop, when the owner picked them on the Mac (spec 013 "Show images"). */
+    val cover: String? = null,
+    val backdrop: String? = null,
 ) {
     /** A TV show (spec 013): its episodes in order, shown under Documentaries. */
     val isShow: Boolean get() = category == "show"

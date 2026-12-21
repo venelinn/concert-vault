@@ -319,7 +319,8 @@
     "chaptersStartFailed": "The Concert Chapters app didn't start. Try again.",
     "chaptersNoDraft": "There are no chapters to save yet. Wait for the draft to finish.",
     "chaptersFileNotOurs": "A chapter file that Concertio didn't write is already next to this video, so it was left untouched.",
-    "chaptersConvertedNotFound": "The MKV couldn't be matched to this concert's video. Sync the source to pick it up."
+    "chaptersConvertedNotFound": "The MKV couldn't be matched to this concert's video. Sync the source to pick it up.",
+    "showNotFound": "That show isn't in the catalog any more."
   },
   "Concert": {
     "back": "Back to catalog",
@@ -1605,5 +1606,50 @@
     "lookUp": "Look up descriptions",
     "lookUpDone": "{count, plural, =0 {No new descriptions found} one {# description added} other {# descriptions added}}",
     "lookUpNotFound": "Not found on TMDb"
+  },
+  "ShowArt": {
+    "open": "Show images",
+    "title": "Images for {name}",
+    "use": {
+      "photo": "Cover",
+      "backdrop": "Page backdrop"
+    },
+    "hint": {
+      "photo": "The show's card in Documentaries and on the TV. Automatic: its first episodes' posters.",
+      "backdrop": "The wide image at the top of the show's page. Automatic: the next episode's frame."
+    },
+    "auto": "Pick automatically",
+    "autoDone": "Back to the automatic choice.",
+    "loading": "Loading…",
+    "none": "No images yet. Add your own above, or find one on TMDb.",
+    "fromBand": "Show",
+    "useAs": "Use as the {use}: {from}",
+    "inUse": "In use",
+    "nowInUse": "Now in use.",
+    "saving": "Saving…",
+    "remove": "Remove",
+    "removed": "Image removed.",
+    "addTitle": "Add your own image",
+    "dropTitle": "Drop an image, or click to choose",
+    "dropHint": "JPEG, PNG or WebP, up to 4 MB. Use it for the cover, the page or both.",
+    "useFor": "Use it as",
+    "otherFile": "Choose another",
+    "useImage": "Use image",
+    "added": "Now in use.",
+    "fromFanart": "TMDb",
+    "onlineTitle": "Find on TMDb",
+    "onlineHint": "The show's posters and backgrounds on TMDb. Only its TMDb id is sent. Click one to use it.",
+    "onlineFind": "Show images",
+    "onlineRefresh": "Look again",
+    "searching": "Searching…",
+    "onlineSearching": "Looking on TMDb…",
+    "onlineNone": "TMDb has no images for this show.",
+    "onlineOff": "Turn on online lookups in Settings to search TMDb.",
+    "onlineFor": "{use} · {count}",
+    "onlineNote": {
+      "tmdbNoKey": "Add a TMDb key in Settings → Online lookups.",
+      "tmdbNoShow": "Press “Look up descriptions” first: that finds the show on TMDb.",
+      "tmdbFailed": "TMDb didn't answer. Try again in a minute."
+    }
   }
 }

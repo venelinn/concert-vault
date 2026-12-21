@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { getSources } from "@/actions/sources"
+import { BandArtworkModal } from "@/components/BandArtworkModal"
 import { PlayButton } from "@/components/PlayButton"
 import { ShowEpisodes } from "@/components/ShowEpisodes"
 import { ShowHero } from "@/components/ShowHero"
@@ -49,6 +50,7 @@ export default async function ShowPage({ params }: ShowPageProps) {
         actions={
           <>
             {next && <PlayButton concertId={next.concertId} available={online} />}
+            {EDITING_ENABLED && <BandArtworkModal showId={view.id} name={view.name} triggerVariant="ghost" />}
             {EDITING_ENABLED && <ShowLookupButton showId={view.id} />}
           </>
         }

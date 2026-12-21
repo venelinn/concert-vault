@@ -192,5 +192,7 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
       return [String(d), { ...st, top }]
     }),
   )
-  return { catalog: { featuredId: featuredIds[0] ?? null, featuredIds, genres, sounds, shelves, concerts, playlists: tvPlaylists(db, true), stats }, files }
+  // A show's picked cover and backdrop (spec 013), as NAS files like every other image.
+  const playlists = tvPlaylists(db, true).map((p) => (p.cover || p.backdrop ? { ...p, cover: snapshotArt(db, p.cover ?? null, files), backdrop: snapshotArt(db, p.backdrop ?? null, files) } : p))
+  return { catalog: { featuredId: featuredIds[0] ?? null, featuredIds, genres, sounds, shelves, concerts, playlists, stats }, files }
 }
