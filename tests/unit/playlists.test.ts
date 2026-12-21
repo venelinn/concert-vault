@@ -95,6 +95,9 @@ test("merge: a playlist change from a TV's viewing file", () => {
   // Mismatched id or garbage: skipped.
   assert.equal(applyChange(db, { concertId: a, kind: "playlist", at: T(3), playlist: { ...rec, updatedAt: T(3) } }), false)
   assert.equal(parsePlaylistRecord({ id: "nope", updatedAt: T(1) }), null)
+  // A collection (spec 012) ticked on an older TV with the Mac off: never becomes a playlist.
+  assert.equal(applyChange(db, { concertId: "documentary", kind: "playlist", at: T(3), playlist: { id: "documentary", name: "Documentaries", updatedAt: T(3), items: [{ concertId: a }] } }), false)
+  assert.equal(getPlaylist(db, "documentary"), null)
   // Deletion from the TV.
   assert.equal(applyChange(db, { concertId: id, kind: "playlist", at: T(4), playlist: { id, name: "From TV", updatedAt: T(4), deletedAt: T(4), items: [] } }), true)
   assert.equal(getPlaylist(db, id), null)
