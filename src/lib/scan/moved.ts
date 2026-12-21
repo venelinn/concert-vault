@@ -22,7 +22,7 @@ function untouched(db: Db, id: string): boolean {
   const row = stmt(
     db,
     `SELECT artist_override IS NULL AND date_override IS NULL AND venue_override IS NULL AND city_override IS NULL
-            AND notes = '' AND content_type IS NULL AND performers IS NULL AND match_pinned = 0
+            AND notes = '' AND performers IS NULL AND match_pinned = 0
             AND NOT EXISTS (SELECT 1 FROM watchlist_entry WHERE concert_id = c.id)
             AND NOT EXISTS (SELECT 1 FROM playback_progress WHERE concert_id = c.id)
             AND NOT EXISTS (SELECT 1 FROM watch_session WHERE concert_id = c.id)
@@ -63,6 +63,12 @@ export function findMoved(db: Db): MovedPair[] {
 export function adoptMoved(db: Db, { missingId, newId }: MovedPair): void {
   const n = stmt(db, "SELECT * FROM concert WHERE id = ?").get(newId) as Record<string, unknown> | undefined
   if (!n) return
+  // Spec 013: a show link found for the new place carries over, unless the owner set one on the old item.
+  const ownerLink = stmt(db, "SELECT 1 FROM show_episode WHERE concert_id = ? AND origin = 'owner'").get(missingId)
+  if (!ownerLink) {
+    stmt(db, "DELETE FROM show_episode WHERE concert_id = ? AND EXISTS (SELECT 1 FROM show_episode WHERE concert_id = ?)").run(missingId, newId)
+    stmt(db, "UPDATE show_episode SET concert_id = ? WHERE concert_id = ?").run(missingId, newId)
+  }
   stmt(db, "DELETE FROM media_file WHERE concert_id = ?").run(missingId)
   stmt(db, "UPDATE media_file SET concert_id = ? WHERE concert_id = ?").run(missingId, newId)
   stmt(db, "DELETE FROM concert WHERE id = ?").run(newId)

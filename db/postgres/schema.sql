@@ -208,6 +208,25 @@ CREATE TABLE IF NOT EXISTS collection_choice (
   decided_at timestamptz NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS show (
+  id uuid PRIMARY KEY,
+  name text NOT NULL,
+  source_id uuid REFERENCES source(id) ON DELETE SET NULL,
+  folder text,
+  created_at timestamptz NOT NULL,
+  updated_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS show_folder ON show (source_id, folder);
+
+CREATE TABLE IF NOT EXISTS show_episode (
+  concert_id uuid PRIMARY KEY REFERENCES concert(id) ON DELETE CASCADE,
+  show_id uuid NOT NULL REFERENCES show(id) ON DELETE CASCADE,
+  season bigint NOT NULL CHECK (season >= 0),
+  episode bigint NOT NULL CHECK (episode >= 0),
+  origin text NOT NULL CHECK (origin IN ('scan', 'owner'))
+);
+CREATE INDEX IF NOT EXISTS show_episode_show ON show_episode (show_id);
+
 CREATE TABLE IF NOT EXISTS song_list (
   id text PRIMARY KEY,
   kind text NOT NULL CHECK (kind IN ('song', 'guest')),

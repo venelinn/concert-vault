@@ -2,6 +2,7 @@
 
 import { dateInFileName } from "../parse/name.ts"
 import { classify, isDiscFolder } from "./media-types.ts"
+import { showEpisodes, type EpisodeInfo } from "../shows/episodes.ts"
 
 export type FileEntry = { name: string; relPath: string; size: number; mtimeMs: number }
 
@@ -22,6 +23,8 @@ export type Candidate = {
   imageFiles: FileEntry[]
   /** Kodi/Jellyfin sidecar metadata (FR-055). */
   nfoFiles: FileEntry[]
+  /** An episode of a TV show folder (spec 013, rule 2b). */
+  episode?: EpisodeInfo
 }
 
 const media = (files: FileEntry[]) => files.filter((f) => {
@@ -61,6 +64,15 @@ function visit(dir: DirNode, out: Candidate[]): void {
   const direct = media(dir.files)
   const discDirs = dir.dirs.filter((d) => isDiscFolder(d.name))
   const otherDirs = dir.dirs.filter((d) => !isDiscFolder(d.name))
+
+  // Rule 2b (spec 013): a folder of episodes is a TV show; each episode is its own item.
+  const markedShow = dir.files.some((f) => f.name.toLowerCase() === "tvshow.nfo")
+  const episodes = dir.relPath ? showEpisodes(dir.name, direct.map((f) => f.name), markedShow) : null
+  if (episodes) {
+    for (const f of direct) out.push({ ...fileCandidate(f, dir.files), episode: episodes.get(f.name) })
+    for (const d of dir.dirs) visit(d, out)
+    return
+  }
 
   if (isFolderOfShows(direct)) {
     // Rule 2: each media file is its own concert; disc-looking sub-folders are treated as normal folders.

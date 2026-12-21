@@ -12,6 +12,10 @@ import { resolveKnownArtists } from "./known-artists.ts"
 import { resolveDetails } from "./details.ts"
 import { markMissing, upsertConcert } from "./merge.ts"
 import { adoptAllMoved } from "./moved.ts"
+import { episodeTitle } from "../shows/episodes.ts"
+import { episodeDefaults, ensureShow, linkScannedEpisode, pruneEmptyShows } from "../shows/repo.ts"
+import { artistKey } from "../duplicates/keys.ts"
+import { VARIOUS_ARTISTS } from "../various.ts"
 import { recognize, type Candidate } from "./recognize.ts"
 import { createLimiter } from "./limit.ts"
 import { readConcertMedia, type TagInfo } from "./tags.ts"
@@ -122,7 +126,24 @@ function setSourceState(db: Db, syncSourceId: string, state: SyncSourceState, sk
  * enclosing folders, nearest first ("Show [2016]/EXTRAS") → for folders with several files, the
  * folder's own name as the artist ("Tina Turner/").
  */
-export function nameFor(candidate: Candidate): ParsedName {
+/**
+ * An episode's band (spec 013): the "<Artist> - <Title>" part, or its subject when that's an artist the
+ * library knows ("Metallica"), else Various Artists so it never counts as a missing band.
+ */
+function episodeName(candidate: Candidate, known: ReadonlySet<string>): ParsedName {
+  const e = candidate.episode!
+  const subjectKey = e.subject ? artistKey(e.subject) : null
+  const artist = e.artist ?? (subjectKey && known.has(subjectKey) ? e.subject : VARIOUS_ARTISTS)
+  return { artist, date: null, venue: null, city: null }
+}
+
+/** Artist keys the library has, for naming episodes. */
+function knownArtists(db: Db): Set<string> {
+  return new Set((stmt(db, "SELECT DISTINCT artist_key FROM concert WHERE artist_key IS NOT NULL").all() as { artist_key: string }[]).map((r) => r.artist_key))
+}
+
+export function nameFor(candidate: Candidate, known: ReadonlySet<string> = new Set()): ParsedName {
+  if (candidate.episode) return episodeName(candidate, known)
   const result: ParsedName = { ...parseName(candidate.name, candidate.kind === "file") }
   const fill = (p: ParsedName) => {
     result.artist ??= p.artist
@@ -223,6 +244,7 @@ export async function syncOneSource(
   const counters: Counters = { found: 0, added: 0, updated: 0, missing: 0 }
   const seen = new Set<string>()
   const hook = globalRunner.__cvAfterMerge
+  const known = knownArtists(db)
 
   for (let start = 0; start < candidates.length; start += BATCH_SIZE) {
     if (signal.aborted) break
@@ -238,13 +260,20 @@ export async function syncOneSource(
           }),
         )
         const nfo = candidate.nfoFiles.length > 0 ? await readNfo(source.path, candidate) : null
-        return { candidate, tags, nfo, ...resolveDetails(candidate, nameFor(candidate), tags, durations, qualities, nfo) }
+        return { candidate, tags, nfo, ...resolveDetails(candidate, nameFor(candidate, known), tags, durations, qualities, nfo) }
       }),
     )
     const merged = transaction(db, () =>
       prepared.map((p) => {
         const result = upsertConcert(db, source.id, p.candidate.relPath, p.fields, p.files)
         if (p.nfo) applyNfo(db, result.id, p.nfo)
+        const ep = p.candidate.episode
+        if (ep) {
+          // Spec 013: the episode joins its show (the folder it's in).
+          const folder = p.candidate.relPath.split("/").slice(0, -1).join("/")
+          linkScannedEpisode(db, result.id, ensureShow(db, source.id, folder, ep.show), ep.season, ep.episode)
+          episodeDefaults(db, result.id, episodeTitle(ep))
+        }
         seen.add(p.candidate.relPath)
         counters.found++
         if (result.outcome === "added") counters.added++
@@ -287,7 +316,7 @@ export async function syncCandidate(db: Db, sourceId: string, candidate: Candida
   const limit = createLimiter(READ_CONCURRENCY)
   const { tags, durations, qualities } = await readConcertMedia(abs, limit)
   const nfo = candidate.nfoFiles.length > 0 ? await readNfo(source.path, candidate) : null
-  const { fields, files } = resolveDetails(candidate, nameFor(candidate), tags, durations, qualities, nfo)
+  const { fields, files } = resolveDetails(candidate, nameFor(candidate, knownArtists(db)), tags, durations, qualities, nfo)
   const result = transaction(db, () => upsertConcert(db, source.id, candidate.relPath, fields, files))
   if (nfo) applyNfo(db, result.id, nfo)
   const hook = globalRunner.__cvAfterMerge
@@ -350,7 +379,11 @@ export function startSync(db: Db, sourceId?: string): StartResult {
     // Concerts that went missing because their files moved elsewhere are adopted by the new place.
     if (!controller.signal.aborted) {
       try {
-        const moved = transaction(db, () => adoptAllMoved(db))
+        const moved = transaction(db, () => {
+          const n = adoptAllMoved(db)
+          pruneEmptyShows(db)
+          return n
+        })
         if (moved > 0) console.info(`[sync] ${moved} moved concert(s) adopted by their new place`)
       } catch (error) {
         console.warn(`[sync] moved concerts: ${error instanceof Error ? error.message : String(error)}`)

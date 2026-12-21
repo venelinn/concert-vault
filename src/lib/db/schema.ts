@@ -288,6 +288,31 @@ export const TABLES: Table[] = [
     ],
   },
   {
+    // TV shows (spec 013): one per show folder, or made by the owner (no folder).
+    name: "show",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "name", type: "text" },
+      { name: "source_id", type: "uuid", nullable: true, references: { table: "source", column: "id", onDelete: "SET NULL" } },
+      { name: "folder", type: "text", nullable: true },
+      { name: "created_at", type: "timestamp" },
+      { name: "updated_at", type: "timestamp" },
+    ],
+    indexes: [{ name: "show_folder", columns: "source_id, folder" }],
+  },
+  {
+    // An item that is an episode of a show (spec 013): found from its folder ('scan') or marked by the owner.
+    name: "show_episode",
+    columns: [
+      { name: "concert_id", type: "uuid", primaryKey: true, references: { table: "concert", column: "id", onDelete: "CASCADE" } },
+      { name: "show_id", type: "uuid", references: { table: "show", column: "id", onDelete: "CASCADE" } },
+      { name: "season", type: "integer", check: "season >= 0" },
+      { name: "episode", type: "integer", check: "episode >= 0" },
+      { name: "origin", type: "text", check: "origin IN ('scan', 'owner')" },
+    ],
+    indexes: [{ name: "show_episode_show", columns: "show_id" }],
+  },
+  {
     // Song lists (spec 012 phase 2): "Every Comfortably Numb", "Songs with Richie Sambora", saved from a
     // song search and filled from the chapters. Owner viewing data; a deletion keeps a tombstone.
     name: "song_list",
