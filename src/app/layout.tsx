@@ -29,7 +29,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
         <NextIntlClientProvider>
           <SkipLink />
           <TopBar
-            items={["home", "catalog", "myList", "playlists", "settings"]}
+            items={["home", "catalog", "documentaries", "playlists", "settings"]}
             reviews={reviewCount(getDb())}
             actions={
               <Suspense>

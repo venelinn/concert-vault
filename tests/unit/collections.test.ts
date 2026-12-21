@@ -21,8 +21,9 @@ test("MTV Unplugged: name, TMDb keyword, studio only with something else; Almost
   assert.deepEqual(seriesReasons(u, c("e", { title: "Live" }), facts({ keywords: ["mtv unplugged"] })), [{ kind: "keyword", value: "mtv unplugged" }])
 })
 
-test("Classic Albums: Isis Productions is enough on its own (the Dark Side making-of)", () => {
-  assert.deepEqual(seriesReasons(def("classic-albums"), c("p", { title: "Pink Floyd - The Making of The Dark Side of the Moon" }), facts({ companies: ["isis productions"] })), [{ kind: "studio", value: "isis productions" }])
+test("a studio that makes only one series is enough on its own (Isis Productions, the Dark Side making-of)", () => {
+  const isis = { slug: "isis", name: "Isis", phrases: ["isis series"], studios: ["isis productions"], studioAlone: true }
+  assert.deepEqual(seriesReasons(isis, c("p", { title: "Pink Floyd - The Making of The Dark Side of the Moon" }), facts({ companies: ["isis productions"] })), [{ kind: "studio", value: "isis productions" }])
 })
 
 test("suggestions skip answered ones; documentaries need TMDb's genre, a documentary keyword and no concert keyword", () => {

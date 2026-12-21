@@ -1,0 +1,118 @@
+@use "styles/typo-mixins" as typo;
+
+.seasons {
+  display: grid;
+  gap: var(--spacing-6);
+
+  &__season {
+    display: grid;
+    gap: var(--spacing-3);
+  }
+
+  &__title {
+    color: var(--on-surface);
+    @include typo.ui-body($bold: true);
+  }
+}
+
+.episodes {
+  display: grid;
+  border-block-start: 1px solid var(--outline-variant);
+
+  &__row {
+    --_episodes-accent: var(--on-surface-variant);
+
+    display: grid;
+    grid-template-columns: 4.5rem 2.75rem minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--spacing-3);
+    padding-block: var(--spacing-2);
+    border-block-end: 1px solid var(--outline-variant);
+
+    &[data-next] {
+      --_episodes-accent: var(--primary);
+    }
+  }
+
+  &__number,
+  &__length {
+    color: var(--_episodes-accent);
+    font-variant-numeric: tabular-nums;
+    @include typo.ui-caption;
+  }
+
+  &__length {
+    color: var(--on-surface-variant);
+  }
+
+  &__thumb {
+    overflow: hidden;
+    aspect-ratio: 2 / 3;
+    border-radius: var(--radius-sm);
+    background: var(--surface-container-high);
+
+    img {
+      inline-size: 100%;
+      block-size: 100%;
+      object-fit: cover;
+    }
+  }
+
+  &__text {
+    display: grid;
+    gap: var(--spacing-1);
+    min-inline-size: 0;
+  }
+
+  &__title {
+    overflow: hidden;
+    color: var(--on-surface);
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @include typo.ui-body($bold: true);
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
+
+  &__progress {
+    inline-size: min(12rem, 100%);
+    block-size: 0.25rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--surface-container-high);
+    accent-color: var(--primary);
+    appearance: none;
+  }
+
+  &__progress::-webkit-progress-bar {
+    border-radius: var(--radius-pill);
+    background: var(--surface-container-high);
+  }
+
+  &__progress::-webkit-progress-value {
+    border-radius: var(--radius-pill);
+    background: var(--primary);
+  }
+
+  &__progress::-moz-progress-bar {
+    border-radius: var(--radius-pill);
+    background: var(--primary);
+  }
+
+  &__watched {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-1);
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
+  }
+
+  &__icon {
+    inline-size: 1em;
+    block-size: 1em;
+  }
+}

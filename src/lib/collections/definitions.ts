@@ -7,7 +7,7 @@ export type Category = "documentary" | "series" | "festival" | "venue" | "decade
 export const MIN_CONCERTS = 3
 
 /** Shown until the owner says otherwise (spec 012 decisions). */
-export const STARTERS = ["documentary", "series-mtv-unplugged", "series-classic-albums"]
+export const STARTERS = ["documentary", "series-mtv-unplugged"]
 
 export type SeriesDef = {
   slug: string
@@ -25,7 +25,7 @@ export type SeriesDef = {
 
 export const SERIES: SeriesDef[] = [
   { slug: "mtv-unplugged", name: "MTV Unplugged", phrases: ["unplugged"], not: ["almost unplugged"], keywords: ["mtv unplugged"], studios: ["mtv"] },
-  { slug: "classic-albums", name: "Classic Albums", phrases: ["classic albums"], keywords: ["classic albums"], studios: ["isis productions"], studioAlone: true },
+  // Classic Albums is a TV show under Documentaries now (spec 013), not a series collection.
   { slug: "vh1-storytellers", name: "VH1 Storytellers", phrases: ["storytellers"] },
   { slug: "rockpalast", name: "Rockpalast", phrases: ["rockpalast"], keywords: ["rockpalast"] },
   { slug: "austin-city-limits", name: "Austin City Limits", phrases: ["austin city limits"], keywords: ["austin city limits"] },

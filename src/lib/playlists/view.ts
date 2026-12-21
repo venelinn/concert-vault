@@ -7,6 +7,7 @@ import type { Category } from "../collections/definitions.ts"
 import type { Db } from "../db/connection.ts"
 import { getPlaylist, listPlaylists, type PlaylistItem } from "../db/playlists.ts"
 import { stmt } from "../db/statements.ts"
+import { listIds } from "../db/watchlist.ts"
 import { isSongItem } from "./item-key.ts"
 import { concertSongs, findSong } from "./songs.ts"
 
@@ -22,6 +23,10 @@ export type PlaylistCardView = {
   coverArtist: string | null
   /** Set for collections (spec 012); "song" / "guest" for song lists. */
   category?: Category | "song" | "guest"
+  /** Where the card goes when it isn't a playlist page (My list, a TV show). */
+  href?: string
+  /** The line under the name in place of "8 items · 2h" ("8 episodes · 6h"). */
+  meta?: string
 }
 
 export type PlaylistEntryView = {
@@ -84,6 +89,13 @@ export function playlistCards(db: Db): PlaylistCardView[] {
     })
   }
   return cards
+}
+
+/** My list as the first card on the Playlists page (spec 013: it left the top bar). */
+export function myListCard(db: Db, name: string): PlaylistCardView {
+  const ids = listIds(db)
+  const seconds = ids.reduce((n, id) => n + (concertRow(db, id)?.duration_seconds ?? 0), 0)
+  return { id: "my-list", name, description: null, auto: true, count: ids.length, seconds, covers: coversOf(db, ids.slice(0, 4)), coverArtist: null, href: "/catalog?list=1" }
 }
 
 /** The owner's song lists, then the collections they chose to show (spec 012), as cards. */

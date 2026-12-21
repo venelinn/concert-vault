@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button"
 import { EmptyState } from "@/components/ui/EmptyState"
 import { Heading } from "@/components/ui/Heading"
 import { getDb } from "@/lib/db/connection"
-import { collectionCards, playlistCards } from "@/lib/playlists/view"
+import { collectionCards, myListCard, playlistCards } from "@/lib/playlists/view"
 import styles from "../page.module.scss"
 import local from "./page.module.scss"
 
@@ -18,12 +18,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") }
 }
 
-// Playlists (spec 011 US4): the owner's playlists, newest change first; then the collections the
-// owner chose to show (spec 012).
+// Playlists (spec 011 US4): My list first (spec 013), the owner's playlists, newest change first; then
+// the collections the owner chose to show (spec 012).
 export default async function PlaylistsPage() {
   const t = await getTranslations("Playlists")
   const db = getDb()
-  const cards = playlistCards(db)
+  const cards = [myListCard(db, t("myList")), ...playlistCards(db)]
   const collections = collectionCards(db)
   return (
     <div className={styles.page}>
@@ -33,7 +33,8 @@ export default async function PlaylistsPage() {
         </Heading>
         <NewPlaylistButton />
       </div>
-      {cards.length === 0 ? <EmptyState icon={ListMusic} title={t("noneTitle")} description={t("noneDescription")} bordered /> : <PlaylistGrid playlists={cards} />}
+      <PlaylistGrid playlists={cards} />
+      {cards.length === 1 && <EmptyState icon={ListMusic} title={t("noneTitle")} description={t("noneDescription")} bordered />}
       {collections.length > 0 && (
         <section className={local.playlists__collections} aria-labelledby="collections-title">
           <div className={local.playlists__head}>

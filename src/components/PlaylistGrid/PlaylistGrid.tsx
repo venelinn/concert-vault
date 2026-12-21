@@ -22,11 +22,11 @@ export function PlaylistGrid({ playlists }: { playlists: PlaylistCardView[] }) {
     <ul className={styles.grid}>
       {playlists.map((p) => (
         <li key={p.id} className={styles.grid__item}>
-          <Link href={`/playlists/${p.id}`} className={styles.grid__link}>
+          <Link href={p.href ?? `/playlists/${p.id}`} className={styles.grid__link}>
             <PlaylistCover covers={p.covers} />
             <span className={styles.grid__name}>{p.name}</span>
             <span className={styles.grid__meta}>
-              {t("count", { count: p.count })}
+              {p.meta ?? t("count", { count: p.count })}
               {p.seconds > 0 && ` · ${length(p.seconds)}`}
             </span>
           </Link>

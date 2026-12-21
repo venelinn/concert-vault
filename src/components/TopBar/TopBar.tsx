@@ -1,6 +1,6 @@
 "use client"
 
-import { BookOpen, Bookmark, House, List, ListMusic, Settings, type LucideIcon } from "lucide-react"
+import { BookOpen, Bookmark, Clapperboard, House, List, ListMusic, Settings, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -14,6 +14,8 @@ const NAV_ITEMS = [
   { key: "catalog", href: "/catalog", icon: List },
   // The catalog filtered to My list (spec 002 FR-023, same as the TV's My list tab).
   { key: "myList", href: "/catalog?list=1", icon: Bookmark },
+  // TV shows and documentary films (spec 013).
+  { key: "documentaries", href: "/documentaries", icon: Clapperboard },
   { key: "playlists", href: "/playlists", icon: ListMusic },
   { key: "settings", href: "/settings", icon: Settings },
   // The setup guide exists in the published copy only.
@@ -69,6 +71,9 @@ function NavLinks({ items, reviews = 0, list }: NavLinksProps) {
   const isActive = (key: NavKey, href: string) => {
     if (key === "myList") return pathname === "/catalog" && list
     if (key === "catalog") return pathname.startsWith("/catalog") && !list
+    if (key === "documentaries") return pathname.startsWith(href) || pathname.startsWith("/shows/")
+    // My list now opens from the Playlists page (spec 013).
+    if (key === "playlists") return pathname.startsWith(href) || (pathname === "/catalog" && list)
     return href === "/" ? pathname === "/" : pathname.startsWith(href)
   }
   return NAV_ITEMS.filter((item) => !items || items.includes(item.key)).map((item) => (

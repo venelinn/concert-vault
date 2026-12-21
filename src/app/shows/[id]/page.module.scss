@@ -1,0 +1,42 @@
+@use "styles/typo-mixins" as typo;
+
+.show {
+  display: grid;
+  grid-template-columns: var(--_show-columns, 1fr);
+  align-items: end;
+  gap: var(--spacing-6);
+
+  @media (min-width: 40rem) {
+    --_show-columns: 13rem minmax(0, 1fr);
+  }
+
+  &__cover {
+    max-inline-size: 13rem;
+  }
+
+  &__body {
+    display: grid;
+    gap: var(--spacing-2);
+    justify-items: start;
+  }
+
+  &__kind {
+    color: var(--primary);
+    text-transform: uppercase;
+    @include typo.ui-small($bold: true);
+  }
+
+  &__meta,
+  &__next {
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
+  }
+
+  &__play {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-3);
+    margin-block-start: var(--spacing-2);
+  }
+}

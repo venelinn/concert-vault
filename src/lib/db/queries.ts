@@ -165,6 +165,9 @@ export function catalogQuery(
     args.push(JSON.stringify(concertIdsMissing(db, state.missing)))
   }
   if (state.list) where.push("EXISTS (SELECT 1 FROM watchlist_entry w WHERE w.concert_id = c.id)")
+  // Spec 013: documentaries live under Documentaries; Concerts shows them only when asked (the Type
+  // filter, a search, My list or a Missing check).
+  if (!state.type && !state.q && !state.list && !state.missing) where.push("c.content_type IS NOT 'film'")
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : ""
   const dir = state.dir === "asc" ? "ASC" : "DESC"
   const order = {

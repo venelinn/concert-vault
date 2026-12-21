@@ -17,6 +17,7 @@
     "home": "Home",
     "catalog": "Concerts",
     "myList": "My list",
+    "documentaries": "Documentaries",
     "playlists": "Playlists",
     "sources": "Sources",
     "stats": "Stats",
@@ -258,7 +259,8 @@
     "songListWith": "Songs with {name}",
     "songListSave": "Save “{name}”",
     "songListOpen": "Open “{name}”",
-    "songListKind": "Smart playlist"
+    "songListKind": "Smart playlist",
+    "myList": "My list"
   },
   "Errors": {
     "notAbsolute": "Enter a full path, starting with /.",
@@ -1579,5 +1581,23 @@
     "bandCount": "{count, plural, one {# concert} other {# concerts}}",
     "keptWhy": "Kept by you. {reasons}",
     "allGood": "Full HD or larger, sharp and well lit."
+  },
+  "Documentaries": {
+    "title": "Documentaries",
+    "showsTitle": "TV shows",
+    "filmsTitle": "Films",
+    "episodes": "{count, plural, one {# episode} other {# episodes}}",
+    "seasons": "{count, plural, one {# season} other {# seasons}}",
+    "noneTitle": "No documentaries yet",
+    "noneDescription": "Folders of numbered episodes (S01E01) or with a tvshow.nfo become shows; items typed Documentary appear under Films.",
+    "kind": "TV show",
+    "back": "Documentaries",
+    "next": "Next: {episode}",
+    "episodeCode": "S{season} · E{episode}",
+    "episodeNumber": "Episode {episode}",
+    "season": "Season {season}",
+    "watched": "Watched",
+    "progress": "{percent}% watched",
+    "breadcrumbs": "Breadcrumb"
   }
 }
