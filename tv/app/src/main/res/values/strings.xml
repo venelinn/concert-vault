@@ -115,6 +115,16 @@
     <string name="collections_title">Collections</string>
     <string name="collection_surprise">Surprise me</string>
     <string name="collections_show">Show collections</string>
+    <string name="song_list_kind">Smart playlist</string>
+    <string name="song_list_save">Save as smart playlist</string>
+    <string name="song_list_open">In your playlists</string>
+    <string name="song_list_every">Every %1$s</string>
+    <string name="song_list_with">Songs with %1$s</string>
+    <string name="song_list_saved">Saved “%1$s” under Playlists</string>
+    <string name="song_list_pending">Saved “%1$s”. It fills in when your Mac next updates the TV copy.</string>
+    <string name="song_list_guest_kicker">Songs with</string>
+    <string name="suggestion_guest">Guest</string>
+    <string name="search_recent">Recent</string>
     <string name="collections_show_hint">Documentaries, MTV Unplugged and the other lists your Mac fills from your catalog</string>
     <plurals name="playlist_items">
         <item quantity="one">%d item</item>
@@ -208,6 +218,10 @@
         <item quantity="one">%d concert</item>
         <item quantity="other">%d concerts</item>
     </plurals>
+    <plurals name="suggestion_songs">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
     <plurals name="suggestion_versions">
         <item quantity="one">%d version</item>
         <item quantity="other">%d versions</item>
@@ -219,6 +233,11 @@
     <string name="song_at">Starts at %1$s</string>
     <string name="song_length">%1$s long</string>
     <string name="song_play_all">Play all versions</string>
+    <string name="song_list_play_all">Play all</string>
+    <plurals name="song_list_subtitle">
+        <item quantity="one">%d song in your library</item>
+        <item quantity="other">%d songs in your library</item>
+    </plurals>
     <string name="song_versions">Versions</string>
     <string name="versions_now">Version %1$d of %2$d</string>
     <string name="search_none">Nothing found for “%1$s”.</string>

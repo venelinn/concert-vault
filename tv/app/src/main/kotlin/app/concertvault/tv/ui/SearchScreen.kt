@@ -103,8 +103,8 @@ private fun searchRails(
     val shown = HashSet<String>()
     // sortedByDescending is stable: exact names first, the index's own order otherwise.
     for (s in suggestions.sortedByDescending { SearchIndex.normalize(it.label) == q }) {
-        val songs = if (s.kind == SuggestionKind.Song) s.hits.filter { it.concertId in byId }.distinctBy { it.concertId }.associateBy { it.concertId } else emptyMap()
-        val cards = if (s.kind == SuggestionKind.Song) songs.keys.map(byId::getValue) else s.concertIds.mapNotNull(byId::get)
+        val songs = if (s.kind.songs) s.hits.filter { it.concertId in byId }.distinctBy { it.concertId }.associateBy { it.concertId } else emptyMap()
+        val cards = if (s.kind.songs) songs.keys.map(byId::getValue) else s.concertIds.mapNotNull(byId::get)
         // A match whose concerts are all in a rail above adds nothing (the S&M concert under Metallica).
         if (cards.isEmpty() || (rails.isNotEmpty() && cards.all { it.id in shown })) continue
         val count = if (s.kind == SuggestionKind.Song) {
@@ -135,6 +135,7 @@ private val SuggestionKind.label
         SuggestionKind.Venue -> R.string.suggestion_venue
         SuggestionKind.City -> R.string.suggestion_city
         SuggestionKind.Year -> R.string.suggestion_year
+        SuggestionKind.Guest -> R.string.suggestion_guest
     }
 
 @Composable
@@ -151,6 +152,8 @@ fun SearchScreen(
     onSong: (Suggestion) -> Unit = {},
     /** A concert found through one of its songs was chosen: play from that song. */
     onPlaySong: (SongHit) -> Unit = {},
+    /** Recent searches on this TV, newest first: pills while the field is empty. */
+    recent: List<String> = emptyList(),
 ) {
     val context = LocalContext.current
     // Voice (spec 007 US4): the system's speech recogniser inside this screen, listening only after the
@@ -236,6 +239,7 @@ fun SearchScreen(
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TvTextField(
                     label = stringResource(R.string.search_label),
+                    showLabel = false,
                     value = state.query,
                     onValueChange = {
                         state.only = null
@@ -271,7 +275,21 @@ fun SearchScreen(
             }
             // Always this tall, with or without suggestions, so the rails start at the same place.
             Box(Modifier.fillMaxWidth().height(44.dp)) {
-                if (state.suggestions.isNotEmpty()) {
+                if (state.query.isBlank() && recent.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
+                        itemsIndexed(recent, key = { _, it -> it }) { i, q ->
+                            RecentPill(
+                                q,
+                                modifier = (if (i == 0) Modifier.focusRequester(firstPill) else Modifier)
+                                    .onFocusChanged { if (it.hasFocus) state.rails.row = -1 },
+                                onClick = {
+                                    state.only = null
+                                    state.query = q
+                                },
+                            )
+                        }
+                    }
+                } else if (state.suggestions.isNotEmpty()) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
                         itemsIndexed(state.suggestions, key = { _, it -> "${it.kind}:${it.key}" }) { i, suggestion ->
                             SuggestionPill(
@@ -279,7 +297,7 @@ fun SearchScreen(
                                 modifier = (if (i == 0) Modifier.focusRequester(firstPill) else Modifier)
                                     .onFocusChanged { if (it.hasFocus) state.rails.row = -1 },
                                 onClick = {
-                                    if (suggestion.kind == SuggestionKind.Song) {
+                                    if (suggestion.kind.songs) {
                                         onSong(suggestion)
                                     } else if (suggestion.concertIds.size == 1) {
                                         onOpen(suggestion.concertIds.first())
@@ -313,7 +331,7 @@ fun SearchScreen(
                 onOpen = onOpen,
                 onPlayId = onPlayId,
                 onToggleList = onToggleList,
-                onExitTop = { runCatching { if (state.suggestions.isNotEmpty()) firstPill.requestFocus() else field.requestFocus() }.isSuccess },
+                onExitTop = { runCatching { if (state.suggestions.isNotEmpty() || (state.query.isBlank() && recent.isNotEmpty())) firstPill.requestFocus() else field.requestFocus() }.isSuccess },
                 modifier = Modifier.padding(top = RailsTop),
                 headerHeight = HeaderHeight,
                 songAt = { shelf, id -> songsByRail[shelf]?.get(id) },
@@ -328,7 +346,9 @@ fun SearchScreen(
 @Composable
 private fun SuggestionPill(suggestion: Suggestion, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val kind = stringResource(suggestion.kind.label)
-    val count = if (suggestion.kind == SuggestionKind.Song) {
+    val count = if (suggestion.kind == SuggestionKind.Guest) {
+        pluralStringResource(R.plurals.suggestion_songs, suggestion.hits.size, suggestion.hits.size)
+    } else if (suggestion.kind.songs) {
         pluralStringResource(R.plurals.suggestion_versions, suggestion.hits.size, suggestion.hits.size)
     } else {
         pluralStringResource(R.plurals.suggestion_concerts, suggestion.concertIds.size, suggestion.concertIds.size)
@@ -349,6 +369,28 @@ private fun SuggestionPill(suggestion: Suggestion, onClick: () -> Unit, modifier
             Text(kind.uppercase(), style = MaterialTheme.typography.labelSmall, modifier = Modifier.background(Palette.Text.copy(alpha = 0.12f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
             Text(suggestion.label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             Text(count, style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted)
+        }
+    }
+}
+
+/** A recent search: OK searches it again. */
+@Composable
+private fun RecentPill(query: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Palette.Text.copy(alpha = 0.1f),
+            contentColor = Palette.Text,
+            focusedContainerColor = Palette.Text,
+            focusedContentColor = Palette.Background,
+        ),
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.search_recent).uppercase(), style = MaterialTheme.typography.labelSmall, modifier = Modifier.background(Palette.Text.copy(alpha = 0.12f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
+            Text(query, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
     }
 }

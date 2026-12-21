@@ -33,6 +33,8 @@ class ViewingLog(private val file: File) {
         val song: String? = null,
         /** kind "playlist": the whole playlist as this TV has it, or its deletion (spec 011); concertId is its id. */
         val playlist: app.concertvault.tv.data.Playlist? = null,
+        /** kind "songlist": a song list saved or deleted on this TV (spec 012 phase 2); concertId is its id. */
+        val songList: app.concertvault.tv.data.SongList? = null,
     )
 
     data class ListState(val inList: Boolean, val at: String)
@@ -73,6 +75,13 @@ class ViewingLog(private val file: File) {
     /** Playlists changed on this TV and not merged yet, by id (the newest copy of each). */
     @Synchronized fun playlistChanges(): Map<String, app.concertvault.tv.data.Playlist> =
         changes.filter { it.kind == "playlist" && it.playlist != null }.associate { it.concertId to it.playlist!! }
+
+    /** Song lists saved or deleted on this TV and not merged yet, by id (the newest of each). */
+    @Synchronized fun songListChanges(): Map<String, app.concertvault.tv.data.SongList> =
+        changes.filter { it.kind == "songlist" && it.songList != null }.associate { it.concertId to it.songList!! }
+
+    fun setSongList(list: app.concertvault.tv.data.SongList) =
+        add(Change(list.id, "songlist", list.deletedAt ?: list.updatedAt, songList = list))
 
     /** Saves a whole playlist (made, changed or deleted); `at` is its own change time, for the Mac's merge. */
     fun setPlaylist(playlist: app.concertvault.tv.data.Playlist) =
@@ -131,7 +140,7 @@ class ViewingLog(private val file: File) {
         // Progress reports come every few seconds: keep only the newest for a concert.
         if (change.kind == "progress") changes.removeAll { it.concertId == change.concertId && it.kind == "progress" }
         if (change.kind == "review") changes.removeAll { it.concertId == change.concertId && it.kind == "review" }
-        if (change.kind == "playlist") changes.removeAll { it.concertId == change.concertId && it.kind == "playlist" }
+        if (change.kind == "playlist" || change.kind == "songlist") changes.removeAll { it.concertId == change.concertId && it.kind == change.kind }
         changes.add(change)
         save()
     }

@@ -42,6 +42,7 @@ import app.concertvault.tv.data.ConcertSummary
 import app.concertvault.tv.data.Playlist
 import app.concertvault.tv.data.PlaylistItem
 import app.concertvault.tv.data.clock
+import app.concertvault.tv.data.isSongList
 import app.concertvault.tv.data.prettyDate
 import app.concertvault.tv.ui.theme.Palette
 import coil3.compose.AsyncImage
@@ -84,7 +85,7 @@ fun PlaylistScreen(
             Column(Modifier.width(300.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 PlaylistCover(playlist, concerts, 220.dp)
                 Spacer(Modifier.height(4.dp))
-                Text(stringResource(if (playlist.auto) R.string.collection_kind else R.string.playlist_kind).uppercase(), style = MaterialTheme.typography.labelMedium, color = Palette.Accent)
+                Text(stringResource(if (playlist.isSongList) R.string.song_list_kind else if (playlist.auto) R.string.collection_kind else R.string.playlist_kind).uppercase(), style = MaterialTheme.typography.labelMedium, color = Palette.Accent)
                 Text(playlistName(playlist), style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 playlist.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextMuted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
                 Text(playlistMeta(playlist, concerts), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted)
@@ -94,10 +95,10 @@ fun PlaylistScreen(
                     PillButton(stringResource(R.string.playlist_play_all), onClick = { onPlay(0, false) }, icon = Icons.Play, primary = true, enabled = playable, modifier = Modifier.focusRequester(play))
                     PillButton(stringResource(R.string.playlist_shuffle), onClick = { onPlay(0, true) }, enabled = playable)
                 }
-                if (playlist.auto && onSurprise != null) {
+                if (playlist.auto && !playlist.isSongList && onSurprise != null) {
                     PillButton(stringResource(R.string.collection_surprise), onClick = onSurprise, icon = Icons.Shuffle, enabled = playable)
                 }
-                if (!playlist.auto) {
+                if (!playlist.auto || playlist.isSongList) {
                     PillButton(
                         stringResource(if (confirmDelete) R.string.playlist_delete_again else R.string.playlist_delete),
                         onClick = { if (confirmDelete) onDelete() else confirmDelete = true },

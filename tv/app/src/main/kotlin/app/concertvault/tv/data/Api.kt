@@ -201,6 +201,13 @@ class Api(
     override suspend fun savePlaylist(playlist: Playlist): ApiResult<Unit> =
         unit(send("playlists/${playlist.id}", json.encodeToString(playlist), "PUT"))
 
+    /** PUT song-lists/:id (spec 012 phase 2); the Mac keeps the newest. */
+    override suspend fun saveSongList(list: SongList): ApiResult<Boolean> =
+        when (val r = unit(send("song-lists/${list.id}", json.encodeToString(list), "PUT"))) {
+            is ApiResult.Ok -> ApiResult.Ok(true)
+            else -> r as ApiResult<Boolean>
+        }
+
     /** Where playback is; the Mac applies the 90% watched rule. Failures are ignored by callers (next report retries). */
     override suspend fun reportProgress(concertId: String, report: ProgressReport): ApiResult<Unit> =
         unit(send("progress/$concertId", json.encodeToString(report), "PUT"))

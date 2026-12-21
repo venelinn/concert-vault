@@ -44,6 +44,12 @@ interface CatalogSource {
     /** Saves a whole playlist as the TV now has it (created, changed or deleted: [Playlist.deletedAt]). */
     suspend fun savePlaylist(playlist: Playlist): ApiResult<Unit> = ApiResult.Failed("unsupported")
 
+    /**
+     * Saves a song list made from a song search, or its deletion (spec 012 phase 2). Ok(true) when the
+     * Mac has it now; Ok(false) when it waits for the Mac's next publish (file shares, Mac off).
+     */
+    suspend fun saveSongList(list: SongList): ApiResult<Boolean> = ApiResult.Failed("unsupported")
+
     /** The catalog as the TV searches it (spec 007): artists, places, dates and songs of every concert. */
     suspend fun catalogIndex(): ApiResult<List<IndexConcert>>
 }

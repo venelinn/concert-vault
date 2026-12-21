@@ -9,6 +9,12 @@ data class SongHit(val concertId: String, val fileIndex: Int, val start: Double,
 
 enum class SuggestionKind(val weight: Double, val cap: Int) {
     Artist(2.0, 3), Concert(1.2, 3), Song(1.0, 5), Venue(0.8, 2), City(0.8, 2), Year(1.0, 2),
+    /** A guest credited in song titles ("feat. Richie Sambora", spec 012 phase 2): leads to those songs. */
+    Guest(1.6, 2),
+    ;
+
+    /** Leads to songs (performances) rather than whole concerts. */
+    val songs: Boolean get() = this == Song || this == Guest
 }
 
 /** One suggestion: a thing in the library and the concerts it leads to (for a song: where it's played). */
@@ -86,6 +92,7 @@ class SearchIndex(concerts: List<IndexConcert>) {
             for (s in c.songs) {
                 val name = songName(s.t, artists)
                 add(SuggestionKind.Song, SongKey.of(name), name, c.id, SongHit(c.id, s.f, s.s, s.e, name))
+                for (g in app.concertvault.tv.data.guestsOf(s.t)) add(SuggestionKind.Guest, app.concertvault.tv.data.tidy(g), g, c.id, SongHit(c.id, s.f, s.s, s.e, name))
                 if (SongKey.of(name) != null) index(i, name, 1.0, song = true)
             }
         }

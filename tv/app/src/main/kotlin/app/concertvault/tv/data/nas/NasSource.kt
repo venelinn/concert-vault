@@ -219,13 +219,22 @@ class NasSource(
             val theirs = merged[id]
             if (theirs == null || (p.deletedAt ?: p.updatedAt) > (theirs.deletedAt ?: theirs.updatedAt)) merged[id] = p
         }
-        val live = merged.values.filter { it.deletedAt == null }
+        // Song lists this TV deleted since the snapshot (spec 012 phase 2).
+        val gone = viewing.songListChanges().values.filter { it.deletedAt != null }
+            .filter { d -> merged[d.id]?.let { (d.deletedAt ?: "") > it.updatedAt } == true }.map { it.id }.toSet()
+        val live = merged.values.filter { it.deletedAt == null && it.id !in gone }
         return ApiResult.Ok(live.filter { it.auto } + live.filterNot { it.auto }.sortedByDescending { it.updatedAt })
     }
 
     override suspend fun savePlaylist(playlist: app.concertvault.tv.data.Playlist): ApiResult<Unit> {
         viewing.setPlaylist(playlist)
         return ApiResult.Ok(Unit)
+    }
+
+    /** Kept in the viewing file; the Mac saves and fills it on its next publish. */
+    override suspend fun saveSongList(list: app.concertvault.tv.data.SongList): ApiResult<Boolean> {
+        viewing.setSongList(list)
+        return ApiResult.Ok(false)
     }
 
     override suspend fun setInMyList(id: String, inList: Boolean): ApiResult<Unit> {

@@ -75,6 +75,8 @@ data class TvSettings(
     val setlistStyle: SetlistStyle = SetlistStyle.Cards,
     /** Collections (spec 012) under Playlists; off hides them all on this TV. */
     val showCollections: Boolean = true,
+    /** What was searched for on this TV, newest first (shown as pills on an empty search). */
+    val recentSearches: List<String> = emptyList(),
 ) {
     val isConnected get() = address.isNotBlank() && token.isNotBlank()
 }
@@ -114,6 +116,8 @@ private val SCREENSAVER_SOUND = booleanPreferencesKey("screensaver_better_sound"
 private val SCREENSAVER_CLOCK = booleanPreferencesKey("screensaver_clock")
 private val SCREENSAVER_SHADE = booleanPreferencesKey("screensaver_shade")
 private val SHOW_COLLECTIONS = booleanPreferencesKey("show_collections")
+private val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
+const val RECENT_SEARCHES_MAX = 8
 private val STARTUP_SOUND = booleanPreferencesKey("startup_sound")
 private val SONG_NAME_SECONDS = intPreferencesKey("song_name_seconds")
 private val SETLIST_STYLE = stringPreferencesKey("setlist_style")
@@ -144,6 +148,7 @@ class SettingsRepository(private val context: Context) {
             screensaverClock = p[SCREENSAVER_CLOCK] ?: true,
             screensaverShade = p[SCREENSAVER_SHADE] ?: true,
             showCollections = p[SHOW_COLLECTIONS] ?: true,
+            recentSearches = p[RECENT_SEARCHES]?.let { runCatching { settingsJson.decodeFromString<List<String>>(it) }.getOrNull() } ?: emptyList(),
             startupSound = p[STARTUP_SOUND] ?: true,
             songNameSeconds = p[SONG_NAME_SECONDS] ?: DEFAULT_SONG_NAME_SECONDS,
             setlistStyle = runCatching { SetlistStyle.valueOf(p[SETLIST_STYLE] ?: "") }.getOrDefault(SetlistStyle.Cards),
@@ -247,6 +252,16 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setScreensaverShade(on: Boolean) {
         context.store.edit { it[SCREENSAVER_SHADE] = on }
+    }
+
+    /** Remembers a search (newest first, no repeats ignoring case, at most [RECENT_SEARCHES_MAX]). */
+    suspend fun addRecentSearch(query: String) {
+        val q = query.trim().replace(Regex("\\s+"), " ").take(100)
+        if (q.length < 2) return
+        context.store.edit { p ->
+            val next = (listOf(q) + settingsOf(p).recentSearches.filterNot { it.equals(q, ignoreCase = true) }).take(RECENT_SEARCHES_MAX)
+            p[RECENT_SEARCHES] = settingsJson.encodeToString(next)
+        }
     }
 
     suspend fun setShowCollections(on: Boolean) {

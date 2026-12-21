@@ -54,32 +54,46 @@ fun SongVersionsScreen(
     concerts: Map<String, IndexConcert>,
     onPlay: (SongHit) -> Unit,
     onPlayAll: (List<SongHit>) -> Unit,
+    /** Save as smart playlist (spec 012 phase 2): already saved → opens it. */
+    listSaved: Boolean = false,
+    onSaveList: (() -> Unit)? = null,
+    onOpenList: () -> Unit = {},
 ) {
+    val guest = song.kind == app.concertvault.tv.data.search.SuggestionKind.Guest
     val versions = remember(song) { versionsOf(song, concerts) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.song_versions).uppercase(), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted)
+        Text(stringResource(if (guest) R.string.song_list_guest_kicker else R.string.song_versions).uppercase(), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted)
         Text(song.label, style = MaterialTheme.typography.headlineMedium)
         Text(
-            pluralStringResource(R.plurals.song_subtitle, versions.size, versions.size),
+            pluralStringResource(if (guest) R.plurals.song_list_subtitle else R.plurals.song_subtitle, versions.size, versions.size),
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.TextMuted,
         )
-        if (versions.size > 1) {
-            PillButton(
-                label = stringResource(R.string.song_play_all),
-                icon = Icons.Play,
-                primary = true,
-                onClick = { onPlayAll(versions.map { it.first }) },
-                modifier = Modifier.focusRequester(first),
-            )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (versions.size > 1) {
+                PillButton(
+                    label = stringResource(if (guest) R.string.song_list_play_all else R.string.song_play_all),
+                    icon = Icons.Play,
+                    primary = true,
+                    onClick = { onPlayAll(versions.map { it.first }) },
+                    modifier = Modifier.focusRequester(first),
+                )
+            }
+            if (onSaveList != null) {
+                PillButton(
+                    label = stringResource(if (listSaved) R.string.song_list_open else R.string.song_list_save),
+                    onClick = { if (listSaved) onOpenList() else onSaveList() },
+                )
+            }
         }
         LazyColumn(contentPadding = PaddingValues(vertical = 12.dp, horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(versions, key = { (hit, _) -> "${hit.concertId}-${hit.fileIndex}-${hit.start}" }) { (hit, concert) ->
                 VersionRow(
                     hit = hit,
                     concert = concert,
+                    showTitle = guest,
                     onClick = { onPlay(hit) },
                     modifier = if (versions.size <= 1 && hit == versions.first().first) Modifier.focusRequester(first) else Modifier,
                 )
@@ -89,7 +103,7 @@ fun SongVersionsScreen(
 }
 
 @Composable
-private fun VersionRow(hit: SongHit, concert: IndexConcert, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun VersionRow(hit: SongHit, concert: IndexConcert, onClick: () -> Unit, modifier: Modifier = Modifier, showTitle: Boolean = false) {
     val backend = LocalBackend.current
     Surface(
         onClick = onClick,
@@ -110,9 +124,9 @@ private fun VersionRow(hit: SongHit, concert: IndexConcert, onClick: () -> Unit,
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(concert.artist ?: concert.title ?: "", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (showTitle) hit.title else concert.artist ?: concert.title ?: "", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(concert.date.prettyDate(), concert.title?.takeIf { concert.artist != null }, concert.venue, concert.city).joinToString(" · "),
+                    listOfNotNull(concert.artist.takeIf { showTitle }, concert.date.prettyDate(), concert.title?.takeIf { concert.artist != null }, concert.venue, concert.city).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextMuted,
                     maxLines = 1,

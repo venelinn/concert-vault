@@ -1,5 +1,7 @@
 package app.concertvault.tv.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -64,6 +66,8 @@ fun TvTextField(
     onDone: (() -> Unit)? = null,
     /** A small icon at the start of the box (e.g. the search magnifier). */
     leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    /** False: the label isn't shown (the placeholder says what to type); it still names the field. */
+    showLabel: Boolean = true,
 ) {
     var editing by remember { mutableStateOf(false) }
     var returnFocus by remember { mutableStateOf(false) }
@@ -105,8 +109,8 @@ fun TvTextField(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = Palette.TextMuted)
+    Column(Modifier.then(if (showLabel) Modifier else Modifier.semantics { contentDescription = label }), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (showLabel) Text(label, style = MaterialTheme.typography.labelLarge, color = Palette.TextMuted)
         if (editing) {
             BasicTextField(
                 value = value,

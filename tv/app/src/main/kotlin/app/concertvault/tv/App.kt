@@ -70,6 +70,7 @@ import app.concertvault.tv.ui.ArtistScreen
 import app.concertvault.tv.data.songsOf
 import app.concertvault.tv.ui.PlaylistScreen
 import app.concertvault.tv.ui.PlaylistsScreen
+import app.concertvault.tv.data.isSongList
 import app.concertvault.tv.ui.PLAYLISTS_SHELF
 import app.concertvault.tv.ui.PLAYLIST_CARD
 import app.concertvault.tv.ui.playlistCard
@@ -645,8 +646,12 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 onPlayId = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Player(it, it.resumeAt())) } } },
                 onToggleList = { id, inList -> call { it.setInMyList(id, inList) } != null },
             )
-            Screen.Search -> SearchScreen(
+            Screen.Search -> {
+              // A search counts as "recent" once something is opened or played from it.
+              fun searched() { searchState.query.trim().takeIf { it.length >= 2 }?.let { q -> scope.launch { repo.addRecentSearch(q) } } }
+              SearchScreen(
                 state = searchState,
+                recent = s?.recentSearches.orEmpty(),
                 onSearch = { q ->
                     // The TV's index first: typos, songs and every field, ranked; the source's own search otherwise.
                     val idx = searchIndex
@@ -654,19 +659,38 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                     val cards = ids?.let { (backend?.api?.summaries(it) as? ApiResult.Ok)?.value }
                     if (!cards.isNullOrEmpty()) CatalogPage(items = cards, total = cards.size, page = 1, pageCount = 1) else call { it.search(q) }
                 },
-                onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
-                onPlayId = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Player(it, it.resumeAt())) } } },
+                onOpen = { id -> searched(); scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
+                onPlayId = { id -> searched(); scope.launch { call { it.concert(id) }?.let { push(Screen.Player(it, it.resumeAt())) } } },
                 onToggleList = { id, inList -> call { it.setInMyList(id, inList) } != null },
                 index = searchIndex,
-                onSong = { push(Screen.Song(it)) },
-                onPlaySong = { hit -> scope.launch { call { it.concert(hit.concertId) }?.let { push(Screen.Player(it, StartAt(hit.fileIndex, hit.start))) } } },
-            )
-            is Screen.Song -> SongVersionsScreen(
-                song = current.song,
-                concerts = searchIndex?.concerts.orEmpty(),
-                onPlay = { hit -> scope.launch { call { it.concert(hit.concertId) }?.let { push(Screen.Player(it, StartAt(hit.fileIndex, hit.start))) } } },
-                onPlayAll = { hits -> push(Screen.Versions(hits, current.song.label)) },
-            )
+                onSong = { searched(); push(Screen.Song(it)) },
+                onPlaySong = { hit -> searched(); scope.launch { call { it.concert(hit.concertId) }?.let { push(Screen.Player(it, StartAt(hit.fileIndex, hit.start))) } } },
+              )
+            }
+            is Screen.Song -> {
+                // Save as smart playlist (spec 012 phase 2): "Every <song>" or "Songs with <guest>".
+                val sug = current.song
+                val kind = if (sug.kind == app.concertvault.tv.data.search.SuggestionKind.Guest) "guest" else "song"
+                val listId = app.concertvault.tv.data.songListId(kind, sug.key)
+                val listName = if (kind == "guest") res.getString(R.string.song_list_with, sug.label) else res.getString(R.string.song_list_every, app.concertvault.tv.data.songName(sug.label))
+                SongVersionsScreen(
+                    song = sug,
+                    concerts = searchIndex?.concerts.orEmpty(),
+                    onPlay = { hit -> scope.launch { call { it.concert(hit.concertId) }?.let { push(Screen.Player(it, StartAt(hit.fileIndex, hit.start))) } } },
+                    onPlayAll = { hits -> push(Screen.Versions(hits, sug.label)) },
+                    listSaved = playlists?.any { it.id == listId } == true,
+                    onSaveList = {
+                        scope.launch {
+                            when (call { it.saveSongList(app.concertvault.tv.data.newSongList(kind, sug.key, listName)) }) {
+                                true -> { loadPlaylists(); notice = res.getString(R.string.song_list_saved, listName) }
+                                false -> notice = res.getString(R.string.song_list_pending, listName)
+                                null -> {}
+                            }
+                        }
+                    },
+                    onOpenList = { push(Screen.PlaylistPage(listId)) },
+                )
+            }
             Screen.Playlists -> PlaylistsScreen(
                 playlists = playlists?.filterNot { it.auto },
                 collections = if (s?.showCollections == false) emptyList() else playlists.orEmpty().filter { it.auto && it.items.isNotEmpty() },
@@ -689,7 +713,20 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                     onPlay = { from, shuffle -> push(Screen.PlaylistPlay(playlistTitle(res, p), p.items, from, shuffle)) },
                     onMove = { from, to -> scope.launch { savePlaylist(p.moved(from, to)) } },
                     onRemove = { item -> scope.launch { savePlaylist(p.without(item)) } },
-                    onDelete = { scope.launch { if (savePlaylist(p.deleted())) pop() } },
+                    onDelete = {
+                        scope.launch {
+                            if (p.isSongList) {
+                                val kind = p.category.orEmpty()
+                                val value = p.id.removePrefix("$kind-").replace('-', ' ')
+                                val list = app.concertvault.tv.data.SongList(p.id, kind, value, p.name, p.createdAt, p.updatedAt).deleted()
+                                if (call { it.saveSongList(list) } != null) {
+                                    playlists = playlists?.filterNot { it.id == p.id }
+                                    pop()
+                                    loadPlaylists()
+                                }
+                            } else if (savePlaylist(p.deleted())) pop()
+                        }
+                    },
                     onSurprise = if (!p.auto) null else ({
                         p.items.randomOrNull()?.let { item -> scope.launch { call { it.concert(item.concertId) }?.let { push(Screen.Player(it, it.resumeAt())) } } }
                     }),
