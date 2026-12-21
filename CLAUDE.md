@@ -10,7 +10,7 @@ SMB and plays from the owner's file shares with the Mac off; research N1–N13, 
 concerts in `localStorage` and send the list via Netlify Forms, `__forms.html` skeleton written by
 `scripts/publish.ts`; research F1–F6, contract `contracts/picks-form.md`); `specs/006-chapters/` (spec only, written after the work: Settings →
 Chapters and the separate Concert Chapters app); `specs/008-tv-screensaver/` (spec only: idle screensaver on the TV, Settings → Screensaver, `isAmbientBackdrop` in `src/lib/artwork/ambient.ts`); `specs/009-backdrop-quality/` (spec only: Posters & band info → Backdrop quality with grade filters and fixes, grades in `src/lib/artwork/backdrop-grade.ts`); `specs/010-chapter-review/` (spec only: flag wrong chapters in the TV player, `chapter_review` in `src/lib/db/chapter-review.ts`, a red count on Settings → Chapters, cleared when the chapters are saved); `specs/011-playlists/` (YouTube-style playlists of concerts and songs, web + TV 0.6.0: `src/lib/db/playlists.ts`,
-`src/lib/playlists/`, TV API `/playlists`, NAS viewing kind `playlist`, Most played songs); `specs/007-watch-history-search/` (TV viewings →
+`src/lib/playlists/`, TV API `/playlists`, NAS viewing kind `playlist`, Most played songs); `specs/012-smart-playlists/` (draft: rule-based playlists, TV 0.7.0); `specs/007-watch-history-search/` (TV viewings →
 `watch_session` history and Stats → Watching; TV search suggestions incl. songs, voice, Watch Next,
 On this day, song versions; contracts `viewing-sessions.md`, `song-key.md`, `tv-links.md`). Later ideas: `specs/ROADMAP.md`.
 
