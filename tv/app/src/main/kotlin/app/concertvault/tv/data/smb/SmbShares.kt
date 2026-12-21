@@ -28,8 +28,19 @@ data class SmbTarget(val host: String, val share: String, val path: String) {
             val host = uri.host ?: return null
             val segments = uri.pathSegments
             if (segments.size < 2) return null
-            return SmbTarget(host, segments[0], segments.drop(1).joinToString("\\"))
+            return SmbTarget(host, segments[0], segments.drop(1).joinToString("\\") { smbName(it) })
         }
+
+        /**
+         * A file or folder name as the file server shows it over SMB. Names may hold characters SMB
+         * forbids (a Mac folder "AC/DC" is "AC:DC" on disk); Mac and Samba servers show those as
+         * private-use characters (the Services for Mac mapping), so ':' is asked for as U+F022.
+         */
+        fun smbName(name: String): String = buildString(name.length) {
+            for (c in name) append(SFM[c] ?: c)
+        }
+
+        private val SFM = mapOf('"' to '\uF020', '*' to '\uF021', ':' to '\uF022', '<' to '\uF023', '>' to '\uF024', '?' to '\uF025', '|' to '\uF027')
 
         /** `smb://host/<share>/<path>` from a "<share>/<path>" location, each segment encoded. */
         fun uri(host: String, location: String): String =
@@ -156,7 +167,7 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
         false
     }
 
-    private fun smbPath(path: String) = path.trim('/').replace('/', '\\')
+    private fun smbPath(path: String) = path.trim('/').split('/').joinToString("\\") { SmbTarget.smbName(it) }
 
     /** A small file's text, or why not. */
     fun readText(host: String, share: String, path: String): Pair<String?, NasCheck> = try {
