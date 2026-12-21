@@ -46,6 +46,16 @@ export function setOwnerEpisode(db: Db, concertId: string, ep: { showId: string;
   ).run(concertId, ep.showId, ep.season, ep.episode)
 }
 
+/** The show's tvshow.nfo plot (it wins over TMDb's overview: the owner's files come first). */
+export function setShowPlotFromNfo(db: Db, showId: string, plot: string): void {
+  stmt(db, "UPDATE show SET plot = ? WHERE id = ? AND plot IS NOT ?").run(plot, showId, plot)
+}
+
+/** TMDb's overview and id for a show, filling only what's empty. */
+export function setShowFromTmdb(db: Db, showId: string, tmdbId: string, plot: string | null): void {
+  stmt(db, "UPDATE show SET tmdb_id = ?, plot = COALESCE(plot, ?), updated_at = ? WHERE id = ?").run(tmdbId, plot, nowIso(), showId)
+}
+
 /** New episodes are Documentaries and get a title, unless the owner or a sidecar already set one. */
 export function episodeDefaults(db: Db, concertId: string, title: string): void {
   stmt(db, "UPDATE concert SET content_type = 'film' WHERE id = ? AND content_type IS NULL").run(concertId)
@@ -80,8 +90,10 @@ export function showEpisodesOf(db: Db, showId: string): EpisodeRow[] {
   ).all(showId) as EpisodeRow[]
 }
 
-export function getShow(db: Db, id: string): { id: string; name: string } | null {
-  return (stmt(db, "SELECT id, name FROM show WHERE id = ?").get(id) as { id: string; name: string } | undefined) ?? null
+export type ShowRow = { id: string; name: string; plot: string | null; tmdbId: string | null }
+
+export function getShow(db: Db, id: string): ShowRow | null {
+  return (stmt(db, "SELECT id, name, plot, tmdb_id AS tmdbId FROM show WHERE id = ?").get(id) as ShowRow | undefined) ?? null
 }
 
 /** The show an item belongs to, if any. */

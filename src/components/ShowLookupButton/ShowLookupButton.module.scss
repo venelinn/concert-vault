@@ -1,0 +1,13 @@
+@use "styles/typo-mixins" as typo;
+
+.lookup {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+
+  &__message {
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
+  }
+}

@@ -1,0 +1,129 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/motion";
+
+@include motion.motion-keyframes;
+
+.hero {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-block-size: min(var(--hero-min-block-size), 36rem);
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(120% 90% at 85% 10%, var(--poster-3-b), var(--poster-3-a) 70%);
+
+  &[data-backdrop="true"] {
+    background: var(--background);
+  }
+
+  // Netflix-style scrims: from the left for the text, from the bottom into the episodes.
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(90deg, var(--background) 0%, color-mix(in srgb, var(--background) 70%, transparent) 35%, transparent 65%),
+      linear-gradient(0deg, var(--background) 0%, transparent 45%);
+  }
+
+  &__image {
+    --_hero-image-opacity: 1;
+    --_hero-image-scale: 1;
+
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    opacity: var(--_hero-image-opacity);
+    scale: var(--_hero-image-scale);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        opacity 1000ms var(--ease-out) 300ms,
+        scale 1600ms var(--ease-out) 300ms;
+    }
+
+    &[data-loaded="false"] {
+      --_hero-image-opacity: 0;
+      --_hero-image-scale: 1.06;
+    }
+  }
+
+  &__content {
+    display: grid;
+    gap: var(--spacing-3);
+    justify-items: start;
+    max-inline-size: calc(56rem + 2 * var(--page-gutter));
+    padding: calc(var(--topbar-height) + var(--spacing-8)) var(--page-gutter) var(--spacing-10);
+  }
+
+  &__content > * {
+    @include motion.sibling-position(8);
+    @include motion.stagger-in($step: 80ms, $base: 80ms, $duration: 600ms);
+  }
+
+  &__heading {
+    display: grid;
+    gap: var(--spacing-2);
+    margin-block-start: var(--spacing-4);
+  }
+
+  &__kind {
+    margin: 0;
+    color: var(--primary);
+    text-transform: uppercase;
+    @include typo.ui-small($bold: true);
+  }
+
+  &__title {
+    color: var(--color-white);
+    text-wrap: balance;
+  }
+
+  // "2020 · 10 episodes · 7h 26m": dots drawn between items.
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-1) var(--spacing-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--on-surface);
+    @include typo.ui-body(true);
+
+    > li + li::before {
+      content: "·" / "";
+      margin-inline-end: var(--spacing-3);
+      color: var(--on-surface-variant);
+    }
+  }
+
+  &__plot {
+    max-inline-size: 60ch;
+    margin: 0;
+    color: var(--on-surface-variant);
+    @include typo.ui-body;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    overflow: hidden;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-3);
+    margin-block-start: var(--spacing-2);
+  }
+
+  &__next {
+    margin: 0;
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
+  }
+}

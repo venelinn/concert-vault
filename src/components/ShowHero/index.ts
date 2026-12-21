@@ -1,0 +1,1 @@
+export { ShowHero } from "./ShowHero"

@@ -13,14 +13,14 @@ import { resolveDetails } from "./details.ts"
 import { markMissing, upsertConcert } from "./merge.ts"
 import { adoptAllMoved } from "./moved.ts"
 import { episodeTitle } from "../shows/episodes.ts"
-import { episodeDefaults, ensureShow, linkScannedEpisode, pruneEmptyShows } from "../shows/repo.ts"
+import { episodeDefaults, ensureShow, linkScannedEpisode, pruneEmptyShows, setShowPlotFromNfo } from "../shows/repo.ts"
 import { artistKey } from "../duplicates/keys.ts"
 import { VARIOUS_ARTISTS } from "../various.ts"
 import { recognize, type Candidate } from "./recognize.ts"
 import { createLimiter } from "./limit.ts"
 import { readConcertMedia, type TagInfo } from "./tags.ts"
 import { readFile } from "node:fs/promises"
-import { parseNfo, type NfoInfo } from "./nfo.ts"
+import { parseNfo, parseShowNfo, type NfoInfo } from "./nfo.ts"
 import { TITLE_SQL, recomputeDerived } from "../db/concerts.ts"
 import { walkSource, type Skipped } from "./walk.ts"
 import { measureBackdropsInUse } from "../artwork/backdrop-check.ts"
@@ -245,6 +245,16 @@ export async function syncOneSource(
   const seen = new Set<string>()
   const hook = globalRunner.__cvAfterMerge
   const known = knownArtists(db)
+  // Spec 013: each show folder's tvshow.nfo, read once (what the show is about).
+  const showNfos = new Map<string, Promise<string | null>>()
+  const showPlot = (folder: string) => {
+    let p = showNfos.get(folder)
+    if (!p) {
+      p = readFile(path.join(source.path, folder, "tvshow.nfo"), "utf8").then((t) => parseShowNfo(t)?.plot ?? null, () => null)
+      showNfos.set(folder, p)
+    }
+    return p
+  }
 
   for (let start = 0; start < candidates.length; start += BATCH_SIZE) {
     if (signal.aborted) break
@@ -260,7 +270,8 @@ export async function syncOneSource(
           }),
         )
         const nfo = candidate.nfoFiles.length > 0 ? await readNfo(source.path, candidate) : null
-        return { candidate, tags, nfo, ...resolveDetails(candidate, nameFor(candidate, known), tags, durations, qualities, nfo) }
+        const folderPlot = candidate.episode ? await showPlot(candidate.relPath.split("/").slice(0, -1).join("/")) : null
+        return { candidate, tags, nfo, folderPlot, ...resolveDetails(candidate, nameFor(candidate, known), tags, durations, qualities, nfo) }
       }),
     )
     const merged = transaction(db, () =>
@@ -271,8 +282,10 @@ export async function syncOneSource(
         if (ep) {
           // Spec 013: the episode joins its show (the folder it's in).
           const folder = p.candidate.relPath.split("/").slice(0, -1).join("/")
-          linkScannedEpisode(db, result.id, ensureShow(db, source.id, folder, ep.show), ep.season, ep.episode)
+          const showId = ensureShow(db, source.id, folder, ep.show)
+          linkScannedEpisode(db, result.id, showId, ep.season, ep.episode)
           episodeDefaults(db, result.id, episodeTitle(ep))
+          if (p.folderPlot) setShowPlotFromNfo(db, showId, p.folderPlot)
         }
         seen.add(p.candidate.relPath)
         counters.found++

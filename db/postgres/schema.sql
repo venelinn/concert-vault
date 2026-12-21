@@ -213,6 +213,8 @@ CREATE TABLE IF NOT EXISTS show (
   name text NOT NULL,
   source_id uuid REFERENCES source(id) ON DELETE SET NULL,
   folder text,
+  plot text,
+  tmdb_id text,
   created_at timestamptz NOT NULL,
   updated_at timestamptz NOT NULL
 );

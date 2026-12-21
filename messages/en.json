@@ -1598,6 +1598,10 @@
     "season": "Season {season}",
     "watched": "Watched",
     "progress": "{percent}% watched",
-    "breadcrumbs": "Breadcrumb"
+    "breadcrumbs": "Breadcrumb",
+    "episodesTitle": "Episodes",
+    "lookUp": "Look up descriptions",
+    "lookUpDone": "{count, plural, =0 {No new descriptions found} one {# description added} other {# descriptions added}}",
+    "lookUpNotFound": "Not found on TMDb"
   }
 }

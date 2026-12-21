@@ -1,54 +1,65 @@
+@use "styles/base-variables" as base;
 @use "styles/typo-mixins" as typo;
 
 .seasons {
   display: grid;
-  gap: var(--spacing-6);
+  gap: var(--spacing-8);
 
   &__season {
     display: grid;
-    gap: var(--spacing-3);
+    gap: var(--spacing-4);
   }
 
   &__title {
+    margin: 0;
     color: var(--on-surface);
-    @include typo.ui-body($bold: true);
+    @include typo.h3;
   }
 }
 
 .episodes {
   display: grid;
-  border-block-start: 1px solid var(--outline-variant);
+  gap: var(--spacing-2);
+  // The rows' hover padding hangs outside, so the frames line up with the heading.
+  margin: 0 calc(-1 * var(--spacing-3));
+  padding: 0;
+  list-style: none;
 
   &__row {
-    --_episodes-accent: var(--on-surface-variant);
+    --_episodes-bg: transparent;
+    --_episodes-play: 0;
 
     display: grid;
-    grid-template-columns: 4.5rem 2.75rem minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: var(--spacing-3);
-    padding-block: var(--spacing-2);
-    border-block-end: 1px solid var(--outline-variant);
+    grid-template-columns: var(--_episodes-columns, 9rem minmax(0, 1fr));
+    align-items: start;
+    gap: var(--spacing-4) var(--spacing-5);
+    padding: var(--spacing-3);
+    border-radius: var(--radius-lg);
+    background: var(--_episodes-bg);
+    color: inherit;
+    text-decoration: none;
 
-    &[data-next] {
-      --_episodes-accent: var(--primary);
+    @media (min-width: base.$breakpoint-md) {
+      --_episodes-columns: 16rem minmax(0, 1fr);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: background-color 160ms var(--ease-out);
+    }
+
+    &:hover,
+    &:focus-visible {
+      --_episodes-bg: var(--surface-container);
+      --_episodes-play: 1;
     }
   }
 
-  &__number,
-  &__length {
-    color: var(--_episodes-accent);
-    font-variant-numeric: tabular-nums;
-    @include typo.ui-caption;
-  }
-
-  &__length {
-    color: var(--on-surface-variant);
-  }
-
-  &__thumb {
+  &__still {
+    position: relative;
+    display: block;
     overflow: hidden;
-    aspect-ratio: 2 / 3;
-    border-radius: var(--radius-sm);
+    aspect-ratio: 16 / 9;
+    border-radius: var(--radius-card);
     background: var(--surface-container-high);
 
     img {
@@ -58,61 +69,122 @@
     }
   }
 
-  &__text {
+  // A play mark over the frame on hover / focus.
+  &__play {
+    position: absolute;
+    inset: 0;
     display: grid;
-    gap: var(--spacing-1);
-    min-inline-size: 0;
-  }
+    place-items: center;
+    background: color-mix(in srgb, var(--background) 35%, transparent);
+    color: var(--color-white);
+    opacity: var(--_episodes-play);
 
-  &__title {
-    overflow: hidden;
-    color: var(--on-surface);
-    text-decoration: none;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    @include typo.ui-body($bold: true);
+    @media (prefers-reduced-motion: no-preference) {
+      transition: opacity 160ms var(--ease-out);
+    }
 
-    &:hover,
-    &:focus-visible {
-      text-decoration: underline;
+    svg {
+      inline-size: var(--spacing-8);
+      block-size: var(--spacing-8);
     }
   }
 
-  &__progress {
-    inline-size: min(12rem, 100%);
-    block-size: 0.25rem;
-    border: 0;
+  &__watched {
+    position: absolute;
+    inset-block-start: var(--spacing-2);
+    inset-inline-end: var(--spacing-2);
+    display: grid;
+    place-items: center;
+    inline-size: var(--spacing-6);
+    block-size: var(--spacing-6);
     border-radius: var(--radius-pill);
-    background: var(--surface-container-high);
-    accent-color: var(--primary);
+    background: color-mix(in srgb, var(--background) 70%, transparent);
+    color: var(--color-white);
+
+    svg {
+      inline-size: var(--spacing-4);
+      block-size: var(--spacing-4);
+    }
+  }
+
+  &__hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  // How far the episode was played, along the frame's bottom edge.
+  &__progress {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
     appearance: none;
+    display: block;
+    inline-size: 100%;
+    block-size: 4px;
+    border: 0 solid;
+    background: color-mix(in srgb, var(--color-white) 30%, transparent);
   }
 
   &__progress::-webkit-progress-bar {
-    border-radius: var(--radius-pill);
-    background: var(--surface-container-high);
+    background: color-mix(in srgb, var(--color-white) 30%, transparent);
   }
 
   &__progress::-webkit-progress-value {
-    border-radius: var(--radius-pill);
     background: var(--primary);
   }
 
   &__progress::-moz-progress-bar {
-    border-radius: var(--radius-pill);
     background: var(--primary);
   }
 
-  &__watched {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--spacing-1);
+  &__text {
+    display: grid;
+    gap: var(--spacing-2);
+    min-inline-size: 0;
+    padding-block-start: var(--spacing-1);
+  }
+
+  &__head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--spacing-3);
+  }
+
+  &__number {
     color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+    @include typo.ui-body(true);
+  }
+
+  &__title {
+    flex: 1;
+    min-inline-size: 0;
+    color: var(--on-surface);
+    @include typo.ui-body(true);
+  }
+
+  &__row[data-next] &__number {
+    color: var(--primary);
+  }
+
+  &__length {
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
     @include typo.ui-caption;
   }
 
-  &__icon {
-    inline-size: 1em;
-    block-size: 1em;
+  &__plot {
+    max-inline-size: 72ch;
+    color: var(--on-surface-variant);
+    @include typo.ui-small;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
   }
 }

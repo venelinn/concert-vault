@@ -466,3 +466,28 @@ export function fanartOptions(images: FanartImages, releaseGroupId: string | nul
     backdrops: images.backgrounds.slice(0, 16).map((u) => opt(u, "backdrop")),
   }
 }
+
+export type TmdbTvEpisode = { season: number; episode: number; name: string; overview: string | null; airDate: string | null }
+
+/**
+ * A TV show on TMDb by its name (spec 013): its id, overview and the episodes of the seasons asked for.
+ * Sends only the show's name, then TMDb ids and season numbers.
+ */
+export async function tmdbTvShow(key: string, name: string, seasons: number[]): Promise<{ id: string; overview: string | null; episodes: TmdbTvEpisode[] } | null> {
+  const search = new URL("https://api.themoviedb.org/3/search/tv")
+  search.searchParams.set("api_key", key)
+  search.searchParams.set("query", name)
+  const found = await tryJson<{ results?: { id: number; name?: string; overview?: string }[] }>(search.toString())
+  const show = found?.results?.[0]
+  if (!show) return null
+  const episodes: TmdbTvEpisode[] = []
+  for (const season of [...new Set(seasons)]) {
+    const url = new URL(`https://api.themoviedb.org/3/tv/${show.id}/season/${season}`)
+    url.searchParams.set("api_key", key)
+    const data = await tryJson<{ episodes?: { season_number: number; episode_number: number; name?: string; overview?: string; air_date?: string }[] }>(url.toString())
+    for (const e of data?.episodes ?? []) {
+      episodes.push({ season: e.season_number, episode: e.episode_number, name: e.name ?? "", overview: e.overview?.trim() || null, airDate: e.air_date || null })
+    }
+  }
+  return { id: String(show.id), overview: show.overview?.trim() || null, episodes }
+}

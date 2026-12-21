@@ -295,6 +295,10 @@ export const TABLES: Table[] = [
       { name: "name", type: "text" },
       { name: "source_id", type: "uuid", nullable: true, references: { table: "source", column: "id", onDelete: "SET NULL" } },
       { name: "folder", type: "text", nullable: true },
+      /** What the show is about: its tvshow.nfo, else TMDb's overview. */
+      { name: "plot", type: "text", nullable: true },
+      /** The show on TMDb (TV), once looked up. */
+      { name: "tmdb_id", type: "text", nullable: true },
       { name: "created_at", type: "timestamp" },
       { name: "updated_at", type: "timestamp" },
     ],
@@ -530,6 +534,8 @@ export const ADDED_COLUMNS: { table: string; column: string }[] = [
   { table: "concert", column: "performers" },
   { table: "concert", column: "content_type" },
   { table: "viewing_removal", column: "review_removed_at" },
+  { table: "show", column: "plot" },
+  { table: "show", column: "tmdb_id" },
 ]
 
 export function columnDdl(table: string, column: string): string {

@@ -1,6 +1,7 @@
 // Kodi/Jellyfin `.nfo` sidecar reader (FR-055, research R17). Tolerant and dependency-free:
-// only XML documents with a <movie> or <musicvideo> root are used; scene-release NFOs (ASCII art,
-// release notes) are ignored.
+// only XML documents with a <movie>, <musicvideo> or (a TV show's episode, spec 013) <episodedetails>
+// root are used; scene-release NFOs (ASCII art, release notes) are ignored. A show's own tvshow.nfo is
+// read by parseShowNfo.
 
 import { stripSetlist } from "../setlist.ts"
 import { makeDate } from "../parse/date.ts"
@@ -40,9 +41,14 @@ function dateFrom(premiered: string | null, year: string | null): string | null 
 }
 
 export function parseNfo(text: string): NfoInfo | null {
-  const root = /<(movie|musicvideo)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/i.exec(text)
+  const root = /<(movie|musicvideo|episodedetails)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/i.exec(text)
   if (!root) return null
   const xml = root[2]
+  // An episode's NFO gives its plot and date only: its title is just the episode's name ("Metallica"),
+  // which would lose the show in front, and its TMDb id is an episode's, not a film's.
+  if (root[1].toLowerCase() === "episodedetails") {
+    return { title: null, artist: null, date: dateFrom(field(xml, "aired") ?? field(xml, "premiered"), field(xml, "year")), plot: field(xml, "plot") ?? field(xml, "outline"), genre: null, tmdbId: null }
+  }
   const tmdb = /<uniqueid[^>]*type=["']tmdb["'][^>]*>\s*(\d+)\s*<\/uniqueid>/i.exec(xml)?.[1] ?? field(xml, "tmdbid")
   return {
     title: field(xml, "title"),
@@ -52,4 +58,11 @@ export function parseNfo(text: string): NfoInfo | null {
     genre: field(xml, "genre"),
     tmdbId: tmdb,
   }
+}
+
+/** A show's tvshow.nfo (Kodi/Jellyfin): what the show is about. Null for an empty marker file. */
+export function parseShowNfo(text: string): { plot: string | null } | null {
+  const root = /<tvshow(?:\s[^>]*)?>([\s\S]*?)<\/tvshow>/i.exec(text)
+  if (!root) return null
+  return { plot: field(root[1], "plot") ?? field(root[1], "outline") }
 }

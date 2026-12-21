@@ -1,7 +1,7 @@
 // What the Documentaries pages show (spec 013 FR-003): shows as cards, a show's episodes in order with
 // what's been watched and the episode to play next, and the documentary films that aren't episodes.
 
-import { postersFor, type ArtworkView } from "../artwork/repo.ts"
+import { backdropsFor, postersFor, type ArtworkView } from "../artwork/repo.ts"
 import type { Db } from "../db/connection.ts"
 import { progressMap } from "../db/progress.ts"
 import { stmt } from "../db/statements.ts"
@@ -26,6 +26,10 @@ export type EpisodeView = {
   /** For the episode's page link (concertHref). */
   concert: { id: string; artist: string | null; title: string | null; date: string | null; venue: string | null }
   poster: ArtworkView | null
+  /** A wide frame for the episode's row (its backdrop). */
+  still: ArtworkView | null
+  /** What the episode is about. */
+  plot: string | null
   seconds: number | null
   watched: boolean
   /** Share played, 0–1, for an episode started but not finished. */
@@ -35,6 +39,11 @@ export type EpisodeView = {
 export type ShowView = {
   id: string
   name: string
+  plot: string | null
+  /** Behind the header: the next episode's backdrop, else the first one found. */
+  backdrop: ArtworkView | null
+  /** "2020" or "2018–2020", from the episodes' dates. */
+  years: string | null
   episodes: EpisodeView[]
   seasons: number
   seconds: number
@@ -43,13 +52,14 @@ export type ShowView = {
   next: EpisodeView | null
 }
 
-type EpisodeConcert = EpisodeView["concert"] & { seconds: number | null }
+type EpisodeConcert = EpisodeView["concert"] & { seconds: number | null; plot: string | null }
 
 const concertStmt = (db: Db) =>
   stmt(
     db,
     `SELECT id, COALESCE(artist_override, scanned_artist) AS artist, title, COALESCE(date_override, scanned_date) AS date,
-            NULLIF(COALESCE(venue_override, scanned_venue), '') AS venue, duration_seconds AS seconds
+            NULLIF(COALESCE(venue_override, scanned_venue), '') AS venue, duration_seconds AS seconds,
+            NULLIF(plot, '') AS plot
      FROM concert WHERE id = ?`,
   )
 
@@ -95,13 +105,14 @@ export function showView(db: Db, id: string): ShowView | null {
   const rows = showEpisodesOf(db, id)
   const ids = rows.map((r) => r.concertId)
   const posters = postersFor(db, ids)
+  const backdrops = backdropsFor(db, ids)
   const progress = progressMap(db)
   const get = concertStmt(db)
   const episodes: EpisodeView[] = []
   for (const r of rows) {
     const c = get.get(r.concertId) as EpisodeConcert | undefined
     if (!c) continue
-    const { seconds, ...concert } = c
+    const { seconds, plot, ...concert } = c
     const p = progress.get(r.concertId)
     const share = p && !p.watched && p.durationSeconds ? p.playedSeconds / p.durationSeconds : null
     episodes.push({
@@ -111,19 +122,26 @@ export function showView(db: Db, id: string): ShowView | null {
       name: episodeName(show.name, c.title),
       concert,
       poster: posters.get(r.concertId) ?? null,
+      still: backdrops.get(r.concertId) ?? null,
+      plot,
       seconds,
       watched: p?.watched ?? false,
       progress: share !== null && share > 0.01 ? Math.min(share, 1) : null,
     })
   }
+  const next = nextEpisode(episodes)
+  const years = [...new Set(episodes.map((e) => e.concert.date?.slice(0, 4)).filter((y): y is string => Boolean(y)))].sort()
   return {
     id: show.id,
     name: show.name,
+    plot: show.plot,
+    backdrop: next?.still ?? episodes.find((e) => e.still)?.still ?? null,
+    years: years.length === 0 ? null : years.length === 1 ? years[0] : `${years[0]}–${years[years.length - 1]}`,
     episodes,
     seasons: new Set(episodes.map((e) => e.season)).size,
     seconds: episodes.reduce((n, e) => n + (e.seconds ?? 0), 0),
     covers: episodes.slice(0, 4).map((e) => e.poster).filter((p): p is ArtworkView => Boolean(p)),
-    next: nextEpisode(episodes),
+    next,
   }
 }
 
