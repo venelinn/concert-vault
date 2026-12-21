@@ -60,6 +60,8 @@ data class ConcertNas(
     val plot: String? = null,
     val formatLabel: String = "",
     val playlist: List<NasPlayableFile> = emptyList(),
+    /** Extras on the NAS (older snapshots have none). */
+    val extras: List<NasPlayableFile> = emptyList(),
     val resume: Resume? = null,
     val addedAt: String = "",
     val sortDate: String? = null,

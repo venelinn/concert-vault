@@ -473,6 +473,7 @@
     <string name="show_watched">Watched</string>
     <string name="show_watched_count">%1$d of %2$d watched</string>
     <string name="show_all_watched">All watched</string>
+    <string name="concert_extras">Extras</string>
     <string name="show_mark_watched">Mark as watched</string>
     <string name="show_mark_unwatched">Mark as unwatched</string>
     <string name="my_list_card_meta">Saved to watch</string>

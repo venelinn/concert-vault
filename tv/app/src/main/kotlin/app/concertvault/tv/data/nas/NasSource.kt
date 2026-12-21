@@ -118,15 +118,17 @@ class NasSource(
         mediaType = c.mediaType, available = playable(c), quality = c.quality, durationSeconds = c.durationSeconds,
         poster = c.poster, backdrop = c.backdrop, logo = c.logo, color = c.color,
         inMyList = inList(c), progress = progressOf(c), plot = c.plot, formatLabel = c.formatLabel,
-        playlist = c.playlist.map { f ->
-            PlayableFile(
-                id = f.id, url = f.location?.let(media) ?: "", durationSeconds = f.durationSeconds,
-                container = f.container, videoCodec = f.videoCodec, audioCodec = f.audioCodec,
-                audioChannels = f.audioChannels, title = f.title, chapters = f.chapters,
-            )
-        },
+        playlist = c.playlist.map(::playableFile),
         resume = resumeOf(c),
         chaptersFlagged = viewing.reviewChange(c.id) ?: c.chaptersFlagged,
+        // Only the extras this TV can reach on the NAS.
+        extras = if (!playable(c)) emptyList() else c.extras.map(::playableFile).filter { it.url.isNotEmpty() },
+    )
+
+    private fun playableFile(f: NasPlayableFile) = PlayableFile(
+        id = f.id, url = f.location?.let(media) ?: "", durationSeconds = f.durationSeconds,
+        container = f.container, videoCodec = f.videoCodec, audioCodec = f.audioCodec,
+        audioChannels = f.audioChannels, title = f.title, chapters = f.chapters,
     )
 
     override suspend fun home(): ApiResult<Home> {

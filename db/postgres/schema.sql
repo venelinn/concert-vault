@@ -113,6 +113,30 @@ CREATE TABLE IF NOT EXISTS media_file (
   UNIQUE (concert_id, rel_path)
 );
 
+CREATE TABLE IF NOT EXISTS concert_extra (
+  id uuid PRIMARY KEY,
+  concert_id uuid NOT NULL REFERENCES concert(id) ON DELETE CASCADE,
+  rel_path text NOT NULL,
+  format text NOT NULL,
+  bytes bigint NOT NULL,
+  duration_seconds double precision,
+  width bigint,
+  height bigint,
+  video_codec text,
+  video_bit_depth bigint,
+  frame_rate double precision,
+  hdr text,
+  audio_codec text,
+  audio_profile text,
+  audio_channels bigint,
+  sample_rate bigint,
+  bit_depth bigint,
+  bitrate bigint,
+  lossless boolean NOT NULL DEFAULT false,
+  chapters jsonb,
+  UNIQUE (concert_id, rel_path)
+);
+
 CREATE TABLE IF NOT EXISTS artwork (
   id uuid PRIMARY KEY,
   concert_id uuid REFERENCES concert(id) ON DELETE CASCADE,

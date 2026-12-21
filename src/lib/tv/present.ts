@@ -57,6 +57,8 @@ export type ConcertDetail = ConcertSummary & {
   resume: { fileId: string; positionSeconds: number } | null
   /** Flagged on a TV for a chapters review (spec 010). */
   chaptersFlagged: boolean
+  /** The concert's extras (FR-002 rule 3a), each played on its own; never part of [playlist]. */
+  extras: PlayableFile[]
 }
 
 /** Viewing data joined in by the caller (watch list and progress arrive with US2/US5). */
@@ -158,6 +160,7 @@ export function toDetail(input: {
   viewing?: ViewingData
   resume?: { fileId: string; positionSeconds: number } | null
   chaptersFlagged?: boolean
+  extras?: MediaFileRow[]
 }): ConcertDetail {
   const playlist = input.playlist.map((f) => toPlayableFile(f, input.playlist.length > 1))
   const summary = toSummary(input.item, { poster: input.poster, backdrop: input.backdrop, logo: input.logo }, input.viewing)
@@ -171,5 +174,7 @@ export function toDetail(input: {
     playlist,
     resume: input.resume ?? null,
     chaptersFlagged: input.chaptersFlagged ?? false,
+    // Each extra stands alone: titled by its own name ("Like A Prayer"), its chapters kept.
+    extras: (input.extras ?? []).map((f) => toPlayableFile(f, true)),
   }
 }

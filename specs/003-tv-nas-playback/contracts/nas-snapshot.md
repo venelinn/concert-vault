@@ -65,6 +65,8 @@ Files already there aren't checked one by one: one listing per folder plus the p
     `"<share>/<path inside share>"` (unencoded, `/`-separated) on an SMB share the Mac mounts or shares
     itself, or `null` when its source is on neither (the TV shows the concert as unavailable).
   - each `playlist[]` item has `previews`: always `{}` since 2026-12-17 (kept for TVs before 0.5.26).
+  - `extras[]` (spec 001 FR-002 rule 3a) are shaped like `playlist[]` items; only those on the NAS are
+    listed. Older snapshots have none (TVs before 0.12.0 ignore the field).
   - extra browse fields: `addedAt`, `sortDate`, `sortArtist`, `artistKey`, `genres` (string[]),
     `progressAt` and `listedAt` (when the Mac last saved progress / added to My list: shelf order),
     `searchText` (artist, show, venue, city and date, normalized like the Mac's search: NFD, marks

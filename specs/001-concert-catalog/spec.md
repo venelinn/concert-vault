@@ -417,6 +417,11 @@ name or file name appears anywhere in the published files.
      media file in that folder is one concert (a folder of single-file shows).
   3. Otherwise, a folder that contains media files is one concert. Its media files, including
      those in disc subfolders (such as "CD1", "Disc 2" or "VIDEO_TS"), all belong to it.
+     3a. Its extras folders ("Extras", "Bonus", "Bonus tracks", "Featurettes", "Special Features",
+     "Behind the Scenes") belong to it as **extras**: listed apart and played one at a time (web
+     concert page, TV concert screen), never part of the show's length, quality, playback, setlist,
+     chapters or progress. An extras folder whose parent has no media of its own is just a folder.
+     Concerts scanned from extras folders before this rule become missing; the owner removes them.
   A concert's identity is its source plus its location relative to that source's folder.
 - **FR-003**: The app MUST recognize audio and video concert files (at minimum FLAC, MP3, WAV,
   AAC/M4A, OGG, MKV, MP4, AVI, VOB) and ignore other files.

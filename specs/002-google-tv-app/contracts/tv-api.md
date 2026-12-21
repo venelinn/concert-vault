@@ -54,6 +54,8 @@ type ConcertDetail = ConcertSummary & {
   formatLabel: string         // e.g. "MKV · H.264 · DTS 5.1"
   playlist: PlayableFile[]    // research T4: natural order, or the Blu-ray main feature
   resume: { fileId: string; positionSeconds: number } | null
+  extras: PlayableFile[]      // spec 001 FR-002 rule 3a: the "Extras"/"Bonus" files, each played alone
+                              // (title = cleaned file name); never in `playlist`, no progress recorded
 }
 ```
 

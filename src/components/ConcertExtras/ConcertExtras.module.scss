@@ -1,0 +1,40 @@
+@use "styles/typo-mixins" as typo;
+
+// Inside the page's card: one row per extra, split by hairlines.
+.extras {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) max-content;
+    align-items: center;
+    gap: var(--spacing-3);
+    padding-block: var(--spacing-2);
+
+    & + & {
+      border-block-start: 1px solid var(--outline-variant);
+    }
+  }
+
+  &__name {
+    @include typo.ui-body;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__length {
+    @include typo.ui-caption;
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__note {
+    @include typo.ui-caption;
+    margin: var(--spacing-2) 0 0;
+    color: var(--on-surface-variant);
+  }
+}

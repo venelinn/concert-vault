@@ -82,6 +82,8 @@ fun ConcertScreen(
     onMoreFrom: (() -> Unit)? = null,
     /** "Save to playlist" for the whole concert, or (holding OK on a setlist song) for one song (spec 011). */
     onSave: ((item: app.concertvault.tv.data.PlaylistItem, song: String?) -> Unit)? = null,
+    /** Plays one of its extras on its own (the "Extras" / "Bonus" folder). */
+    onPlayExtra: (app.concertvault.tv.data.PlayableFile) -> Unit = {},
 ) {
     val backend = LocalBackend.current
     val scope = rememberCoroutineScope()
@@ -184,6 +186,18 @@ fun ConcertScreen(
                 val fromNas = LocalBackend.current.api is app.concertvault.tv.data.nas.NasSource
                 if (!concert.available) Text(stringResource(if (fromNas) R.string.nas_not_on_nas else R.string.concert_unavailable), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
                 if (listError) Text(stringResource(R.string.my_list_failed), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
+                // Its extras, each played on its own.
+                if (concert.extras.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.concert_extras), style = MaterialTheme.typography.titleSmall)
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(concert.extras.size) { i ->
+                            val extra = concert.extras[i]
+                            val label = listOfNotNull(extra.title ?: stringResource(R.string.concert_extras), durationLabel(extra.durationSeconds)).joinToString(" · ")
+                            PillButton(label, onClick = { onPlayExtra(extra) }, icon = Icons.Play, enabled = concert.available)
+                        }
+                    }
+                }
             }
 
             if (songs.isNotEmpty()) {

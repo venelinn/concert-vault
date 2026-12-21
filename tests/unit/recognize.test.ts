@@ -74,3 +74,30 @@ test("raw Blu-ray and DVD structures are never scanned (kept as backups)", async
   assert.equal(isIgnoredFile("VTS_03_1.VOB"), true)
   assert.equal(isIgnoredFile("Extreme - Take Us Alive 2009.mkv"), false)
 })
+
+test("rule 3a: a concert's extras folder joins it as extras, not a concert of its own", () => {
+  const madonna = d("Madonna/Madonna - Rebel Heart Tour [2016]", ["Madonna - Rebel Heart Tour [2016].mkv"], [
+    d("Madonna/Madonna - Rebel Heart Tour [2016]/EXTRAS", ["01. Tears Of A Clown.mkv", "02. Like A Prayer.mkv"]),
+  ])
+  const delain = d("Delain - Live At Paradiso", ["Delain - Live At Paradiso [2017].mkv"], [d("Delain - Live At Paradiso/Bonus", ["1. We Are The Others.mkv"])])
+  const stones = d("The Rolling Stones - Havana Moon (2016)", ["Havana Moon.mkv"], [
+    d("The Rolling Stones - Havana Moon (2016)/Bonus tracks", ["1.Tumbling Dice .mkv", "2.Miss You .mkv"]),
+  ])
+  const out = recognize(d("", [], [d("Madonna", [], [madonna]), delain, stones]))
+  assert.deepEqual(out.map((c) => `${c.relPath}:${c.mediaFiles.length}+${c.extraFiles?.length ?? 0}`).sort(), [
+    "Delain - Live At Paradiso:1+1",
+    "Madonna/Madonna - Rebel Heart Tour [2016]:1+2",
+    "The Rolling Stones - Havana Moon (2016):1+2",
+  ])
+})
+
+test("rule 3a: an extras folder whose parent has no show of its own stays a folder", () => {
+  const root = d("", [], [d("Collection", [], [d("Collection/Bonus", ["a 2001.mkv"])])])
+  assert.deepEqual(summary(root), ["folder:Collection/Bonus:1"])
+})
+
+test("rule 3a: extras folder names", async () => {
+  const { isExtrasFolder } = await import("../../src/lib/scan/recognize.ts")
+  for (const name of ["EXTRAS", "Extras", "Extra", "Bonus", "Bonus tracks", "Bonus Features", "Featurettes", "Special Features", "Behind the Scenes"]) assert.equal(isExtrasFolder(name), true, name)
+  for (const name of ["Disc 2", "Extreme", "Bonus Disc 1990 Live", "Live"]) assert.equal(isExtrasFolder(name), false, name)
+})

@@ -19,6 +19,7 @@ import { featuredConcertIds, homeShelves } from "../shelves/home.ts"
 import { loadDetail, viewingData } from "../tv/catalog.ts"
 import type { ConcertDetail, PlayableFile } from "../tv/present.ts"
 import { nasLocation, type SmbMount } from "./nas-paths.ts"
+import { listExtras } from "../db/extras.ts"
 import { playCounts } from "../history/sessions.ts"
 
 /** Snapshot format version (contract `manifest.format`). */
@@ -31,8 +32,10 @@ export type NasPlayableFile = Omit<PlayableFile, "url"> & {
   previews: Record<string, string>
 }
 
-export type ConcertNas = Omit<ConcertDetail, "playlist"> & {
+export type ConcertNas = Omit<ConcertDetail, "playlist" | "extras"> & {
   playlist: NasPlayableFile[]
+  /** The concert's extras (FR-002 rule 3a), placed on the NAS like the playlist; the ones not on it left out. */
+  extras: NasPlayableFile[]
   addedAt: string
   sortDate: string | null
   sortArtist: string | null
@@ -127,13 +130,15 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
   for (const row of rows) {
     const detail = await loadDetail(db, row.id, viewing)
     if (!detail) continue
-    const relPaths = new Map(listMediaFiles(db, row.id).map((f) => [f.id, f.rel_path]))
+    const relPaths = new Map([...listMediaFiles(db, row.id), ...listExtras(db, row.id)].map((f) => [f.id, f.rel_path]))
     // The Mac's "media/<id>" url is replaced by the file's place on the NAS.
-    const playlist = detail.playlist.map((file): NasPlayableFile => {
+    const onNasFile = (file: PlayableFile): NasPlayableFile => {
       const rel = relPaths.get(file.id)
       const { id, durationSeconds, container, videoCodec, audioCodec, audioChannels, title, chapters } = file
       return { id, durationSeconds, container, videoCodec, audioCodec, audioChannels, title, chapters, location: rel ? nasLocation(path.join(row.source_path, rel), mounts) : null, previews: {} }
-    })
+    }
+    const playlist = detail.playlist.map(onNasFile)
+    const extras = detail.extras.map(onNasFile).filter((f) => f.location !== null)
     const onNas = playlist.length > 0 && playlist.every((f) => f.location !== null)
     concerts.push({
       ...detail,
@@ -144,6 +149,7 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
       backdrop: snapshotArt(db, detail.backdrop, files),
       logo: snapshotArt(db, detail.logo, files),
       playlist,
+      extras,
       addedAt: row.added_at,
       sortDate: row.sort_date,
       sortArtist: row.sort_artist,

@@ -149,7 +149,8 @@ private sealed interface Screen {
     data class Samples(val items: List<ConcertDetail>) : Screen
     /** [test]: a spec 003 SMB test: the file is on a share, no progress saved anywhere. */
     /** [next]: a TV show's episodes still to come (spec 013), played in turn when this one ends. */
-    data class Player(val concert: ConcertDetail, val startAt: StartAt? = null, val test: Boolean = false, val next: List<String> = emptyList()) : Screen
+    /** [extra]: one of the concert's extras on its own: no progress, no viewing recorded. */
+    data class Player(val concert: ConcertDetail, val startAt: StartAt? = null, val test: Boolean = false, val next: List<String> = emptyList(), val extra: Boolean = false) : Screen
     data object NasTest : Screen
     /** Add ([id] null) or edit a file server. */
     data class Server(val id: String?) : Screen
@@ -676,6 +677,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 },
                 onToggleList = { inList -> call { it.setInMyList(current.detail.id, inList) } != null },
                 onSave = { item, song -> saving = item to song },
+                onPlayExtra = { file -> push(Screen.Player(current.detail.copy(playlist = listOf(file), resume = null, extras = emptyList()), extra = true)) },
                 // The artist's concerts from the TV's catalog index (Mac or NAS alike); shown when there are others.
                 onMoreFrom = artistMatchKey(current.detail.artist)?.let { key ->
                     val ids = searchIndex?.concerts?.values?.filter { artistMatchKey(it.artist) == key }?.map { it.id }.orEmpty()
@@ -1015,9 +1017,10 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                         serverName = { host -> s.shares.servers.firstOrNull { it.host.equals(host, ignoreCase = true) }?.name },
                         // Saved in the background; a failed report is simply replaced by the next one.
                         // A NAS test saves nothing, and its 401 is the NAS login, never this TV's pairing.
-                        onProgress = { report -> if (!current.test) scope.launch { b.api.reportProgress(current.concert.id, report) } },
+                        // An extra never counts as watching the concert itself.
+                        onProgress = { report -> if (!current.test && !current.extra) scope.launch { b.api.reportProgress(current.concert.id, report) } },
                         onSession = { session ->
-                            if (!current.test) {
+                            if (!current.test && !current.extra) {
                                 sessionStore.add(session)
                                 scope.launch { deliverSessions(b.api, sessionStore) }
                             }
@@ -1029,10 +1032,10 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                         wake = playerWake,
                         rememberedAudio = s.audioChoices[current.concert.id],
                         onAudioChoice = { sig -> if (!current.test) scope.launch { repo.setAudioChoice(current.concert.id, sig) } },
-                        onSaveSong = { song ->
+                        onSaveSong = if (current.extra) null else ({ song ->
                             val c = current.concert
                             saving = app.concertvault.tv.data.songItem(c.id, c.playlist, song, app.concertvault.tv.data.songLength(songsOf(c.playlist), song, c.playlist)) to song.title
-                        },
+                        }),
                         onBack = {
                             pop()
                             // Back on the concert's page: reload it once the last report is in, so Resume is current.

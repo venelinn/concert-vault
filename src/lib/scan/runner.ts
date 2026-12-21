@@ -11,6 +11,7 @@ import { normalizeText } from "../search/normalize.ts"
 import { resolveKnownArtists } from "./known-artists.ts"
 import { resolveDetails } from "./details.ts"
 import { markMissing, upsertConcert } from "./merge.ts"
+import { replaceExtras, type ExtraFile } from "../db/extras.ts"
 import { adoptAllMoved } from "./moved.ts"
 import { episodeTitle } from "../shows/episodes.ts"
 import { episodeDefaults, ensureShow, linkScannedEpisode, pruneEmptyShows, setShowPlotFromNfo } from "../shows/repo.ts"
@@ -271,12 +272,14 @@ export async function syncOneSource(
         )
         const nfo = candidate.nfoFiles.length > 0 ? await readNfo(source.path, candidate) : null
         const folderPlot = candidate.episode ? await showPlot(candidate.relPath.split("/").slice(0, -1).join("/")) : null
-        return { candidate, tags, nfo, folderPlot, ...resolveDetails(candidate, nameFor(candidate, known), tags, durations, qualities, nfo) }
+        const extras = await readExtras(source.path, candidate, limit)
+        return { candidate, tags, nfo, folderPlot, extras, ...resolveDetails(candidate, nameFor(candidate, known), tags, durations, qualities, nfo) }
       }),
     )
     const merged = transaction(db, () =>
       prepared.map((p) => {
         const result = upsertConcert(db, source.id, p.candidate.relPath, p.fields, p.files)
+        replaceExtras(db, result.id, p.extras)
         if (p.nfo) applyNfo(db, result.id, p.nfo)
         const ep = p.candidate.episode
         if (ep) {
@@ -330,10 +333,29 @@ export async function syncCandidate(db: Db, sourceId: string, candidate: Candida
   const { tags, durations, qualities } = await readConcertMedia(abs, limit)
   const nfo = candidate.nfoFiles.length > 0 ? await readNfo(source.path, candidate) : null
   const { fields, files } = resolveDetails(candidate, nameFor(candidate, knownArtists(db)), tags, durations, qualities, nfo)
-  const result = transaction(db, () => upsertConcert(db, source.id, candidate.relPath, fields, files))
+  const extras = await readExtras(source.path, candidate, limit)
+  const result = transaction(db, () => {
+    const r = upsertConcert(db, source.id, candidate.relPath, fields, files)
+    replaceExtras(db, r.id, extras)
+    return r
+  })
   if (nfo) applyNfo(db, result.id, nfo)
   const hook = globalRunner.__cvAfterMerge
   if (hook) await hook({ db, concertId: result.id, source, candidate, tags }).catch(() => undefined)
+}
+
+/** Rule 3a: the concert's extras with their lengths and picture/sound details (never their tags). */
+async function readExtras(root: string, candidate: Candidate, limit: Parameters<typeof readConcertMedia>[1]): Promise<ExtraFile[]> {
+  const extras = candidate.extraFiles ?? []
+  if (extras.length === 0) return []
+  const { durations, qualities } = await readConcertMedia(extras.map((f) => path.join(root, f.relPath)), limit)
+  return extras.map((f, i) => ({
+    rel_path: f.relPath,
+    format: (f.name.match(/\.([^.]+)$/)?.[1] ?? "").toUpperCase(),
+    bytes: f.size,
+    duration_seconds: durations[i] ?? null,
+    quality: qualities[i],
+  }))
 }
 
 function pruneRuns(db: Db): void {

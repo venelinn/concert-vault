@@ -169,6 +169,34 @@ export const TABLES: Table[] = [
     uniques: [["concert_id", "rel_path"]],
   },
   {
+    // A concert's extras (FR-002 rule 3a): the media in its "Extras" / "Bonus" folders. The same columns
+    // as media_file, kept apart so the show's length, quality, playback and chapters never include them.
+    name: "concert_extra",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "concert_id", type: "uuid", references: { table: "concert", column: "id", onDelete: "CASCADE" } },
+      { name: "rel_path", type: "text" },
+      { name: "format", type: "text" },
+      { name: "bytes", type: "integer" },
+      { name: "duration_seconds", type: "real", nullable: true },
+      { name: "width", type: "integer", nullable: true },
+      { name: "height", type: "integer", nullable: true },
+      { name: "video_codec", type: "text", nullable: true },
+      { name: "video_bit_depth", type: "integer", nullable: true },
+      { name: "frame_rate", type: "real", nullable: true },
+      { name: "hdr", type: "text", nullable: true },
+      { name: "audio_codec", type: "text", nullable: true },
+      { name: "audio_profile", type: "text", nullable: true },
+      { name: "audio_channels", type: "integer", nullable: true },
+      { name: "sample_rate", type: "integer", nullable: true },
+      { name: "bit_depth", type: "integer", nullable: true },
+      { name: "bitrate", type: "integer", nullable: true },
+      bool("lossless", "0"),
+      { name: "chapters", type: "json", nullable: true },
+    ],
+    uniques: [["concert_id", "rel_path"]],
+  },
+  {
     name: "artwork",
     columns: [
       { name: "id", type: "uuid", primaryKey: true },

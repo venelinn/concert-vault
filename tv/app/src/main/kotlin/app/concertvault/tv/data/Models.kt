@@ -72,6 +72,8 @@ data class ConcertDetail(
     val resume: Resume? = null,
     /** Flagged for a chapters review (spec 010); the owner fixes it on the Mac. */
     val chaptersFlagged: Boolean = false,
+    /** Its extras (the "Extras" / "Bonus" folder), each played on its own; never part of [playlist]. */
+    val extras: List<PlayableFile> = emptyList(),
 ) {
     val show get() = title ?: venue
 

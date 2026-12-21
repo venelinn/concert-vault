@@ -8,10 +8,12 @@ import { absoluteTargets } from "../play/vlc.ts"
 export type MediaOnDisk = { path: string; size: number; name: string }
 
 export async function resolveMediaFile(db: Db, fileId: string): Promise<MediaOnDisk | null> {
+  // A concert's file, or one of its extras (FR-002 rule 3a), by id.
   const row = db
     .prepare(
       `SELECT m.rel_path AS rel_path, s.path AS root, c.status AS status
-       FROM media_file m JOIN concert c ON c.id = m.concert_id JOIN source s ON s.id = c.source_id
+       FROM (SELECT id, concert_id, rel_path FROM media_file UNION ALL SELECT id, concert_id, rel_path FROM concert_extra) m
+       JOIN concert c ON c.id = m.concert_id JOIN source s ON s.id = c.source_id
        WHERE m.id = ?`,
     )
     .get(fileId) as { rel_path: string; root: string; status: string } | undefined

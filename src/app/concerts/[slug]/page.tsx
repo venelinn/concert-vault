@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { notFound, permanentRedirect } from "next/navigation"
 import { getFormatter, getTranslations } from "next-intl/server"
 import { formatConcertDate } from "@/lib/format-date"
+import { ConcertExtras } from "@/components/ConcertExtras"
 import { ConcertFiles } from "@/components/ConcertFiles"
 import { ConcertHero } from "@/components/ConcertHero"
 import { ViewTransitionTarget } from "@/components/ViewTransitionTarget"
@@ -34,6 +35,7 @@ import { detailOptions, parseQuality } from "@/lib/db/queries"
 import { parsePerformers } from "@/lib/various"
 import { Performers } from "@/components/Performers"
 import { getSource, isOnline } from "@/lib/db/sources"
+import { extraName, listExtras } from "@/lib/db/extras"
 import { qualityBadges } from "@/lib/scan/quality"
 import { bandFor, cached, canonicalSlug, isReadableSlug, load, moreFromBand } from "./data"
 import styles from "./page.module.scss"
@@ -81,6 +83,7 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
   const performers = parsePerformers(concert.performers)
   const files = listMediaFiles(db, concert.id)
   const setlist = buildSetlist(files)
+  const extras = listExtras(db, concert.id)
   // Save to playlist (spec 011): the playlists, and each setlist row's song as playlists see it.
   const playlists = playlistsFor(db, concert.id)
   const songs = concertSongs(files)
@@ -163,6 +166,11 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
           {band && (
             <div className={styles.concert__card}>
               <AboutBand band={band} />
+            </div>
+          )}
+          {extras.length > 0 && (
+            <div className={styles.concert__card}>
+              <ConcertExtras extras={extras.map((x) => ({ id: x.id, name: extraName(x.rel_path), seconds: x.duration_seconds }))} available={sourceOnline && concert.status !== "missing"} />
             </div>
           )}
           <div className={styles.concert__card}>

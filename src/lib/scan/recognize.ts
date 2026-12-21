@@ -25,6 +25,15 @@ export type Candidate = {
   nfoFiles: FileEntry[]
   /** An episode of a TV show folder (spec 013, rule 2b). */
   episode?: EpisodeInfo
+  /** Rule 3a: media in the concert's "Extras" / "Bonus" folders, played apart from the show. */
+  extraFiles?: FileEntry[]
+}
+
+/** Rule 3a: a concert's sub-folder of bonus material ("EXTRAS", "Bonus tracks", "Special Features"). */
+const EXTRAS_FOLDER = /^(extras?|bonus(es)?( (tracks?|features?|material|videos?|content))?|featurettes?|special features?|behind the scenes)$/i
+
+export function isExtrasFolder(name: string): boolean {
+  return EXTRAS_FOLDER.test(name.trim())
 }
 
 const media = (files: FileEntry[]) => files.filter((f) => {
@@ -84,6 +93,9 @@ function visit(dir: DirNode, out: Candidate[]): void {
   const discMedia = discDirs.flatMap((d) => collectAll(d, media))
   if (direct.length + discMedia.length > 0) {
     // Rule 3: the folder is one concert, including its disc sub-folders.
+    // Rule 3a: its extras folders belong to it too, as extras (not part of the show).
+    const extrasDirs = otherDirs.filter((d) => isExtrasFolder(d.name))
+    const extraFiles = extrasDirs.flatMap((d) => collectAll(d, media))
     out.push({
       relPath: dir.relPath,
       kind: "folder",
@@ -91,11 +103,13 @@ function visit(dir: DirNode, out: Candidate[]): void {
       mediaFiles: [...direct, ...discMedia],
       imageFiles: [...images(dir.files), ...discDirs.flatMap((d) => collectAll(d, images))],
       nfoFiles: nfos(dir.files),
+      ...(extraFiles.length > 0 ? { extraFiles } : {}),
     })
-  } else {
-    // A disc folder without a concert parent is just a folder.
-    for (const d of discDirs) visit(d, out)
+    for (const d of otherDirs) if (!extrasDirs.includes(d)) visit(d, out)
+    return
   }
+  // A disc folder without a concert parent is just a folder (so is an extras folder).
+  for (const d of discDirs) visit(d, out)
   for (const d of otherDirs) visit(d, out)
 }
 
@@ -103,7 +117,7 @@ function collectAll(dir: DirNode, pick: (files: FileEntry[]) => FileEntry[]): Fi
   return [...pick(dir.files), ...dir.dirs.flatMap((d) => collectAll(d, pick))]
 }
 
-/** Applies FR-002 rules 1–3 to a source tree. */
+/** Applies FR-002 rules 1–3a to a source tree. */
 export function recognize(root: DirNode): Candidate[] {
   const out: Candidate[] = []
   // Rule 1: media files directly in the source folder are each one concert.

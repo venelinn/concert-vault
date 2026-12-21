@@ -3,6 +3,7 @@
 import { artistArtFor, backdropsFor, postersFor, resolveConcertArt } from "../artwork/repo.ts"
 import { isFlaggedForReview } from "../db/chapter-review.ts"
 import { getConcert, listMediaFiles } from "../db/concerts.ts"
+import { listExtras } from "../db/extras.ts"
 import type { Db } from "../db/connection.ts"
 import { catalogItemsByIds } from "../db/queries.ts"
 import { getSource, isOnline } from "../db/sources.ts"
@@ -46,6 +47,7 @@ export async function loadDetail(db: Db, id: string, viewing?: ViewingData): Pro
     // Only a file the TV will actually play can be resumed.
     resume: ((r) => (r && playlist.some((f) => f.id === r.fileId) ? r : null))(resumeFor(db, id)),
     chaptersFlagged: isFlaggedForReview(db, id),
+    extras: listExtras(db, id),
     viewing,
   })
 }
