@@ -1,3 +1,4 @@
+import { RemoveConcertButton } from "@/components/RemoveConcertButton"
 import { RemoveMissingBar } from "@/components/RemoveMissingBar"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
 import { concertIdsMissing } from "@/lib/stats/library"
@@ -23,6 +24,7 @@ import { openDuplicateCounts, openGroupCount } from "@/lib/duplicates/queries"
 import { getLatestSyncStatus } from "@/lib/scan/runner"
 import { parseCatalogState, serializeCatalogState } from "@/lib/search/url-state"
 import styles from "../page.module.scss"
+import local from "./page.module.scss"
 
 export const dynamic = "force-dynamic"
 
@@ -64,7 +66,17 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   const resultProps = { items: page.items, posters, offlineSourceIds: offline.map((s) => s.id), backQuery: query, duplicateCounts: Object.fromEntries(openDuplicateCounts(db)) }
   const action = myListAction(listIds(db))
   const genres = genresFor(db, [...new Set(page.items.map((i) => i.artistKey).filter((k): k is string => k !== null))])
-  const results = state.view === "list" ? <ConcertTable {...resultProps} genres={genres} actions={Object.fromEntries(page.items.map((i) => [i.id, action(i)]))} /> : <PosterGrid {...resultProps} action={action} />
+  // A missing concert gets its own Remove beside My list (only while editing).
+  const rowActions = (i: (typeof page.items)[number]) =>
+    EDITING_ENABLED && i.status === "missing" && !((i.groupCount ?? 0) > 1) ? (
+      <span className={local.catalog__actions}>
+        {action(i)}
+        <RemoveConcertButton concertId={i.id} inList={{ name: [i.artist, i.title ?? i.venue].filter(Boolean).join(" – ") || t("missingFiles.unnamed") }} />
+      </span>
+    ) : (
+      action(i)
+    )
+  const results = state.view === "list" ? <ConcertTable {...resultProps} genres={genres} actions={Object.fromEntries(page.items.map((i) => [i.id, rowActions(i)]))} /> : <PosterGrid {...resultProps} action={rowActions} />
 
   const missingCount = state.missing ? concertIdsMissing(db, state.missing).length : undefined
 

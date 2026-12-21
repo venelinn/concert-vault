@@ -129,7 +129,8 @@
       "remove": "{count, plural, one {Remove # from catalog} other {Remove all # from catalog}}",
       "confirmTitle": "{count, plural, one {Remove # missing concert from the catalog?} other {Remove # missing concerts from the catalog?}}",
       "confirmBody": "Their notes, corrections and My list entries are removed too. This can't be undone, but syncing again adds back any that reappear on disk.",
-      "removed": "{count, plural, one {Removed # concert.} other {Removed # concerts.}}"
+      "removed": "{count, plural, one {Removed # concert.} other {Removed # concerts.}}",
+      "unnamed": "this concert"
     }
   },
   "Pagination": {
@@ -546,7 +547,8 @@
     "revertShort": "Revert to what your files say",
     "type": "Type",
     "typeConcert": "Concert",
-    "typeFilm": "Documentary / movie"
+    "typeFilm": "Documentary / movie",
+    "removeNamed": "Remove {name} from the catalog"
   },
   "Fix": {
     "unknownArtist": "Unknown artist",

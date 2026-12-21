@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/Button"
 import { Modal } from "@/components/ui/Modal"
 import styles from "./RemoveMissingBar.module.scss"
 
-// Catalog → "files missing" (linked from a sync's "N missing"): what's gone, and one button to remove
-// them all from the catalog after you moved them on purpose. Each concert page also has its own Remove.
+// Catalog → "files missing" (linked from a sync's "N missing"): what's gone and what removing means. Each
+// row below has its own Remove; with two or more, this also offers "Remove all".
 export function RemoveMissingBar({ count }: { count: number }) {
   const t = useTranslations("Catalog.missingFiles")
   const tCommon = useTranslations("Common")
@@ -30,7 +30,7 @@ export function RemoveMissingBar({ count }: { count: number }) {
         </p>
         {done === null && <p className={styles.missing__body}>{t("body")}</p>}
       </div>
-      {done === null && <Button icon={Trash2} label={t("remove", { count })} variant="danger" size="sm" isRounded onClick={() => setOpen(true)} />}
+      {done === null && count > 1 && <Button icon={Trash2} label={t("remove", { count })} variant="danger" size="sm" isRounded onClick={() => setOpen(true)} />}
       <Modal
         id="remove-missing"
         open={open}

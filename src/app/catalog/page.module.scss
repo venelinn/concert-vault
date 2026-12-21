@@ -1,0 +1,6 @@
+// A missing concert's My list toggle and Remove, side by side.
+.catalog__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
