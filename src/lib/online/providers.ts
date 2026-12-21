@@ -473,15 +473,23 @@ export type TmdbTvEpisode = { season: number; episode: number; name: string; ove
  * A TV show on TMDb by its name (spec 013): its id, overview and the episodes of the seasons asked for.
  * Sends only the show's name, then TMDb ids and season numbers.
  */
-export async function tmdbTvShow(key: string, name: string, seasons: number[]): Promise<{ id: string; overview: string | null; episodes: TmdbTvEpisode[] } | null> {
+export async function tmdbTvShow(key: string, name: string, seasons: number[] | "all"): Promise<{ id: string; overview: string | null; episodes: TmdbTvEpisode[] } | null> {
   const search = new URL("https://api.themoviedb.org/3/search/tv")
   search.searchParams.set("api_key", key)
   search.searchParams.set("query", name)
   const found = await tryJson<{ results?: { id: number; name?: string; overview?: string }[] }>(search.toString())
   const show = found?.results?.[0]
   if (!show) return null
+  let wanted = seasons === "all" ? [] : seasons
+  if (seasons === "all") {
+    // Every season the show has (episodes named after their subject can be in any of them).
+    const details = new URL(`https://api.themoviedb.org/3/tv/${show.id}`)
+    details.searchParams.set("api_key", key)
+    const info = await tryJson<{ seasons?: { season_number: number }[] }>(details.toString())
+    wanted = (info?.seasons ?? []).map((x) => x.season_number).filter((n) => n > 0).slice(0, 30)
+  }
   const episodes: TmdbTvEpisode[] = []
-  for (const season of [...new Set(seasons)]) {
+  for (const season of [...new Set(wanted)]) {
     const url = new URL(`https://api.themoviedb.org/3/tv/${show.id}/season/${season}`)
     url.searchParams.set("api_key", key)
     const data = await tryJson<{ episodes?: { season_number: number; episode_number: number; name?: string; overview?: string; air_date?: string }[] }>(url.toString())

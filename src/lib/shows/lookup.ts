@@ -24,14 +24,14 @@ const tokens = (s: string) =>
     .split(/[^a-z0-9]+/)
     .filter((w) => w && !STOP.has(w))
 
-/** How much two names share (0–1): words in common over the shorter name's words. */
+/** How much two names share (0–1): words in common over the longer name's words ("The Doors" is not "The Doors Morrison Hotel"). */
 export function nameScore(a: string, b: string): number {
   const x = new Set(tokens(a))
   const y = new Set(tokens(b))
   if (x.size === 0 || y.size === 0) return 0
   let common = 0
   for (const w of x) if (y.has(w)) common++
-  return common / Math.min(x.size, y.size)
+  return common / Math.max(x.size, y.size)
 }
 
 /**
@@ -80,7 +80,8 @@ export async function lookUpShow(db: Db, showId: string): Promise<{ found: boole
     const rel = (file.get(e.concertId) as { rel_path: string } | undefined)?.rel_path ?? ""
     return { concertId: e.concertId, season: e.season, episode: e.episode, name: e.name, numbered: numberedEpisode(rel.split("/").pop() ?? "") !== null }
   })
-  const tv = await tmdbTvShow(key, show.name, ours.map((e) => e.season))
+  // Files named after their subject (Classic Albums) can be any season on TMDb: look at all of them.
+  const tv = await tmdbTvShow(key, show.name, ours.every((e) => e.numbered) ? ours.map((e) => e.season) : "all")
   if (!tv) return { found: false, filled: 0 }
   setShowFromTmdb(db, showId, tv.id, tv.overview)
   let filled = 0

@@ -8,10 +8,11 @@ test("names match on their words, ignoring case, punctuation and little words", 
   assert.equal(nameScore("The Doors Morrison Hotel", "The Doors: Morrison Hotel"), 1)
   assert.equal(nameScore("Police And Sting", "The Police & Sting"), 1)
   assert.ok(nameScore("Madonna", "Celine Dion") < 0.6)
+  assert.ok(nameScore("The Doors Morrison Hotel", "The Doors") < 0.6)
 })
 
 test("episodes match by name first, then by number only for numbered files", () => {
-  const theirs = [tmdb(1, 1, "Iron Maiden: The Number of the Beast"), tmdb(1, 2, "The Doors: Morrison Hotel"), tmdb(1, 3, "Episode 3")]
+  const theirs = [tmdb(1, 1, "The Doors"), tmdb(1, 2, "The Doors: Morrison Hotel"), tmdb(1, 3, "Episode 3")]
   const ours = [
     { concertId: "doors", season: 1, episode: 1, name: "The Doors Morrison Hotel", numbered: false },
     { concertId: "unnamed", season: 1, episode: 3, name: null, numbered: true },
