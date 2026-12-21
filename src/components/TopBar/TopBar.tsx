@@ -1,6 +1,6 @@
 "use client"
 
-import { BookOpen, Bookmark, Copy, House, List, Settings, type LucideIcon } from "lucide-react"
+import { BookOpen, Bookmark, House, List, Settings, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -14,7 +14,6 @@ const NAV_ITEMS = [
   { key: "catalog", href: "/catalog", icon: List },
   // The catalog filtered to My list (spec 002 FR-023, same as the TV's My list tab).
   { key: "myList", href: "/catalog?list=1", icon: Bookmark },
-  { key: "duplicates", href: "/duplicates", icon: Copy },
   { key: "settings", href: "/settings", icon: Settings },
   // The setup guide exists in the published copy only.
   { key: "guide", href: "/guide", icon: BookOpen },
@@ -27,14 +26,12 @@ type TopBarProps = {
   actions?: ReactNode
   /** Which menu items to show (the published read-only copy has no Sources/Settings). */
   items?: readonly NavKey[]
-  /** Open duplicate groups; the Duplicates pill only shows when there are some. */
-  duplicates?: number
   /** Concerts flagged on a TV for a chapters review (spec 010): a badge on Settings. */
   reviews?: number
 }
 
 // Fixed bar, transparent over the hero, blurred surface once the page scrolls (contracts/ui-screens.md).
-export function TopBar({ actions, items, duplicates = 0, reviews = 0 }: TopBarProps) {
+export function TopBar({ actions, items, reviews = 0 }: TopBarProps) {
   const t = useTranslations("Nav")
   const [scrolled, setScrolled] = useState(false)
 
@@ -51,8 +48,8 @@ export function TopBar({ actions, items, duplicates = 0, reviews = 0 }: TopBarPr
         <Logo />
       </Link>
       <nav aria-label={t("label")} className={styles.topbar__nav}>
-        <Suspense fallback={<NavLinks items={items} duplicates={duplicates} reviews={reviews} list={false} />}>
-          <NavLinksWithParams items={items} duplicates={duplicates} reviews={reviews} />
+        <Suspense fallback={<NavLinks items={items} reviews={reviews} list={false} />}>
+          <NavLinksWithParams items={items} reviews={reviews} />
         </Suspense>
       </nav>
       <div className={styles.topbar__actions}>{actions}</div>
@@ -60,12 +57,12 @@ export function TopBar({ actions, items, duplicates = 0, reviews = 0 }: TopBarPr
   )
 }
 
-type NavLinksProps = Pick<TopBarProps, "items" | "duplicates" | "reviews"> & {
+type NavLinksProps = Pick<TopBarProps, "items" | "reviews"> & {
   /** The catalog is showing My list only (`?list=1`): My list is current, not Concerts. */
   list: boolean
 }
 
-function NavLinks({ items, duplicates = 0, reviews = 0, list }: NavLinksProps) {
+function NavLinks({ items, reviews = 0, list }: NavLinksProps) {
   const t = useTranslations("Nav")
   const pathname = usePathname()
   const isActive = (key: NavKey, href: string) => {
@@ -73,7 +70,7 @@ function NavLinks({ items, duplicates = 0, reviews = 0, list }: NavLinksProps) {
     if (key === "catalog") return pathname.startsWith("/catalog") && !list
     return href === "/" ? pathname === "/" : pathname.startsWith(href)
   }
-  return NAV_ITEMS.filter((item) => (!items || items.includes(item.key)) && (item.key !== "duplicates" || duplicates > 0)).map((item) => (
+  return NAV_ITEMS.filter((item) => !items || items.includes(item.key)).map((item) => (
     <Link
       key={item.key}
       href={item.href}
@@ -83,7 +80,6 @@ function NavLinks({ items, duplicates = 0, reviews = 0, list }: NavLinksProps) {
     >
       <item.icon className={styles.topbar__icon} aria-hidden="true" />
       <span className={styles.topbar__label}>{t(item.key)}</span>
-      {item.key === "duplicates" && <span className={styles.topbar__count}>{duplicates}</span>}
       {item.key === "settings" && reviews > 0 && (
         <span className={styles.topbar__count} data-tone="alert">
           <span aria-hidden="true">{reviews}</span>

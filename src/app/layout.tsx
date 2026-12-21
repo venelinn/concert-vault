@@ -8,7 +8,6 @@ import { TopBar } from "@/components/TopBar"
 import { TopBarSearch } from "@/components/TopBarSearch"
 import { reviewCount } from "@/lib/db/chapter-review"
 import { getDb } from "@/lib/db/connection"
-import { openGroupCount } from "@/lib/duplicates/queries"
 import { BRAND_METADATA, BRAND_VIEWPORT } from "@/lib/brand"
 import "@/styles/globals.scss"
 import styles from "./layout.module.scss"
@@ -29,8 +28,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
         <NextIntlClientProvider>
           <SkipLink />
           <TopBar
-            items={["home", "catalog", "myList", "duplicates", "settings"]}
-            duplicates={openGroupCount(getDb())}
+            items={["home", "catalog", "myList", "settings"]}
             reviews={reviewCount(getDb())}
             actions={
               <Suspense>
