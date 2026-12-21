@@ -6,6 +6,7 @@ import { bestSound } from "@/lib/scan/quality"
 import { splitArticle } from "@/lib/search/normalize"
 import { concertHref, slugify, stripArtistPrefix } from "@/lib/slug"
 import { formatConcertDate } from "@/lib/format-date"
+import { isVarious } from "@/lib/various"
 import styles from "./PosterGrid.module.scss"
 
 type PosterGridProps<T extends CatalogItem> = {
@@ -46,8 +47,10 @@ export function PosterGrid<T extends CatalogItem>({ items, posters, offlineSourc
         const shortDate = formatConcertDate(format, item.date, "short")
         const date = shortDate ?? t("unknownDate")
         const show = stripArtistPrefix(item.title, item.artist) ?? item.venue
-        const { article, rest } = caption === "show" && show ? { article: null, rest: show } : splitArticle(artist)
         const group = item.groupCount && item.groupCount > 1 && item.artist ? item.groupCount : 0
+        // A single "Various Artists" card is named by its show instead (a band group stays the band).
+        const byShow = caption === "show" || (!group && isVarious(item.artist))
+        const { article, rest } = byShow && show ? { article: null, rest: show } : splitArticle(artist)
         // A band group opens the band page with all of its concerts; a single concert opens itself.
         const href = group
           ? `/artists/${slugify(item.artist ?? "")}`

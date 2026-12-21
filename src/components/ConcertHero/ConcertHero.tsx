@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs"
 import { Chip } from "@/components/ui/Chip"
 import { Heading } from "@/components/ui/Heading"
+import { isVarious } from "@/lib/various"
 import type { PosterArtwork } from "@/components/ui/Poster"
 import { QualityBadges } from "@/components/ui/QualityBadges"
 import type { Badge } from "@/lib/scan/quality"
@@ -61,6 +62,10 @@ export function ConcertHero(props: ConcertHeroProps) {
   // With a proper show title (NFO/online), the file-derived "venue" is usually a variant of it: show only the city.
   const place = (props.title ? [props.city] : [props.venue, props.city]).filter(Boolean).join(", ")
   const show = stripArtistPrefix(props.title, props.artist)
+  // "Various Artists" says little: the show's title becomes the heading and the artist line goes under it.
+  const swap = isVarious(props.artist) && Boolean(show) && !props.logo
+  const heading = swap ? { article: null, rest: show } : { article, rest }
+  const subtitle = swap ? artist : show
 
   return (
     <header className={styles.hero} data-palette={paletteIndex(props.artistKey)} data-backdrop={props.backdrop ? "true" : undefined}>
@@ -80,12 +85,12 @@ export function ConcertHero(props: ConcertHeroProps) {
               <img className={styles.hero__logo} src={`/art/${props.logo.id}/lg?v=${props.logo.version}`} alt={artist} />
             ) : (
               <>
-                {article && <span className={styles.hero__article}>{article} </span>}
-                {rest}
+                {heading.article && <span className={styles.hero__article}>{heading.article} </span>}
+                {heading.rest}
               </>
             )}
           </Heading>
-          {show && <p className={styles.hero__show}>{show}</p>}
+          {subtitle && <p className={styles.hero__show}>{subtitle}</p>}
         </div>
 
         {props.performers}
