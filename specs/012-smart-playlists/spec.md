@@ -1,101 +1,85 @@
-# Spec 012: Smart playlists
+# Spec 012: Collections (smart playlists from data)
 
-Status: agreed with the owner (2026-12-21), not built yet. Builds on spec 011 (playlists). Planned as
-TV 0.7.0.
+Status: agreed with the owner (2026-12-21), being built. Builds on spec 011 (playlists). TV 0.7.0.
+Replaces the first draft (a rules editor): the owner asked for something "data based", after the
+Cinaura Pro model (docs.cinaura.tv/library/collections: own collections, film series from TMDb,
+curated collections matched against the library, shown only when there are enough titles, the owner
+picks which categories show, "Surprise me").
 
 ## Why
 
-Some lists should fill themselves: every documentary, every Unplugged show, every Classic Albums
-episode. A list filled by hand goes stale; a list made from rules keeps up as the library grows. Smart
-playlists live with normal playlists (one place for lists, no separate "collections").
+Some lists should fill themselves: every documentary, every MTV Unplugged show, every Classic Albums
+episode. Matching words in titles gets it wrong (the Pink Floyd "Making of The Dark Side of the Moon" is
+a Classic Albums episode but doesn't say so; Dokken "Live from The Sun" only has "unplugged" in its
+folder name). So membership comes from data the owner approves once, and the app builds the lists.
 
-Keep it small: the owner doesn't want to be crowded with lists. Only three are offered to start with,
-and new ones come from the owner (rules editor, or one tap from a song search).
+Keep it small: the owner doesn't want to be crowded. Three collections show to start; the rest are
+there to tick on.
 
 ## Decisions (owner, 2026-12-21)
 
-- Starter smart playlists: **Documentary**, **Unplugged**, **Classic Albums**. Nothing else.
-- No 4K or Atmos lists or rules: the owner's TV has neither.
-- No built-in Most played songs (removed from spec 011 the same day).
-- One switch on each TV shows or hides all smart playlists.
-- Song searches offer to keep the result as a smart playlist ("Every Comfortably Numb", "Songs with
-  Richie Sambora").
+- Collections live under Playlists (web page and TV tab), after the owner's own playlists. Not on Home.
+- Shown to start: **Documentary**, **MTV Unplugged**, **Classic Albums**. Others (more series,
+  festivals, decades) are off until ticked. A collection needs 3 or more concerts to exist.
+- **Unplugged** means the MTV / VH1 Unplugged series. Other acoustic shows (Europe "Almost Unplugged")
+  are not in it; an "Acoustic" collection may come later.
+- No rules editor, no 4K / Atmos, no Most played, no moods (no reliable data for concerts yet).
+- One switch on each TV shows or hides all collections.
+- Later (phase 2, not in 0.7.0): song searches offer "Save as smart playlist" ("Every Comfortably
+  Numb", "Songs with Richie Sambora").
 
-## Starter playlists (today's library)
+## Where the data comes from
 
-| Smart playlist | Rule | Matches today |
+| Collection | Data | How it's decided |
 |---|---|---|
-| Documentary | Type is Documentary | 35 |
-| Unplugged | Title contains "Unplugged" | 15 (MTV Unplugged: Bryan Adams, Scorpions, George Michael, Phil Collins, Shakira…; Kiss Unplugged; Bon Jovi Unplugged on VH1…) |
-| Classic Albums | Title contains "Classic Albums" | 5 (British Steel, Machine Head, The Number of the Beast, Metallica, The Joshua Tree) |
+| Documentary | Type = Documentary | The owner's Type; TMDb's genre "Documentary" suggests it |
+| Series (MTV Unplugged, Classic Albums, VH1 Storytellers, Rockpalast, Austin City Limits…) | A **Series** on the concert | Suggested from the title and folder name, TMDb keywords ("mtv unplugged") and studio (MTV; Isis Productions makes Classic Albums); the owner says yes or no once |
+| Festivals (Rock am Ring, Rock in Rio, Montreux Jazz Festival, Wacken…) | Venue and title | A built-in list matched on a tidied key ("Live @ Rock In Rio" = "Rock in Rio") |
+| Decades (the 1980s…) | Concert date | Computed |
+
+TMDb details (genres, keywords, studios) are looked up by TMDb id only, through `src/lib/online/http.ts`,
+when the owner presses "Look up TMDb details" (online artwork on, editing builds), and kept in a local
+cache table.
 
 ## User stories
 
-1. **Starters** (P1). The first time the Playlists page (web) or tab (TV) shows after this ships, the
-   Mac adds the three starter smart playlists once. Each can be renamed, changed or deleted; a deleted
-   starter doesn't come back.
-2. **It keeps up** (P1). New concerts that match join; ones that stop matching (edited, removed) leave.
-   Nothing to do by hand.
-3. **Browse and play on the TV** (P1). Smart playlists show in the Playlists tab and the Your playlists
-   row with a small "Smart" label. A concert smart playlist works like My list: OK opens the concert,
-   the play key plays from it; Play all and Shuffle at the top. A song smart playlist plays like a
-   normal playlist (OK plays from that song). Smart playlists can't be edited on the TV.
-4. **Switch on the TV** (P1). TV Settings → Playlists → **Smart playlists** (on by default). Off: that
-   TV shows no smart playlists (tab and Home row); normal playlists still show.
-5. **From a song search** (P2). Searching a song (TV search's song results and Song versions screen; the
-   web's search box when it finds a song) offers **Save as smart playlist** with a ready name:
-   - a song: "Every Comfortably Numb" (songs: song is Comfortably Numb, oldest show first);
-   - a guest found in song titles ("feat. Richie Sambora"): "Songs with Richie Sambora" (songs: guest
-     is Richie Sambora, oldest show first).
-   One press makes it (on the TV too: no rules to type, so this is the one way to create one there).
-   Already made: the button says "In your playlists" and opens it.
-6. **Make or change one** (P2, web). "New smart playlist" opens a rules editor: what it holds
-   (concerts or songs), the rules (all must match, or any), the order, an optional limit, and a live
-   preview (count and the first 10). Edit, rename, delete. **Copy as playlist** freezes what it holds
-   now into a normal playlist.
-7. **Mac off** (P2). The Mac fills smart playlists when it publishes the NAS copy, so the TV shows the
-   same lists with the Mac asleep. A TV's "Save as smart playlist" with the Mac off is saved in its
-   viewing file (rules only) and filled on the Mac's next publish; until then it shows as "Updates
-   when the Mac is on".
-
-## Rules (v1, kept small)
-
-- **Concerts and songs:** artist (is / contains), guest or performer (Performers, and the "feat." part
-  of song titles), genre, decade, type (concert, documentary, clip), word in the title or venue,
-  on My list, watched / not watched, added in the last N days.
-- **Songs only:** song (matched by song key, spec 007).
-- **Match:** all rules, or any rule.
-- **Order:** newest show, oldest show, recently added, artist A–Z, title A–Z, random.
-- **Limit:** none, or the first N (at most 500).
-
-Picture and sound rules, play counts and setlist positions are left out until wanted.
+1. **Approve series** (P1, web, editing builds). Settings → Collections lists suggested series
+   ("MTV Unplugged: the title says MTV Unplugged"; "Classic Albums: TMDb studio Isis Productions") and
+   suggested Documentary types (TMDb genre), each with Yes / No. A No is remembered.
+2. **Choose what shows** (P1, web). The same page lists every collection with its count and a tick;
+   the three starters are ticked to begin with. The ticks decide what the web and the TVs show.
+3. **Browse** (P1, web and TV). The Playlists page / tab shows "Collections" after the owner's
+   playlists: a cover (first posters), the name, the count. A collection page is read-only (no move,
+   remove, delete) with Play all, Shuffle and **Surprise me** (plays one at random).
+4. **It keeps up** (P1). Collections are computed when read and when the NAS copy is published: new
+   concerts with a matching series, type, venue or date join; removed ones leave.
+5. **TV switch** (P1). TV Settings → **Collections** (on by default). Off: that TV shows no collections.
+6. **Mac off** (P2). Collections are in the NAS copy, so the TV shows them with the Mac asleep.
 
 ## Requirements
 
-- **FR-001** A smart playlist is a `playlist` row (spec 011) with `rules` (JSON, versioned) and
-  `smart_kind` ("concerts" | "songs"); it has no `playlist_item` rows. Its items are computed on read
-  (web, TV API) and at publish (NAS snapshot). Rule evaluation is in `src/lib/playlists/smart.ts`
-  (pure over the catalog, unit-tested), reusing `catalogQuery`'s filters where possible.
-- **FR-002** The TV API and the NAS snapshot send smart playlists like others with `smart: true`,
-  `kind` and their current items. `PUT /playlists/:id` accepts a smart playlist only as a new one made
-  from a song search (rules from the two presets) or as a deletion; other changes are refused.
-- **FR-003** Song items carry file, song key, title, start and length as in spec 011, so the player and
-  the 1.5 s lead-in work unchanged.
-- **FR-004** TV setting `showSmartPlaylists` (DataStore, default true, in the TV settings backup of
-  spec 007).
-- **FR-005** Starters are added once (a `setting` flag records it); the rules are the three above.
-- **FR-006** Rules editor (web): every control labelled, works by keyboard alone; empty or invalid
-  rules can't be saved.
-- **FR-007** Owner viewing data as in spec 011 (constitution 3.10.0): in production too, in backups,
-  wiped from the published friends' copy. No constitution change.
+- **FR-001** `concert_series(concert_id, series, decision 'yes'|'no', decided_at)`: the owner's answer
+  per concert and series. Exported in backups; kept in the published copy (it's catalog data).
+- **FR-002** `tmdb_facts(match_id, genres, keywords, companies, fetched_at)`: cache of TMDb details by
+  TMDb id. Not in backups; wiped from the published copy.
+- **FR-003** Definitions and matching are pure code in `src/lib/collections/` (unit-tested): series
+  patterns, festival list, `buildCollections(catalog)`.
+- **FR-004** Collection ids are stable slugs (`documentary`, `series-mtv-unplugged`,
+  `festival-rock-in-rio`, `decade-1980s`). The ticks are the setting `collections_shown` (JSON ids;
+  unset = the three starters).
+- **FR-005** TV API `GET /playlists` and the NAS snapshot send the shown collections after the
+  playlists, as playlists with `auto: true`, `category` (`documentary` | `series` | `festival` |
+  `decade`) and whole-concert items, oldest show first. `PUT /playlists/:id` refuses a collection id.
+- **FR-006** TV setting `showCollections` (DataStore, default true, in the TV settings backup).
+- **FR-007** Settings → Collections editing (approve, look up) only when `EDITING_ENABLED`; the ticks
+  are a viewing preference and work in production too.
 
 ## Data clean-up found while writing this
 
-The five Classic Albums videos are filed under the artist "Classic Albums" and typed Concert; they are
-documentaries about Judas Priest, Deep Purple, Iron Maiden, Metallica and U2. Fixing them (artist =
-the band, type = Documentary, title kept) puts them under each band and in Documentary; the Classic
-Albums playlist still matches by title. Waiting for the owner's yes.
+The five Classic Albums videos are filed under the artist "Classic Albums" and typed Concert. Fixing
+them (artist = the band, type = Documentary) is still waiting for the owner's yes; the series works
+either way.
 
 ## Out of scope
 
-Rules typed on the TV; nested rule groups; picture/sound rules; sharing smart playlists.
+Rules typed by the owner; moods; picture/sound collections; sharing; collections on Home.
