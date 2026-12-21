@@ -1,6 +1,6 @@
 # Spec 013: Documentaries (TV shows with episodes, and films)
 
-Status: agreed with the owner (2026-12-21), being built: Mac and web first, then TV 0.10.0.
+Status: built (2026-12-21): web Documentaries, show pages with descriptions (NFO, TMDb TV lookup), TV 0.10.0. Not yet: marking an item as an episode by hand (US2).
 
 ## Why
 
@@ -63,8 +63,11 @@ Episode details: the show's name is the folder name; the subject after `SxxEyy` 
   it (origin 'scan', never over an owner row) and types new episodes Documentary.
 - **FR-003** Web: `/documentaries` (shows, then films), `/shows/<id>`; top bar Home · Concerts ·
   Documentaries · Playlists · Settings; `/my-list` stays, reached from the Playlists page.
-- **FR-004** TV API: `GET /documentaries`, `GET /shows/:id`; the NAS snapshot carries shows. TV 0.10.0:
-  Documentaries tab, show screen, My list card in Playlists.
+- **FR-004** TV: shows travel as read-only "show" playlists (GET /playlists and the NAS copy), films via
+  `/browse?type=film`. TV 0.10.0: Documentaries tab, show screen (Play continues with the next episode,
+  the playlist player goes on to the next), My list card first in Playlists.
+- **FR-005** Descriptions: an episode's NFO (`<episodedetails>` plot), the show's `tvshow.nfo` plot, and
+  "Look up descriptions" (TMDb TV: show name, then ids and season numbers) for what's still empty.
 
 ## Out of scope (for now)
 

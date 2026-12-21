@@ -69,6 +69,8 @@ import app.concertvault.tv.ui.artistMatchKey
 import app.concertvault.tv.ui.ArtistScreen
 import app.concertvault.tv.data.songsOf
 import app.concertvault.tv.ui.PlaylistScreen
+import app.concertvault.tv.ui.DocumentariesScreen
+import app.concertvault.tv.ui.nextEpisodeIndex
 import app.concertvault.tv.ui.PlaylistsScreen
 import app.concertvault.tv.data.isSongList
 import app.concertvault.tv.ui.PLAYLISTS_SHELF
@@ -138,6 +140,8 @@ private sealed interface Screen {
     data object MyList : Screen
     /** Spec 011: the Playlists tab, one playlist, and a playlist playing. */
     data object Playlists : Screen
+    /** TV shows and documentary films (spec 013). */
+    data object Documentaries : Screen
     data object Stats : Screen
     data class PlaylistPage(val id: String) : Screen
     data class PlaylistPlay(val name: String, val items: List<app.concertvault.tv.data.PlaylistItem>, val startAt: Int, val shuffle: Boolean) : Screen
@@ -274,6 +278,21 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         playlists = list
     }
     fun refreshPlaylists() = scope.launch { loadPlaylists() }
+
+    // ---- Documentaries (spec 013): shows arrive with the playlists; films are the Type filter's, minus episodes.
+    var docFilms by remember { mutableStateOf<List<app.concertvault.tv.data.ConcertSummary>?>(null) }
+    suspend fun loadDocumentaries() {
+        loadPlaylists()
+        val b = backend ?: return
+        val episodes = playlists.orEmpty().filter { it.isShow }.flatMap { p -> p.items.map { it.concertId } }.toSet()
+        val browse = (b.api.browse(app.concertvault.tv.data.BrowseFilters(group = false, kind = app.concertvault.tv.data.Kind.Film)) as? ApiResult.Ok)?.value
+        docFilms = browse?.rails?.flatMap { it.items }?.filter { it.id !in episodes }.orEmpty()
+    }
+    fun openDocumentaries() {
+        scope.launch { loadDocumentaries() }
+        if (stack.lastOrNull() == Screen.Documentaries) return
+        if (stack.lastOrNull() == Screen.Home) push(Screen.Documentaries) else stack[stack.lastIndex] = Screen.Documentaries
+    }
     /** Saves a whole playlist; shows it at once, reloads after. False when the source refused it. */
     suspend fun savePlaylist(p: app.concertvault.tv.data.Playlist): Boolean {
         val b = backend ?: return false
@@ -503,7 +522,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     val overPausedPlayer = current is Screen.Player && !current.test && playerPausedAt != null
     // Not over playing video, typing or set-up screens.
     val idleAllowed = backend != null && (current == Screen.Home || current is Screen.Concert || current == Screen.Concerts ||
-        current == Screen.MyList || current == Screen.Playlists || current is Screen.PlaylistPage || current == Screen.Search || current is Screen.Song || current == Screen.Settings || overPausedPlayer)
+        current == Screen.MyList || current == Screen.Playlists || current == Screen.Documentaries || current is Screen.PlaylistPage || current == Screen.Search || current is Screen.Song || current == Screen.Settings || overPausedPlayer)
     LaunchedEffect(s?.screensaverMinutes, idleAllowed, screensaver == null, searchIndex) {
         val minutes = s?.screensaverMinutes ?: 0
         if (!idleAllowed || minutes <= 0 || screensaver != null) return@LaunchedEffect
@@ -696,15 +715,35 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 load = { d -> call { it.stats(d) } },
                 onOpenConcert = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
             )
-            Screen.Playlists -> PlaylistsScreen(
+            Screen.Playlists -> {
+                // My list's card (spec 013): its covers are Home's My list row.
+                val listShelf = home?.shelves?.firstOrNull { it.id == "my-list" }
+                val myListCard = app.concertvault.tv.data.Playlist(id = "my-list", name = stringResource(R.string.nav_my_list), updatedAt = "", items = listShelf?.items.orEmpty().map { app.concertvault.tv.data.PlaylistItem(it.id) }, auto = true)
+                PlaylistsScreen(
                 playlists = playlists?.filterNot { it.auto },
-                collections = if (s?.showCollections == false) emptyList() else playlists.orEmpty().filter { it.auto && it.items.isNotEmpty() },
-                concerts = playlistConcerts,
+                collections = if (s?.showCollections == false) emptyList() else playlists.orEmpty().filter { it.auto && !it.isShow && it.items.isNotEmpty() },
+                concerts = playlistConcerts + listShelf?.items.orEmpty().associateBy { it.id },
+                myList = myListCard,
+                onMyListOpen = { myListState.loadedFor = null; push(Screen.MyList) },
                 onOpen = { p -> push(Screen.PlaylistPage(p.id)) },
                 onPlay = { p -> push(Screen.PlaylistPlay(playlistTitle(res, p), p.items, 0, false)) },
                 onHome = { pop() },
                 onConcerts = { stack[stack.lastIndex] = Screen.Concerts },
                 onMyList = { myListState.loadedFor = null; stack[stack.lastIndex] = Screen.MyList },
+                onSearch = { push(Screen.Search) },
+                onSettings = { push(Screen.Settings) },
+                )
+            }
+            Screen.Documentaries -> DocumentariesScreen(
+                shows = playlists?.filter { it.isShow && it.items.isNotEmpty() },
+                films = docFilms,
+                concerts = playlistConcerts,
+                onOpenShow = { p -> push(Screen.PlaylistPage(p.id)) },
+                onPlayShow = { p -> push(Screen.PlaylistPlay(playlistTitle(res, p), p.items, nextEpisodeIndex(p.items.map { playlistConcerts[it.concertId]?.progress }), false)) },
+                onOpenFilm = { c -> scope.launch { call { it.concert(c.id) }?.let { push(Screen.Concert(it)) } } },
+                onHome = { pop() },
+                onConcerts = { stack[stack.lastIndex] = Screen.Concerts },
+                onPlaylists = { refreshPlaylists(); stack[stack.lastIndex] = Screen.Playlists },
                 onSearch = { push(Screen.Search) },
                 onSettings = { push(Screen.Settings) },
             )
@@ -732,7 +771,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                             } else if (savePlaylist(p.deleted())) pop()
                         }
                     },
-                    onSurprise = if (!p.auto) null else ({
+                    onSurprise = if (!p.auto || p.isShow) null else ({
                         p.items.randomOrNull()?.let { item -> scope.launch { call { it.concert(item.concertId) }?.let { push(Screen.Player(it, it.resumeAt())) } } }
                     }),
                 )
@@ -1006,6 +1045,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     CompositionLocalProvider(
         LocalSyncStatus provides syncBadge,
         app.concertvault.tv.ui.LocalOpenStats provides (if (backend != null) ({ if (stack.lastOrNull() != Screen.Stats) push(Screen.Stats) }) else null),
+        app.concertvault.tv.ui.LocalOpenDocumentaries provides (if (backend != null) ({ openDocumentaries() }) else null),
         LocalSyncPercent provides syncProgress?.let { (d, t) -> if (t > 0) (d * 100 / t).toInt() else null },
     ) {
         if (b != null) CompositionLocalProvider(LocalBackend provides b) { content() } else content()

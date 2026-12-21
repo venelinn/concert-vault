@@ -20,7 +20,8 @@ fun filterConcerts(concerts: List<ConcertNas>, f: BrowseFilters, inList: (Concer
             (tags.isEmpty() || c.sound.any { it in tags }) &&
             (tiers.isEmpty() || c.resolution in tiers) &&
             (f.decades.isEmpty() || decadeOf(c) in f.decades) &&
-            (f.kind == null || c.film == (f.kind == Kind.Film)) &&
+            // Documentaries live in their own tab (spec 013): only the Type filter or My list shows them here.
+            (if (f.kind == null) f.list || !c.film else c.film == (f.kind == Kind.Film)) &&
             (!f.list || inList(c))
     }
 }

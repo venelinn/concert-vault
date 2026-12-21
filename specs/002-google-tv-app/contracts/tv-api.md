@@ -117,6 +117,12 @@ show first, and a fixed `updatedAt`. Collections are read-only; `PUT` refuses th
 (spec 012 phase 2) come first among them, with `category` `song` | `guest`, song items and their own
 `updatedAt`; they are deleted through `PUT /song-lists/:id`.
 
+
+TV shows (spec 013) follow the collections as read-only playlists: `id` "show-<uuid>", `category` "show",
+`auto: true`, `description` the show's plot, items in episode order with `season`, `episode`,
+`episodeName` and `episodePlot`. Older TV apps show them as collections. The NAS copy carries them the
+same way. The TV's Documentaries tab is these shows plus `GET /browse?type=film&group=0` minus their
+episodes; Concerts (`/browse` without `type`) leaves documentaries out (spec 013).
 ### `GET /stats?days=7|30|180` (TV 0.9.0)
 
 The stats screen: `{ days, seconds, viewings, concerts, artists, songs, concertSeconds, filmSeconds,

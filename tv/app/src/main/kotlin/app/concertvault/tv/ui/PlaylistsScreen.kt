@@ -54,11 +54,11 @@ fun playlistName(p: Playlist): String = p.name
 fun playlistSeconds(p: Playlist, concerts: Map<String, ConcertSummary>): Double =
     p.items.sumOf { if (it.isSong) it.seconds ?: 0.0 else concerts[it.concertId]?.durationSeconds ?: 0.0 }
 
-/** "12 items · 2 h 05 min". */
+/** "12 items · 2 h 05 min"; a TV show counts episodes (spec 013). */
 @Composable
 fun playlistMeta(p: Playlist, concerts: Map<String, ConcertSummary>): String =
     listOfNotNull(
-        pluralStringResource(R.plurals.playlist_items, p.items.size, p.items.size),
+        if (p.isShow) pluralStringResource(R.plurals.show_episodes, p.items.size, p.items.size) else pluralStringResource(R.plurals.playlist_items, p.items.size, p.items.size),
         durationLabel(playlistSeconds(p, concerts)),
     ).joinToString(" · ")
 
@@ -93,6 +93,9 @@ fun PlaylistsScreen(
     playlists: List<Playlist>?,
     collections: List<Playlist>,
     concerts: Map<String, ConcertSummary>,
+    /** My list as the first card (spec 013: it left the top tabs); its covers are the list's first concerts. */
+    myList: Playlist?,
+    onMyListOpen: () -> Unit,
     onOpen: (Playlist) -> Unit,
     onPlay: (Playlist) -> Unit,
     onHome: () -> Unit,
@@ -102,7 +105,7 @@ fun PlaylistsScreen(
     onSettings: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
-    val firstId = playlists?.firstOrNull()?.id ?: collections.firstOrNull()?.id
+    val firstId = myList?.id ?: playlists?.firstOrNull()?.id ?: collections.firstOrNull()?.id
     LaunchedEffect(firstId) { if (firstId != null) runCatching { first.requestFocus() } }
     Column(Modifier.fillMaxSize().background(Palette.Background)) {
         TopNav(NavPage.Playlists, onHome = onHome, onConcerts = onConcerts, onMyList = onMyList, onSettings = onSettings, onSearch = onSearch, onPlaylists = {})
@@ -119,6 +122,11 @@ fun PlaylistsScreen(
         ) {
             item(span = { GridItemSpan(maxLineSpan) }, contentType = "title") {
                 Text(stringResource(R.string.playlists_title), style = MaterialTheme.typography.headlineMedium)
+            }
+            if (myList != null) {
+                item(key = myList.id, contentType = "card") {
+                    PlaylistCard(myList, concerts, onClick = onMyListOpen, onPlay = onMyListOpen, modifier = Modifier.focusRequester(first), meta = stringResource(R.string.my_list_card_meta))
+                }
             }
             if (playlists.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, contentType = "none") {
@@ -141,7 +149,7 @@ fun PlaylistsScreen(
 }
 
 @Composable
-private fun PlaylistCard(p: Playlist, concerts: Map<String, ConcertSummary>, onClick: () -> Unit, onPlay: () -> Unit, modifier: Modifier = Modifier) {
+fun PlaylistCard(p: Playlist, concerts: Map<String, ConcertSummary>, onClick: () -> Unit, onPlay: () -> Unit, modifier: Modifier = Modifier, meta: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Surface(
             onClick = onClick,
@@ -154,7 +162,7 @@ private fun PlaylistCard(p: Playlist, concerts: Map<String, ConcertSummary>, onC
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) { PlaylistCover(p, concerts, maxWidth) }
         }
         Text(playlistName(p), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(playlistMeta(p, concerts), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted, maxLines = 1)
+        Text(meta ?: playlistMeta(p, concerts), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted, maxLines = 1)
     }
 }
 

@@ -1,16 +1,43 @@
 // Playlists as the TV API and the NAS snapshot carry them (spec 011, contracts/tv-api.md "Playlists"),
-// followed by the collections the owner chose to show (spec 012 FR-005).
+// followed by the collections the owner chose to show (spec 012 FR-005) and the TV shows (spec 013).
 
 import { shownCollections, songLists } from "../collections/repo.ts"
 import type { Category } from "../collections/definitions.ts"
 import type { Db } from "../db/connection.ts"
 import { allPlaylistRecords, type PlaylistRecord } from "../db/playlists.ts"
+import { showView } from "../shows/view.ts"
+import { listShows } from "../shows/repo.ts"
 
-export type TvPlaylist = PlaylistRecord & {
-  /** Read-only on the TV: a collection built from data (spec 012). */
+export type TvEpisodeItem = { season?: number; episode?: number; episodeName?: string | null; episodePlot?: string | null }
+
+export type TvPlaylist = Omit<PlaylistRecord, "items"> & {
+  items: (PlaylistRecord["items"][number] & TvEpisodeItem)[]
+  /** Read-only on the TV: a collection built from data (spec 012) or a TV show (spec 013). */
   auto: boolean
-  /** Set for collections: what they're built from; "song" / "guest" for song lists (the owner may delete those). */
-  category?: Category | "song" | "guest"
+  /** Set for collections: what they're built from; "song" / "guest" for song lists (the owner may delete those); "show" for a TV show. */
+  category?: Category | "song" | "guest" | "show"
+}
+
+/** A TV show's id on the TV ("show-<uuid>"): never mistaken for a playlist's. */
+export const SHOW_PREFIX = "show-"
+
+/** TV shows (spec 013) as read-only playlists of their episodes in order, each with its season, number and name. */
+export function tvShows(db: Db): TvPlaylist[] {
+  return listShows(db).flatMap((s) => {
+    const view = showView(db, s.id)
+    if (!view || view.episodes.length === 0) return []
+    return [{
+      id: SHOW_PREFIX + s.id,
+      name: s.name,
+      description: view.plot,
+      updatedAt: COLLECTION_STAMP,
+      createdAt: COLLECTION_STAMP,
+      deletedAt: null,
+      items: view.episodes.map((e) => ({ concertId: e.concertId, season: e.season, episode: e.episode, episodeName: e.name, episodePlot: e.plot })),
+      auto: true,
+      category: "show" as const,
+    }]
+  })
 }
 
 /** Collections never change on a TV; a fixed time keeps the NAS copy the same between publishes. */
@@ -47,5 +74,5 @@ export function tvPlaylists(db: Db, withDeleted = false): TvPlaylist[] {
   const own = allPlaylistRecords(db)
     .filter((p) => withDeleted || !p.deletedAt)
     .map((p) => ({ ...p, auto: false }))
-  return [...own, ...tvCollections(db)]
+  return [...own, ...tvCollections(db), ...tvShows(db)]
 }

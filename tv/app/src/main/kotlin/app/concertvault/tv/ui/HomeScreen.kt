@@ -327,9 +327,15 @@ private fun SpotlightInfo(s: Spotlight, plotLines: Int = 2) {
     }
 }
 
-enum class NavPage { Home, Concerts, MyList, Playlists }
+enum class NavPage { Home, Concerts, MyList, Documentaries, Playlists }
 
-/** The web's header on TV: the brand, Home · Concerts · My list · Playlists in the middle, Search and Settings icons. */
+/** Opens the Documentaries tab (spec 013), provided by the app so every screen's header has it. */
+val LocalOpenDocumentaries = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/**
+ * The web's header on TV: the brand, Home · Concerts · Documentaries · Playlists in the middle, Search,
+ * Stats and Settings icons. My list opens from the Playlists tab (spec 013), so it lights Playlists.
+ */
 @Composable
 fun TopNav(current: NavPage, onHome: () -> Unit, onConcerts: () -> Unit, onMyList: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit, onPlaylists: () -> Unit = {}) {
     Box(Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 18.dp)) {
@@ -343,8 +349,8 @@ fun TopNav(current: NavPage, onHome: () -> Unit, onConcerts: () -> Unit, onMyLis
         Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             NavTab(stringResource(R.string.nav_home), selected = current == NavPage.Home, onClick = onHome)
             NavTab(stringResource(R.string.nav_concerts), selected = current == NavPage.Concerts, onClick = onConcerts)
-            NavTab(stringResource(R.string.nav_my_list), selected = current == NavPage.MyList, onClick = onMyList)
-            NavTab(stringResource(R.string.nav_playlists), selected = current == NavPage.Playlists, onClick = onPlaylists)
+            LocalOpenDocumentaries.current?.let { NavTab(stringResource(R.string.nav_documentaries), selected = current == NavPage.Documentaries, onClick = it) }
+            NavTab(stringResource(R.string.nav_playlists), selected = current == NavPage.Playlists || current == NavPage.MyList, onClick = onPlaylists)
         }
         Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             NavIcon(Icons.Search, stringResource(R.string.search_title), onSearch)

@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -85,17 +86,27 @@ fun PlaylistScreen(
             Column(Modifier.width(300.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 PlaylistCover(playlist, concerts, 220.dp)
                 Spacer(Modifier.height(4.dp))
-                Text(stringResource(if (playlist.isSongList) R.string.song_list_kind else if (playlist.auto) R.string.collection_kind else R.string.playlist_kind).uppercase(), style = MaterialTheme.typography.labelMedium, color = Palette.Accent)
+                Text(stringResource(if (playlist.isShow) R.string.show_kind else if (playlist.isSongList) R.string.song_list_kind else if (playlist.auto) R.string.collection_kind else R.string.playlist_kind).uppercase(), style = MaterialTheme.typography.labelMedium, color = Palette.Accent)
                 Text(playlistName(playlist), style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                playlist.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextMuted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                playlist.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextMuted, maxLines = if (playlist.isShow) 5 else 3, overflow = TextOverflow.Ellipsis) }
                 Text(playlistMeta(playlist, concerts), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted)
                 Spacer(Modifier.height(4.dp))
                 val playable = playlist.items.isNotEmpty()
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PillButton(stringResource(R.string.playlist_play_all), onClick = { onPlay(0, false) }, icon = Icons.Play, primary = true, enabled = playable, modifier = Modifier.focusRequester(play))
-                    PillButton(stringResource(R.string.playlist_shuffle), onClick = { onPlay(0, true) }, enabled = playable)
+                if (playlist.isShow) {
+                    // A TV show (spec 013): Play goes on from the episode in progress, else the first unwatched.
+                    val next = nextEpisodeIndex(playlist.items.map { concerts[it.concertId]?.progress })
+                    val item = playlist.items.getOrNull(next)
+                    PillButton(
+                        if (item?.season != null && item.episode != null) stringResource(R.string.show_play_episode, item.season, item.episode) else stringResource(R.string.playlist_play_all),
+                        onClick = { onPlay(next, false) }, icon = Icons.Play, primary = true, enabled = playable, modifier = Modifier.focusRequester(play),
+                    )
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PillButton(stringResource(R.string.playlist_play_all), onClick = { onPlay(0, false) }, icon = Icons.Play, primary = true, enabled = playable, modifier = Modifier.focusRequester(play))
+                        PillButton(stringResource(R.string.playlist_shuffle), onClick = { onPlay(0, true) }, enabled = playable)
+                    }
                 }
-                if (playlist.auto && !playlist.isSongList && onSurprise != null) {
+                if (playlist.auto && !playlist.isSongList && !playlist.isShow && onSurprise != null) {
                     PillButton(stringResource(R.string.collection_surprise), onClick = onSurprise, icon = Icons.Shuffle, enabled = playable)
                 }
                 if (!playlist.auto || playlist.isSongList) {
@@ -110,7 +121,8 @@ fun PlaylistScreen(
             } else {
                 LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = 40.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     itemsIndexed(playlist.items, key = { i, it -> "${it.key}-$i" }) { i, item ->
-                        EntryRow(i, item, concerts[item.concertId], onClick = { onPlay(i, false) }, onLongClick = if (playlist.auto) null else ({ menuFor = i }))
+                        if (playlist.isShow) EpisodeRow(item, concerts[item.concertId], onClick = { onPlay(i, false) })
+                        else EntryRow(i, item, concerts[item.concertId], onClick = { onPlay(i, false) }, onLongClick = if (playlist.auto) null else ({ menuFor = i }))
                     }
                 }
             }
@@ -160,6 +172,57 @@ private fun EntryRow(index: Int, item: PlaylistItem, concert: ConcertSummary?, o
             }
             val seconds = if (item.isSong) item.seconds else concert?.durationSeconds
             seconds?.let { Text(clock(it), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted) }
+        }
+    }
+}
+
+/** The episode Play starts (spec 013): the one in progress, else the first unwatched, else the first. */
+fun nextEpisodeIndex(progress: List<app.concertvault.tv.data.Progress?>): Int {
+    val started = progress.indexOfFirst { it != null && !it.watched && it.playedSeconds >= 30 }
+    if (started >= 0) return started
+    val unwatched = progress.indexOfFirst { it?.watched != true }
+    return if (unwatched >= 0) unwatched else 0
+}
+
+/** A TV show's episode (spec 013): a wide frame with how far it was watched, number, name, length and what it's about. */
+@Composable
+private fun EpisodeRow(item: PlaylistItem, concert: ConcertSummary?, onClick: () -> Unit) {
+    val backend = LocalBackend.current
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Palette.Surface.copy(alpha = 0.6f),
+            contentColor = Palette.Text,
+            focusedContainerColor = Palette.SurfaceRaised,
+            focusedContentColor = Palette.Text,
+        ),
+    ) {
+        Row(Modifier.padding(10.dp).alpha(if (concert == null) 0.5f else 1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(Modifier.size(width = 160.dp, height = 90.dp).clip(RoundedCornerShape(8.dp)).background(Palette.SurfaceRaised)) {
+                (concert?.backdrop ?: concert?.poster)?.let { AsyncImage(model = backend.api.resolve(it), imageLoader = backend.images, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                val p = concert?.progress
+                if (p?.watched == true) {
+                    Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).clip(RoundedCornerShape(50)).background(Palette.Background.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Check, contentDescription = stringResource(R.string.show_watched), modifier = Modifier.size(14.dp), tint = Palette.Text)
+                    }
+                } else if (p != null && p.playedSeconds >= 30 && (p.durationSeconds ?: 0.0) > 0) {
+                    val share = (p.playedSeconds / p.durationSeconds!!).toFloat().coerceIn(0f, 1f)
+                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Palette.Text.copy(alpha = 0.3f))) {
+                        Box(Modifier.fillMaxWidth(share).height(3.dp).background(Palette.Accent))
+                    }
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    item.episode?.let { Text("$it", style = MaterialTheme.typography.titleSmall, color = Palette.TextMuted) }
+                    Text(item.episodeName ?: stringResource(R.string.show_episode_number, item.episode ?: 0), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    concert?.durationSeconds?.let { Text(durationLabel(it).orEmpty(), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted) }
+                }
+                item.episodePlot?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextMuted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+            }
         }
     }
 }
