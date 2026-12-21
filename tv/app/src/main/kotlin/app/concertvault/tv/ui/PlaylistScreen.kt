@@ -64,10 +64,13 @@ fun PlaylistScreen(
     onDelete: () -> Unit,
     /** Collections: plays one of its concerts at random. */
     onSurprise: (() -> Unit)? = null,
+    /** A show's episode (spec 013): holding OK marks it watched or unwatched. */
+    onSetWatched: ((PlaylistItem, Boolean) -> Unit)? = null,
 ) {
     val backend = LocalBackend.current
     val play = remember { FocusRequester() }
     var menuFor by remember { mutableStateOf<Int?>(null) }
+    var episodeMenuFor by remember { mutableStateOf<Int?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     LaunchedEffect(confirmDelete) {
         if (confirmDelete) {
@@ -125,7 +128,7 @@ fun PlaylistScreen(
             } else {
                 LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = 40.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     itemsIndexed(playlist.items, key = { i, it -> "${it.key}-$i" }) { i, item ->
-                        if (playlist.isShow) EpisodeRow(item, concerts[item.concertId], onClick = { onPlay(i, false) })
+                        if (playlist.isShow) EpisodeRow(item, concerts[item.concertId], onClick = { onPlay(i, false) }, onLongClick = if (onSetWatched == null) null else ({ episodeMenuFor = i }))
                         else EntryRow(i, item, concerts[item.concertId], onClick = { onPlay(i, false) }, onLongClick = if (playlist.auto) null else ({ menuFor = i }))
                     }
                 }
@@ -144,6 +147,30 @@ fun PlaylistScreen(
             onDismiss = { menuFor = null },
         )
     }
+    episodeMenuFor?.let { i ->
+        val item = playlist.items.getOrNull(i)
+        if (item == null || onSetWatched == null) episodeMenuFor = null else {
+            val watched = concerts[item.concertId]?.progress?.watched == true
+            WatchedMenu(watched, onToggle = { onSetWatched(item, !watched); episodeMenuFor = null }, onDismiss = { episodeMenuFor = null })
+        }
+    }
+}
+
+/** Holding OK on an episode: mark it watched, or unwatched again. */
+@Composable
+fun WatchedMenu(watched: Boolean, onToggle: () -> Unit, onDismiss: () -> Unit) {
+    val first = remember { FocusRequester() }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.background(Palette.SurfaceRaised, RoundedCornerShape(16.dp)).padding(24.dp)) {
+            PillButton(
+                stringResource(if (watched) R.string.show_mark_unwatched else R.string.show_mark_watched),
+                onClick = onToggle,
+                icon = if (watched) null else Icons.Check,
+                modifier = Modifier.focusRequester(first),
+            )
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 }
 
 @Composable
@@ -221,10 +248,11 @@ fun ShowProgressBar(sp: ShowProgress, modifier: Modifier = Modifier) {
 
 /** A TV show's episode (spec 013): a wide frame with how far it was watched, number, name, length and what it's about. */
 @Composable
-private fun EpisodeRow(item: PlaylistItem, concert: ConcertSummary?, onClick: () -> Unit) {
+private fun EpisodeRow(item: PlaylistItem, concert: ConcertSummary?, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
     val backend = LocalBackend.current
     Surface(
         onClick = onClick,
+        onLongClick = onLongClick,
         modifier = Modifier.fillMaxWidth(),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
@@ -240,11 +268,7 @@ private fun EpisodeRow(item: PlaylistItem, concert: ConcertSummary?, onClick: ()
                 (concert?.backdrop ?: concert?.poster)?.let { AsyncImage(model = backend.api.resolve(it), imageLoader = backend.images, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                 val p = concert?.progress
                 if (p?.watched == true) {
-                    // Watched: the frame dimmed, a filled check in the middle and a full bar under it.
-                    Box(Modifier.fillMaxSize().background(Palette.Background.copy(alpha = 0.5f)))
-                    Box(Modifier.align(Alignment.Center).size(34.dp).clip(RoundedCornerShape(50)).background(Palette.Accent), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Check, contentDescription = stringResource(R.string.show_watched), modifier = Modifier.size(20.dp), tint = Palette.Text)
-                    }
+                    // Watched: a full bar under the frame (and a check after the name).
                     Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Palette.Accent))
                 } else if (p != null && p.playedSeconds >= 30 && (p.durationSeconds ?: 0.0) > 0) {
                     val share = (p.playedSeconds / p.durationSeconds!!).toFloat().coerceIn(0f, 1f)
@@ -256,12 +280,10 @@ private fun EpisodeRow(item: PlaylistItem, concert: ConcertSummary?, onClick: ()
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     item.episode?.let { Text("$it", style = MaterialTheme.typography.titleSmall, color = Palette.TextMuted) }
-                    Text(item.episodeName ?: stringResource(R.string.show_episode_number, item.episode ?: 0), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    if (concert?.progress?.watched == true) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Check, contentDescription = null, modifier = Modifier.size(14.dp), tint = Palette.Accent)
-                            Text(stringResource(R.string.show_watched), style = MaterialTheme.typography.labelMedium, color = Palette.Accent)
-                        }
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(item.episodeName ?: stringResource(R.string.show_episode_number, item.episode ?: 0), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        // Watched: a check right after the name.
+                        if (concert?.progress?.watched == true) Icon(Icons.Check, contentDescription = stringResource(R.string.show_watched), modifier = Modifier.size(16.dp), tint = Palette.Accent)
                     }
                     concert?.durationSeconds?.let { Text(durationLabel(it).orEmpty(), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted) }
                 }

@@ -221,6 +221,10 @@ class Api(
     /** "Start over" / "Mark unwatched". */
     override suspend fun clearProgress(concertId: String): ApiResult<Unit> = unit(send("progress/$concertId", null, "DELETE"))
 
+    /** The Mac's own "Mark watched" (POST /progress/:id/watched). */
+    override suspend fun markWatched(concertId: String, durationSeconds: Double?): ApiResult<Unit> =
+        unit(send("progress/$concertId/watched", null, "POST"))
+
     private fun unit(r: ApiResult<String>): ApiResult<Unit> = when (r) {
         is ApiResult.Ok -> ApiResult.Ok(Unit)
         is ApiResult.Unreachable -> r

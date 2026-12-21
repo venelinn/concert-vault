@@ -802,6 +802,13 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                             } else if (savePlaylist(p.deleted())) pop()
                         }
                     },
+                    onSetWatched = if (!p.isShow) null else ({ item, watched ->
+                        scope.launch {
+                            val length = playlistConcerts[item.concertId]?.durationSeconds
+                            if (watched) call { it.markWatched(item.concertId, length) } else call { it.clearProgress(item.concertId) }
+                            refreshEpisodes()
+                        }
+                    }),
                     onSurprise = if (!p.auto || p.isShow) null else ({
                         p.items.randomOrNull()?.let { item -> scope.launch { call { it.concert(item.concertId) }?.let { push(Screen.Player(it, it.resumeAt())) } } }
                     }),
@@ -1080,8 +1087,15 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     }
 
     val b = backend
+    // Hold OK on a concert or episode: watched / unwatched without playing.
+    val setWatched: suspend (app.concertvault.tv.data.ConcertSummary, Boolean) -> Boolean = { c, watched ->
+        val ok = (if (watched) call { it.markWatched(c.id, c.durationSeconds) } else call { it.clearProgress(c.id) }) != null
+        if (ok) scope.launch { refreshEpisodes() }
+        ok
+    }
     CompositionLocalProvider(
         LocalSyncStatus provides syncBadge,
+        app.concertvault.tv.ui.LocalSetWatched provides (if (backend != null) setWatched else null),
         app.concertvault.tv.ui.LocalOpenStats provides (if (backend != null) ({ if (stack.lastOrNull() != Screen.Stats) push(Screen.Stats) }) else null),
         app.concertvault.tv.ui.LocalOpenDocumentaries provides (if (backend != null) ({ openDocumentaries() }) else null),
         LocalSyncPercent provides syncProgress?.let { (d, t) -> if (t > 0) (d * 100 / t).toInt() else null },

@@ -96,6 +96,8 @@ fun Rail(
     selected: Int?,
     inList: (ConcertSummary) -> Boolean,
     modifier: Modifier = Modifier,
+    /** Marked watched (true) or unwatched here, before the page reloads; null = as loaded. */
+    watched: (String) -> Boolean? = { null },
     size: RailSize = RailSize.Large,
     removable: Boolean = false,
     /** The concert whose Play was pressed and is opening (its button reads "Loading…"). */
@@ -129,7 +131,7 @@ fun Rail(
             val from = (first - 1).coerceAtLeast(0)
             val to = (first + 7).coerceAtMost(shelf.items.lastIndex)
             for (i in from..to) {
-                val concert = shelf.items[i]
+                val concert = shelf.items[i].markedWatched(watched(shelf.items[i].id))
                 key(concert.id) {
                     RailCard(
                         concert = concert,
@@ -260,13 +262,8 @@ private fun RailCard(
         }
         val progress = concert.progress
         if (progress?.watched == true) {
-            Icon(
-                Icons.Check,
-                contentDescription = stringResource(R.string.watched),
-                tint = Palette.Background,
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = if (inList) 32.dp else 6.dp)
-                    .background(Palette.Text, RoundedCornerShape(50)).padding(3.dp).size(10.dp),
-            )
+            // Watched: a full bar along the bottom (nothing over the poster), a check in the open card.
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).background(Palette.Progress))
         } else if (progress != null && (progress.durationSeconds ?: 0.0) > 0) {
             val share = (progress.playedSeconds / (progress.durationSeconds ?: 1.0)).toFloat().coerceIn(0f, 1f)
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).background(Palette.Background.copy(alpha = 0.6f))) {
@@ -283,17 +280,21 @@ private fun RailCard(
 @Composable
 private fun CardButtons(concert: ConcertSummary, selected: Int?, inList: Boolean, removable: Boolean, loading: Boolean) {
     val resume = concert.progress?.let { !it.watched && it.playedSeconds > 0 } == true
+    val watched = concert.progress?.watched == true
+    val canMark = LocalSetWatched.current != null
     val labels = listOf(
         stringResource(if (resume) R.string.resume else R.string.play),
         stringResource(if (inList) R.string.in_my_list else R.string.add_to_my_list),
         stringResource(R.string.more_info),
+        stringResource(if (watched) R.string.show_mark_unwatched else R.string.show_mark_watched),
         stringResource(R.string.remove_from_continue),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         RoundButton(Icons.Play, labels[0], selected = selected == 0, primary = true, enabled = concert.available)
         RoundButton(if (inList) Icons.Check else Icons.Plus, labels[1], selected = selected == 1)
         RoundButton(Icons.Info, labels[2], selected = selected == 2)
-        if (removable) RoundButton(Icons.Close, labels[3], selected = selected == 3)
+        if (canMark) WatchedButton(labels[3], watched, selected = selected == 3)
+        if (removable) RoundButton(Icons.Close, labels[4], selected = selected == 4)
         // The selected button's name, as Netflix shows on hover.
         // Play pressed: say so until the player opens (fetching the concert takes a moment).
         val label = if (loading) stringResource(R.string.loading) else selected?.let { labels[it] }
@@ -310,12 +311,28 @@ private fun CardDetails(c: ConcertSummary, width: Dp, focused: Boolean) {
             val meta = listOfNotNull(c.date?.take(4), durationLabel(c.durationSeconds))
             if (meta.isNotEmpty()) Text(meta.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.75f))
             c.quality?.let { QualityBadge(it) }
+            if (c.progress?.watched == true) Icon(Icons.Check, contentDescription = stringResource(R.string.watched), tint = Palette.Accent, modifier = Modifier.size(14.dp))
             val p = c.progress
             val d = p?.durationSeconds ?: c.durationSeconds
             if (p != null && !p.watched && d != null && d > p.playedSeconds && p.playedSeconds > 0) {
                 durationLabel(d - p.playedSeconds)?.let { Text(stringResource(R.string.time_left, it), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.75f)) }
             }
         }
+    }
+}
+
+/** Mark watched / unwatched: an eye, filled in red once watched. */
+@Composable
+private fun WatchedButton(label: String, watched: Boolean, selected: Boolean) {
+    if (!watched) return RoundButton(Icons.Eye, label, selected = selected)
+    val scale by animateFloatAsState(if (selected) 1.15f else 1f, tween(150), label = "button")
+    Box(
+        Modifier.size(30.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+            .background(Palette.Accent, RoundedCornerShape(50))
+            .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(50)) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Eye, contentDescription = label, tint = Color.White, modifier = Modifier.size(14.dp))
     }
 }
 

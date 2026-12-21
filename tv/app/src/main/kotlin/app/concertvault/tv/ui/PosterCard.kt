@@ -5,6 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import app.concertvault.tv.R
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.tv.material3.Icon
@@ -39,7 +45,7 @@ private val shape = RoundedCornerShape(8.dp)
 /** 2:3 poster with the artist and show under it; grows and gets a light ring when focused. */
 @Composable
 fun PosterCard(
-    concert: ConcertSummary,
+    original: ConcertSummary,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     width: Dp = 104.dp,
@@ -50,10 +56,24 @@ fun PosterCard(
     onLongClick: (() -> Unit)? = null,
 ) {
     val backend = LocalBackend.current
+    // Holding OK: mark watched / unwatched (shown here at once, before the page reloads).
+    val setWatched = LocalSetWatched.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var marked by androidx.compose.runtime.remember(original.id) { androidx.compose.runtime.mutableStateOf<Boolean?>(null) }
+    var menu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val concert = original.markedWatched(marked)
+    if (menu && setWatched != null) {
+        val watched = concert.progress?.watched == true
+        WatchedMenu(watched, onToggle = {
+            menu = false
+            marked = !watched
+            scope.launch { if (!setWatched(original, !watched)) marked = null }
+        }, onDismiss = { menu = false })
+    }
     Column(modifier.width(width), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Card(
             onClick = onClick,
-            onLongClick = onLongClick,
+            onLongClick = onLongClick ?: setWatched?.let { { menu = true } },
             modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).onFocusChanged { if (it.isFocused) onFocus() },
             glow = CardDefaults.glow(focusedGlow = Glow(elevationColor = parseColor(concert.color) ?: Palette.Accent, elevation = 12.dp)),
             shape = CardDefaults.shape(shape),
@@ -88,12 +108,8 @@ fun PosterCard(
                 }
                 val progress = concert.progress
                 if (progress?.watched == true) {
-                    Icon(
-                        Icons.Check,
-                        contentDescription = null,
-                        tint = Palette.Background,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(Palette.Text, RoundedCornerShape(50)).padding(3.dp).size(10.dp),
-                    )
+                    // Watched: a full bar along the bottom, a check after the name.
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp).background(Palette.Progress))
                 } else if (progress != null && (progress.durationSeconds ?: 0.0) > 0) {
                     val share = (progress.playedSeconds / (progress.durationSeconds ?: 1.0)).toFloat().coerceIn(0f, 1f)
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp).background(Palette.Background.copy(alpha = 0.6f))) {
@@ -112,7 +128,10 @@ fun PosterCard(
             }
         }
         if (!showCaption) return@Column
-        Text(concert.artist ?: "", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(concert.artist ?: "", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (concert.progress?.watched == true) Icon(Icons.Check, contentDescription = stringResource(R.string.watched), tint = Palette.Accent, modifier = Modifier.size(12.dp))
+        }
         Text(
             listOfNotNull(concert.date?.take(4), concert.show).joinToString(" · "),
             style = MaterialTheme.typography.labelSmall,

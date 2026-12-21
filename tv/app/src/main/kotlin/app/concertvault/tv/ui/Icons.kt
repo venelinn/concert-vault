@@ -112,6 +112,11 @@ object Icons {
         arcTo(8.5f, 8.5f, 0f, true, true, 11.99f, 3.5f)
         moveTo(12f, 11f); lineTo(12f, 16.5f); moveTo(12f, 7.6f); lineTo(12f, 7.7f)
     }
+    /** An eye: watched / unwatched. */
+    val Eye = icon("eye", filled = false) {
+        moveTo(2.5f, 12f); curveTo(5f, 6.5f, 19f, 6.5f, 21.5f, 12f); curveTo(19f, 17.5f, 5f, 17.5f, 2.5f, 12f); close()
+        moveTo(12f, 9f); arcTo(3f, 3f, 0f, true, true, 11.99f, 9f)
+    }
     /** A flag on a pole: chapters flagged for a review (spec 010). */
     val Flag = icon("flag", filled = false) {
         moveTo(5f, 21f); lineTo(5f, 4f)

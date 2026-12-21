@@ -27,6 +27,10 @@ interface CatalogSource {
     suspend fun setInMyList(id: String, inList: Boolean): ApiResult<Unit>
     suspend fun reportProgress(concertId: String, report: ProgressReport): ApiResult<Unit>
     suspend fun clearProgress(concertId: String): ApiResult<Unit>
+    /** "Mark watched" without playing (spec 013: a show's episode): as if played to the end. */
+    suspend fun markWatched(concertId: String, durationSeconds: Double?): ApiResult<Unit> =
+        if (durationSeconds == null || durationSeconds <= 0) ApiResult.Failed("noDuration")
+        else reportProgress(concertId, ProgressReport(null, 0.0, durationSeconds, durationSeconds))
 
     /** Flags the concert's chapters for a review on the Mac (spec 010), with where playback was; or unflags it. */
     suspend fun setChaptersFlag(id: String, flagged: Boolean, mark: ReviewMark = ReviewMark()): ApiResult<Unit>

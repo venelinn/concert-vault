@@ -125,6 +125,10 @@ fun RailStack(
     // My list changes made here, shown before the page reloads.
     val listed = remember { mutableStateMapOf<String, Boolean>() }
     fun inList(c: ConcertSummary) = listed[c.id] ?: c.inMyList
+    // Watched marks set here (button 3), shown before the page reloads.
+    val setWatched = LocalSetWatched.current
+    val marked = remember { mutableStateMapOf<String, Boolean>() }
+    fun watched(c: ConcertSummary) = marked[c.id] ?: (c.progress?.watched == true)
     fun railOf(shelf: Shelf) = state.rails.getOrPut(shelf.id) { RailState() }.also {
         if (it.index > shelf.items.lastIndex) it.index = shelf.items.lastIndex.coerceAtLeast(0)
     }
@@ -141,6 +145,7 @@ fun RailStack(
     LaunchedEffect(target) { state.y.animateTo(target, RailSlide) }
 
     fun removable(shelf: Shelf) = onRemove != null && shelf.id == CONTINUE_SHELF
+    fun lastButton(shelf: Shelf) = if (removable(shelf)) 4 else if (setWatched != null) 3 else 2
     fun step(rail: RailState, by: Int, size: Int) {
         val next = (rail.index + by).coerceIn(0, size - 1)
         if (next == rail.index) return
@@ -159,7 +164,12 @@ fun RailStack(
                 listed[concert.id] = next
                 scope.launch { if (!onToggleList(concert.id, next)) listed[concert.id] = !next }
             }
-            3 -> {
+            3 -> if (setWatched != null) {
+                val next = !watched(concert)
+                marked[concert.id] = next
+                scope.launch { if (!setWatched(concert, next)) marked.remove(concert.id) }
+            }
+            4 -> {
                 selected = null
                 onRemove?.invoke(concert.id)
             }
@@ -204,7 +214,7 @@ fun RailStack(
                 true
             }
             Key.DirectionRight -> {
-                if (sel != null && sel < (if (removable(shelf)) 3 else 2)) selected = sel + 1 else { selected = null; step(rail, 1, shelf.items.size) }
+                if (sel != null && sel < lastButton(shelf)) selected = sel + 1 else { selected = null; step(rail, 1, shelf.items.size) }
                 true
             }
             Key.DirectionDown -> {
@@ -248,6 +258,7 @@ fun RailStack(
                                 active = r == state.row,
                                 selected = if (r == state.row) selected else null,
                                 inList = ::inList,
+                                watched = { id -> marked[id] },
                                 size = size,
                                 removable = removable(shelf),
                                 loading = loadingId,

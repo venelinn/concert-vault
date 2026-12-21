@@ -332,6 +332,16 @@ enum class NavPage { Home, Concerts, MyList, Documentaries, Playlists }
 /** Opens the Documentaries tab (spec 013), provided by the app so every screen's header has it. */
 val LocalOpenDocumentaries = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
+/** Marks a concert watched (true) or unwatched, without playing; false when the source refused. Null: no such action. */
+val LocalSetWatched = androidx.compose.runtime.staticCompositionLocalOf<(suspend (app.concertvault.tv.data.ConcertSummary, Boolean) -> Boolean)?> { null }
+
+/** [c] as marked here, before the page reloads: watched in full, or no progress at all. */
+fun app.concertvault.tv.data.ConcertSummary.markedWatched(watched: Boolean?): app.concertvault.tv.data.ConcertSummary = when (watched) {
+    null -> this
+    true -> copy(progress = app.concertvault.tv.data.Progress(durationSeconds ?: 1.0, durationSeconds, true))
+    false -> copy(progress = null)
+}
+
 /**
  * The web's header on TV: the brand, Home · Concerts · Documentaries · Playlists in the middle, Search,
  * Stats and Settings icons. My list opens from the Playlists tab (spec 013), so it lights Playlists.
