@@ -40,7 +40,8 @@ export default async function DocumentariesPage() {
     href: `/shows/${s.id}`,
     meta: s.seasons > 1 ? `${t("seasons", { count: s.seasons })} · ${t("episodes", { count: s.episodes })}` : t("episodes", { count: s.episodes }),
   }))
-  const films = catalogItemsByIds(db, documentaryFilmIds(db))
+  // Everything here is a documentary: no "Documentary" badge on each card.
+  const films = catalogItemsByIds(db, documentaryFilmIds(db)).map((f) => ({ ...f, film: false }))
   const posters = Object.fromEntries(postersFor(db, films.map((f) => f.id)))
   const action = myListAction(listIds(db))
   const offline = (await getSources()).filter((s) => !s.online).map((s) => s.id)
