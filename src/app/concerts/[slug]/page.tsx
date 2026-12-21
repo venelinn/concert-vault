@@ -9,7 +9,6 @@ import { AboutBand } from "@/components/AboutBand"
 import { ConcertActions } from "@/components/ConcertActions"
 import { PlayButton } from "@/components/PlayButton"
 import { MyListButton } from "@/components/MyListButton"
-import { MoreFromArtistButton } from "@/components/MoreFromArtistButton"
 import { WatchedButton } from "@/components/WatchedButton"
 import { getProgress } from "@/lib/db/progress"
 import { isInList } from "@/lib/db/watchlist"
@@ -87,8 +86,6 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
   const band = bandFor(db, concert.artist_key, e.artist)
   const others = moreFromBand(db, concert.id, concert.artist_key)
   const otherPosters = postersFor(db, others.map((o) => o.id))
-  // The artist's page, when they have other concerts here.
-  const artistPage = others.length > 0 ? listBands(db, "name").find((b) => b.artistKey === concert.artist_key) : undefined
   const copies = duplicatesOf(db, concert.id).map((m) => ({ id: m.id, artist: m.artist, date: m.date, venue: m.venue, title: `${m.sourceName} · ${m.format}`, artist_key: m.artistKey }))
   const tDup = await getTranslations("Duplicates")
   const tConcert = await getTranslations("Concert")
@@ -121,7 +118,6 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
           <>
             <PlayButton concertId={concert.id} available={sourceOnline && concert.status !== "missing"} />
             <MyListButton concertId={concert.id} inList={isInList(db, concert.id)} />
-            {artistPage && <MoreFromArtistButton artist={e.artist ?? artistPage.name} href={`/artists/${artistPage.slug}`} />}
             <WatchedButton concertId={concert.id} watched={Boolean(getProgress(db, concert.id)?.watched)} />
           </>
         }

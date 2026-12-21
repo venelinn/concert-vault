@@ -10,7 +10,6 @@ import { ViewTransitionTarget } from "@/components/ViewTransitionTarget"
 import { ConcertNotes } from "@/components/ConcertNotes"
 import { PickButton, pickTitle } from "@/components/PickButton"
 import { MoreFromBand } from "@/components/MoreFromBand"
-import { MoreFromArtistButton } from "@/components/MoreFromArtistButton"
 import { Setlist } from "@/components/Setlist"
 import { buildSetlist } from "@/lib/setlist"
 import { artistLogo, postersFor, resolveConcertArt } from "@/lib/artwork/repo"
@@ -56,7 +55,6 @@ export default async function PublishedConcertPage({ params }: Props) {
   const { backdrop } = resolveConcertArt(db, concert)
   const band = bandFor(db, concert.artist_key, e.artist)
   const others = moreFromBand(db, concert.id, concert.artist_key)
-  const artistPage = others.length > 0 ? listBands(db, "name").find((b) => b.artistKey === concert.artist_key) : undefined
   const tCommon = await getTranslations("Common")
   const tConcert = await getTranslations("Concert")
   const setlist = buildSetlist(listMediaFiles(db, concert.id))
@@ -85,12 +83,7 @@ export default async function PublishedConcertPage({ params }: Props) {
         plot={concert.plot}
         logo={cached(artistLogo(db, concert.artist_key))}
         performers={<Performers names={performers} bandSlugs={bandSlugs} />}
-        actions={
-          <>
-            <PickButton concertId={concert.id} title={pickTitle({ artist: e.artist, title: effectiveTitle(concert), venue: e.venue, date: e.date }, tCommon("unknownArtist"))} bytes={concert.total_bytes} />
-            {artistPage && <MoreFromArtistButton artist={e.artist ?? artistPage.name} href={`/artists/${artistPage.slug}`} />}
-          </>
-        }
+        actions={<PickButton concertId={concert.id} title={pickTitle({ artist: e.artist, title: effectiveTitle(concert), venue: e.venue, date: e.date }, tCommon("unknownArtist"))} bytes={concert.total_bytes} />}
       />
       {/* Same two columns as the local page; the published copy has only the notes on the side. */}
       <div className={styles.concert__body}>

@@ -172,7 +172,7 @@ fun ConcertScreen(
                         modifier = if (playable) Modifier else Modifier.focusRequester(first),
                     )
                     onMoreFrom?.let { more ->
-                        IconPillButton(Icons.Stack, stringResource(R.string.more_from, concert.artist.orEmpty()), onClick = more)
+                        PillButton(stringResource(R.string.more_from, concert.artist.orEmpty()), onClick = more)
                     }
                 }
                 // From the NAS copy, an unavailable concert is one whose files aren't on the NAS (spec 003).

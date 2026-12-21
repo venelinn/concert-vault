@@ -64,7 +64,7 @@ object Icons {
     val Filter = icon("filter", filled = false) {
         moveTo(4f, 5f); lineTo(20f, 5f); lineTo(14f, 12.5f); lineTo(14f, 18.5f); lineTo(10f, 20f); lineTo(10f, 12.5f); close()
     }
-    /** Stacked cards: group by band, and more from the same artist. */
+    /** Stacked cards: group by band. */
     val Stack = icon("stack", filled = false) {
         moveTo(5f, 9f); lineTo(19f, 9f); lineTo(19f, 19f); lineTo(5f, 19f); close()
         moveTo(7f, 6f); lineTo(17f, 6f); moveTo(9f, 3.5f); lineTo(15f, 3.5f)
