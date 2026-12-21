@@ -501,7 +501,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     val overPausedPlayer = current is Screen.Player && !current.test && playerPausedAt != null
     // Not over playing video, typing or set-up screens.
     val idleAllowed = backend != null && (current == Screen.Home || current is Screen.Concert || current == Screen.Concerts ||
-        current == Screen.MyList || current == Screen.Search || current is Screen.Song || current == Screen.Settings || overPausedPlayer)
+        current == Screen.MyList || current == Screen.Playlists || current is Screen.PlaylistPage || current == Screen.Search || current is Screen.Song || current == Screen.Settings || overPausedPlayer)
     LaunchedEffect(s?.screensaverMinutes, idleAllowed, screensaver == null, searchIndex) {
         val minutes = s?.screensaverMinutes ?: 0
         if (!idleAllowed || minutes <= 0 || screensaver != null) return@LaunchedEffect

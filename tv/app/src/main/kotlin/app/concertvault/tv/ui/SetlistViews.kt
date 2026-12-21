@@ -186,7 +186,11 @@ private fun SetlistTimeline(items: List<SetlistItem>, total: Double, startAt: In
     val least = (total / 250).coerceAtLeast(1.0)
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 4.dp)
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                // A hold opened the Save sidebar, which took the release: start fresh when focus comes back.
+                if (!it.isFocused) held = false
+            }
             .onKeyEvent { e ->
                 when (e.key) {
                     Key.DirectionLeft -> { if (e.type == KeyEventType.KeyDown && index > 0) index--; true }
