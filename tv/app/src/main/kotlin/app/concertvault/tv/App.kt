@@ -148,7 +148,8 @@ private sealed interface Screen {
     data object Settings : Screen
     data class Samples(val items: List<ConcertDetail>) : Screen
     /** [test]: a spec 003 SMB test: the file is on a share, no progress saved anywhere. */
-    data class Player(val concert: ConcertDetail, val startAt: StartAt? = null, val test: Boolean = false) : Screen
+    /** [next]: a TV show's episodes still to come (spec 013), played in turn when this one ends. */
+    data class Player(val concert: ConcertDetail, val startAt: StartAt? = null, val test: Boolean = false, val next: List<String> = emptyList()) : Screen
     data object NasTest : Screen
     /** Add ([id] null) or edit a file server. */
     data class Server(val id: String?) : Screen
@@ -278,6 +279,31 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         playlists = list
     }
     fun refreshPlaylists() = scope.launch { loadPlaylists() }
+    /** Fresh cards (with progress) for the shows' episodes, after one was played. */
+    suspend fun refreshEpisodes() {
+        val b = backend ?: return
+        val ids = playlists.orEmpty().filter { it.isShow }.flatMap { p -> p.items.map { it.concertId } }.distinct()
+        val cards = ids.chunked(200).flatMap { (b.api.summaries(it) as? ApiResult.Ok)?.value.orEmpty() }
+        playlistConcerts = playlistConcerts + cards.associateBy { it.id }
+    }
+    /**
+     * A TV show's episodes in the full player (spec 013): the first of [ids] from where it was left, the
+     * rest in turn as each one ends. One that can't play is skipped. [replace]: in place of the ended one.
+     */
+    fun playEpisodes(ids: List<String>, replace: Boolean = false) {
+        scope.launch {
+            var rest = ids
+            while (rest.isNotEmpty()) {
+                val d = call { it.concert(rest.first()) }
+                rest = rest.drop(1)
+                if (d == null || !d.available) continue
+                val screen = Screen.Player(d, d.resumeAt(), next = rest)
+                if (replace) stack[stack.lastIndex] = screen else push(screen)
+                return@launch
+            }
+            if (replace) pop()
+        }
+    }
 
     // ---- Documentaries (spec 013): shows arrive with the playlists; films are the Type filter's, minus episodes.
     var docFilms by remember { mutableStateOf<List<app.concertvault.tv.data.ConcertSummary>?>(null) }
@@ -607,7 +633,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                         onPlay = { push(Screen.Player(it, it.resumeAt())) },
                         onPlayId = { id ->
                             val p = playlistOf(id)
-                            if (p != null) push(Screen.PlaylistPlay(playlistTitle(res, p), p.items, 0, false))
+                            if (p?.isShow == true) playEpisodes(p.items.drop(nextEpisodeIndex(p.items.map { playlistConcerts[it.concertId]?.progress })).map { it.concertId })
+                            else if (p != null) push(Screen.PlaylistPlay(playlistTitle(res, p), p.items, 0, false))
                             else scope.launch { call { it.concert(id) }?.let { push(Screen.Player(it, it.resumeAt())) } }
                         },
                         onToggleList = { id, inList -> call { it.setInMyList(id, inList) } != null },
@@ -739,7 +766,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 films = docFilms,
                 concerts = playlistConcerts,
                 onOpenShow = { p -> push(Screen.PlaylistPage(p.id)) },
-                onPlayShow = { p -> push(Screen.PlaylistPlay(playlistTitle(res, p), p.items, nextEpisodeIndex(p.items.map { playlistConcerts[it.concertId]?.progress }), false)) },
+                onPlayShow = { p -> playEpisodes(p.items.drop(nextEpisodeIndex(p.items.map { playlistConcerts[it.concertId]?.progress })).map { it.concertId }) },
                 onOpenFilm = { c -> scope.launch { call { it.concert(c.id) }?.let { push(Screen.Concert(it)) } } },
                 onHome = { pop() },
                 onConcerts = { stack[stack.lastIndex] = Screen.Concerts },
@@ -754,7 +781,10 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 } else PlaylistScreen(
                     playlist = p,
                     concerts = playlistConcerts,
-                    onPlay = { from, shuffle -> push(Screen.PlaylistPlay(playlistTitle(res, p), p.items, from, shuffle)) },
+                    onPlay = { from, shuffle ->
+                        if (p.isShow) playEpisodes(p.items.drop(from).map { it.concertId })
+                        else push(Screen.PlaylistPlay(playlistTitle(res, p), p.items, from, shuffle))
+                    },
                     onMove = { from, to -> scope.launch { savePlaylist(p.moved(from, to)) } },
                     onRemove = { item -> scope.launch { savePlaylist(p.without(item)) } },
                     onDelete = {
@@ -966,7 +996,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 val b = backend
                 if (b == null || s == null) {
                     pop()
-                } else {
+                } else key(current.concert.id) {
                     PlayerScreen(
                         api = b.api,
                         concert = current.concert,
@@ -1012,7 +1042,14 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                                     }
                                 }
                             }
+                            // Back on a show or Documentaries: the episodes' progress, so Play picks the next one.
+                            if (top is Screen.PlaylistPage || top == Screen.Documentaries) scope.launch {
+                                delay(700)
+                                refreshEpisodes()
+                            }
                         },
+                        // A show's episode ended: the next one starts (spec 013).
+                        onEnded = if (current.next.isEmpty()) null else ({ playEpisodes(current.next, replace = true) }),
                     )
                 }
             }

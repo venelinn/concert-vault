@@ -166,6 +166,8 @@ fun PlayerScreen(
     wake: PlayerWake? = null,
     /** Holding OK on a song in the setlist panel: save it to a playlist (spec 011); null = nothing. */
     onSaveSong: ((Song) -> Unit)? = null,
+    /** The end reached: what comes next (a show's next episode); null = back, as for a concert. */
+    onEnded: (() -> Unit)? = null,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -254,7 +256,7 @@ fun PlayerScreen(
                 // The end of the concert: save it (now watched) and go back to its page.
                 if (state == Player.STATE_ENDED) {
                     report()
-                    onBack()
+                    (onEnded ?: onBack)()
                 }
             }
         }
