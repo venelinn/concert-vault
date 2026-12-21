@@ -1,6 +1,6 @@
 "use client"
 
-import { BookOpen, Bookmark, House, List, Settings, type LucideIcon } from "lucide-react"
+import { BookOpen, Bookmark, House, List, ListMusic, Settings, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -14,6 +14,7 @@ const NAV_ITEMS = [
   { key: "catalog", href: "/catalog", icon: List },
   // The catalog filtered to My list (spec 002 FR-023, same as the TV's My list tab).
   { key: "myList", href: "/catalog?list=1", icon: Bookmark },
+  { key: "playlists", href: "/playlists", icon: ListMusic },
   { key: "settings", href: "/settings", icon: Settings },
   // The setup guide exists in the published copy only.
   { key: "guide", href: "/guide", icon: BookOpen },

@@ -1,0 +1,47 @@
+@use "styles/typo-mixins" as typo;
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--spacing-6) var(--spacing-5);
+
+  &__link {
+    display: grid;
+    gap: var(--spacing-1);
+    color: var(--on-surface);
+    text-decoration: none;
+    border-radius: var(--radius-lg);
+
+    &:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 4px;
+    }
+  }
+
+  &__link > :first-child {
+    margin-block-end: var(--spacing-2);
+    transition: var(--_grid-cover-transition, none);
+  }
+
+  &__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @include typo.ui-body($bold: true);
+  }
+
+  &__meta {
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &__link {
+      --_grid-cover-transition: transform 200ms var(--ease-out);
+    }
+  }
+
+  &__link:hover > :first-child {
+    transform: scale(1.03);
+  }
+}

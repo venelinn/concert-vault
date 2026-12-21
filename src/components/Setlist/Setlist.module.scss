@@ -37,7 +37,7 @@
   &__item {
     display: grid;
     break-inside: avoid;
-    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    grid-template-columns: var(--_setlist-columns, 2rem minmax(0, 1fr) auto);
     align-items: baseline;
     gap: var(--spacing-2);
     padding-block: var(--spacing-2);
@@ -51,6 +51,22 @@
       animation: rise 480ms var(--ease-out) both;
       animation-delay: calc(var(--shelf-intro-delay, 0ms) + 120ms + (min(var(--sibling-i, 16), 16) - 1) * 35ms);
     }
+  }
+
+  // With an action per row (Save to playlist): a narrow last column; the button shows fully on hover/focus.
+  &__list[data-actions] {
+    --_setlist-columns: 2rem minmax(0, 1fr) auto 2rem;
+  }
+
+  &__item:hover,
+  &__item:focus-within {
+    --_save-row-opacity: 1;
+  }
+
+  &__action {
+    display: flex;
+    justify-content: flex-end;
+    align-self: center;
   }
 
   &__number,

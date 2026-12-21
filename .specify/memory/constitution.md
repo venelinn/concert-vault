@@ -1,4 +1,10 @@
 <!--
+Sync Impact Report (3.9.0 → 3.10.0, MINOR, 2026-12-20, spec 011)
+- Principle I and Technology Constraints: owner viewing data now includes playlists (named lists of
+  concerts and songs). They change in production too, are exported in backups, are written by TVs
+  in their viewing files like My list, and are never published or sent to third parties.
+- Templates: no change needed. Follow-up: none.
+
 Sync Impact Report (3.8.0 → 3.9.0, MINOR, 2026-12-20, owner request)
 - Principle I: new "Owner's computers" exception. The dev server, only when started with
   `pnpm dev:lan`, also serves the whole app to private home-network addresses, so the owner can use it
@@ -53,7 +59,7 @@ Concert Vault is a single-user catalog of the owner's downloaded concerts.
   explicitly. A device MUST be paired with a one-time code before it can read anything; requests
   without a valid pairing MUST be refused, and the owner MUST be able to revoke any device at once.
   Paired devices MAY read the catalog and artwork and stream media read-only, and MAY change only
-  the owner's viewing data (watch list, playback progress, watched marks, watch history). Nothing served to them
+  the owner's viewing data (watch list, playlists, playback progress, watched marks, watch history). Nothing served to them
   MAY include local folder paths or source/drive names, and nothing is sent to third parties.
   Access from outside the local network is not allowed.
 - **Owner's computers exception**: the owner MAY open the app from their own computers on the home
@@ -68,7 +74,7 @@ Concert Vault is a single-user catalog of the owner's downloaded concerts.
   or a folder a computer of the owner's shares, such as a drive attached to the Mac). Because nothing
   leaves the home network, the snapshot and the TV MAY reference media by share name and path; the
   snapshot MUST NOT contain API keys, pairing tokens, notes or folder paths on the Mac itself. TVs MAY
-  write only the owner's viewing data (watch list, playback progress, watched marks, watch history), as per-device
+  write only the owner's viewing data (watch list, playlists, playback progress, watched marks, watch history), as per-device
   files in the sync folder, which the Mac app merges, plus a copy of their own settings without any
   password (`tv-settings.json`: servers, users, shares, catalog folder), so a reinstalled or new TV can
   restore them and ask only for passwords. File-share logins stay on the owner's devices
@@ -168,7 +174,7 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
   directly on the owner's devices (no app store). It keeps no catalog copy of its own, except the
   read-only shared snapshot or a read-only index of the owner's shared folders (Principle I); the Mac's local catalog stays the only source of truth. Its signing key and device credentials are never
   committed or exported.
-- **Owner viewing data** (watch list, playback progress, watched marks, watch history) MAY change while the app
+- **Owner viewing data** (watch list, playlists, playback progress, watched marks, watch history) MAY change while the app
   runs in production mode; it lives in the local store and is included in the export
   (Principle IV), but never in the published snapshot.
 - **Storage**: a local, embedded, file-based store (for example SQLite) on the Mac. Using a hosted
@@ -205,4 +211,4 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
   design, and `/speckit-analyze` flags violations. Exceptions MUST be written down with a
   justification and never introduced silently.
 
-**Version**: 3.9.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-20
+**Version**: 3.10.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-20

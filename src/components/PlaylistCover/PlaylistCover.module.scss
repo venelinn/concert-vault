@@ -1,0 +1,25 @@
+.cover {
+  display: grid;
+  grid-template-columns: var(--_cover-columns, 1fr);
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-high);
+
+  &[data-count="4"] {
+    --_cover-columns: 1fr 1fr;
+  }
+
+  &__image {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  &__icon {
+    inline-size: 40%;
+    block-size: 40%;
+    color: var(--on-surface-variant);
+  }
+}

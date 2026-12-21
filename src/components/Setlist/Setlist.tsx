@@ -1,10 +1,17 @@
+import type { ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { Section } from "@/components/ui/Section"
-import { formatClock, type Setlist as SetlistData } from "@/lib/setlist"
+import { formatClock, type Setlist as SetlistData, type SetlistEntry } from "@/lib/setlist"
 import styles from "./Setlist.module.scss"
 
+type SetlistProps = {
+  setlist: SetlistData | null
+  /** Something at the end of a song's row (Save to playlist, spec 011); nothing when it returns null. */
+  action?: (entry: SetlistEntry) => ReactNode
+}
+
 // Concert setlist: chapter titles with start times, or one-file-per-song folders (FR-065).
-export function Setlist({ setlist }: { setlist: SetlistData | null }) {
+export function Setlist({ setlist, action }: SetlistProps) {
   const t = useTranslations("Setlist")
   if (!setlist) return null
   const count = setlist.parts.reduce((n, p) => n + p.entries.length, 0)
@@ -18,7 +25,7 @@ export function Setlist({ setlist }: { setlist: SetlistData | null }) {
           <div key={p} className={styles.setlist__part}>
             {part.label && <p className={styles.setlist__label}>{part.label}</p>}
             {/* Long lists split into two columns when there's room (mock: less scrolling). */}
-            <ol className={styles.setlist__list} data-long={part.entries.length > 12 || undefined}>
+            <ol className={styles.setlist__list} data-long={part.entries.length > 12 || undefined} data-actions={action ? true : undefined}>
               {part.entries.map((e, i) => (
                 <li key={i} className={styles.setlist__item}>
                   <span className={styles.setlist__number} aria-hidden="true">
@@ -28,6 +35,7 @@ export function Setlist({ setlist }: { setlist: SetlistData | null }) {
                   <span className={styles.setlist__time}>
                     {e.start !== null ? formatClock(e.start) : e.duration !== null ? formatClock(e.duration) : null}
                   </span>
+                  {action && <span className={styles.setlist__action}>{action(e)}</span>}
                 </li>
               ))}
             </ol>

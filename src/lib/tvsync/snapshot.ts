@@ -2,6 +2,7 @@
 // shapes (spec 002 present.ts), with NAS locations instead of Mac URLs, snapshot paths for artwork,
 // and the fields the TV needs to sort, filter, group and search on its own.
 
+import { tvPlaylists, type TvPlaylist } from "../tv/playlists.ts"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { existingCachePath } from "../artwork/process.ts"
@@ -64,6 +65,8 @@ export type NasCatalog = {
   sounds: { sound: SoundTag; count: number }[]
   shelves: { id: string; title: string; ids: string[] }[]
   concerts: ConcertNas[]
+  /** Playlists (spec 011): Most played songs, then the owner's, deleted ones as tombstones (no items). */
+  playlists: TvPlaylist[]
 }
 
 /**
@@ -174,5 +177,5 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
     .map((s) => ({ id: s.id, title: shelfTitle(s.titleKey, s.titleValues), ids: s.items.map((i) => i.id) }))
   const { genres, sounds } = catalogQuery(db, { ...DEFAULT_STATE, group: false }, 1)
   const featuredIds = featuredConcertIds(db)
-  return { catalog: { featuredId: featuredIds[0] ?? null, featuredIds, genres, sounds, shelves, concerts }, files }
+  return { catalog: { featuredId: featuredIds[0] ?? null, featuredIds, genres, sounds, shelves, concerts, playlists: tvPlaylists(db, true) }, files }
 }

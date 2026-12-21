@@ -1,0 +1,59 @@
+@use "styles/typo-mixins" as typo;
+
+.save {
+  display: grid;
+  gap: var(--spacing-5);
+
+  &__list {
+    display: grid;
+    gap: var(--spacing-1);
+    max-block-size: 50vh;
+    overflow-y: auto;
+  }
+
+  &__option {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--spacing-3);
+    padding: var(--spacing-2) var(--spacing-1);
+    border-radius: var(--radius-sm);
+    color: var(--on-surface);
+    cursor: pointer;
+    @include typo.ui-body;
+
+    input {
+      inline-size: 1.125rem;
+      block-size: 1.125rem;
+      accent-color: var(--primary);
+    }
+  }
+
+  &__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__empty {
+    color: var(--on-surface-variant);
+    @include typo.ui-body;
+  }
+
+  &__new {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: var(--spacing-3);
+  }
+
+  &__error {
+    color: var(--error);
+    @include typo.ui-small;
+  }
+
+  // On a setlist row: quiet until the row is hovered or the button has focus.
+  &__row {
+    opacity: var(--_save-row-opacity, 0.55);
+  }
+}

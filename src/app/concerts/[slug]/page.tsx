@@ -9,6 +9,9 @@ import { AboutBand } from "@/components/AboutBand"
 import { ConcertActions } from "@/components/ConcertActions"
 import { PlayButton } from "@/components/PlayButton"
 import { MyListButton } from "@/components/MyListButton"
+import { SaveToPlaylist } from "@/components/SaveToPlaylist"
+import { playlistsFor } from "@/lib/db/playlists"
+import { concertSongs } from "@/lib/playlists/songs"
 import { WatchedButton } from "@/components/WatchedButton"
 import { getProgress } from "@/lib/db/progress"
 import { isInList } from "@/lib/db/watchlist"
@@ -78,6 +81,11 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
   const performers = parsePerformers(concert.performers)
   const files = listMediaFiles(db, concert.id)
   const setlist = buildSetlist(files)
+  // Save to playlist (spec 011): the playlists, and each setlist row's song as playlists see it.
+  const playlists = playlistsFor(db, concert.id)
+  const songs = concertSongs(files)
+  const songOf = (e: { title: string; start: number | null }) =>
+    songs.find((s) => s.title === e.title && (e.start === null ? s.start === 0 : Math.abs(s.start - e.start) < 0.5))
   // Performers that are bands in the catalog link to their page.
   const bandSlugs = performers.length ? Object.fromEntries(listBands(db, "name").map((b) => [b.artistKey, b.slug])) : {}
   const source = getSource(db, concert.source_id)
@@ -119,6 +127,7 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
             <PlayButton concertId={concert.id} available={sourceOnline && concert.status !== "missing"} />
             <MyListButton concertId={concert.id} inList={isInList(db, concert.id)} />
             <WatchedButton concertId={concert.id} watched={Boolean(getProgress(db, concert.id)?.watched)} />
+            <SaveToPlaylist item={{ concertId: concert.id }} playlists={playlists} />
           </>
         }
         performers={<Performers names={performers} bandSlugs={bandSlugs} />}
@@ -141,7 +150,13 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
       <div className={styles.concert__body}>
         <div className={styles.concert__main}>
           <div className={styles.concert__card}>
-            <Setlist setlist={setlist} />
+            <Setlist
+              setlist={setlist}
+              action={(e) => {
+                const song = songOf(e)
+                return song ? <SaveToPlaylist appearance="row" songTitle={song.title} playlists={playlists} item={{ concertId: concert.id, ...song }} /> : null
+              }}
+            />
           </div>
           <MoreFromBand id="also-in-collection" title={tDup("alsoIn")} artist={e.artist} concerts={copies} posters={postersFor(db, copies.map((c) => c.id))} />
           <MoreFromBand artist={e.artist} concerts={others} posters={otherPosters} />

@@ -169,6 +169,30 @@ CREATE TABLE IF NOT EXISTS watchlist_entry (
 );
 CREATE INDEX IF NOT EXISTS watchlist_entry_added_at ON watchlist_entry (added_at);
 
+CREATE TABLE IF NOT EXISTS playlist (
+  id uuid PRIMARY KEY,
+  name text NOT NULL,
+  description text,
+  created_at timestamptz NOT NULL,
+  updated_at timestamptz NOT NULL,
+  deleted_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS playlist_updated_at ON playlist (updated_at);
+
+CREATE TABLE IF NOT EXISTS playlist_item (
+  playlist_id uuid NOT NULL REFERENCES playlist(id) ON DELETE CASCADE,
+  position bigint NOT NULL CHECK (position >= 0),
+  concert_id uuid NOT NULL REFERENCES concert(id) ON DELETE CASCADE,
+  media_file_id uuid,
+  song_key text,
+  song_title text,
+  song_start double precision,
+  song_seconds double precision,
+  added_at timestamptz NOT NULL,
+  UNIQUE (playlist_id, position)
+);
+CREATE INDEX IF NOT EXISTS playlist_item_concert ON playlist_item (concert_id);
+
 CREATE TABLE IF NOT EXISTS playback_progress (
   concert_id uuid PRIMARY KEY REFERENCES concert(id) ON DELETE CASCADE,
   media_file_id uuid REFERENCES media_file(id) ON DELETE SET NULL,

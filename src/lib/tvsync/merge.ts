@@ -4,6 +4,7 @@
 // owner's removals (viewing_removal). A per-device watermark (nas_device.merged_through) makes merging
 // idempotent; the TVs drop changes up to it (manifest `merged`). Reads only the viewing folder.
 
+import { applyPlaylistRecord, parsePlaylistRecord } from "../db/playlists.ts"
 import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 import type { Db } from "../db/connection.ts"
@@ -16,7 +17,7 @@ const DEVICE_ID = /^[A-Za-z0-9-]{8,64}$/
 
 export type ViewingChange = {
   concertId: string
-  kind: "list" | "progress" | "watched" | "clear" | "session" | "review"
+  kind: "list" | "progress" | "watched" | "clear" | "session" | "review" | "playlist"
   at: string
   inList?: boolean
   fileId?: string | null
@@ -29,6 +30,8 @@ export type ViewingChange = {
   /** kind "review": flagged (true) or unflagged for a chapters review, with where playback was (spec 010). */
   review?: boolean
   song?: string | null
+  /** kind "playlist": the whole playlist as the TV has it, or its deletion (spec 011); concertId is the playlist id. */
+  playlist?: unknown
 }
 
 export type MergeReport = {
@@ -49,7 +52,7 @@ function parseChanges(raw: unknown): ViewingChange[] {
   if (!Array.isArray(raw)) return []
   return raw.filter(
     (c): c is ViewingChange =>
-      c !== null && typeof c === "object" && typeof c.concertId === "string" && ["list", "progress", "watched", "clear", "session", "review"].includes(c.kind) && isTime(c.at),
+      c !== null && typeof c === "object" && typeof c.concertId === "string" && ["list", "progress", "watched", "clear", "session", "review", "playlist"].includes(c.kind) && isTime(c.at),
   )
 }
 
@@ -58,6 +61,11 @@ type ProgressRow = { updated_at: string; watched: number; watched_at: string | n
 /** Applies one change if it is newer than what the catalog has. Returns whether it changed anything. */
 export function applyChange(db: Db, c: ViewingChange, device: string | null = null): boolean {
   if (c.kind === "session") return false
+  if (c.kind === "playlist") {
+    // Whole playlist, newest wins against the Mac's last change or deletion.
+    const rec = parsePlaylistRecord(c.playlist)
+    return rec !== null && rec.id === c.concertId.toLowerCase() && applyPlaylistRecord(db, rec)
+  }
   const known = stmt(db, "SELECT 1 FROM concert WHERE id = ?").get(c.concertId)
   if (!known) return false
 

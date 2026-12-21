@@ -1,0 +1,37 @@
+import type { Metadata } from "next"
+import { notFound } from "next/navigation"
+import { getTranslations } from "next-intl/server"
+import { PlaylistEntries } from "@/components/PlaylistEntries"
+import { PlaylistHeader } from "@/components/PlaylistHeader"
+import { getDb } from "@/lib/db/connection"
+import { playlistView } from "@/lib/playlists/view"
+import styles from "../../page.module.scss"
+
+export const dynamic = "force-dynamic"
+
+type PlaylistPageProps = { params: Promise<{ id: string }> }
+
+export async function generateMetadata({ params }: PlaylistPageProps): Promise<Metadata> {
+  const view = playlistView(getDb(), (await params).id)
+  if (!view) return {}
+  const t = await getTranslations("Playlists")
+  return { title: view.auto ? t("mostPlayed") : view.name }
+}
+
+// One playlist (spec 011 US4): header with cover and actions, then its entries in order.
+export default async function PlaylistPage({ params }: PlaylistPageProps) {
+  const { id } = await params
+  const view = playlistView(getDb(), id)
+  if (!view) notFound()
+  const t = await getTranslations("Playlists")
+  const minutes = Math.round(view.seconds / 60)
+  const hours = Math.floor(minutes / 60)
+  const length = view.seconds > 0 ? (hours > 0 ? t("lengthHours", { hours, minutes: minutes % 60 }) : t("lengthMinutes", { minutes })) : null
+  const meta = [t("count", { count: view.entries.length }), length].filter(Boolean).join(" · ")
+  return (
+    <div className={styles.page}>
+      <PlaylistHeader id={view.id} name={view.auto ? t("mostPlayed") : (view.name ?? "")} description={view.auto ? t("mostPlayedDescription") : view.description} auto={view.auto} meta={meta} covers={view.covers} />
+      <PlaylistEntries playlistId={view.id} entries={view.entries} auto={view.auto} />
+    </div>
+  )
+}

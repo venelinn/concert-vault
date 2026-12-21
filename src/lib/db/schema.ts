@@ -236,6 +236,37 @@ export const TABLES: Table[] = [
     indexes: [{ name: "watchlist_entry_added_at", columns: "added_at" }],
   },
   {
+    // Playlists (spec 011): named lists of concerts and songs. Owner viewing data (constitution 3.10.0).
+    // A deleted playlist keeps its row with deleted_at set, so an older TV copy can't bring it back.
+    name: "playlist",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "name", type: "text" },
+      { name: "description", type: "text", nullable: true },
+      { name: "created_at", type: "timestamp" },
+      { name: "updated_at", type: "timestamp" },
+      { name: "deleted_at", type: "timestamp", nullable: true },
+    ],
+    indexes: [{ name: "playlist_updated_at", columns: "updated_at" }],
+  },
+  {
+    // One playlist entry, in order: a whole concert, or one song (file + song key + start as saved).
+    name: "playlist_item",
+    columns: [
+      { name: "playlist_id", type: "uuid", references: { table: "playlist", column: "id", onDelete: "CASCADE" } },
+      { name: "position", type: "integer", check: "position >= 0" },
+      { name: "concert_id", type: "uuid", references: { table: "concert", column: "id", onDelete: "CASCADE" } },
+      { name: "media_file_id", type: "uuid", nullable: true },
+      { name: "song_key", type: "text", nullable: true },
+      { name: "song_title", type: "text", nullable: true },
+      { name: "song_start", type: "real", nullable: true },
+      { name: "song_seconds", type: "real", nullable: true },
+      { name: "added_at", type: "timestamp" },
+    ],
+    uniques: [["playlist_id", "position"]],
+    indexes: [{ name: "playlist_item_concert", columns: "concert_id" }],
+  },
+  {
     // How far a concert was played (spec 002 US5, data-model.md playback_progress). Shared by all TVs.
     name: "playback_progress",
     columns: [

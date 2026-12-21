@@ -1,0 +1,81 @@
+@use "styles/typo-mixins" as typo;
+
+.entries {
+  display: grid;
+  border-block-start: 1px solid var(--outline-variant);
+
+  &__row {
+    --_entries-dim: 1;
+
+    display: grid;
+    grid-template-columns: 2rem 2.75rem minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--spacing-3);
+    padding-block: var(--spacing-2);
+    border-block-end: 1px solid var(--outline-variant);
+
+    &[data-missing] {
+      --_entries-dim: 0.5;
+    }
+  }
+
+  &__number,
+  &__length {
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+    @include typo.ui-caption;
+  }
+
+  &__thumb {
+    overflow: hidden;
+    aspect-ratio: 2 / 3;
+    border-radius: var(--radius-sm);
+    background: var(--surface-container-high);
+    opacity: var(--_entries-dim);
+
+    img {
+      inline-size: 100%;
+      block-size: 100%;
+      object-fit: cover;
+    }
+  }
+
+  &__text {
+    display: grid;
+    gap: var(--spacing-1);
+    min-inline-size: 0;
+    opacity: var(--_entries-dim);
+  }
+
+  &__title {
+    overflow: hidden;
+    color: var(--on-surface);
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @include typo.ui-body($bold: true);
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
+
+  &__from {
+    overflow: hidden;
+    color: var(--on-surface-variant);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @include typo.ui-caption;
+  }
+
+  &__actions {
+    display: flex;
+    gap: var(--spacing-1);
+  }
+
+  &__error {
+    color: var(--error);
+    @include typo.ui-small;
+  }
+}
