@@ -11,6 +11,7 @@ import { normalizeText } from "../search/normalize.ts"
 import { resolveKnownArtists } from "./known-artists.ts"
 import { resolveDetails } from "./details.ts"
 import { markMissing, upsertConcert } from "./merge.ts"
+import { adoptAllMoved } from "./moved.ts"
 import { recognize, type Candidate } from "./recognize.ts"
 import { createLimiter } from "./limit.ts"
 import { readConcertMedia, type TagInfo } from "./tags.ts"
@@ -344,6 +345,15 @@ export function startSync(db: Db, sourceId?: string): StartResult {
       } catch (error) {
         failed = error instanceof Error ? error.message : String(error)
         setSourceState(db, r.rowId, "failed")
+      }
+    }
+    // Concerts that went missing because their files moved elsewhere are adopted by the new place.
+    if (!controller.signal.aborted) {
+      try {
+        const moved = transaction(db, () => adoptAllMoved(db))
+        if (moved > 0) console.info(`[sync] ${moved} moved concert(s) adopted by their new place`)
+      } catch (error) {
+        console.warn(`[sync] moved concerts: ${error instanceof Error ? error.message : String(error)}`)
       }
     }
     const state: SyncRunState = controller.signal.aborted ? "interrupted" : failed ? "failed" : "done"
