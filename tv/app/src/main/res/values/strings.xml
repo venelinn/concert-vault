@@ -98,6 +98,15 @@
     <string name="time_left">%1$s left</string>
     <string name="watched">Watched</string>
     <string name="add_to_my_list">Add to My list</string>
+    <string name="more_from">More from %1$s</string>
+    <string name="more_from_label">More from</string>
+    <string name="artist_rail_all">Concerts</string>
+    <string name="artist_rail_decade">%1$ds · %2$d</string>
+    <string name="artist_rail_undated">Undated · %1$d</string>
+    <plurals name="artist_concerts">
+        <item quantity="one">%d concert</item>
+        <item quantity="other">%d concerts</item>
+    </plurals>
     <string name="nav_my_list">My list</string>
     <string name="view_list">List</string>
     <string name="card_hold_hint">OK to open</string>

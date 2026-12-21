@@ -78,6 +78,8 @@ fun ConcertScreen(
     onToggleList: suspend (inList: Boolean) -> Boolean,
     /** How the setlist shows (Settings → Playback → Concert page). */
     setlistStyle: SetlistStyle = SetlistStyle.Cards,
+    /** Opens the artist's other concerts; null hides the button (no others, or no catalog index yet). */
+    onMoreFrom: (() -> Unit)? = null,
 ) {
     val backend = LocalBackend.current
     val scope = rememberCoroutineScope()
@@ -169,6 +171,9 @@ fun ConcertScreen(
                         },
                         modifier = if (playable) Modifier else Modifier.focusRequester(first),
                     )
+                    onMoreFrom?.let { more ->
+                        IconPillButton(Icons.Stack, stringResource(R.string.more_from, concert.artist.orEmpty()), onClick = more)
+                    }
                 }
                 // From the NAS copy, an unavailable concert is one whose files aren't on the NAS (spec 003).
                 val fromNas = LocalBackend.current.api is app.concertvault.tv.data.nas.NasSource

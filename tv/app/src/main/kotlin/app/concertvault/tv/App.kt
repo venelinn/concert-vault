@@ -63,6 +63,10 @@ import app.concertvault.tv.data.apiBase
 import app.concertvault.tv.player.PlayerScreen
 import app.concertvault.tv.ui.Backend
 import app.concertvault.tv.ui.ConcertScreen
+import app.concertvault.tv.data.ConcertSummary
+import app.concertvault.tv.ui.RailsState
+import app.concertvault.tv.ui.artistMatchKey
+import app.concertvault.tv.ui.ArtistScreen
 import app.concertvault.tv.ui.ConcertsScreen
 import app.concertvault.tv.ui.ConcertsState
 import app.concertvault.tv.ui.ConnectScreen
@@ -109,6 +113,8 @@ private sealed interface Screen {
     data class Offline(val address: String) : Screen
     data object Home : Screen
     data class Concert(val detail: ConcertDetail) : Screen
+    /** "More from <artist>": the artist's concerts, opened from a concert page. */
+    data class Artist(val from: ConcertDetail, val concerts: List<ConcertSummary>, val rails: RailsState = RailsState()) : Screen
     data object Search : Screen
     /** Every concert where a song is played (spec 007 US3/US8). */
     data class Song(val song: Suggestion) : Screen
@@ -564,6 +570,23 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                     }
                 },
                 onToggleList = { inList -> call { it.setInMyList(current.detail.id, inList) } != null },
+                // The artist's concerts from the TV's catalog index (Mac or NAS alike); shown when there are others.
+                onMoreFrom = artistMatchKey(current.detail.artist)?.let { key ->
+                    val ids = searchIndex?.concerts?.values?.filter { artistMatchKey(it.artist) == key }?.map { it.id }.orEmpty()
+                    if (ids.size < 2) null else ({
+                        scope.launch { call { it.summaries(ids) }?.takeIf { it.isNotEmpty() }?.let { push(Screen.Artist(current.detail, it)) } }
+                    })
+                },
+            )
+            is Screen.Artist -> ArtistScreen(
+                artist = current.from.artist.orEmpty(),
+                logo = current.from.logo,
+                backdrop = current.from.backdrop,
+                concerts = current.concerts,
+                state = current.rails,
+                onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
+                onPlayId = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Player(it, it.resumeAt())) } } },
+                onToggleList = { id, inList -> call { it.setInMyList(id, inList) } != null },
             )
             Screen.Search -> SearchScreen(
                 state = searchState,
