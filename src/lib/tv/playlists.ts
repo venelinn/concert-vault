@@ -1,7 +1,7 @@
 // Playlists as the TV API and the NAS snapshot carry them (spec 011, contracts/tv-api.md "Playlists"),
 // followed by the collections the owner chose to show (spec 012 FR-005).
 
-import { shownCollections } from "../collections/repo.ts"
+import { shownCollections, songLists } from "../collections/repo.ts"
 import type { Category } from "../collections/definitions.ts"
 import type { Db } from "../db/connection.ts"
 import { allPlaylistRecords, type PlaylistRecord } from "../db/playlists.ts"
@@ -9,16 +9,27 @@ import { allPlaylistRecords, type PlaylistRecord } from "../db/playlists.ts"
 export type TvPlaylist = PlaylistRecord & {
   /** Read-only on the TV: a collection built from data (spec 012). */
   auto: boolean
-  /** Set for collections: what they're built from. */
-  category?: Category
+  /** Set for collections: what they're built from; "song" / "guest" for song lists (the owner may delete those). */
+  category?: Category | "song" | "guest"
 }
 
 /** Collections never change on a TV; a fixed time keeps the NAS copy the same between publishes. */
 const COLLECTION_STAMP = "2000-01-01T00:00:00.000Z"
 
-/** Collections as read-only playlists of whole concerts, oldest show first. */
+/** Song lists, then collections, as read-only playlists (songs, or whole concerts), oldest show first. */
 export function tvCollections(db: Db): TvPlaylist[] {
-  return shownCollections(db).map((c) => ({
+  const lists: TvPlaylist[] = songLists(db).map((l) => ({
+    id: l.id,
+    name: l.name,
+    description: null,
+    updatedAt: l.updatedAt,
+    createdAt: l.createdAt ?? l.updatedAt,
+    deletedAt: null,
+    items: l.items.map((i) => ({ concertId: i.concertId, fileId: i.fileId, songKey: i.songKey, title: i.title, start: i.start, seconds: i.seconds })),
+    auto: true,
+    category: l.kind,
+  }))
+  return [...lists, ...shownCollections(db).map((c) => ({
     id: c.id,
     name: c.name,
     description: null,
@@ -28,7 +39,7 @@ export function tvCollections(db: Db): TvPlaylist[] {
     items: c.concertIds.map((concertId) => ({ concertId })),
     auto: true,
     category: c.category,
-  }))
+  }))]
 }
 
 /** Every playlist for a TV, most recently changed first (deleted ones included when asked, for the NAS copy), then the collections. */

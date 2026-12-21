@@ -113,7 +113,16 @@ Idempotent. `204` · `404 { "error": "notFound" }` (unknown concert).
 `{ playlists: Playlist[] }`: the owner's playlists, most recently changed first, then the collections
 the owner chose to show (spec 012): `auto: true`, a slug id (`documentary`, `series-mtv-unplugged`…),
 `category` (`documentary` | `series` | `festival` | `venue` | `decade`), whole-concert items oldest
-show first, and a fixed `updatedAt`. Collections are read-only; `PUT` refuses their ids.
+show first, and a fixed `updatedAt`. Collections are read-only; `PUT` refuses their ids. Song lists
+(spec 012 phase 2) come first among them, with `category` `song` | `guest`, song items and their own
+`updatedAt`; they are deleted through `PUT /song-lists/:id`.
+
+### `PUT /song-lists/:id` (spec 012 phase 2)
+
+`{ id, kind: "song" | "guest", value, name, createdAt?, updatedAt, deletedAt? }`: a smart playlist saved
+from a song search ("Every Comfortably Numb": the song key; "Songs with Richie Sambora": the guest's
+tidied name), or its deletion. `id` must be `<kind>-<value with spaces as dashes>`. Newest wins; the Mac
+fills it from the chapters. Answers `{ applied, songList }`.
 `Playlist = { id, name, description?, createdAt?, updatedAt, deletedAt?, auto, category?, items: PlaylistItem[] }`,
 `PlaylistItem = { concertId, fileId?, songKey?, title?, start?, seconds?, addedAt? }`: a whole concert
 when it has no song fields, else one song (file id, song key, title and start as saved; the TV finds the

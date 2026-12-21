@@ -328,6 +328,10 @@ version plays only that song before moving on.
 
 - **FR-024**: Watch history MUST NOT leave the home network: no part of it is sent to any third party or
   published. The Continue watching entries of FR-014/FR-015 are handed only to the TV's own home screen.
+- **FR-025** (added 2026-12-21): With the search field empty, the TV shows its recent searches as
+  pills (newest first, at most 8, kept on that TV). A search counts once something is opened or played
+  from it; OK on a pill searches it again. The field has no visible label (the placeholder says what to
+  type). Guests credited in song titles ("feat. X") are a suggestion kind of their own (spec 012).
 
 ### Key Entities
 

@@ -4,6 +4,8 @@
 // owner's removals (viewing_removal). A per-device watermark (nas_device.merged_through) makes merging
 // idempotent; the TVs drop changes up to it (manifest `merged`). Reads only the viewing folder.
 
+import { applySongList } from "../collections/repo.ts"
+import { parseSongListRecord } from "../collections/song-lists.ts"
 import { applyPlaylistRecord, parsePlaylistRecord } from "../db/playlists.ts"
 import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
@@ -17,7 +19,7 @@ const DEVICE_ID = /^[A-Za-z0-9-]{8,64}$/
 
 export type ViewingChange = {
   concertId: string
-  kind: "list" | "progress" | "watched" | "clear" | "session" | "review" | "playlist"
+  kind: "list" | "progress" | "watched" | "clear" | "session" | "review" | "playlist" | "songlist"
   at: string
   inList?: boolean
   fileId?: string | null
@@ -32,6 +34,8 @@ export type ViewingChange = {
   song?: string | null
   /** kind "playlist": the whole playlist as the TV has it, or its deletion (spec 011); concertId is the playlist id. */
   playlist?: unknown
+  /** kind "songlist": a song list saved or deleted on the TV (spec 012 phase 2); concertId is its id. */
+  songList?: unknown
 }
 
 export type MergeReport = {
@@ -52,7 +56,7 @@ function parseChanges(raw: unknown): ViewingChange[] {
   if (!Array.isArray(raw)) return []
   return raw.filter(
     (c): c is ViewingChange =>
-      c !== null && typeof c === "object" && typeof c.concertId === "string" && ["list", "progress", "watched", "clear", "session", "review", "playlist"].includes(c.kind) && isTime(c.at),
+      c !== null && typeof c === "object" && typeof c.concertId === "string" && ["list", "progress", "watched", "clear", "session", "review", "playlist", "songlist"].includes(c.kind) && isTime(c.at),
   )
 }
 
@@ -65,6 +69,10 @@ export function applyChange(db: Db, c: ViewingChange, device: string | null = nu
     // Whole playlist, newest wins against the Mac's last change or deletion.
     const rec = parsePlaylistRecord(c.playlist)
     return rec !== null && rec.id === c.concertId.toLowerCase() && applyPlaylistRecord(db, rec)
+  }
+  if (c.kind === "songlist") {
+    const rec = parseSongListRecord(c.songList)
+    return rec !== null && rec.id === c.concertId && applySongList(db, rec)
   }
   const known = stmt(db, "SELECT 1 FROM concert WHERE id = ?").get(c.concertId)
   if (!known) return false

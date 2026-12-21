@@ -5,9 +5,10 @@
 
 import { revalidatePath } from "next/cache"
 import { DOCUMENTARY } from "@/lib/collections/build"
-import { SERIES } from "@/lib/collections/definitions"
 import { lookUpFacts } from "@/lib/collections/lookup"
-import { markDocumentary, setCollectionShown, setSeriesDecision } from "@/lib/collections/repo"
+import { SERIES, tidy } from "@/lib/collections/definitions"
+import { applySongList, getSongList, markDocumentary, setCollectionShown, setSeriesDecision, songListRecords } from "@/lib/collections/repo"
+import { parseSongListRecord, songListId, type SongListKind } from "@/lib/collections/song-lists"
 import { getDb } from "@/lib/db/connection"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
 import { OfflineDisabledError } from "@/lib/online/http"
@@ -56,4 +57,31 @@ export async function lookUpTmdbDetails(): Promise<Result<{ done: number; failed
     if (e instanceof Error && e.message === "noTmdbKey") return err("noTmdbKey")
     throw e
   }
+}
+
+// ---- Song lists (spec 012 phase 2): owner viewing data like playlists, so no editing gate. ----
+
+/** Ids of the saved song lists, for "Save as smart playlist" to know which exist. */
+export async function songListIds(): Promise<string[]> {
+  return songListRecords(getDb()).map((l) => l.id)
+}
+
+/** Saves "Every <song>" or "Songs with <guest>"; answers its id (the same if it already exists). */
+export async function saveSongList(input: { kind: SongListKind; value: string; name: string }): Promise<Result<{ id: string }>> {
+  const now = new Date().toISOString()
+  const value = input.kind === "guest" ? tidy(input.value) : input.value
+  const rec = parseSongListRecord({ id: songListId(input.kind, value), kind: input.kind, value, name: input.name, createdAt: now, updatedAt: now })
+  if (!rec) return err("invalidRequest")
+  const db = getDb()
+  if (!getSongList(db, rec.id)) applySongList(db, rec)
+  return done({ id: rec.id })
+}
+
+export async function deleteSongList(input: { id: string }): Promise<Result> {
+  const db = getDb()
+  const list = getSongList(db, input.id)
+  if (!list) return err("playlistNotFound")
+  const now = new Date().toISOString()
+  applySongList(db, { ...list, updatedAt: now, deletedAt: now })
+  return done()
 }

@@ -3,6 +3,8 @@
 
 import type { Db } from "../db/connection.ts"
 import { stmt } from "../db/statements.ts"
+import { concertSongs } from "../playlists/songs.ts"
+import { songListItems, type SongListConcert, type SongListItem, type SongListKind, type SongListRecord } from "./song-lists.ts"
 import { buildCollections, DOCUMENTARY, suggestDocumentaries, suggestSeries, type Collection, type CollectionConcert, type Facts, type SeriesSuggestion } from "./build.ts"
 
 type ConcertRow = {
@@ -128,4 +130,53 @@ export function collectionSuggestions(db: Db): Suggestions {
   const ids = tmdbIds(rows)
   const decided = new Set(decisions(db).map((d) => `${d.concert_id}|${d.series}`))
   return { series: suggestSeries(concerts, facts, ids, decided), documentaries: suggestDocumentaries(concerts, facts, ids, decided) }
+}
+
+// ---- Song lists (spec 012 phase 2) ----
+
+type SongListRow = { id: string; kind: SongListKind; value: string; name: string; created_at: string; updated_at: string; deleted_at: string | null }
+
+const toRecord = (r: SongListRow): SongListRecord => ({ id: r.id, kind: r.kind, value: r.value, name: r.name, createdAt: r.created_at, updatedAt: r.updated_at, deletedAt: r.deleted_at })
+
+/** Saved song lists, newest first (deleted ones as tombstones when asked, for the NAS copy). */
+export function songListRecords(db: Db, withDeleted = false): SongListRecord[] {
+  const rows = stmt(db, "SELECT * FROM song_list ORDER BY updated_at DESC").all() as SongListRow[]
+  return rows.filter((r) => withDeleted || !r.deleted_at).map(toRecord)
+}
+
+export function getSongList(db: Db, id: string): SongListRecord | null {
+  const row = stmt(db, "SELECT * FROM song_list WHERE id = ?").get(id) as SongListRow | undefined
+  return row && !row.deleted_at ? toRecord(row) : null
+}
+
+/** Saves a song list or its deletion; newest wins against what the Mac has. True when it was taken. */
+export function applySongList(db: Db, rec: SongListRecord): boolean {
+  const row = stmt(db, "SELECT updated_at, deleted_at FROM song_list WHERE id = ?").get(rec.id) as { updated_at: string; deleted_at: string | null } | undefined
+  const stamp = rec.deletedAt ?? rec.updatedAt
+  if (row && (row.deleted_at ?? row.updated_at) >= stamp) return false
+  stmt(
+    db,
+    `INSERT INTO song_list (id, kind, value, name, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
+  ).run(rec.id, rec.kind, rec.value, rec.name, rec.createdAt ?? rec.updatedAt, rec.updatedAt, rec.deletedAt ?? null)
+  return true
+}
+
+/** Every present concert with its songs, for filling song lists. */
+function songConcerts(db: Db): SongListConcert[] {
+  const concerts = stmt(db, "SELECT id, COALESCE(date_override, scanned_date) AS date, COALESCE(artist_override, scanned_artist) AS artist FROM concert WHERE status = 'present'").all() as { id: string; date: string | null; artist: string | null }[]
+  const files = stmt(db, "SELECT concert_id, id, rel_path, bytes, duration_seconds, chapters FROM media_file ORDER BY concert_id").all() as ({ concert_id: string } & Parameters<typeof concertSongs>[0][number])[]
+  const byConcert = new Map<string, Parameters<typeof concertSongs>[0]>()
+  for (const f of files) byConcert.set(f.concert_id, [...(byConcert.get(f.concert_id) ?? []), f])
+  return concerts.map((c) => ({ ...c, songs: concertSongs(byConcert.get(c.id) ?? []) }))
+}
+
+export type SongListView = SongListRecord & { items: SongListItem[] }
+
+/** The saved song lists with what they hold now. */
+export function songLists(db: Db): SongListView[] {
+  const saved = songListRecords(db)
+  if (saved.length === 0) return []
+  const concerts = songConcerts(db)
+  return saved.map((s) => ({ ...s, items: songListItems(s.kind, s.value, concerts) }))
 }

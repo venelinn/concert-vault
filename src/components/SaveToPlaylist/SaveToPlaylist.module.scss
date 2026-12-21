@@ -52,6 +52,26 @@
     @include typo.ui-small;
   }
 
+  // Save as smart playlist (spec 012 phase 2), under the playlists.
+  &__smart {
+    display: grid;
+    gap: var(--spacing-2);
+    padding-block-start: var(--spacing-4);
+    border-block-start: 1px solid var(--outline-variant);
+  }
+
+  &__smart-title {
+    color: var(--on-surface-variant);
+    text-transform: uppercase;
+    @include typo.ui-small($bold: true);
+  }
+
+  &__smart-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+  }
+
   // On a setlist row: quiet until the row is hovered or the button has focus.
   &__row {
     opacity: var(--_save-row-opacity, 0.55);

@@ -208,6 +208,16 @@ CREATE TABLE IF NOT EXISTS collection_choice (
   decided_at timestamptz NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS song_list (
+  id text PRIMARY KEY,
+  kind text NOT NULL CHECK (kind IN ('song', 'guest')),
+  value text NOT NULL,
+  name text NOT NULL,
+  created_at timestamptz NOT NULL,
+  updated_at timestamptz NOT NULL,
+  deleted_at timestamptz
+);
+
 CREATE TABLE IF NOT EXISTS tmdb_facts (
   match_id text PRIMARY KEY,
   genres jsonb NOT NULL,

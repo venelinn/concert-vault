@@ -42,6 +42,7 @@ export function sanitizeDatabase(db: Db): void {
       DELETE FROM playlist_item;
       DELETE FROM playlist;
       DELETE FROM tmdb_facts;
+      DELETE FROM song_list;
       DELETE FROM chapter_review;
       DELETE FROM viewing_removal;
       DELETE FROM nas_device;

@@ -1,6 +1,6 @@
 # Spec 012: Collections (smart playlists from data)
 
-Status: built (Mac, web, TV 0.7.0), 2026-12-21; phase 2 (song searches) not started. Builds on spec 011.
+Status: built (Mac, web, TV 0.7.0), 2026-12-21; phase 2 (song searches) built in TV 0.8.0. Builds on spec 011.
 Replaces the first draft (a rules editor): the owner asked for something "data based", after the
 Cinaura Pro model (docs.cinaura.tv/library/collections: own collections, film series from TMDb,
 curated collections matched against the library, shown only when there are enough titles, the owner
@@ -25,8 +25,11 @@ there to tick on.
   are not in it; an "Acoustic" collection may come later.
 - No rules editor, no 4K / Atmos, no Most played, no moods (no reliable data for concerts yet).
 - One switch on each TV shows or hides all collections.
-- Later (phase 2, not in 0.7.0): song searches offer "Save as smart playlist" ("Every Comfortably
-  Numb", "Songs with Richie Sambora").
+- Phase 2 (TV 0.8.0): song searches offer "Save as smart playlist" ("Every Comfortably Numb",
+  "Songs with Richie Sambora"). TV: the song's versions screen, and a new Guest search suggestion
+  (guests credited in song titles: "feat. X", "(with X)"). Web: the Save to playlist window of a
+  setlist song (the web's search box has no songs). Stored in `song_list` (owner viewing data, in
+  backups, wiped from the published copy); filled from the chapters; deletable on the web and TV.
 
 ## Where the data comes from
 

@@ -252,7 +252,13 @@
     "collectionKind": "Collection",
     "collectionsTitle": "Collections",
     "collectionsChoose": "Choose collections",
-    "surprise": "Surprise me"
+    "surprise": "Surprise me",
+    "songListsLabel": "Smart playlists",
+    "songListEvery": "Every {title}",
+    "songListWith": "Songs with {name}",
+    "songListSave": "Save “{name}”",
+    "songListOpen": "Open “{name}”",
+    "songListKind": "Smart playlist"
   },
   "Errors": {
     "notAbsolute": "Enter a full path, starting with /.",

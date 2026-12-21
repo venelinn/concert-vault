@@ -1,13 +1,16 @@
 "use client"
 
-import { ListPlus } from "lucide-react"
+import { ListPlus, Sparkles } from "lucide-react"
 import { useTranslations } from "next-intl"
-import { useId, useState, useTransition, type FormEvent } from "react"
+import { useEffect, useId, useState, useTransition, type FormEvent } from "react"
+import { saveSongList, songListIds } from "@/actions/collections"
 import { newPlaylist, setInPlaylist } from "@/actions/playlists"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Field"
 import { Modal } from "@/components/ui/Modal"
 import { Tooltip } from "@/components/ui/Tooltip"
+import { tidy } from "@/lib/collections/definitions"
+import { guestsOf, songListId, songName, type SongListKind } from "@/lib/collections/song-lists"
 import { itemKey, type PlaylistItemInput } from "@/lib/playlists/item-key"
 import styles from "./SaveToPlaylist.module.scss"
 
@@ -105,6 +108,7 @@ export function SaveToPlaylist({ item, playlists, appearance = "full", songTitle
             <Input id={`new-${id}`} label={t("newLabel")} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder={t("newPlaceholder")} full />
             <Button type="submit" label={t("create")} variant="primary" disabled={pending || !name.trim()} />
           </form>
+          {open && songTitle && <SongListOffers title={songTitle} songKey={item.songKey ?? null} onError={setError} />}
           {error && (
             <p className={styles.save__error} role="status">
               {error}
@@ -113,5 +117,55 @@ export function SaveToPlaylist({ item, playlists, appearance = "full", songTitle
         </div>
       </Modal>
     </>
+  )
+}
+
+type Offer = { kind: SongListKind; value: string; name: string; id: string }
+
+/**
+ * "Save as smart playlist" for a song (spec 012 phase 2): "Every <song>" and, for each guest credited in
+ * its title, "Songs with <guest>". One press saves it; a saved one opens instead.
+ */
+function SongListOffers({ title, songKey, onError }: { title: string; songKey: string | null; onError: (message: string) => void }) {
+  const t = useTranslations("Playlists")
+  const tErr = useTranslations("Errors")
+  const [saved, setSaved] = useState<Set<string> | null>(null)
+  const [pending, startTransition] = useTransition()
+  useEffect(() => {
+    let live = true
+    songListIds().then((ids) => live && setSaved(new Set(ids)))
+    return () => {
+      live = false
+    }
+  }, [])
+
+  const offers: Offer[] = [
+    ...(songKey ? [{ kind: "song" as const, value: songKey, name: t("songListEvery", { title: songName(title) }) }] : []),
+    ...guestsOf(title).map((g) => ({ kind: "guest" as const, value: tidy(g), name: t("songListWith", { name: g }) })),
+  ].map((o) => ({ ...o, id: songListId(o.kind, o.value) }))
+  if (offers.length === 0 || saved === null) return null
+
+  const save = (o: Offer) =>
+    startTransition(async () => {
+      const result = await saveSongList({ kind: o.kind, value: o.value, name: o.name })
+      if (!result.ok) return onError(tErr(result.error, result.values))
+      setSaved((prev) => new Set(prev).add(result.id))
+    })
+
+  return (
+    <section className={styles.save__smart} aria-label={t("songListsLabel")}>
+      <p className={styles["save__smart-title"]}>{t("songListsLabel")}</p>
+      <ul className={styles["save__smart-list"]}>
+        {offers.map((o) => (
+          <li key={o.id}>
+            {saved.has(o.id) ? (
+              <Button icon={Sparkles} label={t("songListOpen", { name: o.name })} variant="ghost" size="sm" href={`/playlists/${o.id}`} />
+            ) : (
+              <Button icon={Sparkles} label={t("songListSave", { name: o.name })} variant="secondary" size="sm" disabled={pending} onClick={() => save(o)} />
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

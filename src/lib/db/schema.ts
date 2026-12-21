@@ -288,6 +288,20 @@ export const TABLES: Table[] = [
     ],
   },
   {
+    // Song lists (spec 012 phase 2): "Every Comfortably Numb", "Songs with Richie Sambora", saved from a
+    // song search and filled from the chapters. Owner viewing data; a deletion keeps a tombstone.
+    name: "song_list",
+    columns: [
+      { name: "id", type: "text", primaryKey: true },
+      { name: "kind", type: "text", check: "kind IN ('song', 'guest')" },
+      { name: "value", type: "text" },
+      { name: "name", type: "text" },
+      { name: "created_at", type: "timestamp" },
+      { name: "updated_at", type: "timestamp" },
+      { name: "deleted_at", type: "timestamp", nullable: true },
+    ],
+  },
+  {
     // Cache of TMDb details by TMDb id (spec 012 FR-002): genres, keywords, studios. Not backed up.
     name: "tmdb_facts",
     columns: [

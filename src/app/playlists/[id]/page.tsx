@@ -39,6 +39,7 @@ export default async function PlaylistPage({ params }: PlaylistPageProps) {
         meta={meta}
         covers={view.covers}
         surprise={view.auto ? view.entries.map((e) => concertHref(e.concert)) : undefined}
+        songList={view.category === "song" || view.category === "guest"}
       />
       <PlaylistEntries playlistId={view.id} entries={view.entries} auto={view.auto} />
     </div>
