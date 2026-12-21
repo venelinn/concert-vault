@@ -185,6 +185,22 @@ class Api(
             is ApiResult.Failed -> r
         }
 
+    override suspend fun playlists(): ApiResult<List<Playlist>> =
+        when (val r = decode<PlaylistsResponse>(get("playlists"))) {
+            is ApiResult.Ok -> ApiResult.Ok(r.value.playlists.filter { it.deletedAt == null })
+            is ApiResult.Unreachable -> r
+            is ApiResult.NotConcertVault -> r
+            is ApiResult.VersionMismatch -> r
+            is ApiResult.Unauthorized -> r
+            is ApiResult.CodeInvalid -> r
+            is ApiResult.TooManyAttempts -> r
+            is ApiResult.Failed -> r
+        }
+
+    /** PUT playlists/:id with the whole playlist; the Mac keeps the newest (spec 011). */
+    override suspend fun savePlaylist(playlist: Playlist): ApiResult<Unit> =
+        unit(send("playlists/${playlist.id}", json.encodeToString(playlist), "PUT"))
+
     /** Where playback is; the Mac applies the 90% watched rule. Failures are ignored by callers (next report retries). */
     override suspend fun reportProgress(concertId: String, report: ProgressReport): ApiResult<Unit> =
         unit(send("progress/$concertId", json.encodeToString(report), "PUT"))

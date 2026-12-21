@@ -80,6 +80,8 @@ fun ConcertScreen(
     setlistStyle: SetlistStyle = SetlistStyle.Cards,
     /** Opens the artist's other concerts; null hides the button (no others, or no catalog index yet). */
     onMoreFrom: (() -> Unit)? = null,
+    /** "Save to playlist" for the whole concert, or (holding OK on a setlist song) for one song (spec 011). */
+    onSave: ((item: app.concertvault.tv.data.PlaylistItem, song: String?) -> Unit)? = null,
 ) {
     val backend = LocalBackend.current
     val scope = rememberCoroutineScope()
@@ -171,6 +173,9 @@ fun ConcertScreen(
                         },
                         modifier = if (playable) Modifier else Modifier.focusRequester(first),
                     )
+                    onSave?.let { save ->
+                        PillButton(stringResource(R.string.playlist_save), onClick = { save(app.concertvault.tv.data.PlaylistItem(concert.id), null) })
+                    }
                     onMoreFrom?.let { more ->
                         PillButton(stringResource(R.string.more_from, concert.artist.orEmpty()), onClick = more)
                     }
@@ -199,7 +204,18 @@ fun ConcertScreen(
                 val total = concert.totalSeconds() ?: items.lastOrNull()?.let { it.start + (it.length ?: 0.0) } ?: 0.0
                 // The timeline rests on the song you stopped in.
                 val startAt = items.indexOfLast { played > 0 && it.start <= played }.coerceAtLeast(0)
-                SetlistView(setlistStyle, items, total, startAt, enabled = concert.available) { onPlay(it.startAt()) }
+                SetlistView(
+                    setlistStyle,
+                    items,
+                    total,
+                    startAt,
+                    enabled = concert.available,
+                    onHold = onSave?.let { save ->
+                        { song: app.concertvault.tv.data.Song ->
+                            save(app.concertvault.tv.data.songItem(concert.id, concert.playlist, song, songLength(songs, song, concert.playlist)), song.title)
+                        }
+                    },
+                ) { onPlay(it.startAt()) }
             }
         }
     }

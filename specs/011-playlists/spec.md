@@ -31,11 +31,13 @@ playlist can hold single songs too. The TV can already play every version of a s
    plays from 1.5 s before its chapter to the start of the next chapter (or the end of its file), then
    the next item starts. The player shows the playlist name and "3 of 12"; next/previous move between
    items; the setlist button becomes **Up next** (the playlist's items, the current one marked).
-   Watching a whole concert in a playlist still saves its progress as usual.
+   Each entry played 30 s or more counts as a viewing (watch history), as for song versions; playing
+   a whole concert from a playlist does not move its Continue watching position.
 4. **Manage** (P2). Web: a Playlists page (cards with covers) and a playlist page where the owner
-   renames, edits the description, drags items to reorder, removes items, and deletes the playlist.
-   TV: hold OK on an item → Move up, Move down, Remove; the playlist screen has Rename-free basics
-   (Delete playlist); names are typed on the TV only when creating ("New playlist").
+   renames, edits the description, moves items up or down, removes items, and deletes the playlist.
+   TV: hold OK on an item → Move up, Move down, Remove; Delete playlist asks for a second OK; names
+   are typed on the TV only when creating ("New playlist"). Save to playlist on the TV is a sidebar in
+   the style of the player's setlist panel.
 5. **Most played songs** (P3). An automatic playlist listing the songs the owner played most (from
    `watch_session` song time), top 50, shown first in Playlists when there is any history.
 6. **Mac off** (P2). With the Mac off, the TV changes playlists in its NAS copy; the Mac merges them on

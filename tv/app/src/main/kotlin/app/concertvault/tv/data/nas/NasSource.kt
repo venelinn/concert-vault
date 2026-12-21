@@ -211,6 +211,23 @@ class NasSource(
     override suspend fun concert(id: String): ApiResult<ConcertDetail> =
         byId[id]?.let { ApiResult.Ok(detail(it)) } ?: ApiResult.Failed("notFound")
 
+    /** The snapshot's playlists with this TV's unmerged changes on top (newest wins), deleted ones dropped. */
+    override suspend fun playlists(): ApiResult<List<app.concertvault.tv.data.Playlist>> {
+        val mine = viewing.playlistChanges()
+        val merged = catalog.playlists.associateBy { it.id }.toMutableMap()
+        for ((id, p) in mine) {
+            val theirs = merged[id]
+            if (theirs == null || (p.deletedAt ?: p.updatedAt) > (theirs.deletedAt ?: theirs.updatedAt)) merged[id] = p
+        }
+        val live = merged.values.filter { it.deletedAt == null }
+        return ApiResult.Ok(live.filter { it.auto } + live.filterNot { it.auto }.sortedByDescending { it.updatedAt })
+    }
+
+    override suspend fun savePlaylist(playlist: app.concertvault.tv.data.Playlist): ApiResult<Unit> {
+        viewing.setPlaylist(playlist)
+        return ApiResult.Ok(Unit)
+    }
+
     override suspend fun setInMyList(id: String, inList: Boolean): ApiResult<Unit> {
         viewing.setInList(id, inList)
         return ApiResult.Ok(Unit)

@@ -31,6 +31,8 @@ class ViewingLog(private val file: File) {
         /** kind "review": flagged (true) or unflagged for a chapters review, with where playback was (spec 010). */
         val review: Boolean? = null,
         val song: String? = null,
+        /** kind "playlist": the whole playlist as this TV has it, or its deletion (spec 011); concertId is its id. */
+        val playlist: app.concertvault.tv.data.Playlist? = null,
     )
 
     data class ListState(val inList: Boolean, val at: String)
@@ -67,6 +69,14 @@ class ViewingLog(private val file: File) {
         add(Change(id, "progress", now(), fileId = fileId, position = position, played = played, duration = duration, watched = watched))
 
     fun clearProgress(id: String) = add(Change(id, "clear", now()))
+
+    /** Playlists changed on this TV and not merged yet, by id (the newest copy of each). */
+    @Synchronized fun playlistChanges(): Map<String, app.concertvault.tv.data.Playlist> =
+        changes.filter { it.kind == "playlist" && it.playlist != null }.associate { it.concertId to it.playlist!! }
+
+    /** Saves a whole playlist (made, changed or deleted); `at` is its own change time, for the Mac's merge. */
+    fun setPlaylist(playlist: app.concertvault.tv.data.Playlist) =
+        add(Change(playlist.id, "playlist", playlist.deletedAt ?: playlist.updatedAt, playlist = playlist))
 
     /** The last chapters flag made on this TV and not merged yet, or null. */
     @Synchronized fun reviewChange(id: String): Boolean? =
@@ -121,6 +131,7 @@ class ViewingLog(private val file: File) {
         // Progress reports come every few seconds: keep only the newest for a concert.
         if (change.kind == "progress") changes.removeAll { it.concertId == change.concertId && it.kind == "progress" }
         if (change.kind == "review") changes.removeAll { it.concertId == change.concertId && it.kind == "review" }
+        if (change.kind == "playlist") changes.removeAll { it.concertId == change.concertId && it.kind == "playlist" }
         changes.add(change)
         save()
     }

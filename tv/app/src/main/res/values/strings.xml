@@ -108,6 +108,37 @@
         <item quantity="other">%d concerts</item>
     </plurals>
     <string name="nav_my_list">My list</string>
+    <string name="nav_playlists">Playlists</string>
+    <string name="playlists_title">Playlists</string>
+    <string name="playlist_most_played">Most played songs</string>
+    <string name="playlist_made_for_you">Made for you</string>
+    <string name="playlist_kind">Playlist</string>
+    <plurals name="playlist_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <string name="playlist_play_all">Play all</string>
+    <string name="playlist_shuffle">Shuffle</string>
+    <string name="playlist_delete">Delete playlist</string>
+    <string name="playlist_delete_again">Press OK again to delete</string>
+    <string name="playlist_empty">This playlist is empty. Save a concert to it from its page, or hold OK on a song in a setlist.</string>
+    <string name="playlists_none">No playlists yet. On a concert\'s page, choose Save. To save one song, hold OK on it in the setlist.</string>
+    <string name="playlist_whole_concert">Whole concert</string>
+    <string name="playlist_song_missing">Song not found</string>
+    <string name="playlist_move_up">Move up</string>
+    <string name="playlist_move_down">Move down</string>
+    <string name="playlist_remove">Remove</string>
+    <string name="playlist_save">Save</string>
+    <string name="playlist_save_title">Save to playlist</string>
+    <string name="playlist_save_song">Save “%1$s” to a playlist</string>
+    <string name="playlist_new">New playlist</string>
+    <string name="playlist_new_hint">Playlist name</string>
+    <string name="playlist_create">Create</string>
+    <string name="playlist_now">%1$s · %2$d of %3$d</string>
+    <string name="playlist_up_next">Up next</string>
+    <string name="playlist_nothing">Nothing in this playlist can play right now.</string>
+    <string name="playlist_save_failed">Couldn\'t save the playlist. Try again.</string>
+    <string name="home_your_playlists">Your playlists</string>
     <string name="view_list">List</string>
     <string name="card_hold_hint">OK to open</string>
     <string name="filters">Filters</string>

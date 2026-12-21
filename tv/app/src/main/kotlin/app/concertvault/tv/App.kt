@@ -67,6 +67,17 @@ import app.concertvault.tv.data.ConcertSummary
 import app.concertvault.tv.ui.RailsState
 import app.concertvault.tv.ui.artistMatchKey
 import app.concertvault.tv.ui.ArtistScreen
+import app.concertvault.tv.data.songsOf
+import app.concertvault.tv.ui.PlaylistScreen
+import app.concertvault.tv.ui.PlaylistsScreen
+import app.concertvault.tv.ui.PLAYLISTS_SHELF
+import app.concertvault.tv.ui.PLAYLIST_CARD
+import app.concertvault.tv.ui.playlistCard
+import app.concertvault.tv.ui.SavePlaylistDialog
+import app.concertvault.tv.player.PlaylistPlayer
+import app.concertvault.tv.data.deleted
+import app.concertvault.tv.data.moved
+import app.concertvault.tv.data.without
 import app.concertvault.tv.ui.ConcertsScreen
 import app.concertvault.tv.ui.ConcertsState
 import app.concertvault.tv.ui.ConnectScreen
@@ -124,6 +135,10 @@ private sealed interface Screen {
     data class Versions(val hits: List<SongHit>, val title: String) : Screen
     data object Concerts : Screen
     data object MyList : Screen
+    /** Spec 011: the Playlists tab, one playlist, and a playlist playing. */
+    data object Playlists : Screen
+    data class PlaylistPage(val id: String) : Screen
+    data class PlaylistPlay(val name: String, val items: List<app.concertvault.tv.data.PlaylistItem>, val startAt: Int, val shuffle: Boolean) : Screen
     data object Settings : Screen
     data class Samples(val items: List<ConcertDetail>) : Screen
     /** [test]: a spec 003 SMB test: the file is on a share, no progress saved anywhere. */
@@ -243,6 +258,32 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     }
 
     fun refreshHome() = scope.launch { call { it.home() }?.let { home = it } }
+
+    // ---- Playlists (spec 011): loaded with the cards their covers and rows need; saved whole.
+    var playlists by remember { mutableStateOf<List<app.concertvault.tv.data.Playlist>?>(null) }
+    var playlistConcerts by remember { mutableStateOf<Map<String, app.concertvault.tv.data.ConcertSummary>>(emptyMap()) }
+    var saving by remember { mutableStateOf<Pair<app.concertvault.tv.data.PlaylistItem, String?>?>(null) }
+    suspend fun loadPlaylists() {
+        val b = backend ?: return
+        val list = (b.api.playlists() as? ApiResult.Ok)?.value ?: return
+        val ids = list.flatMap { p -> p.items.map { it.concertId } }.distinct().filter { it !in playlistConcerts }
+        val cards = ids.chunked(200).flatMap { (b.api.summaries(it) as? ApiResult.Ok)?.value.orEmpty() }
+        playlistConcerts = playlistConcerts + cards.associateBy { it.id }
+        playlists = list
+    }
+    fun refreshPlaylists() = scope.launch { loadPlaylists() }
+    /** Saves a whole playlist; shows it at once, reloads after. False when the source refused it. */
+    suspend fun savePlaylist(p: app.concertvault.tv.data.Playlist): Boolean {
+        val b = backend ?: return false
+        val ok = b.api.savePlaylist(p) is ApiResult.Ok
+        if (ok) {
+            val others = playlists.orEmpty().filterNot { it.id == p.id }
+            playlists = if (p.deletedAt != null) others else others.filter { it.auto } + p + others.filterNot { it.auto }
+            loadPlaylists()
+        }
+        return ok
+    }
+    LaunchedEffect(backend) { if (backend != null) loadPlaylists() }
 
     // ---- File shares (spec 003): the TV's copy of the shared snapshot; media straight from SMB shares.
     val nasDir = remember { File(context.filesDir, "nas") }
@@ -528,12 +569,26 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 if (h == null || h.shelves.isEmpty() && h.heroes.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.home_empty)) }
                 } else {
+                    // "Your playlists" (spec 011) after Continue watching and My list, as cards that open the playlist.
+                    val withPlaylists = playlists.orEmpty().filter { it.items.isNotEmpty() }.takeIf { it.isNotEmpty() }?.let { list ->
+                        val cards = list.map { p -> playlistCard(p, playlistTitle(res, p), playlistConcerts) }
+                        val at = h.shelves.indexOfFirst { it.id != CONTINUE_SHELF && it.id != "my-list" }.let { if (it < 0) h.shelves.size else it }
+                        h.copy(shelves = h.shelves.take(at) + app.concertvault.tv.data.Shelf(PLAYLISTS_SHELF, res.getString(R.string.home_your_playlists), cards) + h.shelves.drop(at))
+                    } ?: h
+                    fun playlistOf(id: String) = id.removePrefix(PLAYLIST_CARD).takeIf { id.startsWith(PLAYLIST_CARD) }?.let { pid -> playlists?.firstOrNull { it.id == pid } }
                     HomeScreen(
-                        home = h,
+                        home = withPlaylists,
                         state = homeState,
-                        onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
+                        onOpen = { id ->
+                            val p = playlistOf(id)
+                            if (p != null) push(Screen.PlaylistPage(p.id)) else scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } }
+                        },
                         onPlay = { push(Screen.Player(it, it.resumeAt())) },
-                        onPlayId = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Player(it, it.resumeAt())) } } },
+                        onPlayId = { id ->
+                            val p = playlistOf(id)
+                            if (p != null) push(Screen.PlaylistPlay(playlistTitle(res, p), p.items, 0, false))
+                            else scope.launch { call { it.concert(id) }?.let { push(Screen.Player(it, it.resumeAt())) } }
+                        },
                         onToggleList = { id, inList -> call { it.setInMyList(id, inList) } != null },
                         // Off the row at once; then the progress is cleared and Home reloads (the hero may change too).
                         onRemove = { id ->
@@ -548,6 +603,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                         onSearch = { push(Screen.Search) },
                         onConcerts = { push(Screen.Concerts) },
                         onMyList = { myListState.loadedFor = null; push(Screen.MyList) },
+                        onPlaylists = { refreshPlaylists(); push(Screen.Playlists) },
                         onSettings = { push(Screen.Settings) },
                     )
                 }
@@ -570,6 +626,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                     }
                 },
                 onToggleList = { inList -> call { it.setInMyList(current.detail.id, inList) } != null },
+                onSave = { item, song -> saving = item to song },
                 // The artist's concerts from the TV's catalog index (Mac or NAS alike); shown when there are others.
                 onMoreFrom = artistMatchKey(current.detail.artist)?.let { key ->
                     val ids = searchIndex?.concerts?.values?.filter { artistMatchKey(it.artist) == key }?.map { it.id }.orEmpty()
@@ -610,6 +667,48 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 onPlay = { hit -> scope.launch { call { it.concert(hit.concertId) }?.let { push(Screen.Player(it, StartAt(hit.fileIndex, hit.start))) } } },
                 onPlayAll = { hits -> push(Screen.Versions(hits, current.song.label)) },
             )
+            Screen.Playlists -> PlaylistsScreen(
+                playlists = playlists,
+                concerts = playlistConcerts,
+                onOpen = { p -> push(Screen.PlaylistPage(p.id)) },
+                onPlay = { p -> push(Screen.PlaylistPlay(playlistTitle(res, p), p.items, 0, false)) },
+                onHome = { pop() },
+                onConcerts = { stack[stack.lastIndex] = Screen.Concerts },
+                onMyList = { myListState.loadedFor = null; stack[stack.lastIndex] = Screen.MyList },
+                onSearch = { push(Screen.Search) },
+                onSettings = { push(Screen.Settings) },
+            )
+            is Screen.PlaylistPage -> {
+                val p = playlists?.firstOrNull { it.id == current.id }
+                if (p == null) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.loading)) }
+                } else PlaylistScreen(
+                    playlist = p,
+                    concerts = playlistConcerts,
+                    onPlay = { from, shuffle -> push(Screen.PlaylistPlay(playlistTitle(res, p), p.items, from, shuffle)) },
+                    onMove = { from, to -> scope.launch { savePlaylist(p.moved(from, to)) } },
+                    onRemove = { item -> scope.launch { savePlaylist(p.without(item)) } },
+                    onDelete = { scope.launch { if (savePlaylist(p.deleted())) pop() } },
+                )
+            }
+            is Screen.PlaylistPlay -> {
+                val b = backend
+                if (b == null || s == null) pop() else PlaylistPlayer(
+                    api = b.api,
+                    name = current.name,
+                    items = current.items,
+                    startAt = current.startAt,
+                    shuffle = current.shuffle,
+                    audioMode = s.audioMode,
+                    audioTrack = s.audioTrack,
+                    smb = smbShares,
+                    onSession = { session ->
+                        sessionStore.add(session)
+                        scope.launch { deliverSessions(b.api, sessionStore) }
+                    },
+                    onBack = { pop() },
+                )
+            }
             is Screen.Versions -> {
                 val b = backend
                 if (b == null || s == null) pop() else VersionsPlayer(
@@ -634,6 +733,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 page = if (current == Screen.MyList) NavPage.MyList else NavPage.Concerts,
                 onConcerts = { stack[stack.lastIndex] = Screen.Concerts },
                 onMyList = { myListState.loadedFor = null; stack[stack.lastIndex] = Screen.MyList },
+                onPlaylists = { refreshPlaylists(); stack[stack.lastIndex] = Screen.Playlists },
                 onLoad = { f -> call { it.browse(f) } },
                 onOpen = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Concert(it)) } } },
                 onPlayId = { id -> scope.launch { call { it.concert(id) }?.let { push(Screen.Player(it, it.resumeAt())) } } },
@@ -804,6 +904,10 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                         wake = playerWake,
                         rememberedAudio = s.audioChoices[current.concert.id],
                         onAudioChoice = { sig -> if (!current.test) scope.launch { repo.setAudioChoice(current.concert.id, sig) } },
+                        onSaveSong = { song ->
+                            val c = current.concert
+                            saving = app.concertvault.tv.data.songItem(c.id, c.playlist, song, app.concertvault.tv.data.songLength(songsOf(c.playlist), song, c.playlist)) to song.title
+                        },
                         onBack = {
                             pop()
                             // Back on the concert's page: reload it once the last report is in, so Resume is current.
@@ -903,7 +1007,20 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     if (confirmExit) {
         ExitDialog(onStay = { confirmExit = false }, onExit = { (context as? Activity)?.finish() })
     }
+    saving?.let { (item, song) ->
+        SavePlaylistDialog(
+            item = item,
+            song = song,
+            playlists = playlists.orEmpty(),
+            onSave = ::savePlaylist,
+            onDismiss = { saving = null },
+        )
+    }
 }
+
+/** A playlist's name for the player: the automatic one is named by the TV. */
+fun playlistTitle(res: android.content.res.Resources, p: app.concertvault.tv.data.Playlist): String =
+    if (p.auto) res.getString(R.string.playlist_most_played) else p.name
 
 /** Hands undelivered viewings to the Mac (spec 007); the rest wait for the next try. */
 suspend fun deliverSessions(source: CatalogSource, store: SessionStore) {

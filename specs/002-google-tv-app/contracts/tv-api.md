@@ -108,6 +108,21 @@ for the TV's Filters panel, absent from older Macs).
 
 Idempotent. `204` · `404 { "error": "notFound" }` (unknown concert).
 
+### `GET /playlists` (spec 011)
+
+`{ playlists: Playlist[] }`: Most played songs first (`auto: true`, `id: "most-played"`, named by the
+TV) when there is watch history, then the owner's playlists, most recently changed first.
+`Playlist = { id, name, description?, createdAt?, updatedAt, deletedAt?, auto, items: PlaylistItem[] }`,
+`PlaylistItem = { concertId, fileId?, songKey?, title?, start?, seconds?, addedAt? }`: a whole concert
+when it has no song fields, else one song (file id, song key, title and start as saved; the TV finds the
+chapter again by song key, then by start ±3 s, and plays from 1.5 s before it).
+
+### `PUT /playlists/:id` (spec 011)
+
+Body: the whole playlist as the TV has it (create, replace, or delete with `deletedAt`). Applied when it
+is newer than the Mac's last change or deletion of that playlist. Answers `{ applied, playlist }`
+(`playlist` null when deleted); 400 `invalidRequest` when the body isn't a playlist with this id.
+
 ### `PUT /progress/:concertId`
 
 Request `{ "fileId": "<uuid>", "positionSeconds": 812.4, "playedSeconds": 812.4, "durationSeconds": 7260 }`

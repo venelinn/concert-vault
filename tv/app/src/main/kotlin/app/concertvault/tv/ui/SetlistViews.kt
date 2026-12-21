@@ -67,15 +67,24 @@ private val Tnum = "tnum"
  * the whole show's length (the timeline's scale), [startAt] the song the timeline rests on at first.
  */
 @Composable
-fun SetlistView(style: SetlistStyle, items: List<SetlistItem>, total: Double, startAt: Int, enabled: Boolean, onPlay: (Song) -> Unit) {
+fun SetlistView(
+    style: SetlistStyle,
+    items: List<SetlistItem>,
+    total: Double,
+    startAt: Int,
+    enabled: Boolean,
+    /** Holding OK on a song (Save to playlist, spec 011); null = nothing. */
+    onHold: ((Song) -> Unit)? = null,
+    onPlay: (Song) -> Unit,
+) {
     when (style) {
         SetlistStyle.Cards -> LazyRow(contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            itemsIndexed(items, key = { _, it -> it.song.number }) { _, item -> SongTextCard(item, enabled) { onPlay(item.song) } }
+            itemsIndexed(items, key = { _, it -> it.song.number }) { _, item -> SongTextCard(item, enabled, onHold?.let { h -> { h(item.song) } }) { onPlay(item.song) } }
         }
         SetlistStyle.Pills -> LazyRow(contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            itemsIndexed(items, key = { _, it -> it.song.number }) { _, item -> SongPill(item, enabled) { onPlay(item.song) } }
+            itemsIndexed(items, key = { _, it -> it.song.number }) { _, item -> SongPill(item, enabled, onHold?.let { h -> { h(item.song) } }) { onPlay(item.song) } }
         }
-        SetlistStyle.Timeline -> SetlistTimeline(items, total, startAt, enabled, onPlay)
+        SetlistStyle.Timeline -> SetlistTimeline(items, total, startAt, enabled, onHold, onPlay)
     }
 }
 
@@ -91,11 +100,12 @@ private fun glassColors() = ClickableSurfaceDefaults.colors(
 
 /** Cards: the number large, the name on up to two lines, then the guests or where it starts and how long. */
 @Composable
-private fun SongTextCard(item: SetlistItem, enabled: Boolean, onClick: () -> Unit) {
+private fun SongTextCard(item: SetlistItem, enabled: Boolean, onLongClick: (() -> Unit)?, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
     Surface(
         onClick = onClick,
+        onLongClick = onLongClick,
         enabled = enabled,
         modifier = Modifier.width(168.dp).height(90.dp).onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(shape),
@@ -131,11 +141,12 @@ private fun SongTextCard(item: SetlistItem, enabled: Boolean, onClick: () -> Uni
 
 /** Pills: one line per song, as wide as its name: number, name, where it starts. */
 @Composable
-private fun SongPill(item: SetlistItem, enabled: Boolean, onClick: () -> Unit) {
+private fun SongPill(item: SetlistItem, enabled: Boolean, onLongClick: (() -> Unit)?, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(50)
     Surface(
         onClick = onClick,
+        onLongClick = onLongClick,
         enabled = enabled,
         modifier = Modifier.height(38.dp).onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(shape),
@@ -165,8 +176,10 @@ private fun SongPill(item: SetlistItem, enabled: Boolean, onClick: () -> Unit) {
  * the songs (the picked one is written large above the bar), OK plays from it; Up/Down leave.
  */
 @Composable
-private fun SetlistTimeline(items: List<SetlistItem>, total: Double, startAt: Int, enabled: Boolean, onPlay: (Song) -> Unit) {
+private fun SetlistTimeline(items: List<SetlistItem>, total: Double, startAt: Int, enabled: Boolean, onHold: ((Song) -> Unit)?, onPlay: (Song) -> Unit) {
     var index by remember(items) { mutableIntStateOf(startAt.coerceIn(0, (items.size - 1).coerceAtLeast(0))) }
+    // OK held (the key repeats): the song's hold action instead of playing on release.
+    var held by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     val item = items.getOrNull(index) ?: return
     // Very short songs keep a sliver of the bar so they can still be seen.
@@ -178,7 +191,16 @@ private fun SetlistTimeline(items: List<SetlistItem>, total: Double, startAt: In
                 when (e.key) {
                     Key.DirectionLeft -> { if (e.type == KeyEventType.KeyDown && index > 0) index--; true }
                     Key.DirectionRight -> { if (e.type == KeyEventType.KeyDown && index < items.lastIndex) index++; true }
-                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { if (e.type == KeyEventType.KeyUp && enabled) onPlay(item.song); true }
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                        if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount > 0 && !held && onHold != null) {
+                            held = true
+                            onHold(item.song)
+                        }
+                        if (e.type == KeyEventType.KeyUp) {
+                            if (held) held = false else if (enabled) onPlay(item.song)
+                        }
+                        true
+                    }
                     else -> false
                 }
             }

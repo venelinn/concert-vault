@@ -77,6 +77,7 @@ fun ConcertsScreen(
     page: NavPage = NavPage.Concerts,
     onConcerts: () -> Unit = {},
     onMyList: () -> Unit = {},
+    onPlaylists: () -> Unit = {},
 ) {
     val myList = page == NavPage.MyList
     if (myList && !state.filters.list) state.filters = state.filters.copy(list = true, group = false)
@@ -128,7 +129,7 @@ fun ConcertsScreen(
 
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(app.concertvault.tv.ui.theme.Palette.Background)) {
-        TopNav(page, onHome = onHome, onConcerts = onConcerts, onMyList = onMyList, onSettings = onSettings, onSearch = onSearch)
+        TopNav(page, onHome = onHome, onConcerts = onConcerts, onMyList = onMyList, onSettings = onSettings, onSearch = onSearch, onPlaylists = onPlaylists)
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 48.dp, end = 48.dp, top = 10.dp, bottom = 10.dp)
                 .onFocusChanged { if (it.hasFocus) state.rails.row = -1 },

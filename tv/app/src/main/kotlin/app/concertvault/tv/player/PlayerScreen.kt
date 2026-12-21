@@ -164,6 +164,8 @@ fun PlayerScreen(
     onPaused: (Double?) -> Unit = {},
     /** Set when the screensaver over this paused concert closes: show the controls with Play focused, or play on. */
     wake: PlayerWake? = null,
+    /** Holding OK on a song in the setlist panel: save it to a playlist (spec 011); null = nothing. */
+    onSaveSong: ((Song) -> Unit)? = null,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -639,7 +641,7 @@ fun PlayerScreen(
             enter = slideInHorizontally { it / 3 } + fadeIn(),
             exit = slideOutHorizontally { it / 3 } + fadeOut(),
         ) {
-            SetlistPanel(songs = songs, files = concert.playlist, currentNumber = current?.number, onPick = pickSong)
+            SetlistPanel(songs = songs, files = concert.playlist, currentNumber = current?.number, onHold = onSaveSong, onPick = pickSong)
         }
 
         // Audio tracks, on the right like the setlist.
@@ -1047,7 +1049,7 @@ private fun Modifier.slowMarquee(): Modifier =
 private const val HELD_STEP_MS = 110L
 
 @Composable
-private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, currentNumber: Int?, onPick: (Song) -> Unit) {
+private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, currentNumber: Int?, onHold: ((Song) -> Unit)? = null, onPick: (Song) -> Unit) {
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = ((currentNumber ?: 1) - 3).coerceAtLeast(0))
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -1085,6 +1087,7 @@ private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, currentNu
                 var focused by remember { mutableStateOf(false) }
                 Surface(
                     onClick = { onPick(song) },
+                    onLongClick = onHold?.let { h -> { h(song) } },
                     modifier = (if (isCurrent || (currentNumber == null && song.number == 1)) Modifier.focusRequester(first) else Modifier)
                         .onFocusChanged { focused = it.isFocused },
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),

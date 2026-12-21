@@ -95,4 +95,6 @@ data class NasCatalog(
     val sounds: List<SoundCount> = emptyList(),
     val shelves: List<NasShelf> = emptyList(),
     val concerts: List<ConcertNas> = emptyList(),
+    /** Playlists (spec 011), deleted ones as tombstones; older snapshots have none. */
+    val playlists: List<app.concertvault.tv.data.Playlist> = emptyList(),
 )

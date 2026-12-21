@@ -1,0 +1,176 @@
+package app.concertvault.tv.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import app.concertvault.tv.R
+import app.concertvault.tv.data.ConcertSummary
+import app.concertvault.tv.data.Playlist
+import app.concertvault.tv.data.PlaylistItem
+import app.concertvault.tv.data.clock
+import app.concertvault.tv.data.prettyDate
+import app.concertvault.tv.ui.theme.Palette
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
+
+/**
+ * One playlist (spec 011 US3/US4): its cover, name, count and length, Play all and Shuffle, and its
+ * entries. OK on an entry plays the playlist from there; holding OK opens Move up / Move down /
+ * Remove (not on Most played songs). Delete asks for a second OK.
+ */
+@Composable
+fun PlaylistScreen(
+    playlist: Playlist,
+    concerts: Map<String, ConcertSummary>,
+    onPlay: (from: Int, shuffle: Boolean) -> Unit,
+    onMove: (from: Int, to: Int) -> Unit,
+    onRemove: (PlaylistItem) -> Unit,
+    onDelete: () -> Unit,
+) {
+    val backend = LocalBackend.current
+    val play = remember { FocusRequester() }
+    var menuFor by remember { mutableStateOf<Int?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    LaunchedEffect(confirmDelete) {
+        if (confirmDelete) {
+            delay(3_000)
+            confirmDelete = false
+        }
+    }
+    LaunchedEffect(playlist.id) { runCatching { play.requestFocus() } }
+    val backdrop = playlist.items.firstNotNullOfOrNull { concerts[it.concertId]?.backdrop }
+
+    Box(Modifier.fillMaxSize().background(Palette.Background)) {
+        backdrop?.let {
+            AsyncImage(model = backend.api.resolve(it), imageLoader = backend.images, contentDescription = null, contentScale = ContentScale.Crop, alpha = 0.18f, modifier = Modifier.fillMaxSize())
+        }
+        Row(Modifier.fillMaxSize().padding(start = 48.dp, end = 32.dp, top = 40.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+            Column(Modifier.width(300.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                PlaylistCover(playlist, concerts, 220.dp)
+                Spacer(Modifier.height(4.dp))
+                Text(stringResource(if (playlist.auto) R.string.playlist_made_for_you else R.string.playlist_kind).uppercase(), style = MaterialTheme.typography.labelMedium, color = Palette.Accent)
+                Text(playlistName(playlist), style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                playlist.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextMuted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                Text(playlistMeta(playlist, concerts), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted)
+                Spacer(Modifier.height(4.dp))
+                val playable = playlist.items.isNotEmpty()
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PillButton(stringResource(R.string.playlist_play_all), onClick = { onPlay(0, false) }, icon = Icons.Play, primary = true, enabled = playable, modifier = Modifier.focusRequester(play))
+                    PillButton(stringResource(R.string.playlist_shuffle), onClick = { onPlay(0, true) }, enabled = playable)
+                }
+                if (!playlist.auto) {
+                    PillButton(
+                        stringResource(if (confirmDelete) R.string.playlist_delete_again else R.string.playlist_delete),
+                        onClick = { if (confirmDelete) onDelete() else confirmDelete = true },
+                    )
+                }
+            }
+            if (playlist.items.isEmpty()) {
+                Text(stringResource(R.string.playlist_empty), style = MaterialTheme.typography.bodyLarge, color = Palette.TextMuted, modifier = Modifier.padding(top = 8.dp))
+            } else {
+                LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = 40.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    itemsIndexed(playlist.items, key = { i, it -> "${it.key}-$i" }) { i, item ->
+                        EntryRow(i, item, concerts[item.concertId], onClick = { onPlay(i, false) }, onLongClick = if (playlist.auto) null else ({ menuFor = i }))
+                    }
+                }
+            }
+        }
+    }
+
+    menuFor?.let { i ->
+        val item = playlist.items.getOrNull(i)
+        if (item == null) menuFor = null else EntryMenu(
+            canUp = i > 0,
+            canDown = i < playlist.items.lastIndex,
+            onUp = { onMove(i, i - 1); menuFor = null },
+            onDown = { onMove(i, i + 1); menuFor = null },
+            onRemove = { onRemove(item); menuFor = null },
+            onDismiss = { menuFor = null },
+        )
+    }
+}
+
+@Composable
+private fun EntryRow(index: Int, item: PlaylistItem, concert: ConcertSummary?, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
+    val backend = LocalBackend.current
+    val missing = concert == null
+    Surface(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Palette.Surface.copy(alpha = 0.6f),
+            contentColor = Palette.Text,
+            focusedContainerColor = Palette.SurfaceRaised,
+            focusedContentColor = Palette.Text,
+        ),
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).alpha(if (missing) 0.5f else 1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("${index + 1}", style = MaterialTheme.typography.labelLarge, color = Palette.TextMuted, modifier = Modifier.width(24.dp))
+            Box(Modifier.size(width = 36.dp, height = 54.dp).clip(RoundedCornerShape(4.dp)).background(Palette.SurfaceRaised)) {
+                concert?.poster?.let { AsyncImage(model = backend.api.resolve(it), imageLoader = backend.images, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val name = if (item.isSong) item.title.orEmpty() else listOfNotNull(concert?.artist, concert?.show).joinToString(" – ")
+                Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val from = if (item.isSong) listOfNotNull(concert?.artist, concert?.show, concert?.date.prettyDate()) else listOfNotNull(stringResource(R.string.playlist_whole_concert), concert?.date.prettyDate())
+                Text(from.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Palette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            val seconds = if (item.isSong) item.seconds else concert?.durationSeconds
+            seconds?.let { Text(clock(it), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted) }
+        }
+    }
+}
+
+@Composable
+private fun EntryMenu(canUp: Boolean, canDown: Boolean, onUp: () -> Unit, onDown: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
+    val first = remember { FocusRequester() }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.background(Palette.SurfaceRaised, RoundedCornerShape(16.dp)).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            val firstEnabled = if (canUp) 0 else if (canDown) 1 else 2
+            PillButton(stringResource(R.string.playlist_move_up), onClick = onUp, enabled = canUp, modifier = if (firstEnabled == 0) Modifier.focusRequester(first) else Modifier)
+            PillButton(stringResource(R.string.playlist_move_down), onClick = onDown, enabled = canDown, modifier = if (firstEnabled == 1) Modifier.focusRequester(first) else Modifier)
+            PillButton(stringResource(R.string.playlist_remove), onClick = onRemove, modifier = if (firstEnabled == 2) Modifier.focusRequester(first) else Modifier)
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+}

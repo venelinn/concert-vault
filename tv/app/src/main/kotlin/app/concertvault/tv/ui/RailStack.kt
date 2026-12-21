@@ -133,7 +133,7 @@ fun RailStack(
     // Resting on a card for a few seconds brings up its buttons with Play picked; moving on hides them.
     val card = shelves.getOrNull(state.row)?.let { it.id to railOf(it).index }
     LaunchedEffect(card, hasFocus) {
-        if (!hasFocus || card == null) return@LaunchedEffect
+        if (!hasFocus || card == null || card.first == PLAYLISTS_SHELF) return@LaunchedEffect
         delay(ButtonsAfterMs)
         if (selected == null && !held) selected = 0
     }
@@ -187,7 +187,7 @@ fun RailStack(
         return when (e.key) {
             Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
                 // Held (the key repeats): show the card's buttons with Play picked.
-                if (e.nativeKeyEvent.repeatCount > 0 && sel == null && !held) {
+                if (e.nativeKeyEvent.repeatCount > 0 && sel == null && !held && shelf.id != PLAYLISTS_SHELF) {
                     held = true
                     selected = 0
                 }
