@@ -332,6 +332,11 @@ version plays only that song before moving on.
   pills (newest first, at most 8, kept on that TV). A search counts once something is opened or played
   from it; OK on a pill searches it again. The field has no visible label (the placeholder says what to
   type). Guests credited in song titles ("feat. X") are a suggestion kind of their own (spec 012).
+- **FR-026** (added 2026-12-21, TV 0.9.0): A stats screen on the TV (chart icon in the top bar), in the
+  style of Cinaura's: last 7 / 30 / 180 days; hours watched; concerts against documentaries; busiest day,
+  busiest four hours and average length; how many concerts, songs and bands; a weekday × hour grid; and
+  up to 5 cards for the bands watched most (time, share, genre, band image, posters; OK opens the most
+  watched concert). Worked out on the Mac (`src/lib/history/tv-stats.ts`, `GET /stats`, NAS `stats`).
 
 ### Key Entities
 

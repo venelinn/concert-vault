@@ -114,6 +114,8 @@ has it (same shape as `GET /playlists`), or its deletion (`deletedAt`); `at` is 
 `deletedAt`). The TV keeps only its newest change per playlist. The catalog carries `playlists` (the
 owner's, deleted ones as tombstones without items, then the shown collections of spec 012); the TV shows the catalog's
 playlists with its own unmerged changes on top, newest wins. A Mac older than spec 011 skips the kind.
+The catalog also carries `stats` (TV 0.9.0): `{ "7": …, "30": …, "180": … }`, each as `GET /stats`
+answers, so the stats screen works with the Mac off (as of its last publish).
 Kind `songlist` (spec 012 phase 2): `concertId` is the song list id and `songList` the record as
 `PUT /song-lists/:id` takes it (saved or deleted); the Mac fills a new one on its next publish.
 

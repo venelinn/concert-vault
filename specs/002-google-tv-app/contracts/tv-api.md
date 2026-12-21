@@ -117,6 +117,14 @@ show first, and a fixed `updatedAt`. Collections are read-only; `PUT` refuses th
 (spec 012 phase 2) come first among them, with `category` `song` | `guest`, song items and their own
 `updatedAt`; they are deleted through `PUT /song-lists/:id`.
 
+### `GET /stats?days=7|30|180` (TV 0.9.0)
+
+The stats screen: `{ days, seconds, viewings, concerts, artists, songs, concertSeconds, filmSeconds,
+busiestDay (0 = Monday), busiestHours [from, to), averageSeconds, heat (7 × 24 seconds by weekday and
+starting hour, the Mac's local time), top }`; `top` is up to 5 bands watched most: `{ artistKey, name,
+seconds, share (0–100), genre, backdrop, concertIds, posters }` (art URLs as elsewhere). From every TV's
+viewings (`watch_session`). Other `days` values answer the 30-day stats.
+
 ### `PUT /song-lists/:id` (spec 012 phase 2)
 
 `{ id, kind: "song" | "guest", value, name, createdAt?, updatedAt, deletedAt? }`: a smart playlist saved
