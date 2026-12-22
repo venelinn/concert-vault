@@ -1,0 +1,28 @@
+@use "styles/typo-mixins" as typo;
+
+// One quiet line: icon, how many are ignored, a link to the other list.
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin: 0;
+  color: var(--on-surface-variant);
+  @include typo.ui-caption;
+
+  &__icon {
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+
+  &__link {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--on-surface);
+    }
+  }
+}

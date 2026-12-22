@@ -632,6 +632,11 @@ name or file name appears anywhere in the published files.
   link.
 - **FR-068**: Every "missing" count on the Stats page MUST link to the catalog list of exactly those
   concerts (`missing=` in the catalog URL), and the catalog MUST show that filter with a way to clear it.
+  *Amended 2026-12-22*: while editing, each concert in such a list MAY be ignored for that detail (a
+  home video has no venue, a bootleg no poster; band info is ignored per band). An ignored gap leaves the
+  list, the Stats counts and the suggestions, and counts as filled in the headline; the list links to the
+  ignored ones (`ignored=1`), where Stop ignoring brings one back. Kept in `missing_ignore`, exported in
+  backups.
 - **FR-069**: A concert page MUST offer "Play in VLC" on this Mac (works in production too; not in the
   published copy). It opens the concert's files in natural order as a VLC playlist, or a Blu-ray folder
   (`BDMV`) as a disc, is disabled while the drive isn't connected, and explains when VLC isn't installed.

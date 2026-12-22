@@ -91,3 +91,24 @@ test("cities: ranked by concerts, spellings folded together; a missing city does
   assert.equal(s.complete, 4)
   assert.deepEqual(concertIdsMissing(db, "city"), [ids[3]])
 })
+
+test("an ignored gap leaves the missing list and the count, shows in the ignored list, and comes back", async () => {
+  const { setDetailIgnored } = await import("../../src/lib/db/missing-ignore.ts")
+  const { db, add } = seed()
+  const home = add("Lea", "2020-03-10", null)
+  const other = add("Lea", "2021-01-01", null)
+  catalogQuery(db, parseCatalogState({}))
+
+  setDetailIgnored(db, home, "venue", true)
+  const s = libraryStats(db)
+  assert.equal(s.missing.venue, 1)
+  assert.equal(s.ignored.venue, 1)
+  assert.deepEqual(concertIdsMissing(db, "venue"), [other])
+  assert.deepEqual(concertIdsMissing(db, "venue", { ignored: true }), [home])
+  assert.deepEqual(catalogQuery(db, parseCatalogState({ missing: "venue", ignored: "1", group: "0" })).items.map((i) => i.id), [home])
+  assert.equal(serializeCatalogState({ missing: "venue", ignored: true }), "missing=venue&ignored=1")
+  assert.equal(parseCatalogState({ ignored: "1" }).ignored, false) // only with a missing= filter
+
+  setDetailIgnored(db, home, "venue", false)
+  assert.equal(libraryStats(db).missing.venue, 2)
+})

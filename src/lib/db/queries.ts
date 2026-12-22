@@ -162,7 +162,7 @@ export function catalogQuery(
   }
   if (state.missing) {
     where.push("c.id IN (SELECT value FROM json_each(?))")
-    args.push(JSON.stringify(concertIdsMissing(db, state.missing)))
+    args.push(JSON.stringify(concertIdsMissing(db, state.missing, { ignored: state.ignored })))
   }
   if (state.list) where.push("EXISTS (SELECT 1 FROM watchlist_entry w WHERE w.concert_id = c.id)")
   // Spec 013: documentaries live under Documentaries; Concerts shows them only when asked (the Type

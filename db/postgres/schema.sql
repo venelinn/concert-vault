@@ -324,6 +324,14 @@ CREATE TABLE IF NOT EXISTS chapter_review (
 );
 CREATE INDEX IF NOT EXISTS chapter_review_flagged_at ON chapter_review (flagged_at);
 
+CREATE TABLE IF NOT EXISTS missing_ignore (
+  id uuid PRIMARY KEY,
+  concert_id uuid NOT NULL REFERENCES concert (id) ON DELETE CASCADE,
+  field text NOT NULL CHECK (field IN ('artist', 'date', 'venue', 'city', 'cover', 'setlist', 'files')),
+  ignored_at timestamptz NOT NULL,
+  UNIQUE (concert_id, field)
+);
+
 CREATE TABLE IF NOT EXISTS nas_device (
   id text PRIMARY KEY CHECK (length(id) BETWEEN 8 AND 64),
   name text NOT NULL,

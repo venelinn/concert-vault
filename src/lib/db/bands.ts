@@ -57,3 +57,8 @@ export function ignoreBand(db: Db, artistKey: string, name: string): void {
      ON CONFLICT (artist_key) DO UPDATE SET state = 'rejected', pinned = 1`,
   ).run(artistKey, randomUUID(), name, name, new Date().toISOString())
 }
+
+/** Stop ignoring a band: its band info counts as missing again and it may be looked up. */
+export function unignoreBand(db: Db, artistKey: string): void {
+  db.prepare("UPDATE artist_lookup SET state = 'none', pinned = 0 WHERE artist_key = ? AND state = 'rejected'").run(artistKey)
+}

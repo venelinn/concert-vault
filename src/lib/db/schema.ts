@@ -442,6 +442,19 @@ export const TABLES: Table[] = [
     indexes: [{ name: "chapter_review_flagged_at", columns: "flagged_at" }],
   },
   {
+    // Missing details the owner ignored (Catalog → a Stats gap → Ignore): the concert stops counting as
+    // missing that detail (src/lib/db/missing-ignore.ts). Band info is ignored per band instead
+    // (artist_lookup 'rejected'). Owner data: exported in backups.
+    name: "missing_ignore",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "concert_id", type: "uuid", references: { table: "concert", column: "id", onDelete: "CASCADE" } },
+      { name: "field", type: "text", check: "field IN ('artist', 'date', 'venue', 'city', 'cover', 'setlist', 'files')" },
+      { name: "ignored_at", type: "timestamp" },
+    ],
+    uniques: [["concert_id", "field"]],
+  },
+  {
     // TVs whose viewing files the Mac merges (spec 003 data-model.md nas_device). Not exported.
     name: "nas_device",
     columns: [

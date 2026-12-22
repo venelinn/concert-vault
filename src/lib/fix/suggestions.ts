@@ -2,6 +2,7 @@
 // the catalog database. Local only: the file names it reads never leave the Mac.
 
 import type { Db } from "../db/connection.ts"
+import { ignoredDetails } from "../db/missing-ignore.ts"
 import { VARIOUS_KEY } from "../various.ts"
 import { suggestArtist, suggestDetails, suggestType, type Suggestion } from "./suggest.ts"
 
@@ -44,6 +45,8 @@ export function concertSuggestions(db: Db): ConcertSuggestions[] {
       bySource.set(folder, (bySource.get(folder) ?? new Set()).add(r.artist_key))
     }
   }
+  // Details the owner ignored get no suggestions.
+  const ignores = ignoredDetails(db)
   return rows
     .map((r) => {
       const type = r.content_type ? null : suggestType({ title: r.title, plot: r.plot, relPath: r.rel_path })
@@ -52,7 +55,7 @@ export function concertSuggestions(db: Db): ConcertSuggestions[] {
       const details = suggestDetails({ names: r.rel_path.split("/").reverse().slice(0, 2), title: r.title, plot: r.plot, date: r.date, venue: r.venue, city: r.city })
       // A documentary or movie has no venue to fill in.
       const fill = type ? details.filter((s) => s.field !== "venue" && s.field !== "city") : details
-      return { id: r.id, artist: r.artist, title: r.title, venue: r.venue, city: r.city, date: r.date, suggestions: [...(artist ? [artist] : []), ...(type ? [type] : []), ...fill] }
+      return { id: r.id, artist: r.artist, title: r.title, venue: r.venue, city: r.city, date: r.date, suggestions: [...(artist ? [artist] : []), ...(type ? [type] : []), ...fill.filter((s) => !ignores.get(r.id)?.has(s.field))] }
     })
     .filter((c) => c.suggestions.length > 0)
 }

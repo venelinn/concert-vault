@@ -4,6 +4,7 @@
 
 import type { Db } from "../db/connection.ts"
 import { effective, ensureDerivedUpToDate, type ConcertRow } from "../db/concerts.ts"
+import { ignoredDetails } from "../db/missing-ignore.ts"
 import { openGroupCount } from "../duplicates/queries.ts"
 import type { ConcertQuality } from "../scan/quality.ts"
 import { resolutionTier } from "../resolution-tone.ts"
@@ -33,6 +34,8 @@ export type LibraryStats = {
   duplicateGroups: number
   complete: number
   missing: Record<MissingKey, number>
+  /** Gaps the owner chose to ignore (not counted in `missing`). */
+  ignored: Record<MissingKey, number>
   resolution: Bucket[]
   highlights: { key: "dolbyVision" | "hdr" | "atmos" | "dtsx" | "surround" | "lossless"; count: number }[]
   decades: Bucket[]
@@ -46,6 +49,7 @@ export type LibraryStats = {
 type Row = Pick<ConcertRow, "id" | "artist_key" | "artist_override" | "scanned_artist" | "date_override" | "scanned_date" | "venue_override" | "scanned_venue" | "city_override" | "scanned_city" | "status" | "total_bytes" | "duration_seconds" | "quality" | "notes" | "title" | "content_type"> & {
   has_cover: number
   band_matched: number
+  band_ignored: number
   source_name: string
 }
 
@@ -61,8 +65,9 @@ function rows(db: Db): Row[] {
               -- the cover in Fix details (a video frame chosen on purpose counts; an automatic one doesn't).
               (EXISTS (SELECT 1 FROM artwork a WHERE a.concert_id = c.id AND a.role = 'poster' AND a.origin IN ('online', 'manual', 'folder'))
                OR EXISTS (SELECT 1 FROM artwork a WHERE a.id = c.poster_artwork_id AND a.role = 'poster')) AS has_cover,
-              -- Ignored by the owner ('rejected': not a band to look up) counts as done.
-              EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND l.state IN ('matched', 'rejected')) AS band_matched
+              EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND l.state = 'matched') AS band_matched,
+              -- Ignored by the owner ('rejected': not a band to look up).
+              EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND l.state = 'rejected') AS band_ignored
        FROM concert c JOIN source s ON s.id = c.source_id`,
     )
     .all() as Row[]
@@ -98,14 +103,27 @@ function missingOf(r: Row, setlists: Set<string>): Record<MissingKey, boolean> {
   }
 }
 
+type Gaps = { missing: Record<MissingKey, boolean>; ignored: Record<MissingKey, boolean> }
+
+/** What a concert lacks, split into gaps still open and gaps the owner ignored (an ignored band for band info). */
+function gapsOf(r: Row, setlists: Set<string>, ignores: Map<string, Set<string>>): Gaps {
+  const all = missingOf(r, setlists)
+  const own = ignores.get(r.id)
+  const ignored = Object.fromEntries(MISSING_KEYS.map((k) => [k, all[k] && (k === "band" ? r.band_ignored === 1 : own?.has(k) === true)])) as Record<MissingKey, boolean>
+  const missing = Object.fromEntries(MISSING_KEYS.map((k) => [k, all[k] && !ignored[k]])) as Record<MissingKey, boolean>
+  return { missing, ignored }
+}
+
 const isIncomplete = (m: Record<MissingKey, boolean>) => COMPLETE_KEYS.some((k) => m[k])
 
-/** Ids of the concerts a `missing=` catalog filter shows. */
-export function concertIdsMissing(db: Db, filter: MissingFilter): string[] {
+/** Ids of the concerts a `missing=` catalog filter shows; with `ignored`, those whose gap the owner ignored. */
+export function concertIdsMissing(db: Db, filter: MissingFilter, { ignored = false }: { ignored?: boolean } = {}): string[] {
   const setlists = setlistIds(db)
+  const ignores = ignoredDetails(db)
   return rows(db)
     .filter((r) => {
-      const m = missingOf(r, setlists)
+      const gaps = gapsOf(r, setlists, ignores)
+      const m = ignored ? gaps.ignored : gaps.missing
       return filter === "incomplete" ? isIncomplete(m) : m[filter]
     })
     .map((r) => r.id)
@@ -141,7 +159,9 @@ const RESOLUTIONS = ["4K", "HD", "SD"] as const
 export function libraryStats(db: Db): LibraryStats {
   const all = rows(db)
   const setlists = setlistIds(db)
+  const ignores = ignoredDetails(db)
   const missing = Object.fromEntries(MISSING_KEYS.map((k) => [k, 0])) as Record<MissingKey, number>
+  const ignored = Object.fromEntries(MISSING_KEYS.map((k) => [k, 0])) as Record<MissingKey, number>
   const resolution = new Map<string, number>()
   const decades = new Map<string, number>()
   const sourceCounts = new Map<string, number>()
@@ -156,8 +176,11 @@ export function libraryStats(db: Db): LibraryStats {
   let withCity = 0
 
   for (const r of all) {
-    const m = missingOf(r, setlists)
-    for (const k of MISSING_KEYS) if (m[k]) missing[k]++
+    const { missing: m, ignored: skipped } = gapsOf(r, setlists, ignores)
+    for (const k of MISSING_KEYS) {
+      if (m[k]) missing[k]++
+      if (skipped[k]) ignored[k]++
+    }
     if (!isIncomplete(m)) complete++
     bytes += r.total_bytes ?? 0
     seconds += r.duration_seconds ?? 0
@@ -209,6 +232,7 @@ export function libraryStats(db: Db): LibraryStats {
     duplicateGroups: openGroupCount(db),
     complete,
     missing,
+    ignored,
     resolution: RESOLUTIONS.filter((k) => resolution.has(k)).map((label) => ({ label, count: resolution.get(label) ?? 0 })),
     highlights: (Object.keys(highlights) as (keyof typeof highlights)[]).filter((k) => highlights[k] > 0).map((key) => ({ key, count: highlights[key] })),
     decades: [...decades].map(([label, count]) => ({ label, count })).sort((a, b) => a.label.localeCompare(b.label)),

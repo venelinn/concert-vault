@@ -1,4 +1,5 @@
-import { IgnoreBandButton } from "@/components/IgnoreBandButton"
+import { IgnoreButton } from "@/components/IgnoreButton"
+import { IgnoredNote } from "@/components/IgnoredNote"
 import { RemoveConcertButton } from "@/components/RemoveConcertButton"
 import { RemoveMissingBar } from "@/components/RemoveMissingBar"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
@@ -67,24 +68,33 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   const resultProps = { items: page.items, posters, offlineSourceIds: offline.map((s) => s.id), backQuery: query, duplicateCounts: Object.fromEntries(openDuplicateCounts(db)) }
   const action = myListAction(listIds(db))
   const genres = genresFor(db, [...new Set(page.items.map((i) => i.artistKey).filter((k): k is string => k !== null))])
-  // A missing concert gets its own Remove beside My list; in the list of missing band info, Ignore (only while editing).
-  const rowActions = (i: (typeof page.items)[number]) =>
-    EDITING_ENABLED && state.missing === "band" && i.artistKey && i.artist && !((i.groupCount ?? 0) > 1) ? (
+  // While editing: in a list of concerts missing a detail, Ignore (or Stop ignoring in the ignored ones);
+  // a concert whose files are gone gets its own Remove. Both beside My list.
+  const gap = EDITING_ENABLED && state.missing && state.missing !== "incomplete" ? state.missing : null
+  const rowActions = (i: (typeof page.items)[number]) => {
+    if ((i.groupCount ?? 0) > 1) return action(i)
+    const name = [i.artist, i.title ?? i.venue].filter(Boolean).join(" – ") || t("missingFiles.unnamed")
+    const ignore =
+      gap === "band" ? (
+        i.artistKey && i.artist ? <IgnoreButton target={{ band: i.artistKey }} name={i.artist} undo={state.ignored} /> : null
+      ) : gap ? (
+        <IgnoreButton target={{ concertId: i.id, field: gap }} name={name} undo={state.ignored} />
+      ) : null
+    const remove = EDITING_ENABLED && i.status === "missing" ? <RemoveConcertButton concertId={i.id} inList={{ name }} /> : null
+    if (!ignore && !remove) return action(i)
+    return (
       <span className={local.catalog__actions}>
-        <IgnoreBandButton artistKey={i.artistKey} name={i.artist} />
+        {ignore}
         {action(i)}
+        {remove}
       </span>
-    ) : EDITING_ENABLED && i.status === "missing" && !((i.groupCount ?? 0) > 1) ? (
-      <span className={local.catalog__actions}>
-        {action(i)}
-        <RemoveConcertButton concertId={i.id} inList={{ name: [i.artist, i.title ?? i.venue].filter(Boolean).join(" – ") || t("missingFiles.unnamed") }} />
-      </span>
-    ) : (
-      action(i)
     )
+  }
   const results = state.view === "list" ? <ConcertTable {...resultProps} genres={genres} actions={Object.fromEntries(page.items.map((i) => [i.id, rowActions(i)]))} /> : <PosterGrid {...resultProps} action={rowActions} />
 
-  const missingCount = state.missing ? concertIdsMissing(db, state.missing).length : undefined
+  const missingCount = state.missing ? concertIdsMissing(db, state.missing, { ignored: state.ignored }).length : undefined
+  // How many the other list holds: the ignored ones, or (in those) still missing.
+  const ignoredCount = gap && !state.ignored ? concertIdsMissing(db, gap, { ignored: true }).length : 0
 
   return (
     <div className={styles.page}>
@@ -99,7 +109,10 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
           <>
             <CatalogHeader total={page.concerts} />
             <OfflineBanner names={offline.map((s) => s.name)} />
-            {state.missing === "files" && EDITING_ENABLED && <RemoveMissingBar count={missingCount ?? 0} />}
+            {state.missing === "files" && !state.ignored && EDITING_ENABLED && <RemoveMissingBar count={missingCount ?? 0} />}
+            {gap && (state.ignored || ignoredCount > 0) && (
+              <IgnoredNote count={state.ignored ? (missingCount ?? 0) : ignoredCount} showing={state.ignored} href={`/catalog?${serializeCatalogState({ ...state, page: 1, ignored: !state.ignored })}`} />
+            )}
             {status?.state === "running" && <SyncPanel initial={status} />}
           </>
         }
