@@ -18,7 +18,7 @@ export type ConcertSuggestions = {
 export function concertSuggestions(db: Db): ConcertSuggestions[] {
   const rows = db
     .prepare(
-      `SELECT c.id, c.rel_path, c.title, c.plot, c.artist_key, c.content_type,
+      `SELECT c.id, c.source_id, c.rel_path, c.title, c.plot, c.artist_key, c.content_type,
               COALESCE(c.artist_override, c.scanned_artist) AS artist,
               COALESCE(c.date_override, c.scanned_date) AS date,
               NULLIF(COALESCE(c.venue_override, c.scanned_venue), '') AS venue,
@@ -28,14 +28,26 @@ export function concertSuggestions(db: Db): ConcertSuggestions[] {
        FROM concert c
        ORDER BY c.sort_artist, c.id`,
     )
-    .all() as { id: string; rel_path: string; title: string | null; plot: string | null; artist_key: string | null; artist: string | null; date: string | null; venue: string | null; city: string | null; band_missing: number; content_type: string | null }[]
+    .all() as { id: string; source_id: string; rel_path: string; title: string | null; plot: string | null; artist_key: string | null; artist: string | null; date: string | null; venue: string | null; city: string | null; band_missing: number; content_type: string | null }[]
   // Bands that are already in the catalog (by artist key), for "this folder is named after a band".
   const bands = new Map<string, string>()
   for (const r of rows) if (r.artist_key && r.artist && r.artist_key !== VARIOUS_KEY && !r.band_missing && !bands.has(r.artist_key)) bands.set(r.artist_key, r.artist)
+  // Folder → the bands of the concerts under it (one source at a time), for "this folder is named after a band".
+  const folderBands = new Map<string, Map<string, Set<string>>>()
+  for (const r of rows) {
+    if (!r.artist_key || r.artist_key === VARIOUS_KEY || r.band_missing) continue
+    const parts = r.rel_path.split("/").filter(Boolean)
+    const bySource = folderBands.get(r.source_id) ?? new Map<string, Set<string>>()
+    folderBands.set(r.source_id, bySource)
+    for (let i = 1; i < parts.length; i++) {
+      const folder = parts.slice(0, i).join("/")
+      bySource.set(folder, (bySource.get(folder) ?? new Set()).add(r.artist_key))
+    }
+  }
   return rows
     .map((r) => {
       const type = r.content_type ? null : suggestType({ title: r.title, plot: r.plot, relPath: r.rel_path })
-      const artist = r.band_missing ? suggestArtist({ artist: r.artist, title: r.title, relPath: r.rel_path, bands }) : null
+      const artist = r.band_missing ? suggestArtist({ artist: r.artist, title: r.title, relPath: r.rel_path, bands, folderBands: folderBands.get(r.source_id) }) : null
       // The file (or folder) name and the folder holding it.
       const details = suggestDetails({ names: r.rel_path.split("/").reverse().slice(0, 2), title: r.title, plot: r.plot, date: r.date, venue: r.venue, city: r.city })
       // A documentary or movie has no venue to fill in.

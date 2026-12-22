@@ -246,6 +246,8 @@ export type ArtistInput = {
   relPath: string
   /** Bands already in the catalog by artist key → name (the concert's own band left out). */
   bands: Map<string, string>
+  /** Folder path → the bands (artist keys) of the concerts under it, so a mixed folder names no band. */
+  folderBands?: Map<string, Set<string>>
 }
 
 const words = (s: string) => s.replace(/[._]+/g, " ").replace(/\s+/g, " ").trim()
@@ -272,11 +274,17 @@ export function suggestArtist(input: ArtistInput): Suggestion | null {
   if (eventText && EVENT.test(eventText)) return { field: "artist", value: VARIOUS_ARTISTS, source: input.artist ? "file" : "title", evidence: eventText }
   if ([input.title, input.artist, name].some((t) => t && /\btribute\s+to\b/i.test(t))) return null
 
-  // A folder named after a band already in the catalog: "Def Leppard/Hits Vegas…", "Whitesnake/…".
-  for (const folder of segments.slice(0, -1).reverse()) {
+  // A folder named after a band already in the catalog: "Def Leppard/Hits Vegas…", "Whitesnake/…". Not
+  // when another band lives in it too ("TOTO/" also holding Steve Lukather's own shows): then it's a
+  // folder of related artists, and this concert may be any of them.
+  for (let i = segments.length - 2; i >= 0; i--) {
+    const folder = segments[i]
+    const inside = input.folderBands?.get(segments.slice(0, i + 1).join("/"))
     for (const candidate of [words(folder), words(folder).split(/\s+[-–—]\s+/)[0]]) {
       const band = known(candidate)
-      if (band) return { field: "artist", value: band, source: "folder", evidence: folder }
+      if (!band) continue
+      if (inside && [...inside].some((k) => k !== normalizeText(band))) break
+      return { field: "artist", value: band, source: "folder", evidence: folder }
     }
   }
   // The artist is really "Band-Show": "Queen-Hungarian.Rhapsody-Live.In.Budapest", "Damn Yankees-Uprising Live".

@@ -23,6 +23,14 @@ test("suggestArtist: events become Various Artists, from the artist text only", 
   assert.equal(artistFor("Various Artists", "Sonisphere 2009.mkv"), null)
 })
 
+test("suggestArtist: a folder that holds other bands too names none of them", () => {
+  const withToto = new Map([...bands, ["toto", "TOTO"], ["steve lukather", "Steve Lukather"]])
+  const folderBands = new Map([["TOTO", new Set(["toto", "steve lukather"])], ["Def Leppard", new Set(["def leppard"])]])
+  const pick = (artist: string, relPath: string) => suggestArtist({ artist, title: null, relPath, bands: withToto, folderBands })?.value ?? null
+  assert.equal(pick("Steve Lukater Larry Carlton", "TOTO/Steve Lukater Larry Carlton"), null)
+  assert.equal(pick("Hits Vegas Live at the Planet Hollywood", "Def Leppard/Hits Vegas Live at the Planet Hollywood"), "Def Leppard")
+})
+
 test("suggestArtist: the band from the title, the folder or a 'Band-Show' name", () => {
   assert.equal(artistFor("Sonisphere", "Sonisphere 2010", "Metallica: Live at Sonisphere"), "Metallica")
   assert.equal(artistFor("Hits Vegas Live at the Planet Hollywood", "Def Leppard/Hits Vegas Live at the Planet Hollywood"), "Def Leppard")
