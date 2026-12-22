@@ -817,15 +817,29 @@
       "hours": "Playing time",
       "size": "On disk",
       "files": "{count, plural, one {# file} other {# files}}",
-      "notes": "With your notes",
-      "sources": "Library folders"
+      "notes": "With your notes"
     },
     "work": {
       "title": "What needs work",
       "description": "How many concerts have each detail. Pick a gap to see the concerts and fill it in.",
       "done": "All set",
       "missing": "{count, plural, one {# missing} other {# missing}}",
-      "have": "{have} of {total} · {percent}"
+      "have": "{have} of {total} · {percent}",
+      "withIgnored": "{have} · {count} ignored",
+      "sectionTitle": "Fix up the library"
+    },
+    "lengths": {
+      "title": "How long the concerts are",
+      "description": "Concert recordings by running time.",
+      "label": "Concerts by running time",
+      "bucket": {
+        "b0": "< 30 min",
+        "b1": "30–60 min",
+        "b2": "1–1½ h",
+        "b3": "1½–2 h",
+        "b4": "2–3 h",
+        "b5": "3 h +"
+      }
     },
     "detail": {
       "artist": "Artist",
@@ -911,8 +925,7 @@
       "genres": "Each artist's main genre from their band info. Concerts by artists without band info aren't counted."
     },
     "watching": {
-      "title": "Watching",
-      "lead": "What you've watched on your TVs. Recorded on the TV and kept on this Mac only.",
+      "allTime": "All time on your TVs: {time} watched · {viewings, plural, one {# viewing} other {# viewings}} · {seen, plural, one {# concert} other {# concerts}} seen, {percent} of the library.",
       "empty": "Nothing recorded yet. Every concert you play for at least 30 seconds on a TV with app 0.4.0 or later shows up here after the TV's next sync.",
       "tile": {
         "time": "Time watched",

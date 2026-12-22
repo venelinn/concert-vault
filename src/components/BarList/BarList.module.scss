@@ -8,7 +8,10 @@
 // element, fill via the engine pseudo-elements — never grouped in one rule.
 .list {
   display: grid;
+  // A long name shortens with an ellipsis instead of widening the card.
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--spacing-3);
+  min-inline-size: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -17,6 +20,7 @@
     @include motion.sibling-position;
 
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--spacing-1);
   }
 

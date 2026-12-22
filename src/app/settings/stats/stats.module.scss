@@ -18,14 +18,10 @@
     color: var(--on-surface-variant);
   }
 
-  // Headline: the completeness figure beside the key totals.
+  // What to fix: the completeness figure, then the list of gaps (full width, so each row has room).
   &__overview {
     display: grid;
     gap: var(--spacing-4);
-
-    @media (width >= 64rem) {
-      grid-template-columns: minmax(20rem, 2fr) 3fr;
-    }
   }
 
   // The colour follows how complete the library is (red → amber → green, mixins.completeness-tone):
@@ -114,6 +110,11 @@
 
     @media (width >= 40rem) {
       --_stats-tiles-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    // Collection totals in one row on a wide screen.
+    @media (width >= 64rem) {
+      --_stats-tiles-columns: repeat(5, minmax(0, 1fr));
     }
   }
 

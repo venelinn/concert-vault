@@ -630,6 +630,11 @@ name or file name appears anywhere in the published files.
   *Amended 2026-12-09 (spec 006 FR-012)*: the headline percentage is the share of all details filled
   in, the setlist included, rounded down; "complete" above still decides the "Fix the N that need work"
   link.
+  *Amended 2026-12-22*: the page reads in three parts, each shown once: the collection (totals and
+  breakdowns, plus concert recordings by running time), your watching (the TV-style overview for the
+  last 7–180 days, then one all-time line and the weekly/monthly charts, most watched concerts and
+  songs, unfinished ones), then "Fix up the library" (the headline share above the list of gaps). The
+  number of library folders is left to the Sources breakdown.
 - **FR-068**: Every "missing" count on the Stats page MUST link to the catalog list of exactly those
   concerts (`missing=` in the catalog URL), and the catalog MUST show that filter with a way to clear it.
   *Amended 2026-12-22*: while editing, each concert in such a list MAY be ignored for that detail (a

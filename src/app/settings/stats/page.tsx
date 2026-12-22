@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { getFormatter, getTranslations } from "next-intl/server"
-import { Building2, Calendar, CircleAlert, Clock, Copy, FolderOpen, HardDrive, Image, ListMusic, MapPin, MicVocal, NotebookPen, Ticket, User, Users } from "lucide-react"
+import { Building2, Calendar, CircleAlert, Clock, Copy, HardDrive, Image, ListMusic, MapPin, MicVocal, NotebookPen, Ticket, User, Users } from "lucide-react"
 import { BarList } from "@/components/BarList"
 import { ColumnChart } from "@/components/ColumnChart"
 import { MeterList, type MeterItem } from "@/components/MeterList"
@@ -23,6 +23,7 @@ import { EDITING_ENABLED } from "@/lib/edit-mode"
 import { concertSuggestions, suggestionCount, venueFixCount } from "@/lib/fix/suggestions"
 import { watchingStats } from "@/lib/history/stats"
 import { STATS_PERIODS, tvStats } from "@/lib/history/tv-stats"
+import { lengthBuckets } from "@/lib/stats/lengths"
 import { COMPLETE_KEYS, libraryStats, type MissingFilter, type MissingKey } from "@/lib/stats/library"
 import page from "../settings.module.scss"
 import styles from "./stats.module.scss"
@@ -43,13 +44,15 @@ const OPTIONAL_KEYS = ["city", "setlist"] as const
 /** Chart slot per resolution: fixed, so a resolution keeps its colour whatever else is present. */
 const RESOLUTION_TONES: Record<string, Segment["tone"]> = { "4K": 1, HD: 3, SD: 4 }
 
-// Stats (FR-067, FR-068): one headline (how complete), what to fix, then what the collection holds.
+// Stats (FR-067, FR-068): what the collection holds, then your watching, then what to fix (the
+// headline share of details beside the list of gaps).
 export default async function StatsPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const db = getDb()
   const asked = Number((await searchParams).days)
   // Your watching, as on the TV's stats screen: the last 7, 30 (default) or 180 days.
   const overview = tvStats(db, STATS_PERIODS.find((d) => d === asked) ?? 30)
   const stats = libraryStats(db)
+  const lengths = lengthBuckets(db)
   // Various Artists (multi-artist events) isn't a band, so it isn't ranked with them.
   const bands = listBands(db, "concerts")
   const topArtists = bands.filter((b) => b.artistKey !== VARIOUS_KEY).slice(0, 8)
@@ -84,6 +87,8 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
     const missing = stats.missing[key]
     const suggested = key === "date" ? suggestionCount(suggestions, "date") : key === "venue" ? venueFixCount(suggestions) : key === "band" ? suggestionCount(suggestions, "artist") : key === "city" ? suggestionCount(suggestions, "city") : 0
     const have = stats.concerts - missing
+    const ignored = stats.ignored[key]
+    const haveText = t("work.have", { have: n(have), total: n(stats.concerts), percent: percent(have) })
     return {
       key,
       icon: DETAIL_ICONS[key],
@@ -91,7 +96,8 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
       hint: t(`hint.${key}`),
       value: have,
       max: stats.concerts,
-      display: t("work.have", { have: n(have), total: n(stats.concerts), percent: percent(have) }),
+      // Ignored gaps (a home video with no venue) count as filled; say how many.
+      display: ignored > 0 ? t("work.withIgnored", { have: haveText, count: ignored }) : haveText,
       action: missing > 0 ? { href: missingHref(key), label: t("work.missing", { count: missing }), ariaLabel: t(`without.${key}`, { count: missing }) } : undefined,
       doneLabel: t("work.done"),
       suggest: missing > 0 && suggested > 0 ? { href: "/settings/stats/suggestions", label: tSuggest("link", { count: suggested }) } : undefined,
@@ -117,71 +123,17 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
         <p className={styles.stats__lead}>{t("lead")}</p>
       </header>
 
-      <WatchingOverview stats={overview} slugs={slugs} />
-
-      <div className={styles.stats__overview}>
-        {/* The whole percent drives the card's colour in CSS (red → amber → green). */}
-        <section className={styles.stats__hero} aria-labelledby="stats-hero-label" data-percent={score}>
-          <div className={styles["stats__hero-top"]}>
-            <p id="stats-hero-label" className={styles["stats__hero-label"]}>
-              {t("hero.label")}
-            </p>
-            <InfoTip label={t("info.label", { topic: t("hero.label") })}>{t("info.hero")}</InfoTip>
-          </div>
-          <p className={styles["stats__hero-value"]}>{scoreText}</p>
-          <progress className={styles.stats__meter} max={slots} value={slots - gaps} aria-label={t("hero.meter")} aria-valuetext={scoreText} />
-          <p className={styles["stats__hero-summary"]}>
-            {incomplete > 0
-              ? t("hero.summary", { complete: stats.complete, total: stats.concerts })
-              : stats.missing.setlist > 0 && stats.missing.city > 0
-                ? t("hero.optionalLeft", { setlists: stats.missing.setlist, cities: stats.missing.city })
-                : stats.missing.setlist > 0
-                ? t("hero.setlistLeft", { count: stats.missing.setlist })
-                : stats.missing.city > 0
-                  ? t("hero.cityLeft", { count: stats.missing.city })
-                  : t("hero.allDone")}
-          </p>
-          {incomplete > 0 && <Button href={missingHref("incomplete")} variant="primary" isRounded label={t("hero.fix", { count: incomplete })} />}
-        </section>
-
-        <dl className={styles.stats__tiles}>
-          <StatTile icon={Ticket} label={t("tile.concerts")} value={n(stats.concerts)} />
-          <StatTile icon={Users} label={t("tile.artists")} value={n(stats.artists)} />
-          <StatTile icon={Clock} label={t("tile.hours")} value={hours} />
-          <StatTile icon={HardDrive} label={t("tile.size")} value={size} detail={t("tile.files", { count: stats.files })} />
-          <StatTile icon={FolderOpen} label={t("tile.sources")} value={n(stats.sources)} />
-          <StatTile icon={NotebookPen} label={t("tile.notes")} value={n(stats.withNotes)} />
-        </dl>
-      </div>
-
-      <Section id="stats-work" title={t("work.title")} className={styles.stats__card} actions={<InfoTip label={t("info.label", { topic: t("work.title") })}>{t("info.work")}</InfoTip>}>
-        <p className={styles.stats__description}>{t("work.description")}</p>
-        {(stats.missing.files > 0 || stats.duplicateGroups > 0) && (
-          <ul className={styles.stats__alerts}>
-            {stats.missing.files > 0 && (
-              <li>
-                <Link href={missingHref("files")} className={styles.stats__alert}>
-                  <CircleAlert className={styles["stats__alert-icon"]} aria-hidden="true" />
-                  {t("missingFiles", { count: stats.missing.files })}
-                </Link>
-              </li>
-            )}
-            {stats.duplicateGroups > 0 && (
-              <li>
-                <Link href="/duplicates" className={styles.stats__alert}>
-                  <Copy className={styles["stats__alert-icon"]} aria-hidden="true" />
-                  {t("duplicates", { count: stats.duplicateGroups })}
-                </Link>
-              </li>
-            )}
-          </ul>
-        )}
-        <MeterList items={meters} />
-      </Section>
-
       <Heading as="h2" size="h2" className={styles.stats__divider}>
         {t("collectionTitle")}
       </Heading>
+
+      <dl className={styles.stats__tiles}>
+        <StatTile icon={Ticket} label={t("tile.concerts")} value={n(stats.concerts)} />
+        <StatTile icon={Users} label={t("tile.artists")} value={n(stats.artists)} />
+        <StatTile icon={Clock} label={t("tile.hours")} value={hours} />
+        <StatTile icon={HardDrive} label={t("tile.size")} value={size} detail={t("tile.files", { count: stats.files })} />
+        <StatTile icon={NotebookPen} label={t("tile.notes")} value={n(stats.withNotes)} />
+      </dl>
 
       <div className={styles.stats__grid}>
         {segments.length > 0 && (
@@ -197,6 +149,16 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
             <ColumnChart
               label={t("decades.label")}
               columns={stats.decades.map((b) => ({ key: b.label, label: b.label, value: b.count, short: n(b.count), display: t("concerts", { count: b.count }) }))}
+            />
+          </Section>
+        )}
+
+        {lengths.some((b) => b.count > 0) && (
+          <Section id="stats-lengths" title={t("lengths.title")} className={cx(styles.stats__card, styles["stats__card--tinted"])}>
+            <p className={styles.stats__description}>{t("lengths.description")}</p>
+            <ColumnChart
+              label={t("lengths.label")}
+              columns={lengths.map((b) => ({ key: b.key, label: t(`lengths.bucket.${b.key}`), value: b.count, short: n(b.count), display: t("concerts", { count: b.count }) }))}
             />
           </Section>
         )}
@@ -272,7 +234,64 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
         )}
       </div>
 
-      <WatchingStats stats={watching} slugs={slugs} cardClassName={cx(styles.stats__card, styles["stats__card--tinted"])} gridClassName={styles.stats__grid} />
+      <WatchingOverview stats={overview} slugs={slugs} />
+
+      <WatchingStats stats={watching} cardClassName={cx(styles.stats__card, styles["stats__card--tinted"])} gridClassName={styles.stats__grid} />
+
+      <Heading as="h2" size="h2" className={styles.stats__divider}>
+        {t("work.sectionTitle")}
+      </Heading>
+
+      <div className={styles.stats__overview}>
+        {/* The whole percent drives the card's colour in CSS (red → amber → green). */}
+        <section className={styles.stats__hero} aria-labelledby="stats-hero-label" data-percent={score}>
+          <div className={styles["stats__hero-top"]}>
+            <p id="stats-hero-label" className={styles["stats__hero-label"]}>
+              {t("hero.label")}
+            </p>
+            <InfoTip label={t("info.label", { topic: t("hero.label") })}>{t("info.hero")}</InfoTip>
+          </div>
+          <p className={styles["stats__hero-value"]}>{scoreText}</p>
+          <progress className={styles.stats__meter} max={slots} value={slots - gaps} aria-label={t("hero.meter")} aria-valuetext={scoreText} />
+          <p className={styles["stats__hero-summary"]}>
+            {incomplete > 0
+              ? t("hero.summary", { complete: stats.complete, total: stats.concerts })
+              : stats.missing.setlist > 0 && stats.missing.city > 0
+                ? t("hero.optionalLeft", { setlists: stats.missing.setlist, cities: stats.missing.city })
+                : stats.missing.setlist > 0
+                ? t("hero.setlistLeft", { count: stats.missing.setlist })
+                : stats.missing.city > 0
+                  ? t("hero.cityLeft", { count: stats.missing.city })
+                  : t("hero.allDone")}
+          </p>
+          {incomplete > 0 && <Button href={missingHref("incomplete")} variant="primary" isRounded label={t("hero.fix", { count: incomplete })} />}
+        </section>
+
+        <Section id="stats-work" title={t("work.title")} className={styles.stats__card} actions={<InfoTip label={t("info.label", { topic: t("work.title") })}>{t("info.work")}</InfoTip>}>
+          <p className={styles.stats__description}>{t("work.description")}</p>
+          {(stats.missing.files > 0 || stats.duplicateGroups > 0) && (
+            <ul className={styles.stats__alerts}>
+              {stats.missing.files > 0 && (
+                <li>
+                  <Link href={missingHref("files")} className={styles.stats__alert}>
+                    <CircleAlert className={styles["stats__alert-icon"]} aria-hidden="true" />
+                    {t("missingFiles", { count: stats.missing.files })}
+                  </Link>
+                </li>
+              )}
+              {stats.duplicateGroups > 0 && (
+                <li>
+                  <Link href="/duplicates" className={styles.stats__alert}>
+                    <Copy className={styles["stats__alert-icon"]} aria-hidden="true" />
+                    {t("duplicates", { count: stats.duplicateGroups })}
+                  </Link>
+                </li>
+              )}
+            </ul>
+          )}
+          <MeterList items={meters} />
+        </Section>
+      </div>
     </div>
   )
 }

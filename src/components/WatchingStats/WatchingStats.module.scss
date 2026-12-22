@@ -1,22 +1,19 @@
-// Stats → Watching (spec 007): header, headline tiles, then the shared stats grid of cards.
+@use "styles/typo-mixins" as typo;
+
+// Stats → Watching, all time (spec 007): a line of totals, then the shared stats grid of cards.
 .watching {
   display: grid;
   gap: var(--spacing-4);
-  margin-block-start: var(--spacing-6);
 
-  &__header {
-    display: grid;
-    gap: var(--spacing-1);
-  }
-
-  &__lead,
-  &__description {
+  &__summary {
     margin: 0;
     color: var(--on-surface-variant);
+    @include typo.ui-body;
   }
 
   &__description {
-    margin-block-end: var(--spacing-3);
+    margin: 0 0 var(--spacing-3);
+    color: var(--on-surface-variant);
   }
 
   &__empty {
@@ -26,13 +23,6 @@
     border-radius: var(--radius-lg);
     background: var(--surface-container-low);
     color: var(--on-surface-variant);
-  }
-
-  &__tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-    gap: var(--spacing-3);
-    margin: 0;
   }
 
   &__card {
