@@ -131,6 +131,10 @@ private fun Slide(concert: IndexConcert, n: Int, shade: Boolean, hint: String?) 
     }
 }
 
+/** The web's `isVarious`: the artist is "Various Artists" (case, accents and punctuation aside). */
+private fun isVarious(artist: String?): Boolean =
+    artist != null && java.text.Normalizer.normalize(artist, java.text.Normalizer.Form.NFKD).replace(Regex("\\p{M}"), "").lowercase().replace(Regex("[^a-z0-9]+"), " ").trim() == "various artists"
+
 @Composable
 private fun Details(concert: IndexConcert, hint: String?, modifier: Modifier) {
     val backend = LocalBackend.current
@@ -159,11 +163,15 @@ private fun Details(concert: IndexConcert, hint: String?, modifier: Modifier) {
                 modifier = Modifier.height(72.dp).widthIn(max = 320.dp).padding(vertical = 4.dp),
                 onError = { logoFailed = true },
             )
-        } else {
-            Text(concert.artist ?: show.orEmpty(), style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        if (show != null && show != concert.artist) {
-            Text(show, style = MaterialTheme.typography.titleMedium, color = Palette.Text.copy(alpha = 0.75f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // "Various Artists" says little: the show's title becomes the heading and the artist line goes under it (as on the web).
+        val swap = (logo == null || logoFailed) && show != null && isVarious(concert.artist)
+        if (logo == null || logoFailed) {
+            Text((if (swap) show else concert.artist ?: show).orEmpty(), style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        val subtitle = if (swap) concert.artist else show?.takeIf { it != concert.artist }
+        if (subtitle != null) {
+            Text(subtitle, style = MaterialTheme.typography.titleMedium, color = Palette.Text.copy(alpha = 0.75f), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         // Date, place and sound on one line.
         if (meta.isNotBlank() || badges.isNotEmpty()) {
