@@ -757,6 +757,7 @@
     "poster": "Poster",
     "concert": "Band / concert",
     "genre": "Genre",
+    "type": "Type",
     "date": "Date",
     "format": "Format",
     "length": "Length",

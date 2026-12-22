@@ -39,6 +39,9 @@ export function ConcertTable<T extends CatalogItem>({ items, posters, offlineSou
   const format = useFormatter()
   const captionId = useId()
   const offline = new Set(offlineSourceIds)
+  // What the row is when it isn't a concert recording: its own column, shown only when the page has one.
+  const kindOf = (item: T) => (item.groupCount && item.groupCount > 1 && item.artist ? null : item.film ? tPoster("film") : null)
+  const showKind = items.some((item) => kindOf(item))
 
   const duration = (s: number | null) => {
     if (!s) return null
@@ -59,6 +62,7 @@ export function ConcertTable<T extends CatalogItem>({ items, posters, offlineSou
               {t("concert")}
             </th>
             <th scope="col">{t("genre")}</th>
+            {showKind && <th scope="col">{t("type")}</th>}
             <th scope="col">{t("date")}</th>
             <th scope="col">{t("format")}</th>
             <th scope="col" className={styles.table__end}>
@@ -83,12 +87,12 @@ export function ConcertTable<T extends CatalogItem>({ items, posters, offlineSou
             const show = group ? null : (stripArtistPrefix(item.title, item.artist) ?? item.venue)
             // Band rows: the count is in the Length column already.
             const detail = group ? null : [show, item.city, metas?.[item.id]].filter(Boolean).join(" · ")
+            const kind = kindOf(item)
             const genre = item.artistKey ? genres?.[item.artistKey] : undefined
-            // Can it play? Missing (red) / Offline sit beside the name; what it is stays with the format.
+            // Can it play? Missing (red) / Offline sit beside the name; copies stay with the format.
             const missing = item.status === "missing"
             const isOffline = offline.has(item.sourceId)
             const flags = [
-              !group && item.film ? tPoster("film") : null,
               !group && duplicateCounts?.[item.id] ? tPoster("copies", { count: duplicateCounts[item.id] }) : null,
             ].filter((f): f is string => Boolean(f))
             return (
@@ -123,6 +127,7 @@ export function ConcertTable<T extends CatalogItem>({ items, posters, offlineSou
                   </span>
                 </th>
                 <td>{genre && <span className={styles.table__genre}>{genre}</span>}</td>
+                {showKind && <td>{kind && <span className={styles.table__flag}>{kind}</span>}</td>}
                 <td className={styles.table__muted}>{group ? null : (formatConcertDate(format, item.date, "short") ?? tCommon("unknownDate"))}</td>
                 <td>
                   <span className={styles.table__badges}>
