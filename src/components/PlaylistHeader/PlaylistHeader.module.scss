@@ -12,6 +12,23 @@
     --_header-columns: 13rem minmax(0, 1fr);
   }
 
+  // Wide screens: the playlist page puts the header in a column on the left, so cover and text stack,
+  // and it stays in view while the entries scroll (a long description scrolls inside it).
+  @media (width >= 62rem) {
+    --_header-columns: 1fr;
+    --_header-cover-size: 100%;
+    --_header-mask: linear-gradient(to top, transparent, var(--color-black) 60%);
+
+    position: sticky;
+    inset-block-start: calc(var(--topbar-height) + var(--spacing-6));
+    overflow-y: auto;
+    max-block-size: calc(100dvh - var(--topbar-height) - var(--spacing-12));
+    padding: var(--spacing-6);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container-low);
+    scrollbar-width: thin;
+  }
+
   // Over a backdrop: room above the cover, so the picture shows.
   &[data-backdrop] {
     padding-block-start: var(--spacing-10);
@@ -28,12 +45,12 @@
     object-fit: cover;
     object-position: center 25%;
     opacity: 0.55;
-    mask-image: linear-gradient(to right, transparent, var(--color-black) 55%), linear-gradient(to top, transparent, var(--color-black) 45%);
+    mask-image: var(--_header-mask, linear-gradient(to right, transparent, var(--color-black) 55%)), linear-gradient(to top, transparent, var(--color-black) 45%);
     mask-composite: intersect;
   }
 
   &__cover {
-    max-inline-size: 13rem;
+    max-inline-size: var(--_header-cover-size, 13rem);
   }
 
   &__body {

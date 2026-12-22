@@ -1,0 +1,8 @@
+// Wide screens: the header (cover, name, actions) in a column on the left, the entries beside it.
+.playlist {
+  @media (width >= 62rem) {
+    grid-template-columns: 22rem minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--spacing-10);
+  }
+}
