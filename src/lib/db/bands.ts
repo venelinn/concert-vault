@@ -1,5 +1,6 @@
 // Bands view (FR-056): concerts grouped by artist, like YouTube Music's artists.
 
+import { randomUUID } from "node:crypto"
 import { slugify } from "../slug.ts"
 import type { Db } from "./connection.ts"
 import { ensureDerivedUpToDate } from "./concerts.ts"
@@ -42,4 +43,17 @@ export function listBands(db: Db, sort: BandSort = "name"): BandSummary[] {
 
 export function findBandBySlug(db: Db, slug: string): BandSummary | null {
   return listBands(db).find((b) => b.slug === slug) ?? null
+}
+
+/**
+ * "Not a band to look up" (home videos, a school show): the name stops counting as missing band info,
+ * is never looked up online and gets no band suggestions. Pinned, so lookups leave it alone; finding
+ * the band in Fix details replaces it. Kept as the lookup state 'rejected'.
+ */
+export function ignoreBand(db: Db, artistKey: string, name: string): void {
+  db.prepare(
+    `INSERT INTO artist_lookup (artist_key, id, display_name, state, pinned, query, looked_up_at)
+     VALUES (?, ?, ?, 'rejected', 1, ?, ?)
+     ON CONFLICT (artist_key) DO UPDATE SET state = 'rejected', pinned = 1`,
+  ).run(artistKey, randomUUID(), name, name, new Date().toISOString())
 }

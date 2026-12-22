@@ -5,6 +5,7 @@
 import { revalidatePath } from "next/cache"
 import { getDb } from "@/lib/db/connection"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
+import { ignoreBand as ignoreBandInDb } from "@/lib/db/bands"
 import { bandDisplayName, dismissMergeSuggestion, mergeArtists } from "@/lib/fix/merge"
 import { err, ok, type Result } from "@/lib/result"
 import { slugify } from "@/lib/slug"
@@ -24,5 +25,16 @@ export async function notTheSameArtist(input: { fromKey: string; toKey: string }
   if (!EDITING_ENABLED) return err("readOnly")
   dismissMergeSuggestion(getDb(), input.fromKey, input.toKey)
   revalidatePath("/artists")
+  return ok()
+}
+
+/** Missing band info → Ignore: not a band to look up (see `ignoreBand` in the bands repo). */
+export async function ignoreBand(input: { artistKey: string }): Promise<Result> {
+  if (!EDITING_ENABLED) return err("readOnly")
+  const db = getDb()
+  const name = bandDisplayName(db, input.artistKey)
+  if (!name) return err("bandNotFound")
+  ignoreBandInDb(db, input.artistKey, name)
+  revalidatePath("/", "layout")
   return ok()
 }

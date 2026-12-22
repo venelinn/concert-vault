@@ -61,7 +61,8 @@ function rows(db: Db): Row[] {
               -- the cover in Fix details (a video frame chosen on purpose counts; an automatic one doesn't).
               (EXISTS (SELECT 1 FROM artwork a WHERE a.concert_id = c.id AND a.role = 'poster' AND a.origin IN ('online', 'manual', 'folder'))
                OR EXISTS (SELECT 1 FROM artwork a WHERE a.id = c.poster_artwork_id AND a.role = 'poster')) AS has_cover,
-              EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND l.state = 'matched') AS band_matched
+              -- Ignored by the owner ('rejected': not a band to look up) counts as done.
+              EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND l.state IN ('matched', 'rejected')) AS band_matched
        FROM concert c JOIN source s ON s.id = c.source_id`,
     )
     .all() as Row[]

@@ -123,6 +123,8 @@
       "film": "Documentaries & movies"
     },
     "missingCount": "{label} · {count}",
+    "ignoreBand": "Ignore",
+    "ignoreBandNamed": "Ignore {name}: not a band to look up online",
     "missingFiles": {
       "title": "{count, plural, one {# concert's files are} other {# concerts' files are}} no longer on disk",
       "body": "Moved, renamed or deleted since the last sync. If you moved them on purpose, remove them from the catalog. Their notes and corrections go too; nothing on disk is touched. If a drive was just unplugged, plug it in and sync instead.",

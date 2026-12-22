@@ -24,7 +24,7 @@ export function concertSuggestions(db: Db): ConcertSuggestions[] {
               NULLIF(COALESCE(c.venue_override, c.scanned_venue), '') AS venue,
               NULLIF(COALESCE(c.city_override, c.scanned_city), '') AS city,
               (c.artist_key IS NOT NULL AND c.artist_key <> '${VARIOUS_KEY}' AND NOT EXISTS
-                 (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND l.state = 'matched')) AS band_missing
+                 (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND l.state IN ('matched', 'rejected'))) AS band_missing
        FROM concert c
        ORDER BY c.sort_artist, c.id`,
     )

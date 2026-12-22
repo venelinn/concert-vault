@@ -1,3 +1,4 @@
+import { IgnoreBandButton } from "@/components/IgnoreBandButton"
 import { RemoveConcertButton } from "@/components/RemoveConcertButton"
 import { RemoveMissingBar } from "@/components/RemoveMissingBar"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
@@ -66,9 +67,14 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   const resultProps = { items: page.items, posters, offlineSourceIds: offline.map((s) => s.id), backQuery: query, duplicateCounts: Object.fromEntries(openDuplicateCounts(db)) }
   const action = myListAction(listIds(db))
   const genres = genresFor(db, [...new Set(page.items.map((i) => i.artistKey).filter((k): k is string => k !== null))])
-  // A missing concert gets its own Remove beside My list (only while editing).
+  // A missing concert gets its own Remove beside My list; in the list of missing band info, Ignore (only while editing).
   const rowActions = (i: (typeof page.items)[number]) =>
-    EDITING_ENABLED && i.status === "missing" && !((i.groupCount ?? 0) > 1) ? (
+    EDITING_ENABLED && state.missing === "band" && i.artistKey && i.artist && !((i.groupCount ?? 0) > 1) ? (
+      <span className={local.catalog__actions}>
+        <IgnoreBandButton artistKey={i.artistKey} name={i.artist} />
+        {action(i)}
+      </span>
+    ) : EDITING_ENABLED && i.status === "missing" && !((i.groupCount ?? 0) > 1) ? (
       <span className={local.catalog__actions}>
         {action(i)}
         <RemoveConcertButton concertId={i.id} inList={{ name: [i.artist, i.title ?? i.venue].filter(Boolean).join(" – ") || t("missingFiles.unnamed") }} />
