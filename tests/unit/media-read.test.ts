@@ -118,3 +118,8 @@ test("a show folder named after its artist folder: parent is the artist, disc ma
   assert.equal(nameFor(pf).artist, "Pink Floyd")
   assert.equal(nameFor(pf).venue, "Shine On Live")
 })
+
+test("a / typed in Finder (stored as :) comes back as /: AC:DC is AC/DC", () => {
+  const c: Candidate = { relPath: "AC:DC/AC:DC - Stiff Upper Lip", kind: "folder", name: "AC:DC - Stiff Upper Lip", mediaFiles: [file("x/a.mkv"), file("x/b.mkv")], imageFiles: [], nfoFiles: [] }
+  assert.deepEqual(nameFor(c), { artist: "AC/DC", date: null, venue: "Stiff Upper Lip", city: null })
+})

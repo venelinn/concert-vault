@@ -143,7 +143,18 @@ function knownArtists(db: Db): Set<string> {
   return new Set((stmt(db, "SELECT DISTINCT artist_key FROM concert WHERE artist_key IS NOT NULL").all() as { artist_key: string }[]).map((r) => r.artist_key))
 }
 
+/**
+ * Finder shows a "/" typed in a file or folder name ("AC/DC") as ":" at the file-system level, so the
+ * names the scan reads say "AC:DC". A ":" can't be typed in Finder, so every one is a "/".
+ */
+const finderName = (text: string | null) => (text === null ? null : text.replace(/:/g, "/"))
+
 export function nameFor(candidate: Candidate, known: ReadonlySet<string> = new Set()): ParsedName {
+  const result = namesFrom(candidate, known)
+  return { ...result, artist: finderName(result.artist), venue: finderName(result.venue), city: finderName(result.city) }
+}
+
+function namesFrom(candidate: Candidate, known: ReadonlySet<string>): ParsedName {
   if (candidate.episode) return episodeName(candidate, known)
   const result: ParsedName = { ...parseName(candidate.name, candidate.kind === "file") }
   const fill = (p: ParsedName) => {
