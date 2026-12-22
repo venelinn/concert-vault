@@ -27,7 +27,7 @@ export default async function CollectionsSettingsPage() {
   const tc = await getTranslations("Collections")
   const db = getDb()
   const collections = allCollections(db)
-  const order: Category[] = ["documentary", "series", "festival", "venue", "decade"]
+  const order: Category[] = ["documentary", "folder", "series", "festival", "venue", "decade"]
   const groups = order
     .map((category) => ({ category, items: collections.filter((c) => c.category === category).map((c) => ({ id: c.id, name: c.name, count: c.concertIds.length, shown: c.shown })) }))
     .filter((g) => g.items.length > 0)

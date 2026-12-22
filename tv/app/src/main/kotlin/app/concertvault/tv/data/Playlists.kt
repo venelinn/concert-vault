@@ -45,7 +45,7 @@ data class Playlist(
     val items: List<PlaylistItem> = emptyList(),
     /** A collection built from data on the Mac (spec 012): read-only on the TV. */
     val auto: Boolean = false,
-    /** For collections: "documentary", "series", "festival", "venue" or "decade"; "show" for a TV show (spec 013). */
+    /** For collections: "documentary", "folder", "series", "festival", "venue" or "decade"; "show" for a TV show (spec 013). */
     val category: String? = null,
     /** A show's own cover and backdrop, when the owner picked them on the Mac (spec 013 "Show images"). */
     val cover: String? = null,

@@ -61,3 +61,21 @@ test("collections: 3 or more, oldest first, starters shown, ticks win", () => {
   assert.equal(byId.get("series-mtv-unplugged")?.name, "MTV Unplugged")
   assert.equal(byId.get("decade-1980s"), undefined)
 })
+
+test("Folders: one collection per source with everything found in it, oldest first, shown only when ticked", () => {
+  const concerts = [
+    c("a", { sourceId: "lea", date: "2021" }),
+    c("b", { sourceId: "lea", date: "2018" }),
+    c("d", { sourceId: "lea" }),
+    c("e", { sourceId: "hd", date: "1990" }),
+  ]
+  const folders = [{ id: "lea", name: "Lea" }, { id: "hd", name: "HD" }]
+  const off = new Map(buildCollections(concerts, new Map(), new Map(), folders).map((x) => [x.id, x]))
+  assert.deepEqual(off.get("folder-lea")?.concertIds, ["b", "a", "d"])
+  assert.equal(off.get("folder-lea")?.name, "Lea")
+  assert.equal(off.get("folder-lea")?.category, "folder")
+  assert.equal(off.get("folder-lea")?.shown, false)
+  assert.equal(off.get("folder-hd"), undefined)
+  const on = buildCollections(concerts, new Map(), new Map([["folder-lea", true]]), folders)
+  assert.equal(on.find((x) => x.id === "folder-lea")?.shown, true)
+})

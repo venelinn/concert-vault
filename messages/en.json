@@ -1042,6 +1042,7 @@
     "count": "{count, plural, one {# concert} other {# concerts}}",
     "category": {
       "documentary": "Documentaries",
+      "folder": "Folders",
       "series": "Series",
       "festival": "Festivals",
       "venue": "Venues",

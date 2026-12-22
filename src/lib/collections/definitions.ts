@@ -1,8 +1,8 @@
 // Collections (spec 012): what the app knows how to build. Series need the owner's yes per concert
 // (suggested from names and TMDb details); festivals and venues are matched on a tidied key; decades and
-// documentaries come straight from the catalog. A collection needs MIN_CONCERTS to exist.
+// documentaries come straight from the catalog; a folder is everything in one source (shown only when ticked). A collection needs MIN_CONCERTS to exist.
 
-export type Category = "documentary" | "series" | "festival" | "venue" | "decade"
+export type Category = "documentary" | "folder" | "series" | "festival" | "venue" | "decade"
 
 export const MIN_CONCERTS = 3
 

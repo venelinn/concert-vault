@@ -12,7 +12,12 @@ export type CollectionConcert = {
   date: string | null
   /** "film" = documentary or movie; "clip"; null = concert. */
   contentType: string | null
+  /** The source (folder) it was found in. */
+  sourceId?: string
 }
+
+/** A source folder, offered as a collection of everything in it. */
+export type FolderSource = { id: string; name: string }
 
 /** TMDb details by TMDb id (FR-002), lower-cased. */
 export type Facts = { genres: string[]; keywords: string[]; companies: string[] }
@@ -85,13 +90,15 @@ function places(defs: PlaceDef[], category: Category, concerts: CollectionConcer
 }
 
 /**
- * Every collection the library has enough concerts for, in display order (documentary, series,
+ * Every collection the library has enough concerts for, in display order (documentary, folders, series,
  * festivals, venues, decades). `seriesYes`: concert id → series slugs the owner said yes to.
  * `choices`: the owner's ticks (FR-004); no tick = shown only for the starters.
+ * `folders`: the sources, each a collection of everything found in it (`folder-<source id>`).
  */
-export function buildCollections(concerts: CollectionConcert[], seriesYes: Map<string, string[]>, choices: Map<string, boolean>): Collection[] {
+export function buildCollections(concerts: CollectionConcert[], seriesYes: Map<string, string[]>, choices: Map<string, boolean>, folders: FolderSource[] = []): Collection[] {
   const groups: { id: string; category: Category; name: string; members: CollectionConcert[] }[] = [
     { id: "documentary", category: "documentary", name: "Documentaries", members: concerts.filter((c) => c.contentType === "film") },
+    ...folders.map((f) => ({ id: `folder-${f.id}`, category: "folder" as const, name: f.name, members: concerts.filter((c) => c.sourceId === f.id) })),
     ...SERIES.map((d) => ({ id: `series-${d.slug}`, category: "series" as const, name: d.name, members: concerts.filter((c) => seriesYes.get(c.id)?.includes(d.slug)) })),
     ...places(FESTIVALS, "festival", concerts),
     ...places(VENUES, "venue", concerts),

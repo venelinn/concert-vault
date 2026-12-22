@@ -36,6 +36,7 @@ there to tick on.
 | Collection | Data | How it's decided |
 |---|---|---|
 | Documentary | Type = Documentary | The owner's Type; TMDb's genre "Documentary" suggests it |
+| Folder (one per source: "Lea", "Unplugged & Acoustic"…) | The source a concert was found in | Computed; shown only when the owner ticks it |
 | Series (MTV Unplugged, Classic Albums, VH1 Storytellers, Rockpalast, Austin City Limits…) | A **Series** on the concert | Suggested from the title and folder name, TMDb keywords ("mtv unplugged") and studio (MTV; Isis Productions makes Classic Albums); the owner says yes or no once |
 | Festivals (Rock am Ring, Rock in Rio, Montreux Jazz Festival, Wacken…) | Venue and title | A built-in list matched on a tidied key ("Live @ Rock In Rio" = "Rock in Rio") |
 | Decades (the 1980s…) | Concert date | Computed |
@@ -69,11 +70,11 @@ cache table.
 - **FR-003** Definitions and matching are pure code in `src/lib/collections/` (unit-tested): series
   patterns, festival list, `buildCollections(catalog)`.
 - **FR-004** Collection ids are stable slugs (`documentary`, `series-mtv-unplugged`,
-  `festival-rock-in-rio`, `decade-1980s`). The ticks are the setting `collections_shown` (JSON ids;
+  `festival-rock-in-rio`, `decade-1980s`, `folder-<source id>`). The ticks are the setting `collections_shown` (JSON ids;
   unset = the three starters).
 - **FR-005** TV API `GET /playlists` and the NAS snapshot send the shown collections after the
-  playlists, as playlists with `auto: true`, `category` (`documentary` | `series` | `festival` |
-  `decade`) and whole-concert items, oldest show first. `PUT /playlists/:id` refuses a collection id.
+  playlists, as playlists with `auto: true`, `category` (`documentary` | `folder` | `series` |
+  `festival` | `venue` | `decade`) and whole-concert items, oldest show first. `PUT /playlists/:id` refuses a collection id.
 - **FR-006** TV setting `showCollections` (DataStore, default true), Settings → Playback → Playlists.
 - **FR-007** Settings → Collections editing (approve, look up) only when `EDITING_ENABLED`; the ticks
   are a viewing preference and work in production too.

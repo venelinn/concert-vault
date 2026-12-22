@@ -5,7 +5,7 @@ import type { Db } from "../db/connection.ts"
 import { stmt } from "../db/statements.ts"
 import { concertSongs } from "../playlists/songs.ts"
 import { songListItems, type SongListConcert, type SongListItem, type SongListKind, type SongListRecord } from "./song-lists.ts"
-import { buildCollections, DOCUMENTARY, suggestDocumentaries, suggestSeries, type Collection, type CollectionConcert, type Facts, type SeriesSuggestion } from "./build.ts"
+import { buildCollections, DOCUMENTARY, type FolderSource, suggestDocumentaries, suggestSeries, type Collection, type CollectionConcert, type Facts, type SeriesSuggestion } from "./build.ts"
 
 type ConcertRow = {
   id: string
@@ -17,6 +17,7 @@ type ConcertRow = {
   content_type: string | null
   match_provider: string | null
   match_id: string | null
+  source_id: string
 }
 
 function concertRows(db: Db): ConcertRow[] {
@@ -24,7 +25,7 @@ function concertRows(db: Db): ConcertRow[] {
     db,
     `SELECT id, COALESCE(artist_override, scanned_artist) AS artist, title, rel_path,
             NULLIF(COALESCE(venue_override, scanned_venue), '') AS venue, COALESCE(date_override, scanned_date) AS date,
-            content_type, match_provider, match_id
+            content_type, match_provider, match_id, source_id
      FROM concert WHERE status = 'present'`,
   ).all() as ConcertRow[]
 }
@@ -37,6 +38,7 @@ const toConcert = (r: ConcertRow): CollectionConcert => ({
   venue: r.venue,
   date: r.date,
   contentType: r.content_type,
+  sourceId: r.source_id,
 })
 
 /** Concert id → TMDb id, for concerts matched on TMDb. */
@@ -113,7 +115,8 @@ function choices(db: Db): Map<string, boolean> {
 
 /** Every collection the library has enough concerts for, shown or not. */
 export function allCollections(db: Db): Collection[] {
-  return buildCollections(concertRows(db).map(toConcert), seriesOf(db), choices(db))
+  const folders = stmt(db, "SELECT id, name FROM source ORDER BY name").all() as FolderSource[]
+  return buildCollections(concertRows(db).map(toConcert), seriesOf(db), choices(db), folders.map((f) => ({ id: f.id, name: f.name })))
 }
 
 export function shownCollections(db: Db): Collection[] {
