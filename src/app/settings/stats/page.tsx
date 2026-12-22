@@ -44,8 +44,8 @@ const OPTIONAL_KEYS = ["city", "setlist"] as const
 /** Chart slot per resolution: fixed, so a resolution keeps its colour whatever else is present. */
 const RESOLUTION_TONES: Record<string, Segment["tone"]> = { "4K": 1, HD: 3, SD: 4 }
 
-// Stats (FR-067, FR-068): what the collection holds, then your watching, then what to fix (the
-// headline share of details beside the list of gaps).
+// Stats (FR-067, FR-068): what to fix when anything needs work (the headline share of details above the
+// list of gaps), your watching, what the collection holds; with nothing to fix, the fix-up part goes last.
 export default async function StatsPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const db = getDb()
   const asked = Number((await searchParams).days)
@@ -114,15 +114,11 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
     display: t("shareOf", { count: n(b.count), percent: percentOf(b.count, resolutionTotal) }),
   }))
 
-  return (
-    <div className={page.settings__page}>
-      <header className={styles.stats__header}>
-        <Heading as="h1" size="h1">
-          {t("title")}
-        </Heading>
-        <p className={styles.stats__lead}>{t("lead")}</p>
-      </header>
-
+  // What the page leads with: anything to fix first; otherwise your watching, then the collection,
+  // with the (all done) fix-up part last. The optional city and setlist don't count as needing work.
+  const needsWork = incomplete > 0 || stats.missing.files > 0 || stats.duplicateGroups > 0
+  const collection = (
+    <>
       <Heading as="h2" size="h2" className={styles.stats__divider}>
         {t("collectionTitle")}
       </Heading>
@@ -233,11 +229,19 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
           </Section>
         )}
       </div>
+    </>
+  )
 
+  const watchingParts = (
+    <>
       <WatchingOverview stats={overview} slugs={slugs} />
 
       <WatchingStats stats={watching} cardClassName={cx(styles.stats__card, styles["stats__card--tinted"])} gridClassName={styles.stats__grid} />
+    </>
+  )
 
+  const fixUp = (
+    <>
       <Heading as="h2" size="h2" className={styles.stats__divider}>
         {t("work.sectionTitle")}
       </Heading>
@@ -292,6 +296,22 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
           <MeterList items={meters} />
         </Section>
       </div>
+    </>
+  )
+
+  return (
+    <div className={page.settings__page}>
+      <header className={styles.stats__header}>
+        <Heading as="h1" size="h1">
+          {t("title")}
+        </Heading>
+        <p className={styles.stats__lead}>{t("lead")}</p>
+      </header>
+
+      {needsWork && fixUp}
+      {watchingParts}
+      {collection}
+      {!needsWork && fixUp}
     </div>
   )
 }
