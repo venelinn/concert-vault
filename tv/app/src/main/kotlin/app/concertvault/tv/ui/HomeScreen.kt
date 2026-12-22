@@ -307,8 +307,9 @@ private fun SpotlightInfo(s: Spotlight, plotLines: Int = 2) {
             style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold),
             color = Palette.Accent,
         )
-        BandTitle(s.artist, s.logo, maxWidth = 240.dp, maxHeight = 60.dp)
-        s.show?.let { Text(it, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        val (head, under) = headline(s.artist, s.show, s.logo)
+        BandTitle(head, s.logo, maxWidth = 240.dp, maxHeight = 60.dp)
+        under?.let { Text(it, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (s.meta.isNotBlank()) Text(s.meta, style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             durationLabel(s.duration)?.let { Chip(it) }

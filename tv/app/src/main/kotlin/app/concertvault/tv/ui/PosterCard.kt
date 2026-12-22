@@ -128,12 +128,13 @@ fun PosterCard(
             }
         }
         if (!showCaption) return@Column
+        val (head, under) = headline(concert.artist, concert.show)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(concert.artist ?: "", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(head ?: "", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (concert.progress?.watched == true) Icon(Icons.Check, contentDescription = stringResource(R.string.watched), tint = Palette.Accent, modifier = Modifier.size(12.dp))
         }
         Text(
-            listOfNotNull(concert.date?.take(4), concert.show).joinToString(" · "),
+            listOfNotNull(concert.date?.take(4), under).joinToString(" · "),
             style = MaterialTheme.typography.labelSmall,
             color = Palette.TextMuted,
             maxLines = 1,

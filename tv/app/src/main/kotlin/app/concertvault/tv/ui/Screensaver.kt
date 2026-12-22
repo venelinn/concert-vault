@@ -131,10 +131,6 @@ private fun Slide(concert: IndexConcert, n: Int, shade: Boolean, hint: String?) 
     }
 }
 
-/** The web's `isVarious`: the artist is "Various Artists" (case, accents and punctuation aside). */
-private fun isVarious(artist: String?): Boolean =
-    artist != null && java.text.Normalizer.normalize(artist, java.text.Normalizer.Form.NFKD).replace(Regex("\\p{M}"), "").lowercase().replace(Regex("[^a-z0-9]+"), " ").trim() == "various artists"
-
 @Composable
 private fun Details(concert: IndexConcert, hint: String?, modifier: Modifier) {
     val backend = LocalBackend.current

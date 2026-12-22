@@ -196,7 +196,7 @@ private fun EntryRow(index: Int, item: PlaylistItem, concert: ConcertSummary?, o
                 concert?.poster?.let { AsyncImage(model = backend.api.resolve(it), imageLoader = backend.images, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                val name = if (item.isSong) item.title.orEmpty() else listOfNotNull(concert?.artist, concert?.show).joinToString(" – ")
+                val name = if (item.isSong) item.title.orEmpty() else (if (isVarious(concert?.artist) && concert?.show != null) listOf(concert.show) else listOfNotNull(concert?.artist, concert?.show)).joinToString(" – ")
                 Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val from = if (item.isSong) listOfNotNull(concert?.artist, concert?.show, concert?.date.prettyDate()) else listOfNotNull(stringResource(R.string.playlist_whole_concert), concert?.date.prettyDate())
                 Text(from.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Palette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -8,6 +8,7 @@ import { QualityBadges } from "@/components/ui/QualityBadges"
 import { formatConcertDate } from "@/lib/format-date"
 import { paletteIndex } from "@/lib/palette"
 import type { Badge } from "@/lib/scan/quality"
+import { isVarious } from "@/lib/various"
 import styles from "./HomeHero.module.scss"
 
 type HomeHeroProps = {
@@ -31,6 +32,10 @@ type HomeHeroProps = {
 export function HomeHero(props: HomeHeroProps) {
   const t = useTranslations("Home")
   const format = useFormatter()
+  // "Various Artists" says little: the show's title becomes the heading and the artist line goes under it (as on the concert page).
+  const swap = isVarious(props.artist) && Boolean(props.show) && !props.logo
+  const heading = swap ? props.show : props.artist
+  const under = swap ? props.artist : props.show
   return (
     <div className={styles.hero} data-palette={paletteIndex(props.artistKey)}>
       {props.backdrop && (
@@ -49,10 +54,10 @@ export function HomeHero(props: HomeHeroProps) {
       <div className={styles.hero__content}>
         <p className={styles.hero__eyebrow}>{t("featured")}</p>
         <Heading as={props.first ? "h1" : "h2"} size="hero" className={styles.hero__title}>
-          {props.logo ? <img className={styles.hero__logo} src={`/art/${props.logo.id}/lg?v=${props.logo.version}`} alt={props.artist} /> : props.artist}
+          {props.logo ? <img className={styles.hero__logo} src={`/art/${props.logo.id}/lg?v=${props.logo.version}`} alt={props.artist} /> : heading}
         </Heading>
         <div className={styles.hero__meta}>
-          <p className={styles.hero__show}>{[props.show, formatConcertDate(format, props.date)].filter(Boolean).join(" · ")}</p>
+          <p className={styles.hero__show}>{[under, formatConcertDate(format, props.date)].filter(Boolean).join(" · ")}</p>
           <QualityBadges badges={props.badges} size="sm" />
         </div>
         {props.plot && <p className={styles.hero__plot}>{props.plot}</p>}

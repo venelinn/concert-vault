@@ -124,9 +124,11 @@ private fun VersionRow(hit: SongHit, concert: IndexConcert, onClick: () -> Unit,
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(if (showTitle) hit.title else concert.artist ?: concert.title ?: "", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // "Various Artists" gives way to the show's title (as on the web).
+                val various = isVarious(concert.artist) && concert.title != null
+                Text(if (showTitle) hit.title else (if (various) concert.title else concert.artist) ?: concert.title ?: "", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(concert.artist.takeIf { showTitle }, concert.date.prettyDate(), concert.title?.takeIf { concert.artist != null }, concert.venue, concert.city).joinToString(" · "),
+                    listOfNotNull(concert.artist.takeIf { showTitle }, concert.date.prettyDate(), concert.title?.takeIf { concert.artist != null && !(various && !showTitle) }, concert.artist.takeIf { various && !showTitle }, concert.venue, concert.city).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextMuted,
                     maxLines = 1,

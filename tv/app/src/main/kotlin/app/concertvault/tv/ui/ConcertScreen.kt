@@ -110,8 +110,9 @@ fun ConcertScreen(
 
         Column(Modifier.fillMaxSize().padding(top = 40.dp, bottom = 24.dp)) {
             Column(Modifier.padding(start = 48.dp).width(560.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                BandTitle(concert.artist, concert.logo, maxWidth = 280.dp, maxHeight = 84.dp)
-                concert.show?.let { Text(it, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                val (head, under) = headline(concert.artist, concert.show, concert.logo)
+                BandTitle(head, concert.logo, maxWidth = 280.dp, maxHeight = 84.dp)
+                under?.let { Text(it, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (concert.metaLine.isNotBlank()) Text(concert.metaLine, style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     durationLabel(concert.durationSeconds)?.let { Chip(it) }

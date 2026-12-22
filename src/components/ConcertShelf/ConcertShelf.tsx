@@ -7,6 +7,7 @@ import { bestSound } from "@/lib/scan/quality"
 import { formatConcertDate } from "@/lib/format-date"
 import { splitArticle } from "@/lib/search/normalize"
 import { concertHref, stripArtistPrefix } from "@/lib/slug"
+import { isVarious } from "@/lib/various"
 import styles from "./ConcertShelf.module.scss"
 
 type ConcertShelfProps = { id: string; title: string; seeAllHref?: string | null; items: CatalogItem[]; posters: Map<string, PosterArtwork>; progress?: Map<string, number>
@@ -33,7 +34,9 @@ export function ConcertShelf({ id, title, seeAllHref, items, posters, progress, 
       items={items.map((item, i) => {
         const artist = item.artist ?? t("unknownArtist")
         const show = stripArtistPrefix(item.title, item.artist) ?? item.venue
-        const { article, rest } = splitArticle(artist)
+        // A "Various Artists" card is named by its show, the artist going under it (as in the catalog).
+        const byShow = isVarious(item.artist) && Boolean(show)
+        const { article, rest } = byShow ? { article: null, rest: show } : splitArticle(artist)
         const date = formatConcertDate(format, item.date, "short")
         return {
           key: item.id,
@@ -56,7 +59,7 @@ export function ConcertShelf({ id, title, seeAllHref, items, posters, progress, 
                     {article && <span className={styles.shelf__article}>{article} </span>}
                     {rest}
                   </span>
-                  <span className={styles.shelf__meta}>{[date, show].filter(Boolean).join(" · ")}</span>
+                  <span className={styles.shelf__meta}>{[date, byShow ? artist : show].filter(Boolean).join(" · ")}</span>
                 </>
               }
             />

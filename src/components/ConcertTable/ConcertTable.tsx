@@ -10,6 +10,7 @@ import { formatConcertDate } from "@/lib/format-date"
 import { splitArticle } from "@/lib/search/normalize"
 import { concertHref, slugify, stripArtistPrefix } from "@/lib/slug"
 import { resolutionTone } from "@/lib/resolution-tone"
+import { isVarious } from "@/lib/various"
 import styles from "./ConcertTable.module.scss"
 
 type ConcertTableProps<T extends CatalogItem> = {
@@ -78,15 +79,17 @@ export function ConcertTable<T extends CatalogItem>({ items, posters, offlineSou
         <tbody>
           {items.map((item) => {
             const artist = item.artist ?? tCommon("unknownArtist")
-            const { article, rest } = splitArticle(artist)
             const group = item.groupCount && item.groupCount > 1 && item.artist ? item.groupCount : 0
             const href = group
               ? `/artists/${slugify(item.artist ?? "")}`
               : concertHref({ id: item.id, artist: item.artist, title: item.title, venue: item.venue, date: item.date }, backQuery || undefined)
             const art = posters[item.id]
             const show = group ? null : (stripArtistPrefix(item.title, item.artist) ?? item.venue)
+            // A single "Various Artists" row is named by its show, the artist going under it (as on the posters).
+            const byShow = !group && isVarious(item.artist) && Boolean(show)
+            const { article, rest } = byShow && show ? { article: null, rest: show } : splitArticle(artist)
             // Band rows: the count is in the Length column already.
-            const detail = group ? null : [show, item.city, metas?.[item.id]].filter(Boolean).join(" · ")
+            const detail = group ? null : [byShow ? artist : show, item.city, metas?.[item.id]].filter(Boolean).join(" · ")
             const kind = kindOf(item)
             const genre = item.artistKey ? genres?.[item.artistKey] : undefined
             // Can it play? Missing (red) / Offline sit beside the name; copies stay with the format.

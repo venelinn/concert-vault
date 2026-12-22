@@ -213,7 +213,7 @@ private fun RailCard(
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
-                    Text(concert.artist ?: concert.show ?: "", style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.Center).padding(8.dp))
+                    Text(headline(concert.artist, concert.show).first ?: concert.show ?: "", style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.Center).padding(8.dp))
                 }
             }
             if (wide) {
@@ -233,12 +233,13 @@ private fun RailCard(
                         Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        val (head, under) = headline(concert.artist, concert.show, concert.logo)
                         if (concert.logo != null) {
                             BandTitle(concert.artist, concert.logo, maxWidth = 160.dp, maxHeight = size.logo)
                         } else {
-                            Text(concert.artist ?: "", style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis, modifier = Modifier.width(size.open - 28.dp).scrollIfLong(focused))
+                            Text(head ?: "", style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis, modifier = Modifier.width(size.open - 28.dp).scrollIfLong(focused))
                         }
-                        CardDetails(concert, size.open - 28.dp, focused)
+                        CardDetails(concert, under, size.open - 28.dp, focused)
                         // The buttons show once OK is held; until then, a hint.
                         if (selected != null || loading) {
                             CardButtons(concert, selected ?: 0, inList, removable, loading)
@@ -304,9 +305,9 @@ private fun CardButtons(concert: ConcertSummary, selected: Int?, inList: Boolean
 
 /** Inside the open card, under the logo: the show, then year · length, quality and time left. */
 @Composable
-private fun CardDetails(c: ConcertSummary, width: Dp, focused: Boolean) {
+private fun CardDetails(c: ConcertSummary, line: String?, width: Dp, focused: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        c.show?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis, modifier = Modifier.width(width).scrollIfLong(focused)) }
+        line?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis, modifier = Modifier.width(width).scrollIfLong(focused)) }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             val meta = listOfNotNull(c.date?.take(4), durationLabel(c.durationSeconds))
             if (meta.isNotEmpty()) Text(meta.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.75f))

@@ -77,6 +77,17 @@ fun FlagChip(text: String) {
  * The band's logo when there is one, else its name in large type. A logo that can't be loaded (e.g. a
  * sync switched to a catalog whose new logo files haven't arrived yet) also shows the name.
  */
+/** The web's `isVarious`: the artist is "Various Artists" (case, accents and punctuation aside). */
+fun isVarious(artist: String?): Boolean =
+    artist != null && java.text.Normalizer.normalize(artist, java.text.Normalizer.Form.NFKD).replace(Regex("\\p{M}"), "").lowercase().replace(Regex("[^a-z0-9]+"), " ").trim() == "various artists"
+
+/**
+ * What names a concert, and the line under it. "Various Artists" says little, so the show's title takes
+ * its place and the artist goes under it (as on the web). Not when a logo stands for the artist.
+ */
+fun headline(artist: String?, show: String?, logo: String? = null): Pair<String?, String?> =
+    if (logo == null && show != null && isVarious(artist)) show to artist else artist to show
+
 @Composable
 fun BandTitle(artist: String?, logo: String?, maxWidth: Dp, maxHeight: Dp, modifier: Modifier = Modifier) {
     val backend = LocalBackend.current

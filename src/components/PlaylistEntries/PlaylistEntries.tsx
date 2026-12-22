@@ -12,6 +12,7 @@ import { formatConcertDate } from "@/lib/format-date"
 import type { PlaylistEntryView } from "@/lib/playlists/view"
 import { formatClock } from "@/lib/setlist"
 import { concertHref, stripArtistPrefix } from "@/lib/slug"
+import { isVarious } from "@/lib/various"
 import styles from "./PlaylistEntries.module.scss"
 
 type PlaylistEntriesProps = {
@@ -52,7 +53,8 @@ export function PlaylistEntries({ playlistId, entries, auto }: PlaylistEntriesPr
         {entries.map((e, i) => {
           const show = stripArtistPrefix(e.concert.title, e.concert.artist) ?? e.concert.venue
           const from = [e.concert.artist, show, formatConcertDate(format, e.concert.date, "short")].filter(Boolean).join(" · ")
-          const title = e.songTitle ?? [e.concert.artist, show].filter(Boolean).join(" – ")
+          // "Various Artists" says little: a whole concert is named by its show alone.
+          const title = e.songTitle ?? (isVarious(e.concert.artist) && show ? show : [e.concert.artist, show].filter(Boolean).join(" – "))
           return (
             <li key={`${i}-${e.item.concertId}-${e.item.songKey ?? ""}`} className={styles.entries__row} data-missing={e.missing || undefined}>
               <span className={styles.entries__number} aria-hidden="true">
