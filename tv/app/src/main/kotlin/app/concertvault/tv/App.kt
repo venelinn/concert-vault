@@ -306,6 +306,20 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         }
     }
 
+    /**
+     * Plays a playlist or collection from [from]. Whole concerts play one after another in the full player
+     * (chapters, setlist, audio, resume), as from a concert's page; a list with songs in it plays its
+     * songs' parts in the playlist player.
+     */
+    fun playPlaylist(name: String, items: List<app.concertvault.tv.data.PlaylistItem>, from: Int, shuffle: Boolean) {
+        if (items.any { it.isSong }) {
+            push(Screen.PlaylistPlay(name, items, from, shuffle))
+            return
+        }
+        val ids = items.map { it.concertId }
+        playEpisodes(if (shuffle) ids.shuffled() else ids.drop(from))
+    }
+
     // ---- Documentaries (spec 013): shows arrive with the playlists; films are the Type filter's, minus episodes.
     var docFilms by remember { mutableStateOf<List<app.concertvault.tv.data.ConcertSummary>?>(null) }
     suspend fun loadDocumentaries() {
@@ -636,7 +650,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                         onPlayId = { id ->
                             val p = playlistOf(id)
                             if (p?.isShow == true) playEpisodes(p.items.drop(nextEpisodeIndex(p.items.map { playlistConcerts[it.concertId]?.progress })).map { it.concertId })
-                            else if (p != null) push(Screen.PlaylistPlay(playlistTitle(res, p), p.items, 0, false))
+                            else if (p != null) playPlaylist(playlistTitle(res, p), p.items, 0, false)
                             else scope.launch { call { it.concert(id) }?.let { push(Screen.Player(it, it.resumeAt())) } }
                         },
                         onToggleList = { id, inList -> call { it.setInMyList(id, inList) } != null },
@@ -756,7 +770,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 myList = myListCard,
                 onMyListOpen = { myListState.loadedFor = null; push(Screen.MyList) },
                 onOpen = { p -> push(Screen.PlaylistPage(p.id)) },
-                onPlay = { p -> push(Screen.PlaylistPlay(playlistTitle(res, p), p.items, 0, false)) },
+                onPlay = { p -> playPlaylist(playlistTitle(res, p), p.items, 0, false) },
                 onHome = { pop() },
                 onConcerts = { stack[stack.lastIndex] = Screen.Concerts },
                 onMyList = { myListState.loadedFor = null; stack[stack.lastIndex] = Screen.MyList },
@@ -786,7 +800,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                     concerts = playlistConcerts,
                     onPlay = { from, shuffle ->
                         if (p.isShow) playEpisodes(p.items.drop(from).map { it.concertId })
-                        else push(Screen.PlaylistPlay(playlistTitle(res, p), p.items, from, shuffle))
+                        else playPlaylist(playlistTitle(res, p), p.items, from, shuffle)
                     },
                     onMove = { from, to -> scope.launch { savePlaylist(p.moved(from, to)) } },
                     onRemove = { item -> scope.launch { savePlaylist(p.without(item)) } },

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { buildCollections, seriesReasons, suggestDocumentaries, suggestSeries, type CollectionConcert, type Facts } from "../../src/lib/collections/build.ts"
+import { applyOrder, buildCollections, seriesReasons, suggestDocumentaries, suggestSeries, type CollectionConcert, type Facts } from "../../src/lib/collections/build.ts"
 import { SERIES, tidy } from "../../src/lib/collections/definitions.ts"
 
 const c = (id: string, o: Partial<CollectionConcert> = {}): CollectionConcert => ({ id, artist: null, title: null, name: null, venue: null, date: null, contentType: null, ...o })
@@ -78,4 +78,13 @@ test("Folders: one collection per source with everything found in it, oldest fir
   assert.equal(off.get("folder-hd"), undefined)
   const on = buildCollections(concerts, new Map(), new Map([["folder-lea", true]]), folders)
   assert.equal(on.find((x) => x.id === "folder-lea")?.shown, true)
+})
+
+test("The owner's order: placed ones keep their places, new ones follow oldest first, gone ones drop out", () => {
+  assert.deepEqual(applyOrder(["a", "b", "c"], undefined), ["a", "b", "c"])
+  assert.deepEqual(applyOrder(["a", "b", "c", "d"], ["c", "x", "a"]), ["c", "a", "b", "d"])
+  const built = buildCollections([c("1", { contentType: "film", date: "2001" }), c("2", { contentType: "film", date: "1999" }), c("3", { contentType: "film", date: "2005" })], new Map(), new Map(), [], new Map([["documentary", ["3", "1"]]]))
+  const doc = built.find((x) => x.id === "documentary")
+  assert.deepEqual(doc?.concertIds, ["3", "1", "2"])
+  assert.equal(doc?.ordered, true)
 })

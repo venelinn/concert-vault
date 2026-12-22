@@ -8,11 +8,11 @@ export const FORMAT_VERSION = 1
 export const APP = "concert-vault"
 
 /** Exported tables, in dependency order (parents before children). */
-export const EXPORTED_TABLES = ["setting", "source", "artist_lookup", "concert", "media_file", "concert_extra", "artwork", "sidecar_file", "duplicate_dismissal", "artist_merge_dismissal", "watchlist_entry", "playback_progress", "watch_session", "watch_session_song", "chapter_review", "playlist", "playlist_item", "concert_series", "collection_choice", "song_list", "show", "show_episode", "show_artwork"] as const
+export const EXPORTED_TABLES = ["setting", "source", "artist_lookup", "concert", "media_file", "concert_extra", "artwork", "sidecar_file", "duplicate_dismissal", "artist_merge_dismissal", "watchlist_entry", "playback_progress", "watch_session", "watch_session_song", "chapter_review", "playlist", "playlist_item", "concert_series", "collection_choice", "collection_order", "song_list", "show", "show_episode", "show_artwork"] as const
 export type ExportedTable = (typeof EXPORTED_TABLES)[number]
 
 /** Tables added after format 1 shipped: older backups without them import as empty (spec 002 research T11). */
-export const OPTIONAL_TABLES: readonly ExportedTable[] = ["watchlist_entry", "playback_progress", "watch_session", "watch_session_song", "chapter_review", "playlist", "playlist_item", "concert_series", "collection_choice", "song_list", "show", "show_episode", "show_artwork", "concert_extra"]
+export const OPTIONAL_TABLES: readonly ExportedTable[] = ["watchlist_entry", "playback_progress", "watch_session", "watch_session_song", "chapter_review", "playlist", "playlist_item", "concert_series", "collection_choice", "collection_order", "song_list", "show", "show_episode", "show_artwork", "concert_extra"]
 
 /** Settings that never leave the machine. */
 export const SECRET_SETTINGS = ["tmdb_api_key", "fanart_api_key", "tv_access", "nas_publish", "nas_sync_folder"]

@@ -26,11 +26,13 @@ type PlaylistHeaderProps = {
   songList?: boolean
   meta: string
   covers: ArtworkView[]
+  /** The first concert's wide picture, faded behind the header (as on the TV). */
+  backdrop?: ArtworkView | null
 }
 
 // A playlist page's header (spec 011 US4): cover, name, description, count · length, and for the
 // owner's own playlists Edit (name, description) and Delete; for a collection (spec 012), Surprise me.
-export function PlaylistHeader({ id, name, description, auto, meta, covers, surprise = [], songList = false }: PlaylistHeaderProps) {
+export function PlaylistHeader({ id, name, description, auto, meta, covers, backdrop = null, surprise = [], songList = false }: PlaylistHeaderProps) {
   const t = useTranslations("Playlists")
   const tErr = useTranslations("Errors")
   const router = useRouter()
@@ -55,7 +57,8 @@ export function PlaylistHeader({ id, name, description, auto, meta, covers, surp
     })
 
   return (
-    <header className={styles.header}>
+    <header className={styles.header} data-backdrop={backdrop ? "" : undefined}>
+      {backdrop && <img className={styles.header__backdrop} src={`/art/${backdrop.id}/lg?v=${backdrop.version}`} alt="" fetchPriority="high" decoding="async" />}
       <PlaylistCover covers={covers} size="hero" className={styles.header__cover} />
       <div className={styles.header__body}>
         <p className={styles.header__kind}>{t(songList ? "songListKind" : auto ? "collectionKind" : "kind")}</p>

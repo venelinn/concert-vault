@@ -1,7 +1,7 @@
 // What the web's Playlists pages show (spec 011): cards with a cover, and a playlist's entries with
 // the concert they come from. Songs are looked up again in the concert's current chapters (FR-002).
 
-import { postersFor, type ArtworkView } from "../artwork/repo.ts"
+import { backdropsFor, postersFor, type ArtworkView } from "../artwork/repo.ts"
 import { allCollections, shownCollections, songLists } from "../collections/repo.ts"
 import type { Category } from "../collections/definitions.ts"
 import type { Db } from "../db/connection.ts"
@@ -33,6 +33,8 @@ export type PlaylistEntryView = {
   item: PlaylistItem
   concert: { id: string; artist: string | null; title: string | null; date: string | null; venue: string | null; artistKey: string | null }
   poster: ArtworkView | null
+  /** The concert's wide picture, for a bigger row (as on the TV). */
+  backdrop: ArtworkView | null
   /** The song's current title and length (or the concert's length); null title for a whole concert. */
   songTitle: string | null
   seconds: number | null
@@ -51,6 +53,10 @@ export type PlaylistView = {
   covers: ArtworkView[]
   /** Set for collections (spec 012); "song" / "guest" for song lists. */
   category?: Category | "song" | "guest"
+  /** How rows move: an own playlist (move and remove), a collection (move only, FR-008), or not at all. */
+  reorder: "playlist" | "collection" | null
+  /** A collection in the owner's order rather than oldest first. */
+  ordered?: boolean
 }
 
 type ConcertRow = PlaylistEntryView["concert"] & { duration_seconds: number | null }
@@ -119,21 +125,22 @@ export function playlistView(db: Db, id: string): PlaylistView | null {
     const list = songLists(db).find((x) => x.id === id)
     if (list) {
       const items = list.items.map((i) => ({ ...i, addedAt: epoch }))
-      return { ...entriesView(db, items), id, name: list.name, description: null, auto: true, updatedAt: list.updatedAt, category: list.kind }
+      return { ...entriesView(db, items), id, name: list.name, description: null, auto: true, updatedAt: list.updatedAt, category: list.kind, reorder: null }
     }
-    // A collection (spec 012): read-only, whole concerts, oldest first. Hidden ones still open by link.
+    // A collection (spec 012): whole concerts, oldest first or in the owner's order (FR-008). Hidden ones still open by link.
     const c = allCollections(db).find((x) => x.id === id)
     if (!c) return null
-    return { ...entriesView(db, c.concertIds.map((concertId) => ({ concertId, fileId: null, songKey: null, title: null, start: null, seconds: null, addedAt: epoch }))), id, name: c.name, description: null, auto: true, updatedAt: null, category: c.category }
+    return { ...entriesView(db, c.concertIds.map((concertId) => ({ concertId, fileId: null, songKey: null, title: null, start: null, seconds: null, addedAt: epoch }))), id, name: c.name, description: null, auto: true, updatedAt: null, category: c.category, reorder: "collection", ordered: c.ordered }
   }
   const playlist = getPlaylist(db, id)
   if (!playlist) return null
-  return { ...entriesView(db, playlist.items), id, name: playlist.name, description: playlist.description, auto: false, updatedAt: playlist.updatedAt }
+  return { ...entriesView(db, playlist.items), id, name: playlist.name, description: playlist.description, auto: false, updatedAt: playlist.updatedAt, reorder: "playlist" }
 }
 
 function entriesView(db: Db, items: PlaylistItem[]): Pick<PlaylistView, "entries" | "seconds" | "covers"> {
   const ids = distinct(items)
   const posters = postersFor(db, ids)
+  const backdrops = backdropsFor(db, ids)
   const files = stmt(db, "SELECT id, rel_path, bytes, duration_seconds, chapters FROM media_file WHERE concert_id = ?")
   const songsCache = new Map<string, ReturnType<typeof concertSongs>>()
   const entries: PlaylistEntryView[] = []
@@ -142,7 +149,7 @@ function entriesView(db: Db, items: PlaylistItem[]): Pick<PlaylistView, "entries
     if (!concert) continue
     const { duration_seconds: length, ...info } = concert
     if (!isSongItem(item)) {
-      entries.push({ item, concert: info, poster: posters.get(item.concertId) ?? null, songTitle: null, seconds: length, missing: false })
+      entries.push({ item, concert: info, poster: posters.get(item.concertId) ?? null, backdrop: backdrops.get(item.concertId) ?? null, songTitle: null, seconds: length, missing: false })
       continue
     }
     let songs = songsCache.get(item.concertId)
@@ -155,6 +162,7 @@ function entriesView(db: Db, items: PlaylistItem[]): Pick<PlaylistView, "entries
       item,
       concert: info,
       poster: posters.get(item.concertId) ?? null,
+      backdrop: backdrops.get(item.concertId) ?? null,
       songTitle: song?.title ?? item.title,
       seconds: song?.seconds ?? item.seconds,
       missing: !song,

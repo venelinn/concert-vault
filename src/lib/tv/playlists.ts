@@ -1,7 +1,7 @@
 // Playlists as the TV API and the NAS snapshot carry them (spec 011, contracts/tv-api.md "Playlists"),
 // followed by the collections the owner chose to show (spec 012 FR-005) and the TV shows (spec 013).
 
-import { shownCollections, songLists } from "../collections/repo.ts"
+import { collectionOrders, shownCollections, songLists } from "../collections/repo.ts"
 import type { Category } from "../collections/definitions.ts"
 import type { Db } from "../db/connection.ts"
 import { allPlaylistRecords, type PlaylistRecord } from "../db/playlists.ts"
@@ -64,11 +64,13 @@ export function tvCollections(db: Db): TvPlaylist[] {
     auto: true,
     category: l.kind,
   }))
+  // A collection the owner put in order changes when they move something (FR-008); otherwise never.
+  const orders = collectionOrders(db)
   return [...lists, ...shownCollections(db).map((c) => ({
     id: c.id,
     name: c.name,
     description: null,
-    updatedAt: COLLECTION_STAMP,
+    updatedAt: orders.get(c.id)?.updatedAt ?? COLLECTION_STAMP,
     createdAt: COLLECTION_STAMP,
     deletedAt: null,
     items: c.concertIds.map((concertId) => ({ concertId })),

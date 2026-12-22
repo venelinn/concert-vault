@@ -113,10 +113,39 @@ function choices(db: Db): Map<string, boolean> {
   return new Map(rows.map((r) => [r.id, Boolean(r.shown)]))
 }
 
+/** The owner's order of each collection they rearranged (FR-008), with when it last changed. */
+export function collectionOrders(db: Db): Map<string, { ids: string[]; updatedAt: string }> {
+  const rows = stmt(db, "SELECT id, concert_ids, updated_at FROM collection_order").all() as { id: string; concert_ids: string; updated_at: string }[]
+  return new Map(rows.map((r) => [r.id, { ids: parseIds(r.concert_ids), updatedAt: r.updated_at }]))
+}
+
+const parseIds = (json: string): string[] => {
+  try {
+    const v = JSON.parse(json) as unknown
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []
+  } catch {
+    return []
+  }
+}
+
+export function setCollectionOrder(db: Db, id: string, concertIds: string[]): void {
+  stmt(
+    db,
+    `INSERT INTO collection_order (id, concert_ids, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET concert_ids = excluded.concert_ids, updated_at = excluded.updated_at`,
+  ).run(id, JSON.stringify(concertIds), new Date().toISOString())
+}
+
+/** Back to oldest first. */
+export function clearCollectionOrder(db: Db, id: string): void {
+  stmt(db, "DELETE FROM collection_order WHERE id = ?").run(id)
+}
+
 /** Every collection the library has enough concerts for, shown or not. */
 export function allCollections(db: Db): Collection[] {
   const folders = stmt(db, "SELECT id, name FROM source ORDER BY name").all() as FolderSource[]
-  return buildCollections(concertRows(db).map(toConcert), seriesOf(db), choices(db), folders.map((f) => ({ id: f.id, name: f.name })))
+  const orders = new Map([...collectionOrders(db)].map(([id, o]) => [id, o.ids]))
+  return buildCollections(concertRows(db).map(toConcert), seriesOf(db), choices(db), folders.map((f) => ({ id: f.id, name: f.name })), orders)
 }
 
 export function shownCollections(db: Db): Collection[] {

@@ -232,6 +232,12 @@ CREATE TABLE IF NOT EXISTS collection_choice (
   decided_at timestamptz NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS collection_order (
+  id text PRIMARY KEY,
+  concert_ids text NOT NULL,
+  updated_at timestamptz NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS show (
   id uuid PRIMARY KEY,
   name text NOT NULL,

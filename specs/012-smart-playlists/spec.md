@@ -53,8 +53,9 @@ cache table.
 2. **Choose what shows** (P1, web). The same page lists every collection with its count and a tick;
    the three starters are ticked to begin with. The ticks decide what the web and the TVs show.
 3. **Browse** (P1, web and TV). The Playlists page / tab shows "Collections" after the owner's
-   playlists: a cover (first posters), the name, the count. A collection page is read-only (no move,
-   remove, delete) with Play all, Shuffle and **Surprise me** (plays one at random).
+   playlists: a cover (first posters), the name, the count. A collection page has Play all, Shuffle and
+   **Surprise me** (plays one at random); nothing can be removed from it or deleted, but on the web its
+   rows can be put in the owner's own order (FR-008).
 4. **It keeps up** (P1). Collections are computed when read and when the NAS copy is published: new
    concerts with a matching series, type, venue or date join; removed ones leave.
 5. **TV switch** (P1). TV Settings → Playback → **Show collections** (on by default). Off: that TV
@@ -76,6 +77,13 @@ cache table.
   playlists, as playlists with `auto: true`, `category` (`documentary` | `folder` | `series` |
   `festival` | `venue` | `decade`) and whole-concert items, oldest show first. `PUT /playlists/:id` refuses a collection id.
 - **FR-006** TV setting `showCollections` (DataStore, default true), Settings → Playback → Playlists.
+- **FR-008** The owner's order (web): a collection's rows move by dragging a handle or with Move up /
+  Move down. Kept in `collection_order(id, concert_ids JSON, updated_at)` (in backups, kept in the
+  published copy like `collection_choice`); a viewing preference, so it works in production. Placed
+  concerts keep their places, new ones follow oldest first, ones that left drop out; "Back to date order"
+  forgets it. The TVs get the order with the playlists (its `updated_at` as the collection's time) and
+  can't change it (`PUT /playlists/:id` still refuses collection ids). On the TV, a playlist or collection
+  of whole concerts plays each in the full player, one after another; one with songs plays their parts.
 - **FR-007** Settings → Collections editing (approve, look up) only when `EDITING_ENABLED`; the ticks
   are a viewing preference and work in production too.
 

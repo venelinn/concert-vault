@@ -1,22 +1,105 @@
 @use "styles/typo-mixins" as typo;
+@use "styles/mixins" as shared;
 
+// Rows with a wide picture, as on the TV. In a list that can be rearranged, a handle starts each row;
+// a red line shows where a dragged row will land.
 .entries {
+  --_entries-thumb: 6rem;
+  --_entries-columns: auto var(--_entries-thumb) minmax(0, 1fr) auto;
+
+  position: relative;
   display: grid;
   border-block-start: 1px solid var(--outline-variant);
 
+  @media (min-width: 40rem) {
+    --_entries-thumb: 11rem;
+  }
+
+  // Rearrangeable: a handle before each row, move buttons after it.
+  &[data-movable] {
+    --_entries-columns: auto auto var(--_entries-thumb) minmax(0, 1fr) auto auto;
+  }
+
+  // The drop marker: a line in the gap at --_entries-drop-y.
+  &[data-drop]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: calc(var(--_entries-drop-y, 0) - 1.5px);
+    block-size: 3px;
+    border-radius: var(--radius-pill);
+    background: var(--primary);
+    pointer-events: none;
+
+    @media (forced-colors: active) {
+      background: Highlight;
+    }
+  }
+
   &__row {
     --_entries-dim: 1;
+    --_entries-bg: transparent;
 
+    position: relative;
     display: grid;
-    grid-template-columns: 2rem 2.75rem minmax(0, 1fr) auto auto;
+    grid-template-columns: var(--_entries-columns);
     align-items: center;
-    gap: var(--spacing-3);
-    padding-block: var(--spacing-2);
+    gap: var(--spacing-4);
+    padding: var(--spacing-3) var(--spacing-2);
     border-block-end: 1px solid var(--outline-variant);
+    border-radius: var(--radius-sm);
+    background: var(--_entries-bg);
+    scroll-margin-block: var(--spacing-10);
+
+    &:hover,
+    &:focus-within {
+      --_entries-bg: var(--surface-container-low);
+    }
 
     &[data-missing] {
       --_entries-dim: 0.5;
     }
+
+    // Lifted while dragged: it follows the pointer above the others.
+    &[data-dragging] {
+      --_entries-bg: var(--surface-container-high);
+
+      z-index: 1;
+      translate: 0 var(--_entries-drag-y, 0);
+      scale: 1.01;
+      box-shadow: 0 0.75rem 2rem color-mix(in srgb, var(--color-black) 60%, transparent);
+      pointer-events: none;
+    }
+  }
+
+  &__handle {
+    display: grid;
+    place-items: center;
+    inline-size: 1.75rem;
+    block-size: 2.5rem;
+    border-radius: var(--radius-sm);
+    color: var(--on-surface-variant);
+    opacity: 0.6;
+    cursor: grab;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+
+    svg {
+      inline-size: 1.125rem;
+      block-size: 1.125rem;
+    }
+
+    &:hover {
+      background: var(--chip-surface);
+      color: var(--on-surface);
+      opacity: 1;
+    }
+  }
+
+  &__number {
+    min-inline-size: 1.5rem;
+    text-align: end;
   }
 
   &__number,
@@ -26,9 +109,10 @@
     @include typo.ui-caption;
   }
 
+  // 16:9 like the TV's rows; a concert with only a poster shows it whole on a dark band.
   &__thumb {
     overflow: hidden;
-    aspect-ratio: 2 / 3;
+    aspect-ratio: 16 / 9;
     border-radius: var(--radius-sm);
     background: var(--surface-container-high);
     opacity: var(--_entries-dim);
@@ -36,7 +120,11 @@
     img {
       inline-size: 100%;
       block-size: 100%;
-      object-fit: cover;
+      object-fit: var(--_entries-fit, cover);
+    }
+
+    &[data-shape="poster"] {
+      --_entries-fit: contain;
     }
   }
 
@@ -74,8 +162,25 @@
     gap: var(--spacing-1);
   }
 
+  &__toolbar {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  &__live {
+    @include shared.visually-hidden;
+  }
+
   &__error {
     color: var(--error);
     @include typo.ui-small;
   }
+}
+
+// For the length of a drag the grabbing cursor shows everywhere, and nothing gets selected.
+:global(html[data-dragging]),
+:global(html[data-dragging] *) {
+  cursor: grabbing;
+  -webkit-user-select: none;
+  user-select: none;
 }

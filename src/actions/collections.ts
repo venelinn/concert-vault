@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache"
 import { DOCUMENTARY } from "@/lib/collections/build"
 import { lookUpFacts } from "@/lib/collections/lookup"
 import { SERIES, tidy } from "@/lib/collections/definitions"
-import { applySongList, getSongList, markDocumentary, setCollectionShown, setSeriesDecision, songListRecords } from "@/lib/collections/repo"
+import { allCollections, applySongList, clearCollectionOrder, getSongList, markDocumentary, setCollectionOrder, setCollectionShown, setSeriesDecision, songListRecords } from "@/lib/collections/repo"
 import { parseSongListRecord, songListId, type SongListKind } from "@/lib/collections/song-lists"
 import { getDb } from "@/lib/db/connection"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
@@ -83,5 +83,30 @@ export async function deleteSongList(input: { id: string }): Promise<Result> {
   if (!list) return err("playlistNotFound")
   const now = new Date().toISOString()
   applySongList(db, { ...list, updatedAt: now, deletedAt: now })
+  return done()
+}
+
+/**
+ * Moves a concert within a collection (FR-008): the owner's order, saved and sent to the TVs. A viewing
+ * preference like the ticks, so it works in production too.
+ */
+export async function moveCollectionItem(input: { id: string; from: number; to: number }): Promise<Result> {
+  if (!/^[a-z0-9-]{1,80}$/.test(input.id)) return err("invalidRequest")
+  const db = getDb()
+  const c = allCollections(db).find((x) => x.id === input.id)
+  if (!c) return err("playlistNotFound")
+  const ids = [...c.concertIds]
+  const { from, to } = input
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= ids.length || to >= ids.length) return err("invalidRequest")
+  const [moved] = ids.splice(from, 1)
+  ids.splice(to, 0, moved)
+  setCollectionOrder(db, input.id, ids)
+  return done()
+}
+
+/** "Back to date order": forgets the owner's order of a collection. */
+export async function resetCollectionOrder(input: { id: string }): Promise<Result> {
+  if (!/^[a-z0-9-]{1,80}$/.test(input.id)) return err("invalidRequest")
+  clearCollectionOrder(getDb(), input.id)
   return done()
 }

@@ -316,6 +316,15 @@ export const TABLES: Table[] = [
     ],
   },
   {
+    // Collections (spec 012 FR-008): the owner's order of a collection (JSON concert ids); none = oldest first.
+    name: "collection_order",
+    columns: [
+      { name: "id", type: "text", primaryKey: true },
+      { name: "concert_ids", type: "text" },
+      { name: "updated_at", type: "timestamp" },
+    ],
+  },
+  {
     // TV shows (spec 013): one per show folder, or made by the owner (no folder).
     name: "show",
     columns: [

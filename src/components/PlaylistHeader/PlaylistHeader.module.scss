@@ -1,6 +1,8 @@
 @use "styles/typo-mixins" as typo;
 
 .header {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: var(--_header-columns, 1fr);
   align-items: end;
@@ -8,6 +10,26 @@
 
   @media (min-width: 40rem) {
     --_header-columns: 13rem minmax(0, 1fr);
+  }
+
+  // Over a backdrop: room above the cover, so the picture shows.
+  &[data-backdrop] {
+    padding-block-start: var(--spacing-10);
+  }
+
+  // The first concert's picture, faded into the page on the left and at the bottom (as on the TV).
+  &__backdrop {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    border-radius: var(--radius-lg);
+    object-fit: cover;
+    object-position: center 25%;
+    opacity: 0.55;
+    mask-image: linear-gradient(to right, transparent, var(--color-black) 55%), linear-gradient(to top, transparent, var(--color-black) 45%);
+    mask-composite: intersect;
   }
 
   &__cover {

@@ -26,9 +26,23 @@ export type Collection = {
   id: string
   category: Category
   name: string
-  /** Oldest show first. */
+  /** Oldest show first, or the owner's order (FR-008). */
   concertIds: string[]
   shown: boolean
+  /** The owner put it in their own order. */
+  ordered: boolean
+}
+
+/**
+ * The owner's order (FR-008): the members they placed keep their places, new ones follow oldest first,
+ * and ones that left the collection drop out.
+ */
+export function applyOrder(byDate: string[], saved: string[] | undefined): string[] {
+  if (!saved) return byDate
+  const members = new Set(byDate)
+  const placed = saved.filter((id) => members.has(id))
+  const kept = new Set(placed)
+  return [...placed, ...byDate.filter((id) => !kept.has(id))]
 }
 
 export type SeriesReason = { kind: "name"; phrase: string } | { kind: "keyword"; value: string } | { kind: "studio"; value: string }
@@ -94,8 +108,9 @@ function places(defs: PlaceDef[], category: Category, concerts: CollectionConcer
  * festivals, venues, decades). `seriesYes`: concert id → series slugs the owner said yes to.
  * `choices`: the owner's ticks (FR-004); no tick = shown only for the starters.
  * `folders`: the sources, each a collection of everything found in it (`folder-<source id>`).
+ * `orders`: the owner's order by collection id (FR-008).
  */
-export function buildCollections(concerts: CollectionConcert[], seriesYes: Map<string, string[]>, choices: Map<string, boolean>, folders: FolderSource[] = []): Collection[] {
+export function buildCollections(concerts: CollectionConcert[], seriesYes: Map<string, string[]>, choices: Map<string, boolean>, folders: FolderSource[] = [], orders: Map<string, string[]> = new Map()): Collection[] {
   const groups: { id: string; category: Category; name: string; members: CollectionConcert[] }[] = [
     { id: "documentary", category: "documentary", name: "Documentaries", members: concerts.filter((c) => c.contentType === "film") },
     ...folders.map((f) => ({ id: `folder-${f.id}`, category: "folder" as const, name: f.name, members: concerts.filter((c) => c.sourceId === f.id) })),
@@ -114,5 +129,5 @@ export function buildCollections(concerts: CollectionConcert[], seriesYes: Map<s
 
   return groups
     .filter((g) => g.members.length >= MIN_CONCERTS)
-    .map((g) => ({ id: g.id, category: g.category, name: g.name, concertIds: byDate(g.members), shown: choices.get(g.id) ?? STARTERS.includes(g.id) }))
+    .map((g) => ({ id: g.id, category: g.category, name: g.name, concertIds: applyOrder(byDate(g.members), orders.get(g.id)), shown: choices.get(g.id) ?? STARTERS.includes(g.id), ordered: orders.has(g.id) }))
 }
