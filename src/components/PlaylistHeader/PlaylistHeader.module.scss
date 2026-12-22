@@ -1,7 +1,7 @@
 @use "styles/typo-mixins" as typo;
 
 .header {
-  position: relative;
+  position: var(--_header-position, relative);
   isolation: isolate;
   display: grid;
   grid-template-columns: var(--_header-columns, 1fr);
@@ -18,8 +18,8 @@
     --_header-columns: 1fr;
     --_header-cover-size: 100%;
     --_header-mask: linear-gradient(to top, transparent, var(--color-black) 60%);
+    --_header-position: sticky;
 
-    position: sticky;
     inset-block-start: calc(var(--topbar-height) + var(--spacing-6));
     overflow-y: auto;
     max-block-size: calc(100dvh - var(--topbar-height) - var(--spacing-12));

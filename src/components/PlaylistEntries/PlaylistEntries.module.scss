@@ -28,11 +28,11 @@
     inset-block-start: calc(var(--_entries-drop-y, 0) - 1.5px);
     block-size: 3px;
     border-radius: var(--radius-pill);
-    background: var(--primary);
+    background: var(--_entries-drop-color, var(--primary));
     pointer-events: none;
 
     @media (forced-colors: active) {
-      background: Highlight;
+      --_entries-drop-color: Highlight;
     }
   }
 
