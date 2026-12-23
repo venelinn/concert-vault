@@ -31,6 +31,10 @@ playlist can hold single songs too. The TV can already play every version of a s
    plays from 1.5 s before its chapter to the start of the next chapter (or the end of its file), then
    the next item starts. The player shows the playlist name and "3 of 12"; next/previous move between
    items; the setlist button becomes **Up next** (the playlist's items, the current one marked).
+   Since TV 0.13.1 (owner, 2026-12-23) every entry plays in the **full concert player** (seek bar,
+   setlist, audio, subtitles, Info), with "Blues nights · 2 of 7" above the title: a song from just
+   before its chapter to the next one, then the next entry; Previous / Next move between entries; Back
+   leaves to the playlist page. The separate playlist player is gone.
    Each entry played 30 s or more counts as a viewing (watch history), as for song versions; playing
    a whole concert from a playlist does not move its Continue watching position.
 4. **Manage** (P2). Web: a Playlists page (cards with covers) and a playlist page where the owner

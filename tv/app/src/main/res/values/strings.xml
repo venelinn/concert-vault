@@ -192,8 +192,6 @@
     <string name="playlist_create">Create</string>
     <string name="playlist_now">%1$s · %2$d of %3$d</string>
     <string name="playlist_up_next">Up next</string>
-    <string name="playlist_previous">Previous</string>
-    <string name="playlist_next">Next</string>
     <string name="playlist_nothing">Nothing in this playlist can play right now.</string>
     <string name="playlist_save_failed">Couldn\'t save the playlist. Try again.</string>
     <string name="home_your_playlists">Your playlists</string>

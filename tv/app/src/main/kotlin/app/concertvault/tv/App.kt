@@ -77,7 +77,7 @@ import app.concertvault.tv.ui.PLAYLISTS_SHELF
 import app.concertvault.tv.ui.PLAYLIST_CARD
 import app.concertvault.tv.ui.playlistCard
 import app.concertvault.tv.ui.SavePlaylistDialog
-import app.concertvault.tv.player.PlaylistPlayer
+import app.concertvault.tv.data.clips
 import app.concertvault.tv.data.deleted
 import app.concertvault.tv.data.moved
 import app.concertvault.tv.data.without
@@ -121,6 +121,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
 import android.view.KeyEvent
 
+/** A playlist being played (spec 011): its name, entries and the one playing. */
+private data class PlayQueue(val name: String, val items: List<app.concertvault.tv.data.PlaylistItem>, val index: Int)
+
 private sealed interface Screen {
     data object Loading : Screen
     data class Connect(val error: String? = null) : Screen
@@ -144,13 +147,24 @@ private sealed interface Screen {
     data object Documentaries : Screen
     data object Stats : Screen
     data class PlaylistPage(val id: String) : Screen
-    data class PlaylistPlay(val name: String, val items: List<app.concertvault.tv.data.PlaylistItem>, val startAt: Int, val shuffle: Boolean) : Screen
     data object Settings : Screen
     data class Samples(val items: List<ConcertDetail>) : Screen
     /** [test]: a spec 003 SMB test: the file is on a share, no progress saved anywhere. */
     /** [next]: a TV show's episodes still to come (spec 013), played in turn when this one ends. */
     /** [extra]: one of the concert's extras on its own: no progress, no viewing recorded. */
-    data class Player(val concert: ConcertDetail, val startAt: StartAt? = null, val test: Boolean = false, val next: List<String> = emptyList(), val extra: Boolean = false) : Screen
+    /**
+     * The player. [endAt]: stop there (a playlist's song ends at the next chapter). [queue]: playing a
+     * playlist, this entry and the rest (spec 011): the end, Previous and Next move between entries.
+     */
+    data class Player(
+        val concert: ConcertDetail,
+        val startAt: StartAt? = null,
+        val test: Boolean = false,
+        val next: List<String> = emptyList(),
+        val extra: Boolean = false,
+        val endAt: StartAt? = null,
+        val queue: PlayQueue? = null,
+    ) : Screen
     data object NasTest : Screen
     /** Add ([id] null) or edit a file server. */
     data class Server(val id: String?) : Screen
@@ -307,13 +321,43 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     }
 
     /**
+     * Plays entry [index] of a playlist with songs in the full player, as from a concert's page: a song from
+     * just before its chapter to the next one, a whole concert from its start. Entries that can't play are
+     * skipped; past the last one the player closes. [replace]: instead of the playing entry.
+     */
+    fun playQueue(name: String, items: List<app.concertvault.tv.data.PlaylistItem>, index: Int, replace: Boolean = false) {
+        scope.launch {
+            var i = index
+            while (i in items.indices) {
+                val item = items[i]
+                val d = call { it.concert(item.concertId) }
+                val clip = d?.takeIf { it.available }?.let { c -> item.clips(c)?.firstOrNull { c.playlist.getOrNull(it.fileIndex)?.url?.isNotEmpty() == true } }
+                if (d == null || clip == null) {
+                    i++
+                    continue
+                }
+                val queue = PlayQueue(name, items, i)
+                val screen = if (item.isSong) {
+                    val end = clip.end ?: d.playlist[clip.fileIndex].durationSeconds ?: Double.MAX_VALUE
+                    Screen.Player(d, StartAt(clip.fileIndex, clip.start), endAt = StartAt(clip.fileIndex, end), queue = queue)
+                } else {
+                    Screen.Player(d, null, queue = queue)
+                }
+                if (replace) stack[stack.lastIndex] = screen else push(screen)
+                return@launch
+            }
+            if (replace) pop()
+        }
+    }
+
+    /**
      * Plays a playlist or collection from [from]. Whole concerts play one after another in the full player
-     * (chapters, setlist, audio, resume), as from a concert's page; a list with songs in it plays its
-     * songs' parts in the playlist player.
+     * (chapters, setlist, audio, resume), as from a concert's page; a list with songs in it plays each
+     * entry in the full player too (`playQueue`), one after another.
      */
     fun playPlaylist(name: String, items: List<app.concertvault.tv.data.PlaylistItem>, from: Int, shuffle: Boolean) {
         if (items.any { it.isSong }) {
-            push(Screen.PlaylistPlay(name, items, from, shuffle))
+            if (shuffle) playQueue(name, items.shuffled(), 0) else playQueue(name, items, from)
             return
         }
         val ids = items.map { it.concertId }
@@ -830,24 +874,6 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                     }),
                 )
             }
-            is Screen.PlaylistPlay -> {
-                val b = backend
-                if (b == null || s == null) pop() else PlaylistPlayer(
-                    api = b.api,
-                    name = current.name,
-                    items = current.items,
-                    startAt = current.startAt,
-                    shuffle = current.shuffle,
-                    audioMode = s.audioMode,
-                    audioTrack = s.audioTrack,
-                    smb = smbShares,
-                    onSession = { session ->
-                        sessionStore.add(session)
-                        scope.launch { deliverSessions(b.api, sessionStore) }
-                    },
-                    onBack = { pop() },
-                )
-            }
             is Screen.Versions -> {
                 val b = backend
                 if (b == null || s == null) pop() else VersionsPlayer(
@@ -1022,7 +1048,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 val b = backend
                 if (b == null || s == null) {
                     pop()
-                } else key(current.concert.id) {
+                } else key(current.concert.id, current.queue?.index) {
                     PlayerScreen(
                         api = b.api,
                         concert = current.concert,
@@ -1034,7 +1060,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                         // Saved in the background; a failed report is simply replaced by the next one.
                         // A NAS test saves nothing, and its 401 is the NAS login, never this TV's pairing.
                         // An extra never counts as watching the concert itself.
-                        onProgress = { report -> if (!current.test && !current.extra) scope.launch { b.api.reportProgress(current.concert.id, report) } },
+                        // From a playlist it doesn't move the concert's Continue watching position (spec 011).
+                        onProgress = { report -> if (!current.test && !current.extra && current.queue == null) scope.launch { b.api.reportProgress(current.concert.id, report) } },
                         onSession = { session ->
                             if (!current.test && !current.extra) {
                                 sessionStore.add(session)
@@ -1079,7 +1106,14 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                             }
                         },
                         // A show's episode ended: the next one starts (spec 013).
-                        onEnded = if (current.next.isEmpty()) null else ({ playEpisodes(current.next, replace = true) }),
+                        onEnded = current.queue?.let { q -> { playQueue(q.name, q.items, q.index + 1, replace = true) } }
+                            ?: if (current.next.isEmpty()) null else ({ playEpisodes(current.next, replace = true) }),
+                        endAt = current.endAt,
+                        queueLabel = current.queue?.let { q -> res.getString(R.string.playlist_now, q.name, q.index + 1, q.items.size) },
+                        // In a playlist, Previous / Next go between its entries.
+                        onStepEntry = current.queue?.let { q ->
+                            { delta: Int -> if (q.index + delta in q.items.indices) playQueue(q.name, q.items, q.index + delta, replace = true) }
+                        },
                     )
                 }
             }

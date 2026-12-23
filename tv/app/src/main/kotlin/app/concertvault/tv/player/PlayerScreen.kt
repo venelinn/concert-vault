@@ -173,6 +173,12 @@ fun PlayerScreen(
     onSaveSong: ((Song) -> Unit)? = null,
     /** The end reached: what comes next (a show's next episode); null = back, as for a concert. */
     onEnded: (() -> Unit)? = null,
+    /** Stop here and end (a playlist's song stops at the next chapter); null = the playlist's end. */
+    endAt: StartAt? = null,
+    /** Playing a playlist: "Blues nights · 2 of 7", above the title. */
+    queueLabel: String? = null,
+    /** Playing a playlist: Previous / Next (buttons and remote) move between its entries instead of songs. */
+    onStepEntry: ((Int) -> Unit)? = null,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -325,6 +331,7 @@ fun PlayerScreen(
     // Clock: position for the bar and the current song; hide the controls after a while.
     val pausedListener by rememberUpdatedState(onPaused)
     DisposableEffect(player) { onDispose { pausedListener(null) } }
+    var endReached by remember { mutableStateOf(false) }
     LaunchedEffect(player) {
         var pausedAt: Double? = null
         while (true) {
@@ -335,6 +342,13 @@ fun PlayerScreen(
                 pausedListener(at)
             }
             position = player.currentPosition
+            // A playlist's song: past its end (or into a later file), go on to the next entry.
+            if (endAt != null && !endReached && (player.currentMediaItemIndex > endAt.fileIndex ||
+                    (player.currentMediaItemIndex == endAt.fileIndex && player.currentPosition / 1000.0 >= endAt.seconds))) {
+                endReached = true
+                player.pause()
+                (onEnded ?: onBack)()
+            }
             duration = player.duration.takeIf { it > 0 } ?: ((concert.playlist.getOrNull(player.currentMediaItemIndex)?.durationSeconds ?: 0.0) * 1000).toLong()
             fileIndex = player.currentMediaItemIndex
             tracker.tick(fileIndex, position / 1000.0, player.isPlaying, SystemClock.elapsedRealtime())
@@ -405,6 +419,7 @@ fun PlayerScreen(
         player.play()
     }
     fun step(delta: Int) {
+        onStepEntry?.let { return it(delta) }
         if (songs.isEmpty()) return seekBy(delta * 30_000L)
         val now = current
         val target = when {
@@ -604,6 +619,7 @@ fun PlayerScreen(
                     Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.75f), 0.55f to Color.Black.copy(alpha = 0.25f), 1f to Color.Transparent)))
                 }
                 Column(Modifier.align(Alignment.TopStart).padding(start = 40.dp, top = 28.dp).width(520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    queueLabel?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     BandTitle(concert.artist, concert.logo, maxWidth = 300.dp, maxHeight = 90.dp)
                     concert.show?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     current?.let {
