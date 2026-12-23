@@ -9,7 +9,7 @@ import { catalogItemsByIds } from "../db/queries.ts"
 import { getSource, isOnline } from "../db/sources.ts"
 import { listIdSet } from "../db/watchlist.ts"
 import { progressMap, resumeFor } from "../db/progress.ts"
-import { tvPlaylist } from "./playlist.ts"
+import { placeResume, tvPlaylist } from "./playlist.ts"
 import { toDetail, toSummary, type ConcertDetail, type ConcertSummary, type ViewingData } from "./present.ts"
 
 /** The owner's viewing data for marking concerts: My list and playback progress. */
@@ -45,7 +45,7 @@ export async function loadDetail(db: Db, id: string, viewing?: ViewingData): Pro
     logo: concert.artist_key ? artistArtFor(db, [concert.artist_key]).get(concert.artist_key)?.logo : null,
     playlist,
     // Only a file the TV will actually play can be resumed.
-    resume: ((r) => (r && playlist.some((f) => f.id === r.fileId) ? r : null))(resumeFor(db, id)),
+    resume: placeResume(resumeFor(db, id), playlist.map((f) => ({ id: f.id, durationSeconds: f.duration_seconds }))),
     chaptersFlagged: isFlaggedForReview(db, id),
     extras: listExtras(db, id),
     viewing,

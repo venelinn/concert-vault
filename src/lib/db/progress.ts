@@ -101,10 +101,10 @@ export function continueWatchingIds(db: Db, limit = 24): string[] {
 }
 
 /** Where to resume: the file and position, when the concert was left part-way. */
-export function resumeFor(db: Db, concertId: string): { fileId: string; positionSeconds: number } | null {
+export function resumeFor(db: Db, concertId: string): { fileId: string | null; positionSeconds: number; playedSeconds: number } | null {
   const row = getProgress(db, concertId)
-  if (!row || !row.media_file_id || !inProgress(row)) return null
-  return { fileId: row.media_file_id, positionSeconds: row.position_seconds }
+  if (!row || row.watched || !inProgress(row)) return null
+  return { fileId: row.media_file_id, positionSeconds: row.position_seconds, playedSeconds: row.played_seconds }
 }
 
 /** Progress for marking cards (a bar on posters, "Watched"). */

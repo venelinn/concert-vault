@@ -259,17 +259,29 @@ export function replaceMediaFiles(
   concertId: string,
   files: { rel_path: string; format: string; bytes: number; duration_seconds: number | null; quality?: FileQuality }[],
 ): void {
-  stmt(db, "DELETE FROM media_file WHERE concert_id = ?").run(concertId)
-  const insert = stmt(
+  // A file keeps its id while its path stays the same: playback progress, playlist songs and the TVs'
+  // resume points refer to it (a new id on every scan lost every resume point, 2026-12-23).
+  const known = new Map(
+    (stmt(db, "SELECT id, rel_path FROM media_file WHERE concert_id = ?").all(concertId) as { id: string; rel_path: string }[]).map((r) => [r.rel_path, r.id]),
+  )
+  const keep = new Set(files.map((f) => f.rel_path))
+  for (const [relPath, id] of known) if (!keep.has(relPath)) stmt(db, "DELETE FROM media_file WHERE id = ?").run(id)
+  const upsert = stmt(
     db,
     `INSERT INTO media_file (id, concert_id, rel_path, format, bytes, duration_seconds, width, height, video_codec,
        video_bit_depth, frame_rate, hdr, audio_codec, audio_profile, audio_channels, sample_rate, bit_depth, bitrate, lossless, chapters)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET rel_path = excluded.rel_path, format = excluded.format, bytes = excluded.bytes,
+       duration_seconds = excluded.duration_seconds, width = excluded.width, height = excluded.height,
+       video_codec = excluded.video_codec, video_bit_depth = excluded.video_bit_depth, frame_rate = excluded.frame_rate,
+       hdr = excluded.hdr, audio_codec = excluded.audio_codec, audio_profile = excluded.audio_profile,
+       audio_channels = excluded.audio_channels, sample_rate = excluded.sample_rate, bit_depth = excluded.bit_depth,
+       bitrate = excluded.bitrate, lossless = excluded.lossless, chapters = excluded.chapters`,
   )
   for (const f of files) {
     const q = f.quality
-    insert.run(
-      randomUUID(), concertId, f.rel_path, f.format, f.bytes, f.duration_seconds,
+    upsert.run(
+      known.get(f.rel_path) ?? randomUUID(), concertId, f.rel_path, f.format, f.bytes, f.duration_seconds,
       q?.width ?? null, q?.height ?? null, q?.videoCodec ?? null, q?.videoBitDepth ?? null, q?.frameRate ?? null,
       q?.hdr ?? null, q?.audioCodec ?? null, q?.audioProfile ?? null, q?.audioChannels ?? null, q?.sampleRate ?? null,
       q?.bitDepth ?? null, q?.bitrate ?? null, q?.lossless ? 1 : 0, q?.chapters?.length ? JSON.stringify(q.chapters) : null,

@@ -14,3 +14,22 @@ export function tvPlaylist<F extends { rel_path: string; bytes: number }>(files:
   const discFiles = [...discs.entries()].sort(([a], [b]) => naturalCompare(a, b)).map(([, f]) => f)
   return [...discFiles, ...loose.sort((a, b) => naturalCompare(a.rel_path, b.rel_path))]
 }
+
+/**
+ * Where to resume in [playlist]: the saved file and position, or, when that file is gone (a rescan or a
+ * moved folder gave it a new id), the spot [playedSeconds] into the whole concert.
+ */
+export function placeResume(
+  r: { fileId: string | null; positionSeconds: number; playedSeconds: number } | null,
+  playlist: { id: string; durationSeconds: number | null }[],
+): { fileId: string; positionSeconds: number } | null {
+  if (!r || playlist.length === 0) return null
+  if (r.fileId && playlist.some((f) => f.id === r.fileId)) return { fileId: r.fileId, positionSeconds: r.positionSeconds }
+  let before = 0
+  for (const [i, f] of playlist.entries()) {
+    const d = f.durationSeconds
+    if (d == null || i === playlist.length - 1 || r.playedSeconds < before + d) return { fileId: f.id, positionSeconds: Math.max(0, r.playedSeconds - before) }
+    before += d
+  }
+  return null
+}

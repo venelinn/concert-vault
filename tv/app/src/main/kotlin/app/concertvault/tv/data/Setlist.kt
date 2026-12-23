@@ -53,9 +53,26 @@ data class StartAt(val fileIndex: Int, val seconds: Double)
 
 fun Song.startAt() = StartAt(fileIndex, startSeconds)
 
-/** A saved resume point, if its file is still in the playlist. */
+/**
+ * A saved resume point. When its file isn't in the playlist any more (the Mac gave the file a new id),
+ * the same spot in the whole concert: how far [progress] says playback got.
+ */
 fun ConcertDetail.resumeAt(): StartAt? = resume?.let { r ->
-    playlist.indexOfFirst { it.id == r.fileId }.takeIf { it >= 0 }?.let { StartAt(it, r.positionSeconds) }
+    playlist.indexOfFirst { it.id == r.fileId }.takeIf { it >= 0 }?.let { return StartAt(it, r.positionSeconds) }
+    val played = progress?.takeIf { !it.watched }?.playedSeconds ?: return null
+    placeAcross(playlist, played)
+}
+
+/** The file and position [seconds] into the whole concert; the last file takes any overflow. */
+fun placeAcross(playlist: List<PlayableFile>, seconds: Double): StartAt? {
+    if (playlist.isEmpty()) return null
+    var before = 0.0
+    playlist.forEachIndexed { i, f ->
+        val d = f.durationSeconds
+        if (d == null || i == playlist.lastIndex || seconds < before + d) return StartAt(i, (seconds - before).coerceAtLeast(0.0))
+        before += d
+    }
+    return null
 }
 
 /** Seconds into the whole concert: earlier files' lengths plus [positionSeconds] in file [fileIndex]. */

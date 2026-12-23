@@ -30,7 +30,20 @@ test("progress is resumable between 30 s and 90%, and listed newest first", () =
   reportProgress(db, a.id, { fileId: a.file, positionSeconds: 300, playedSeconds: 300, durationSeconds: 1000 }, at(2))
   reportProgress(db, b.id, { fileId: b.file, positionSeconds: 120, playedSeconds: 120, durationSeconds: 1000 }, at(3))
   assert.deepEqual(continueWatchingIds(db), [b.id, a.id])
-  assert.deepEqual(resumeFor(db, a.id), { fileId: a.file, positionSeconds: 300 })
+  assert.deepEqual(resumeFor(db, a.id), { fileId: a.file, positionSeconds: 300, playedSeconds: 300 })
+})
+
+test("a rescan keeps a file's id, so the resume point survives", () => {
+  const { db, a } = seed()
+  reportProgress(db, a.id, { fileId: a.file, positionSeconds: 300, playedSeconds: 300, durationSeconds: 1000 }, at(1))
+  replaceMediaFiles(db, a.id, [
+    { rel_path: "A/a.mkv", format: "MKV", bytes: 2, duration_seconds: 1000 },
+    { rel_path: "A/b.mkv", format: "MKV", bytes: 1, duration_seconds: 500 },
+  ] as never)
+  assert.equal((db.prepare("SELECT bytes FROM media_file WHERE id = ?").get(a.file) as { bytes: number }).bytes, 2)
+  assert.equal(resumeFor(db, a.id)?.fileId, a.file)
+  replaceMediaFiles(db, a.id, [{ rel_path: "A/b.mkv", format: "MKV", bytes: 1, duration_seconds: 500 }] as never)
+  assert.equal(resumeFor(db, a.id)?.fileId, null)
 })
 
 test("reaching 90% marks watched and leaves Continue watching; playing again starts a new viewing", () => {
@@ -59,7 +72,7 @@ test("mark watched without playing; bad reports are refused", () => {
   assert.equal(reportProgress(db, a.id, { fileId: a.file, positionSeconds: Number.NaN, playedSeconds: 1, durationSeconds: 1 }), null)
 })
 
-test("deleting a concert drops its progress; removing a file keeps it without a resume point", () => {
+test("deleting a concert drops its progress; removing a file keeps the spot without the file", () => {
   const { db, a, b } = seed()
   reportProgress(db, a.id, { fileId: a.file, positionSeconds: 300, playedSeconds: 300, durationSeconds: 1000 })
   reportProgress(db, b.id, { fileId: b.file, positionSeconds: 300, playedSeconds: 300, durationSeconds: 1000 })
@@ -67,6 +80,7 @@ test("deleting a concert drops its progress; removing a file keeps it without a 
   db.prepare("DELETE FROM media_file WHERE id = ?").run(b.file)
   assert.equal(getProgress(db, a.id), undefined)
   assert.equal(getProgress(db, b.id)?.media_file_id, null)
-  assert.equal(resumeFor(db, b.id), null)
+  // The TV places the spot in whatever files the concert has now (placeResume).
+  assert.deepEqual(resumeFor(db, b.id), { fileId: null, positionSeconds: 300, playedSeconds: 300 })
   assert.deepEqual(continueWatchingIds(db), [b.id])
 })

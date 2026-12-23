@@ -89,8 +89,9 @@ class NasSource(
 
     private fun resumeOf(c: ConcertNas): Resume? {
         val local = viewing.progressChange(c.id) ?: return c.resume
-        if (local.cleared || local.watched || local.fileId == null || local.played < MIN_PROGRESS_SECONDS) return null
-        return Resume(local.fileId, local.position)
+        if (local.cleared || local.watched || local.played < MIN_PROGRESS_SECONDS) return null
+        // No file: resumeAt() places the spot by how far playback got.
+        return Resume(local.fileId.orEmpty(), local.position)
     }
 
     private fun inProgress(c: ConcertNas): Boolean {
