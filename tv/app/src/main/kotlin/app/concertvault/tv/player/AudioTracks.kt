@@ -138,6 +138,36 @@ class PreferringTrackSelector(context: Context, var pref: AudioTrackPref, var su
     /** The concert's chosen track ([AudioChoice.signature]), or null for automatic. */
     @Volatile var remembered: String? = null
 
+    /** Which subtitles to show (spec 014); with text tracks disabled none are selected anyway. */
+    @Volatile var subtitles: SubtitleWant = SubtitleWant.Off
+
+    override fun selectTextTrack(
+        mappedTrackInfo: MappedTrackInfo,
+        rendererFormatSupports: Array<Array<IntArray>>,
+        params: Parameters,
+        selectedAudioLanguage: String?,
+    ): Pair<ExoTrackSelection.Definition, Int>? {
+        val found = mutableListOf<Triple<Int, Int, Int>>()
+        val formats = mutableListOf<Format>()
+        for (r in 0 until mappedTrackInfo.rendererCount) {
+            if (mappedTrackInfo.getRendererType(r) != C.TRACK_TYPE_TEXT) continue
+            val groups = mappedTrackInfo.getTrackGroups(r)
+            for (g in 0 until groups.length) {
+                val group = groups[g]
+                for (t in 0 until group.length) {
+                    if (RendererCapabilities.getFormatSupport(rendererFormatSupports[r][g][t]) != C.FORMAT_HANDLED) continue
+                    found += Triple(r, g, t)
+                    formats += group.getFormat(t)
+                }
+            }
+        }
+        // Chosen here, before playback, never by the file's default or forced flags: a text track that
+        // isn't selected now can't safely be selected later in Media3 1.9.0 (the player is reloaded instead).
+        val pick = SubtitleChoice.pick(formats.map(SubtitleChoice::candidate), subtitles) ?: return null
+        val (r, g, t) = found[pick]
+        return Pair(ExoTrackSelection.Definition(mappedTrackInfo.getTrackGroups(r)[g], t), r)
+    }
+
     override fun selectAudioTrack(
         mappedTrackInfo: MappedTrackInfo,
         rendererFormatSupports: Array<Array<IntArray>>,

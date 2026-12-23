@@ -481,4 +481,31 @@
         <item quantity="one">%d episode</item>
         <item quantity="other">%d episodes</item>
     </plurals>
+    <!-- Subtitles (spec 014) -->
+    <string name="player_subtitles">Subtitles</string>
+    <string name="player_subtitles_off">Off</string>
+    <string name="settings_subtitles">Subtitles</string>
+    <string name="subtitles_footnote">Turn subtitles on or off with the Subtitles button in the player\'s controls; the choice is kept for each video. Style, size and bold apply to text subtitles: Blu-ray and DVD subtitles are pictures and keep their own look.</string>
+    <string name="subtitles_default_on">On by default for documentaries</string>
+    <string name="subtitles_default_on_hint">Documentaries and films start with subtitles in your language when they have them</string>
+    <string name="subtitles_language">Language</string>
+    <string name="subtitles_language_hint">Chosen automatically when a video opens</string>
+    <string name="subtitles_look">Style</string>
+    <string name="subtitles_look_outline">White with outline</string>
+    <string name="subtitles_look_box">White on a dark box</string>
+    <string name="subtitles_look_yellow">Yellow with outline</string>
+    <string name="subtitles_look_shadow">White with shadow</string>
+    <string name="subtitles_size">Text size</string>
+    <string name="subtitles_size_small">Small</string>
+    <string name="subtitles_size_medium">Medium</string>
+    <string name="subtitles_size_large">Large</string>
+    <string name="subtitles_size_extra_large">Extra large</string>
+    <string name="subtitles_position">Position</string>
+    <string name="subtitles_position_low">Low</string>
+    <string name="subtitles_position_low_hint">In the black bar under a widescreen film</string>
+    <string name="subtitles_position_standard">Standard</string>
+    <string name="subtitles_position_high">Higher</string>
+    <string name="subtitles_position_high_hint">Clear of on-screen names and captions</string>
+    <string name="subtitles_bold">Bold</string>
+    <string name="subtitles_preview">This is how your subtitles look.</string>
 </resources>

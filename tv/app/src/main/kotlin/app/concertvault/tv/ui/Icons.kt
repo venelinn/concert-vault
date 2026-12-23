@@ -147,6 +147,14 @@ object Icons {
         moveTo(15.5f, 9f); curveTo(17f, 10.5f, 17f, 13.5f, 15.5f, 15f)
         moveTo(18.5f, 6.5f); curveTo(21.5f, 9.5f, 21.5f, 14.5f, 18.5f, 17.5f)
     }
+    /** A screen with two lines of text in its lower half: subtitles (spec 014). */
+    val Subtitles = icon("subtitles", filled = false) {
+        moveTo(5.5f, 5f); lineTo(18.5f, 5f); arcTo(2.5f, 2.5f, 0f, false, true, 21f, 7.5f); lineTo(21f, 16.5f)
+        arcTo(2.5f, 2.5f, 0f, false, true, 18.5f, 19f); lineTo(5.5f, 19f); arcTo(2.5f, 2.5f, 0f, false, true, 3f, 16.5f)
+        lineTo(3f, 7.5f); arcTo(2.5f, 2.5f, 0f, false, true, 5.5f, 5f); close()
+        moveTo(6.5f, 12.5f); lineTo(11f, 12.5f); moveTo(13.5f, 12.5f); lineTo(17.5f, 12.5f)
+        moveTo(6.5f, 15.5f); lineTo(14f, 15.5f)
+    }
     val Mic = icon("mic", filled = false) {
         moveTo(9f, 6f); curveTo(9f, 3.5f, 15f, 3.5f, 15f, 6f); lineTo(15f, 12f); curveTo(15f, 14.5f, 9f, 14.5f, 9f, 12f); close()
         moveTo(6f, 11.5f); curveTo(6f, 18f, 18f, 18f, 18f, 11.5f)

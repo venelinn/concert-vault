@@ -74,6 +74,8 @@ data class ConcertDetail(
     val chaptersFlagged: Boolean = false,
     /** Its extras (the "Extras" / "Bonus" folder), each played on its own; never part of [playlist]. */
     val extras: List<PlayableFile> = emptyList(),
+    /** A documentary or film (spec 013): subtitles may come on by themselves (spec 014). */
+    val film: Boolean = false,
 ) {
     val show get() = title ?: venue
 

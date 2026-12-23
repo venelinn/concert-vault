@@ -2,6 +2,10 @@ package app.concertvault.tv.data
 
 import app.concertvault.tv.player.AudioChoice
 import app.concertvault.tv.player.AudioTrackPref
+import app.concertvault.tv.player.SubtitleLook
+import app.concertvault.tv.player.SubtitlePosition
+import app.concertvault.tv.player.SubtitleSettings
+import app.concertvault.tv.player.SubtitleSize
 
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
@@ -59,6 +63,10 @@ data class TvSettings(
     val audioTrack: AudioTrackPref = AudioTrackPref.Best,
     /** Audio tracks chosen in the player, per concert ([AudioChoice.signature]). */
     val audioChoices: Map<String, String> = emptyMap(),
+    /** Settings → Playback → Subtitles (spec 014). */
+    val subtitles: SubtitleSettings = SubtitleSettings(),
+    /** Subtitles chosen in the player, per concert: a track's signature or [SubtitleChoice.OFF]. */
+    val subtitleChoices: Map<String, String> = emptyMap(),
     /** Minutes without a key press before the screensaver starts (spec 008); 0 = never. */
     val screensaverMinutes: Int = DEFAULT_SCREENSAVER_MINUTES,
     /** The screensaver suggests only concerts with surround sound (5.1, 7.1, Atmos / DTS:X). */
@@ -98,6 +106,13 @@ private val TOKEN = stringPreferencesKey("token")
 private val AUDIO_MODE = stringPreferencesKey("audio_mode")
 private val AUDIO_TRACK = stringPreferencesKey("audio_track")
 private val AUDIO_CHOICES = stringPreferencesKey("audio_choices")
+private val SUBTITLES_DEFAULT_ON = booleanPreferencesKey("subtitles_default_on")
+private val SUBTITLES_LANGUAGE = stringPreferencesKey("subtitles_language")
+private val SUBTITLES_LOOK = stringPreferencesKey("subtitles_look")
+private val SUBTITLES_SIZE = stringPreferencesKey("subtitles_size")
+private val SUBTITLES_POSITION = stringPreferencesKey("subtitles_position")
+private val SUBTITLES_BOLD = booleanPreferencesKey("subtitles_bold")
+private val SUBTITLE_CHOICES = stringPreferencesKey("subtitle_choices")
 // File-share logins stay in this app-private store on the TV only (constitution: home file shares).
 private val SERVERS = stringPreferencesKey("smb_servers")
 private val SYNC_SHARE = stringPreferencesKey("sync_share")
@@ -143,6 +158,8 @@ class SettingsRepository(private val context: Context) {
             smbTest = p[SMB_TEST]?.split('\u0000') ?: emptyList(),
             audioTrack = runCatching { AudioTrackPref.valueOf(p[AUDIO_TRACK] ?: "") }.getOrDefault(AudioTrackPref.Best),
             audioChoices = p[AUDIO_CHOICES]?.let { runCatching { settingsJson.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: emptyMap(),
+            subtitles = subtitlesOf(p),
+            subtitleChoices = p[SUBTITLE_CHOICES]?.let { runCatching { settingsJson.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: emptyMap(),
             screensaverMinutes = p[SCREENSAVER_MINUTES] ?: DEFAULT_SCREENSAVER_MINUTES,
             screensaverBetterSound = p[SCREENSAVER_SOUND] ?: false,
             screensaverClock = p[SCREENSAVER_CLOCK] ?: true,
@@ -153,6 +170,38 @@ class SettingsRepository(private val context: Context) {
             songNameSeconds = p[SONG_NAME_SECONDS] ?: DEFAULT_SONG_NAME_SECONDS,
             setlistStyle = runCatching { SetlistStyle.valueOf(p[SETLIST_STYLE] ?: "") }.getOrDefault(SetlistStyle.Cards),
         )
+
+    private fun subtitlesOf(p: Preferences): SubtitleSettings {
+        val d = SubtitleSettings()
+        return SubtitleSettings(
+            defaultOn = p[SUBTITLES_DEFAULT_ON] ?: d.defaultOn,
+            language = p[SUBTITLES_LANGUAGE] ?: d.language,
+            look = runCatching { SubtitleLook.valueOf(p[SUBTITLES_LOOK] ?: "") }.getOrDefault(d.look),
+            size = runCatching { SubtitleSize.valueOf(p[SUBTITLES_SIZE] ?: "") }.getOrDefault(d.size),
+            position = runCatching { SubtitlePosition.valueOf(p[SUBTITLES_POSITION] ?: "") }.getOrDefault(d.position),
+            bold = p[SUBTITLES_BOLD] ?: d.bold,
+        )
+    }
+
+    /** Settings → Playback → Subtitles (spec 014). */
+    suspend fun setSubtitles(next: SubtitleSettings) {
+        context.store.edit { p ->
+            p[SUBTITLES_DEFAULT_ON] = next.defaultOn
+            p[SUBTITLES_LANGUAGE] = next.language
+            p[SUBTITLES_LOOK] = next.look.name
+            p[SUBTITLES_SIZE] = next.size.name
+            p[SUBTITLES_POSITION] = next.position.name
+            p[SUBTITLES_BOLD] = next.bold
+        }
+    }
+
+    /** Remembers the subtitles chosen for a concert (a track signature or "off"); the newest 500 are kept. */
+    suspend fun setSubtitleChoice(concertId: String, choice: String) {
+        context.store.edit { p ->
+            val next = (settingsOf(p).subtitleChoices - concertId) + (concertId to choice)
+            p[SUBTITLE_CHOICES] = settingsJson.encodeToString(next.entries.toList().takeLast(500).associate { it.key to it.value })
+        }
+    }
 
     suspend fun saveConnection(address: String, token: String) {
         context.store.edit {

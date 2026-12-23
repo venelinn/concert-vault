@@ -891,6 +891,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 onAudioMode = { mode -> scope.launch { repo.setAudioMode(mode) } },
                 audioTrack = s?.audioTrack ?: AudioTrackPref.Best,
                 onAudioTrack = { pref -> scope.launch { repo.setAudioTrack(pref) } },
+                subtitles = s?.subtitles ?: app.concertvault.tv.player.SubtitleSettings(),
+                onSubtitles = { next -> scope.launch { repo.setSubtitles(next) } },
                 screensaverMinutes = s?.screensaverMinutes ?: 0,
                 onScreensaverMinutes = { m -> scope.launch { repo.setScreensaverMinutes(m) } },
                 songNameSeconds = s?.songNameSeconds ?: DEFAULT_SONG_NAME_SECONDS,
@@ -1046,6 +1048,9 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                         wake = playerWake,
                         rememberedAudio = s.audioChoices[current.concert.id],
                         onAudioChoice = { sig -> if (!current.test) scope.launch { repo.setAudioChoice(current.concert.id, sig) } },
+                        subtitles = s.subtitles,
+                        rememberedSubtitle = if (current.extra) null else s.subtitleChoices[current.concert.id],
+                        onSubtitleChoice = { choice -> if (!current.test && !current.extra) scope.launch { repo.setSubtitleChoice(current.concert.id, choice) } },
                         onSaveSong = if (current.extra) null else ({ song ->
                             val c = current.concert
                             saving = app.concertvault.tv.data.songItem(c.id, c.playlist, song, app.concertvault.tv.data.songLength(songsOf(c.playlist), song, c.playlist)) to song.title

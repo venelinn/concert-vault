@@ -9,6 +9,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.graphics.Brush
+import app.concertvault.tv.player.applyLook
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -130,6 +133,9 @@ fun SettingsScreen(
     onAudioMode: (AudioMode) -> Unit,
     audioTrack: AudioTrackPref,
     onAudioTrack: (AudioTrackPref) -> Unit,
+    /** Subtitles (spec 014): on by default for documentaries, language, look. */
+    subtitles: app.concertvault.tv.player.SubtitleSettings,
+    onSubtitles: (app.concertvault.tv.player.SubtitleSettings) -> Unit,
     /** Screensaver (spec 008): minutes before it starts (0 = never), surround-only, and Start now. */
     screensaverMinutes: Int,
     onScreensaverMinutes: (Int) -> Unit,
@@ -280,6 +286,7 @@ fun SettingsScreen(
                                 pickers = pickers,
                             )
                         }
+                        SubtitlesGroup(subtitles, onSubtitles, pickers)
                         Group(stringResource(R.string.settings_player)) {
                             SongNameRow(songNameSeconds, onSongNameSeconds, pickers = pickers)
                             SettingRow(stringResource(R.string.startup_sound), stringResource(R.string.startup_sound_hint), toggle = startupSound, onClick = { onStartupSound(!startupSound) })
@@ -349,6 +356,78 @@ fun SettingsScreen(
 }
 
 /** A row whose value is one of [options]; OK opens the choice panel. */
+/** Settings → Playback → Subtitles (spec 014), with a sample line drawn the way the player will. */
+@Composable
+private fun SubtitlesGroup(subs: app.concertvault.tv.player.SubtitleSettings, onChange: (app.concertvault.tv.player.SubtitleSettings) -> Unit, pickers: Pickers) {
+    Group(stringResource(R.string.settings_subtitles), footnote = stringResource(R.string.subtitles_footnote)) {
+        SettingRow(stringResource(R.string.subtitles_default_on), stringResource(R.string.subtitles_default_on_hint), toggle = subs.defaultOn, onClick = { onChange(subs.copy(defaultOn = !subs.defaultOn)) })
+        val languages = app.concertvault.tv.player.SUBTITLE_LANGUAGES
+            .map { code -> code to java.util.Locale.forLanguageTag(code).getDisplayLanguage(java.util.Locale.forLanguageTag(code)).replaceFirstChar { it.titlecase() } }
+            .sortedBy { it.second }
+            .map { (code, name) -> Option(name, null, code == subs.language) { onChange(subs.copy(language = code)) } }
+        ChoiceRow(stringResource(R.string.subtitles_language), languages, pickers = pickers)
+        val looks = app.concertvault.tv.player.SubtitleLook.entries.map { look ->
+            val label = when (look) {
+                app.concertvault.tv.player.SubtitleLook.Outline -> R.string.subtitles_look_outline
+                app.concertvault.tv.player.SubtitleLook.Box -> R.string.subtitles_look_box
+                app.concertvault.tv.player.SubtitleLook.Yellow -> R.string.subtitles_look_yellow
+                app.concertvault.tv.player.SubtitleLook.Shadow -> R.string.subtitles_look_shadow
+            }
+            Option(stringResource(label), null, look == subs.look) { onChange(subs.copy(look = look)) }
+        }
+        ChoiceRow(stringResource(R.string.subtitles_look), looks, pickers = pickers)
+        val sizes = app.concertvault.tv.player.SubtitleSize.entries.map { size ->
+            val label = when (size) {
+                app.concertvault.tv.player.SubtitleSize.Small -> R.string.subtitles_size_small
+                app.concertvault.tv.player.SubtitleSize.Medium -> R.string.subtitles_size_medium
+                app.concertvault.tv.player.SubtitleSize.Large -> R.string.subtitles_size_large
+                app.concertvault.tv.player.SubtitleSize.ExtraLarge -> R.string.subtitles_size_extra_large
+            }
+            Option(stringResource(label), null, size == subs.size) { onChange(subs.copy(size = size)) }
+        }
+        ChoiceRow(stringResource(R.string.subtitles_size), sizes, pickers = pickers)
+        val positions = app.concertvault.tv.player.SubtitlePosition.entries.map { pos ->
+            val (label, hint) = when (pos) {
+                app.concertvault.tv.player.SubtitlePosition.Low -> R.string.subtitles_position_low to R.string.subtitles_position_low_hint
+                app.concertvault.tv.player.SubtitlePosition.Standard -> R.string.subtitles_position_standard to null
+                app.concertvault.tv.player.SubtitlePosition.High -> R.string.subtitles_position_high to R.string.subtitles_position_high_hint
+            }
+            Option(stringResource(label), hint?.let { stringResource(it) }, pos == subs.position) { onChange(subs.copy(position = pos)) }
+        }
+        ChoiceRow(stringResource(R.string.subtitles_position), positions, pickers = pickers)
+        SettingRow(stringResource(R.string.subtitles_bold), toggle = subs.bold, onClick = { onChange(subs.copy(bold = !subs.bold)) })
+        // Under the rows, so it stays in view while the look is being chosen.
+        SubtitlePreview(subs)
+    }
+}
+
+/** A 16:9 strip of "picture" with one subtitle line, drawn by the player's own subtitle view. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+private fun SubtitlePreview(subs: app.concertvault.tv.player.SubtitleSettings) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val font = remember { runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, R.font.figtree) }.getOrNull() }
+    val line = stringResource(R.string.subtitles_preview)
+    Box(
+        Modifier
+            .padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 14.dp)
+            .width(320.dp)
+            .aspectRatio(16f / 9f)
+            .clip(RoundedCornerShape(12.dp))
+            // A lighter "picture", so an outline or a shadow can be seen.
+            .background(Brush.verticalGradient(listOf(Palette.TextMuted, Palette.SurfaceRaised))),
+    ) {
+        androidx.compose.ui.viewinterop.AndroidView(
+            factory = { androidx.media3.ui.SubtitleView(it) },
+            update = { view ->
+                view.applyLook(subs, font)
+                view.setCues(listOf(androidx.media3.common.text.Cue.Builder().setText(line).build()))
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
 @Composable
 private fun ChoiceRow(title: String, options: List<Option>, value: String? = null, pickers: Pickers) {
     val me = remember { FocusRequester() }

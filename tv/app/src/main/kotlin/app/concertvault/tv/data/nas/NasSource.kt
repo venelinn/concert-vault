@@ -123,6 +123,7 @@ class NasSource(
         chaptersFlagged = viewing.reviewChange(c.id) ?: c.chaptersFlagged,
         // Only the extras this TV can reach on the NAS.
         extras = if (!playable(c)) emptyList() else c.extras.map(::playableFile).filter { it.url.isNotEmpty() },
+        film = c.film,
     )
 
     private fun playableFile(f: NasPlayableFile) = PlayableFile(

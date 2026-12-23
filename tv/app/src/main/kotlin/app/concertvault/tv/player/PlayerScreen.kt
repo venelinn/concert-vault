@@ -158,6 +158,11 @@ fun PlayerScreen(
     rememberedAudio: String? = null,
     /** A track was chosen in the Audio panel (null: back to automatic). */
     onAudioChoice: (String?) -> Unit = {},
+    /** Settings → Playback → Subtitles, and what was chosen for this concert before (spec 014). */
+    subtitles: SubtitleSettings = SubtitleSettings(),
+    rememberedSubtitle: String? = null,
+    /** Subtitles were chosen in the Subtitles panel: a track's signature or [SubtitleChoice.OFF]. */
+    onSubtitleChoice: (String) -> Unit = {},
     /** Settings → Playback: seconds the song name shows when a new song starts; 0 = off. */
     songNameSeconds: Int = DEFAULT_SONG_NAME_SECONDS,
     /** Paused by the viewer (not buffering): the position in seconds, so the screensaver can start over it (spec 008 FR-010); null while playing. */
@@ -181,7 +186,10 @@ fun PlayerScreen(
     val decoded = stringResource(R.string.player_audio_decoded)
 
     val selector = remember {
-        PreferringTrackSelector(context, audioTrack, AudioOutput.info(context).surround).also { it.remembered = rememberedAudio }
+        PreferringTrackSelector(context, audioTrack, AudioOutput.info(context).surround).also {
+            it.remembered = rememberedAudio
+            it.subtitles = SubtitleChoice.want(rememberedSubtitle, concert.film, subtitles)
+        }
     }
     var audioOptions by remember { mutableStateOf<List<AudioOption>>(emptyList()) }
     var audioChosen by remember { mutableStateOf(rememberedAudio) }
@@ -189,6 +197,10 @@ fun PlayerScreen(
         buildPlayer(context, headers, audioMode, smb, selector).apply {
             setMediaItems(concert.playlist.map { MediaItem.Builder().setMediaId(it.id).setUri(api.resolve(it.url)).build() })
             if (startAt != null) seekTo(startAt.fileIndex, (startAt.seconds * 1000).toLong())
+            // Text tracks stay off unless subtitles are wanted now: one switched on later needs a reload (spec 014).
+            trackSelectionParameters = trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, selector.subtitles == SubtitleWant.Off)
+                .build()
             prepare()
             playWhenReady = true
         }
@@ -201,6 +213,11 @@ fun PlayerScreen(
     var controls by remember { mutableStateOf(false) }
     var setlistOpen by remember { mutableStateOf(false) }
     var audioOpen by remember { mutableStateOf(false) }
+    var subtitlesOpen by remember { mutableStateOf(false) }
+    // Subtitles on screen: a track is selected and shown ("Off" only hides it, so turning it back on is instant).
+    var subtitlesShown by remember { mutableStateOf(selector.subtitles != SubtitleWant.Off) }
+    var subtitleOptions by remember { mutableStateOf<List<SubtitleOption>>(emptyList()) }
+    val subtitleFont = remember { runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, R.font.figtree) }.getOrNull() }
     var stats by remember { mutableStateOf(false) }
     var lastInput by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var toast by remember { mutableStateOf<Song?>(null) }
@@ -250,6 +267,7 @@ fun PlayerScreen(
 
             override fun onTracksChanged(tracks: Tracks) {
                 audioOptions = audioOptionsOf(tracks)
+                subtitleOptions = subtitleOptionsOf(tracks)
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -320,7 +338,7 @@ fun PlayerScreen(
             duration = player.duration.takeIf { it > 0 } ?: ((concert.playlist.getOrNull(player.currentMediaItemIndex)?.durationSeconds ?: 0.0) * 1000).toLong()
             fileIndex = player.currentMediaItemIndex
             tracker.tick(fileIndex, position / 1000.0, player.isPlaying, SystemClock.elapsedRealtime())
-            if (controls && playing && System.currentTimeMillis() - lastInput > HIDE_AFTER_MS && !(setlistOpen || audioOpen)) controls = false
+            if (controls && playing && System.currentTimeMillis() - lastInput > HIDE_AFTER_MS && !(setlistOpen || audioOpen || subtitlesOpen)) controls = false
             delay(250)
         }
     }
@@ -338,7 +356,7 @@ fun PlayerScreen(
     }
     // A new song while the picture is clean: show its name for as long as Settings says.
     LaunchedEffect(current?.number) {
-        if (songNameSeconds > 0 && current != null && !controls && !(setlistOpen || audioOpen) && position > 1500) {
+        if (songNameSeconds > 0 && current != null && !controls && !(setlistOpen || audioOpen || subtitlesOpen) && position > 1500) {
             toast = current
             delay(songNameSeconds * 1000L)
             toast = null
@@ -420,12 +438,43 @@ fun PlayerScreen(
             if (scrubTick == tick) commitScrub()
         }
     }
+    /**
+     * Plays the same spot again from a fresh start of the file. Media3 1.9.0 crashes when a text track
+     * that wasn't selected is selected later in the same playback, so a new subtitle track needs this.
+     */
+    fun reload() {
+        val index = player.currentMediaItemIndex
+        val at = player.currentPosition
+        val items = (0 until player.mediaItemCount).map(player::getMediaItemAt)
+        player.setMediaItems(items, index, at)
+        // Only now (the old playback is gone): text tracks on, so the new one picks its subtitles.
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
+        player.prepare()
+    }
+
+    /** The Subtitles panel: Off hides them; a track shows it (at once if it's the selected one, else after a reload). */
+    fun chooseSubtitles(option: SubtitleOption?) {
+        subtitlesOpen = false
+        controls = false
+        if (option == null) {
+            subtitlesShown = false
+            onSubtitleChoice(SubtitleChoice.OFF)
+            return
+        }
+        onSubtitleChoice(option.signature)
+        subtitlesShown = true
+        if (option.selected) return
+        selector.subtitles = SubtitleWant.Track(option.signature, null)
+        reload()
+    }
+
     /** Back undoes the last thing opened: a seek, the setlist, the Info panel, the controls; then leaves. */
     fun back() {
         when {
             scrubTarget != null -> scrubTarget = null
             setlistOpen -> setlistOpen = false
             audioOpen -> audioOpen = false
+            subtitlesOpen -> subtitlesOpen = false
             stats -> stats = false
             controls -> controls = false
             else -> onBack()
@@ -435,9 +484,9 @@ fun PlayerScreen(
     val root = remember { FocusRequester() }
     val bar = remember { FocusRequester() }
     val playPause = remember { FocusRequester() }
-    LaunchedEffect(controls, setlistOpen, audioOpen) {
-        if (!controls && !(setlistOpen || audioOpen)) runCatching { root.requestFocus() }
-        if (controls && !(setlistOpen || audioOpen)) runCatching { bar.requestFocus() }
+    LaunchedEffect(controls, setlistOpen, audioOpen, subtitlesOpen) {
+        if (!controls && !(setlistOpen || audioOpen || subtitlesOpen)) runCatching { root.requestFocus() }
+        if (controls && !(setlistOpen || audioOpen || subtitlesOpen)) runCatching { bar.requestFocus() }
     }
 
     // Back from the screensaver over this paused concert: where it stopped, with Play ready (or playing on).
@@ -449,7 +498,7 @@ fun PlayerScreen(
         } else {
             controls = true
             withFrameNanos { }
-            if (!(setlistOpen || audioOpen)) runCatching { playPause.requestFocus() }
+            if (!(setlistOpen || audioOpen || subtitlesOpen)) runCatching { playPause.requestFocus() }
         }
     }
 
@@ -471,7 +520,7 @@ fun PlayerScreen(
                 // Clean picture: a short press of Left/Right jumps 10 s back or on when released; holding it
                 // scrubs as before. Songs are a step away with the remote's previous/next keys and the buttons.
                 val sideways = e.key == Key.DirectionLeft || e.key == Key.DirectionRight
-                if (sideways && (tapPending != 0 || (!controls && !(setlistOpen || audioOpen)))) {
+                if (sideways && (tapPending != 0 || (!controls && !(setlistOpen || audioOpen || subtitlesOpen)))) {
                     val direction = if (e.key == Key.DirectionRight) 1 else -1
                     when {
                         e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 && tapPending == 0 -> tapPending = direction
@@ -492,7 +541,7 @@ fun PlayerScreen(
                 }
                 // Up on the progress bar (nothing is above it): hide everything for a clean picture, paused or
                 // not. Left/Right then jump 10 s, Up brings the controls back.
-                if (e.key == Key.DirectionUp && barFocused && controls && scrubTarget == null && !(setlistOpen || audioOpen)) {
+                if (e.key == Key.DirectionUp && barFocused && controls && scrubTarget == null && !(setlistOpen || audioOpen || subtitlesOpen)) {
                     if (e.type == KeyEventType.KeyDown) {
                         controls = false
                         stats = false
@@ -508,10 +557,10 @@ fun PlayerScreen(
                     Key.MediaNext -> { step(1); true }
                     Key.MediaPrevious -> { step(-1); true }
                     // Controls showing but nothing focused (e.g. keys pressed mid-fade): put focus on the bar.
-                    else -> if (controls && !(setlistOpen || audioOpen) && !controlsFocused) {
+                    else -> if (controls && !(setlistOpen || audioOpen || subtitlesOpen) && !controlsFocused) {
                         runCatching { bar.requestFocus() }
                         true
-                    } else if (controls || (setlistOpen || audioOpen)) false else when (e.key) {
+                    } else if (controls || (setlistOpen || audioOpen || subtitlesOpen)) false else when (e.key) {
                         Key.DirectionCenter, Key.Enter -> { togglePlay(); controls = true; true }
                         Key.DirectionLeft -> { controls = true; scrub(-1, e.nativeKeyEvent.repeatCount); true }
                         Key.DirectionRight -> { controls = true; scrub(1, e.nativeKeyEvent.repeatCount); true }
@@ -536,12 +585,18 @@ fun PlayerScreen(
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     }
                 },
+                update = { view ->
+                    view.subtitleView?.let { sv ->
+                        sv.applyLook(subtitles, subtitleFont, lifted = controls)
+                        sv.visibility = if (subtitlesShown) android.view.View.VISIBLE else android.view.View.GONE
+                    }
+                },
                 modifier = Modifier.fillMaxSize(),
             )
         }
 
         // Controls: title at the top left, transport and progress at the bottom.
-        AnimatedVisibility(controls || (setlistOpen || audioOpen), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(controls || (setlistOpen || audioOpen || subtitlesOpen), enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.35f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
                 // Paused: dim the picture from the left so the details read.
@@ -561,7 +616,7 @@ fun PlayerScreen(
                         )
                     }
                     // Paused: when and where, the picture and sound, and the plot.
-                    AnimatedVisibility(!playing && !(setlistOpen || audioOpen), enter = fadeIn(), exit = fadeOut()) {
+                    AnimatedVisibility(!playing && !(setlistOpen || audioOpen || subtitlesOpen), enter = fadeIn(), exit = fadeOut()) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                             if (concert.metaLine.isNotBlank()) Text(concert.metaLine, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -573,7 +628,7 @@ fun PlayerScreen(
                         }
                     }
                 }
-                if (!(setlistOpen || audioOpen)) {
+                if (!(setlistOpen || audioOpen || subtitlesOpen)) {
                     Column(
                         Modifier.align(Alignment.BottomStart).fillMaxWidth().onFocusChanged { controlsFocused = it.hasFocus }.padding(horizontal = 40.dp, vertical = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -620,6 +675,9 @@ fun PlayerScreen(
                             GlassPill {
                                 if (songs.isNotEmpty()) IconControl(Icons.Setlist, stringResource(R.string.setlist)) { setlistOpen = true }
                                 if (audioOptions.size > 1) IconControl(Icons.Audio, stringResource(R.string.player_audio)) { audioOpen = true }
+                                if (subtitleOptions.isNotEmpty()) {
+                                    IconControl(Icons.Subtitles, stringResource(R.string.player_subtitles), selected = subtitlesShown && subtitleOptions.any { it.selected }) { subtitlesOpen = true }
+                                }
                                 if (concert.mediaType == "video") {
                                     IconControl(
                                         Icons.Flag,
@@ -670,6 +728,16 @@ fun PlayerScreen(
             )
         }
 
+        // Subtitles, on the right like the audio tracks (spec 014).
+        AnimatedVisibility(
+            subtitlesOpen,
+            modifier = Modifier.align(Alignment.CenterEnd),
+            enter = slideInHorizontally { it / 3 } + fadeIn(),
+            exit = slideOutHorizontally { it / 3 } + fadeOut(),
+        ) {
+            SubtitlePanel(options = subtitleOptions, shown = subtitlesShown, onPick = ::chooseSubtitles)
+        }
+
         // "Flagged for a chapters review" after the Flag button, above the controls (spec 010).
         AnimatedVisibility(flagNotice != null, modifier = Modifier.align(Alignment.TopEnd), enter = fadeIn(), exit = fadeOut()) {
             flagNotice?.let { notice ->
@@ -695,7 +763,7 @@ fun PlayerScreen(
         }
 
         // A quick jump: "−10 s" on the left or "+10 s" on the right, added up over quick presses.
-        val jumpShown = jumped != 0L && !(setlistOpen || audioOpen)
+        val jumpShown = jumped != 0L && !(setlistOpen || audioOpen || subtitlesOpen)
         AnimatedVisibility(jumpShown && jumped < 0, modifier = Modifier.align(Alignment.CenterStart), enter = fadeIn(), exit = fadeOut()) {
             JumpHint(stringResource(R.string.player_jump_back, -jumped / 1000), Modifier.padding(start = 72.dp))
         }
@@ -704,7 +772,7 @@ fun PlayerScreen(
         }
 
         // The song that just started, while the controls are hidden.
-        AnimatedVisibility(toast != null && !controls && !(setlistOpen || audioOpen), modifier = Modifier.align(Alignment.BottomStart), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(toast != null && !controls && !(setlistOpen || audioOpen || subtitlesOpen), modifier = Modifier.align(Alignment.BottomStart), enter = fadeIn(), exit = fadeOut()) {
             toast?.let {
                 Row(
                     Modifier.padding(32.dp).background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(24.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -1149,6 +1217,51 @@ private fun audioOptionsOf(tracks: Tracks): List<AudioOption> {
     val counts = out.groupingBy { it.label }.eachCount()
     val seen = HashMap<String, Int>()
     return out.map { o -> if ((counts[o.label] ?: 0) > 1) o.copy(label = "${o.label} (${seen.merge(o.label, 1, Int::plus)})") else o }
+}
+
+/** One subtitle track of the current file (spec 014). */
+data class SubtitleOption(val label: String, val signature: String, val selected: Boolean)
+
+@OptIn(UnstableApi::class)
+private fun subtitleOptionsOf(tracks: Tracks): List<SubtitleOption> {
+    val out = mutableListOf<SubtitleOption>()
+    for (g in tracks.groups) {
+        if (g.type != C.TRACK_TYPE_TEXT) continue
+        for (i in 0 until g.length) {
+            if (!g.isTrackSupported(i)) continue
+            val f = g.getTrackFormat(i)
+            out += SubtitleOption(SubtitleChoice.label(f, out.size + 1), SubtitleChoice.signature(f), g.isTrackSelected(i))
+        }
+    }
+    return out
+}
+
+/** Subtitles: Off first, then each track of the file, the one on screen marked. */
+@Composable
+private fun SubtitlePanel(options: List<SubtitleOption>, shown: Boolean, onPick: (SubtitleOption?) -> Unit) {
+    val first = remember { FocusRequester() }
+    val showing = options.indexOfFirst { shown && it.selected }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (showing - 3).coerceAtLeast(0))
+    Column(
+        Modifier
+            .fillMaxHeight()
+            .width(420.dp)
+            .padding(vertical = 16.dp, horizontal = 16.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.Black.copy(alpha = 0.62f))
+            .padding(vertical = 12.dp, horizontal = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(stringResource(R.string.player_subtitles), style = MaterialTheme.typography.titleMedium, color = Palette.TextMuted, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+        AudioRow(stringResource(R.string.player_subtitles_off), null, marked = showing < 0, if (showing < 0) Modifier.focusRequester(first) else Modifier) { onPick(null) }
+        // A Blu-ray can carry 30 languages: a list that scrolls.
+        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            itemsIndexed(options, key = { i, o -> "$i|${o.signature}" }) { i, o ->
+                AudioRow(o.label, null, marked = i == showing, if (i == showing) Modifier.focusRequester(first) else Modifier) { onPick(o) }
+            }
+        }
+    }
 }
 
 /** The audio tracks: Automatic (Settings → Playback) first, then each track, the playing one marked. */

@@ -56,6 +56,7 @@ type ConcertDetail = ConcertSummary & {
   resume: { fileId: string; positionSeconds: number } | null
   extras: PlayableFile[]      // spec 001 FR-002 rule 3a: the "Extras"/"Bonus" files, each played alone
                               // (title = cleaned file name); never in `playlist`, no progress recorded
+  film: boolean               // spec 013 documentary/film; spec 014: its subtitles may come on by default
 }
 ```
 

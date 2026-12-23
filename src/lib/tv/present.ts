@@ -59,6 +59,8 @@ export type ConcertDetail = ConcertSummary & {
   chaptersFlagged: boolean
   /** The concert's extras (FR-002 rule 3a), each played on its own; never part of [playlist]. */
   extras: PlayableFile[]
+  /** A documentary or film (spec 013): its subtitles may come on by themselves (spec 014). */
+  film: boolean
 }
 
 /** Viewing data joined in by the caller (watch list and progress arrive with US2/US5). */
@@ -176,5 +178,6 @@ export function toDetail(input: {
     chaptersFlagged: input.chaptersFlagged ?? false,
     // Each extra stands alone: titled by its own name ("Like A Prayer"), its chapters kept.
     extras: (input.extras ?? []).map((f) => toPlayableFile(f, true)),
+    film: input.item.film,
   }
 }
