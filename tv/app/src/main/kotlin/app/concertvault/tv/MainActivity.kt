@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
         // Lets Compose see the keyboard's insets (TvTextField leaves typing mode when it closes). TVs have no system bars.
         enableEdgeToEdge()
         val repo = SettingsRepository(applicationContext)
+        app.concertvault.tv.data.unnamedChapter = { n -> getString(R.string.chapter_number, n) }
         setContent {
             ConcertVaultTheme {
                 // No Surface at the root, so give text its colour explicitly (light on the dark background).

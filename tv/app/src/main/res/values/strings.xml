@@ -192,6 +192,8 @@
     <string name="playlist_create">Create</string>
     <string name="playlist_now">%1$s · %2$d of %3$d</string>
     <string name="playlist_up_next">Up next</string>
+    <string name="playlist_previous">Previous</string>
+    <string name="playlist_next">Next</string>
     <string name="playlist_nothing">Nothing in this playlist can play right now.</string>
     <string name="playlist_save_failed">Couldn\'t save the playlist. Try again.</string>
     <string name="home_your_playlists">Your playlists</string>
@@ -222,6 +224,11 @@
     <string name="in_my_list">In My list</string>
     <string name="on_my_list">My list</string>
     <string name="songs_count">%1$d songs</string>
+    <!-- A documentary's chapters (spec 014) -->
+    <string name="chapters">Chapters</string>
+    <string name="chapters_count">%1$d chapters</string>
+    <string name="chapter_number">Chapter %1$d</string>
+    <string name="player_now_chapter">%1$s · %2$d of %3$d</string>
     <string name="my_list_failed">Couldn\'t update My list. Check that the Mac is on and try again.</string>
     <string name="concert_unavailable">This concert\'s files aren\'t available right now. Is the drive connected to the Mac?</string>
     <string name="home_empty">Your catalog is empty. Add a source in Concertio on the Mac.</string>

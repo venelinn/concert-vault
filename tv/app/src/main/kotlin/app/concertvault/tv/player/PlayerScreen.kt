@@ -608,7 +608,7 @@ fun PlayerScreen(
                     concert.show?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     current?.let {
                         Text(
-                            stringResource(R.string.player_now_playing, it.title, it.number, songs.size),
+                            stringResource(if (concert.film) R.string.player_now_chapter else R.string.player_now_playing, it.title, it.number, songs.size),
                             style = MaterialTheme.typography.bodyMedium.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 8f)),
                             color = Color.White.copy(alpha = 0.85f),
                             maxLines = 1,
@@ -673,7 +673,7 @@ fun PlayerScreen(
                             if (playingSong != null) SongPill(playingSong.title) { setlistOpen = true }
                             Box(Modifier.weight(1f))
                             GlassPill {
-                                if (songs.isNotEmpty()) IconControl(Icons.Setlist, stringResource(R.string.setlist)) { setlistOpen = true }
+                                if (songs.isNotEmpty()) IconControl(Icons.Setlist, stringResource(if (concert.film) R.string.chapters else R.string.setlist)) { setlistOpen = true }
                                 if (audioOptions.size > 1) IconControl(Icons.Audio, stringResource(R.string.player_audio)) { audioOpen = true }
                                 if (subtitleOptions.isNotEmpty()) {
                                     IconControl(Icons.Subtitles, stringResource(R.string.player_subtitles), selected = subtitlesShown && subtitleOptions.any { it.selected }) { subtitlesOpen = true }
@@ -701,7 +701,7 @@ fun PlayerScreen(
             enter = slideInHorizontally { it / 3 } + fadeIn(),
             exit = slideOutHorizontally { it / 3 } + fadeOut(),
         ) {
-            SetlistPanel(songs = songs, files = concert.playlist, currentNumber = current?.number, onHold = onSaveSong, onPick = pickSong)
+            SetlistPanel(songs = songs, files = concert.playlist, currentNumber = current?.number, title = stringResource(if (concert.film) R.string.chapters else R.string.setlist), onHold = if (concert.film) null else onSaveSong, onPick = pickSong)
         }
 
         // Audio tracks, on the right like the setlist.
@@ -935,7 +935,7 @@ private val Glass = Color.Black.copy(alpha = 0.42f)
 
 /** A dark translucent pill grouping controls, as under YouTube's progress bar. */
 @Composable
-private fun GlassPill(content: @Composable () -> Unit) {
+internal fun GlassPill(content: @Composable () -> Unit) {
     Row(
         Modifier.height(40.dp).background(Glass, RoundedCornerShape(50)).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -959,13 +959,13 @@ private fun JumpHint(label: String, modifier: Modifier = Modifier) {
 }
 
 /** Swallows [key] here, so focus doesn't wrap round from the end of a row to its other end. */
-private fun Modifier.stopAt(key: Key) = onKeyEvent { it.key == key }
+internal fun Modifier.stopAt(key: Key) = onKeyEvent { it.key == key }
 
 private const val FLAG_NOTICE_MS = 4_000L
 
 /** A bare icon inside a [GlassPill]; focus fills it white. [selected] keeps a faint fill (Stats on). */
 @Composable
-private fun IconControl(icon: ImageVector, label: String, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
+internal fun IconControl(icon: ImageVector, label: String, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = modifier.size(32.dp),
@@ -990,7 +990,7 @@ private fun IconControl(icon: ImageVector, label: String, modifier: Modifier = M
  * song above the thumb, with how much it just moved beside it: before going back, after going on); OK plays/pauses or confirms the seek.
  */
 @Composable
-private fun SeekBar(
+internal fun SeekBar(
     position: Long,
     duration: Long,
     starts: List<Long>,
@@ -1119,7 +1119,7 @@ private fun Modifier.slowMarquee(): Modifier =
 private const val HELD_STEP_MS = 110L
 
 @Composable
-private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, currentNumber: Int?, onHold: ((Song) -> Unit)? = null, onPick: (Song) -> Unit) {
+private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, currentNumber: Int?, title: String, onHold: ((Song) -> Unit)? = null, onPick: (Song) -> Unit) {
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = ((currentNumber ?: 1) - 3).coerceAtLeast(0))
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -1141,7 +1141,7 @@ private fun SetlistPanel(songs: List<Song>, files: List<PlayableFile>, currentNu
             .background(Color.Black.copy(alpha = 0.62f))
             .padding(vertical = 12.dp),
     ) {
-        Text(stringResource(R.string.setlist), style = MaterialTheme.typography.titleMedium, color = Palette.TextMuted, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.TextMuted, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
         LazyColumn(
             state = listState,
             modifier = Modifier.onPreviewKeyEvent { e ->

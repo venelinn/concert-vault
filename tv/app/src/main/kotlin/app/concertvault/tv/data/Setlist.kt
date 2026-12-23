@@ -21,11 +21,14 @@ fun songLength(songs: List<Song>, song: Song, files: List<PlayableFile>): Double
 }
 
 /** The concert's songs in playing order; empty when the files have no song names. */
+/** The name of a chapter without one (a documentary's, spec 014); set from the app's strings at start. */
+var unnamedChapter: (Int) -> String = { "Chapter $it" }
+
 fun songsOf(playlist: List<PlayableFile>): List<Song> {
     val out = mutableListOf<Song>()
     playlist.forEachIndexed { index, file ->
         when {
-            file.chapters.isNotEmpty() -> file.chapters.forEach { out += Song(out.size + 1, it.title, index, it.start) }
+            file.chapters.isNotEmpty() -> file.chapters.forEach { out += Song(out.size + 1, it.title.ifBlank { unnamedChapter(out.size + 1) }, index, it.start) }
             file.title != null -> out += Song(out.size + 1, file.title, index, 0.0)
         }
     }

@@ -27,6 +27,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import app.concertvault.tv.ui.Icons
+import app.concertvault.tv.data.clock
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -70,6 +75,10 @@ import app.concertvault.tv.ui.theme.Palette
 import kotlinx.coroutines.delay
 
 private const val CAPTION_MS = 6_000L
+/** The controls hide this long after the last key while playing (as in the main player). */
+private const val CONTROLS_MS = 5_000L
+/** "Previous" restarts the entry unless it has only just begun. */
+private const val RESTART_MS = 3_000L
 
 /** One playable playlist entry: what it is, its concert, and the clips it plays (one per file for a concert). */
 private data class Entry(val item: PlaylistItem, val detail: ConcertDetail, val clips: List<Clip>, val firstMedia: Int, val position: Int)
@@ -183,6 +192,13 @@ private fun Playback(
 
     var current by remember { mutableIntStateOf(0) }
     var caption by remember { mutableStateOf(true) }
+    // The main player's controls (spec 011 US3): a bar for the playing entry, previous / play / next, Up next.
+    var controls by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(true) }
+    var position by remember { mutableLongStateOf(0L) }
+    var duration by remember { mutableLongStateOf(0L) }
+    var lastInput by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val bar = remember { FocusRequester() }
     var upNext by remember { mutableStateOf(false) }
     var picked by remember { mutableIntStateOf(0) }
     val keys = remember { FocusRequester() }
@@ -205,9 +221,18 @@ private fun Playback(
     LaunchedEffect(player) {
         while (true) {
             current = entryAt(player.currentMediaItemIndex)
+            playing = player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
+            position = player.currentPosition
+            duration = player.duration.takeIf { it > 0 } ?: 0L
+            // Paused: the controls stay; playing: they hide after a while, as in the main player.
+            if (!playing && player.playbackState == Player.STATE_READY) controls = true
+            if (controls && playing && !upNext && System.currentTimeMillis() - lastInput > CONTROLS_MS) controls = false
             tick()
             delay(250)
         }
+    }
+    LaunchedEffect(controls, upNext) {
+        if (controls && !upNext) runCatching { bar.requestFocus() } else runCatching { keys.requestFocus() }
     }
     LaunchedEffect(current) {
         caption = true
@@ -219,33 +244,57 @@ private fun Playback(
         player.seekTo(e.firstMedia, 0)
         player.play()
     }
+    fun previous() = if (current > 0 && player.currentPosition < RESTART_MS) jump(current - 1) else player.seekTo(entries[current].firstMedia, 0)
+    fun togglePlay() = if (player.isPlaying) player.pause() else player.play()
+    /** Within the playing entry; a held key goes faster. */
+    fun seekBy(direction: Int, repeat: Int = 0) {
+        val step = if (repeat > 6) 30_000L else 10_000L
+        val limit = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+        player.seekTo((player.currentPosition + direction * step).coerceIn(0L, limit))
+        position = player.currentPosition
+    }
 
     Box(
         Modifier.fillMaxSize().focusRequester(keys).focusable().onPreviewKeyEvent { e ->
             val back = e.key == Key.Back || e.key == Key.Escape
             if (back) {
-                if (e.type == KeyEventType.KeyUp) { if (upNext) upNext = false else onBack() }
+                if (e.type == KeyEventType.KeyUp) {
+                    when {
+                        upNext -> upNext = false
+                        controls -> controls = false
+                        else -> onBack()
+                    }
+                }
                 return@onPreviewKeyEvent true
             }
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            lastInput = System.currentTimeMillis()
             if (upNext) {
                 when (e.key) {
                     Key.DirectionUp -> picked = (picked - 1).coerceAtLeast(0)
                     Key.DirectionDown -> picked = (picked + 1).coerceAtMost(entries.lastIndex)
-                    Key.DirectionCenter, Key.Enter -> { jump(picked); upNext = false }
+                    Key.DirectionCenter, Key.Enter -> { jump(picked); upNext = false; controls = false }
                     Key.DirectionLeft -> upNext = false
-                    Key.MediaPlayPause -> if (player.isPlaying) player.pause() else player.play()
+                    Key.MediaPlayPause -> togglePlay()
                     else -> return@onPreviewKeyEvent false
                 }
                 return@onPreviewKeyEvent true
             }
             when (e.key) {
-                Key.DirectionRight, Key.MediaNext -> { jump(current + 1); true }
-                Key.DirectionLeft, Key.MediaPrevious -> { if (current > 0) jump(current - 1) else player.seekTo(entries[0].firstMedia, 0); true }
-                Key.DirectionCenter, Key.Enter, Key.MediaPlayPause -> { if (player.isPlaying) player.pause() else player.play(); caption = true; true }
-                Key.DirectionDown -> { picked = current; upNext = true; true }
-                Key.DirectionUp -> { caption = true; true }
-                else -> false
+                Key.MediaNext -> { jump(current + 1); true }
+                Key.MediaPrevious -> { previous(); true }
+                Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { togglePlay(); true }
+                Key.MediaFastForward -> { seekBy(3); controls = true; true }
+                Key.MediaRewind -> { seekBy(-3); controls = true; true }
+                // With the controls showing, focus moves between the bar and the buttons.
+                else -> if (controls) false else when (e.key) {
+                    Key.DirectionCenter, Key.Enter -> { togglePlay(); controls = true; true }
+                    Key.DirectionLeft -> { seekBy(-1, e.nativeKeyEvent.repeatCount); controls = true; true }
+                    Key.DirectionRight -> { seekBy(1, e.nativeKeyEvent.repeatCount); controls = true; true }
+                    Key.DirectionUp -> { controls = true; true }
+                    Key.DirectionDown -> { picked = current; upNext = true; true }
+                    else -> false
+                }
             }
         },
     ) {
@@ -262,7 +311,10 @@ private fun Playback(
             modifier = Modifier.fillMaxSize(),
         )
         val now = entries[current.coerceIn(0, entries.lastIndex)]
-        AnimatedVisibility(caption && !upNext, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopStart)) {
+        AnimatedVisibility(controls && !upNext, enter = fadeIn(), exit = fadeOut()) {
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.3f to Color.Transparent, 0.65f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
+        }
+        AnimatedVisibility((caption || controls) && !upNext, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopStart)) {
             Column(
                 Modifier.padding(start = 40.dp, top = 28.dp).width(560.dp)
                     .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(10.dp)).padding(16.dp),
@@ -275,6 +327,45 @@ private fun Playback(
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.TextMuted,
                 )
+            }
+        }
+        AnimatedVisibility(controls && !upNext, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomStart)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SeekBar(
+                    position = position,
+                    duration = duration,
+                    starts = emptyList(),
+                    preview = null,
+                    modifier = Modifier.focusRequester(bar),
+                    onScrub = { dir, repeat -> seekBy(dir, repeat); lastInput = System.currentTimeMillis() },
+                    onSelect = { togglePlay() },
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GlassPill {
+                        IconControl(Icons.Previous, stringResource(R.string.playlist_previous), Modifier.focusProperties { up = bar }.stopAt(Key.DirectionLeft)) { previous() }
+                        IconControl(
+                            if (playing) Icons.Pause else Icons.Play,
+                            stringResource(if (playing) R.string.player_pause else R.string.play),
+                            Modifier.focusProperties { up = bar },
+                        ) { togglePlay() }
+                        IconControl(Icons.Next, stringResource(R.string.playlist_next), Modifier.focusProperties { up = bar }) { jump(current + 1) }
+                    }
+                    GlassPill {
+                        Text(
+                            clock(position / 1000.0) + " / " + clock(duration / 1000.0),
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                    }
+                    Box(Modifier.weight(1f))
+                    GlassPill {
+                        IconControl(Icons.Setlist, stringResource(R.string.playlist_up_next), Modifier.focusProperties { up = bar }.stopAt(Key.DirectionRight)) {
+                            picked = current
+                            upNext = true
+                        }
+                    }
+                }
             }
         }
         AnimatedVisibility(

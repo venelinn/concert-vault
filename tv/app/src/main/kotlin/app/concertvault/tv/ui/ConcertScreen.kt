@@ -204,8 +204,9 @@ fun ConcertScreen(
             if (songs.isNotEmpty()) {
                 Spacer(Modifier.weight(1f))
                 Row(Modifier.padding(start = 48.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.setlist), style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(R.string.songs_count, songs.size), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted)
+                    // A documentary's parts are chapters, not songs (spec 014).
+                    Text(stringResource(if (concert.film) R.string.chapters else R.string.setlist), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(if (concert.film) R.string.chapters_count else R.string.songs_count, songs.size), style = MaterialTheme.typography.labelMedium, color = Palette.TextMuted)
                 }
                 val played = concert.progress?.takeIf { !it.watched }?.playedSeconds ?: 0.0
                 val items = remember(concert.id, played) {

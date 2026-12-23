@@ -52,6 +52,19 @@ function named(chapters: Chapter[]): boolean {
 }
 
 /** A file's chapters when they are real song titles (not "Chapter 01" or unnamed), else null. */
+/**
+ * Every chapter of a documentary or film (spec 014), named or not: placeholder names ("Chapter 01",
+ * "00:10:53") come back empty so the TV can number them. Null below two chapters.
+ */
+export function allChapters(file: Pick<FileIn, "chapters">): Chapter[] | null {
+  const chapters = parseChapters(file.chapters)
+  if (chapters.length < 2) return null
+  return chapters.map((c) => {
+    const title = c.title?.trim() ?? ""
+    return { ...c, title: GENERIC.test(title) ? "" : title }
+  })
+}
+
 export function namedChapters(file: Pick<FileIn, "chapters">): Chapter[] | null {
   const chapters = parseChapters(file.chapters)
   return named(chapters) ? chapters : null

@@ -5,7 +5,7 @@
 import { stripArtistPrefix } from "../slug.ts"
 import type { ArtworkView } from "../artwork/repo.ts"
 import type { MediaFileRow } from "../db/concerts.ts"
-import { namedChapters, trackTitle } from "../setlist.ts"
+import { allChapters, namedChapters, trackTitle } from "../setlist.ts"
 import type { CatalogItem } from "../db/queries.ts"
 import { resolutionTier, type ResolutionTier } from "../resolution-tone.ts"
 
@@ -43,7 +43,8 @@ export type PlayableFile = {
   audioChannels: number | null
   /** The song, when the concert is one file per song; null for a single file. */
   title: string | null
-  /** Songs inside the file (named chapters only; "Chapter 01"-style lists are left out). */
+  /** Songs inside the file (named chapters only; "Chapter 01"-style lists are left out). A documentary
+   *  or film keeps every chapter; an unnamed one has an empty title (spec 014). */
   chapters: { start: number; title: string }[]
 }
 
@@ -98,7 +99,10 @@ export function toSummary(item: CatalogItem, art: SummaryArt = {}, viewing: View
   }
 }
 
-export function toPlayableFile(f: MediaFileRow, oneOfMany = false): PlayableFile {
+export function toPlayableFile(f: MediaFileRow, oneOfMany = false, film = false): PlayableFile {
+  // A concert lists only named chapters (its songs); a documentary keeps every chapter, an unnamed one
+  // with an empty title that the TV numbers ("Chapter 3"), so its parts can still be jumped to.
+  const named = namedChapters(f)
   return {
     id: f.id,
     url: `media/${f.id}`,
@@ -109,7 +113,11 @@ export function toPlayableFile(f: MediaFileRow, oneOfMany = false): PlayableFile
     audioChannels: f.audio_channels,
     // A cleaned song name ("01. Lucky.flac" → "Lucky"), never the path (FR-010).
     title: oneOfMany ? trackTitle(f.rel_path) || null : null,
-    chapters: (namedChapters(f) ?? []).map((c) => ({ start: c.start, title: (c.title ?? "").trim() })).filter((c) => c.title),
+    chapters: named
+      ? named.map((c) => ({ start: c.start, title: (c.title ?? "").trim() })).filter((c) => c.title)
+      : film
+        ? (allChapters(f) ?? []).map((c) => ({ start: c.start, title: c.title ?? "" }))
+        : [],
   }
 }
 
@@ -164,7 +172,7 @@ export function toDetail(input: {
   chaptersFlagged?: boolean
   extras?: MediaFileRow[]
 }): ConcertDetail {
-  const playlist = input.playlist.map((f) => toPlayableFile(f, input.playlist.length > 1))
+  const playlist = input.playlist.map((f) => toPlayableFile(f, input.playlist.length > 1, input.item.film))
   const summary = toSummary(input.item, { poster: input.poster, backdrop: input.backdrop, logo: input.logo }, input.viewing)
   return {
     ...summary,
