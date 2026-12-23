@@ -75,6 +75,11 @@ class SessionTracker(
         lastMs = nowMs
     }
 
+    /** Play next skipped the credits: the concert counts as played to its end ([total] seconds). */
+    fun reachEnd(total: Double) {
+        furthest = maxOf(furthest, total)
+    }
+
     /** The viewing, or null when less than [MIN_SECONDS] were played (opened by mistake). */
     fun finish(endedAt: Instant = Instant.now()): Session? {
         if (played < MIN_SECONDS) return null

@@ -449,6 +449,11 @@
     <string name="screensaver_better_sound_hint">5.1, 7.1, Dolby Atmos, DTS and Dolby TrueHD</string>
     <string name="startup_sound">Start-up sound</string>
     <string name="startup_sound_hint">A short sound with the logo when the app opens</string>
+    <string name="play_next">Play next</string>
+    <string name="play_next_hint">When a concert ends, the next one starts by itself: the same artist first</string>
+    <string name="up_next">Up next</string>
+    <string name="up_next_in">Starts in %1$d s</string>
+    <string name="up_next_keys">OK  Play now   ·   Back  Cancel</string>
     <string name="screensaver_clock">Show clock</string>
     <string name="screensaver_shade">Show shade</string>
     <string name="screensaver_shade_hint">A soft dark fade along the bottom, so the text stays readable</string>

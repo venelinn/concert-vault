@@ -78,6 +78,9 @@ import app.concertvault.tv.ui.PLAYLIST_CARD
 import app.concertvault.tv.ui.playlistCard
 import app.concertvault.tv.ui.SavePlaylistDialog
 import app.concertvault.tv.data.clips
+import app.concertvault.tv.player.PlayNext
+import app.concertvault.tv.player.UpNext
+import app.concertvault.tv.player.toUpNext
 import app.concertvault.tv.data.deleted
 import app.concertvault.tv.data.moved
 import app.concertvault.tv.data.without
@@ -933,6 +936,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 onScreensaverShade = { on -> scope.launch { repo.setScreensaverShade(on) } },
                 startupSound = s?.startupSound != false,
                 onStartupSound = { on -> scope.launch { repo.setStartupSound(on) } },
+                playNext = s?.playNext != false,
+                onPlayNext = { on -> scope.launch { repo.setPlayNext(on) } },
                 showCollections = s?.showCollections != false,
                 onShowCollections = { on -> scope.launch { repo.setShowCollections(on) } },
                 screensaverCount = searchIndex?.let { screensaverPool().size },
@@ -1049,6 +1054,12 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 if (b == null || s == null) {
                     pop()
                 } else key(current.concert.id, current.queue?.index) {
+                    // Play next: chosen while this concert plays; a playlist, a show or a single song has its own next.
+                    var upNext by remember { mutableStateOf<UpNext?>(null) }
+                    val wantsNext = s.playNext && !current.test && !current.extra && current.queue == null && current.next.isEmpty() && current.endAt == null
+                    LaunchedEffect(wantsNext) {
+                        upNext = if (wantsNext) pickUpNext(b.api, current.concert, home) else null
+                    }
                     PlayerScreen(
                         api = b.api,
                         concert = current.concert,
@@ -1109,6 +1120,15 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                         onEnded = current.queue?.let { q -> { playQueue(q.name, q.items, q.index + 1, replace = true) } }
                             ?: if (current.next.isEmpty()) null else ({ playEpisodes(current.next, replace = true) }),
                         endAt = current.endAt,
+                        upNext = upNext,
+                        onPlayNext = {
+                            val next = upNext
+                            scope.launch {
+                                val d = next?.let { n -> call { it.concert(n.id) } }
+                                if (d != null && d.available && stack.last() === current) stack[stack.lastIndex] = Screen.Player(d, d.resumeAt())
+                                else if (stack.last() === current) pop()
+                            }
+                        },
                         queueLabel = current.queue?.let { q -> res.getString(R.string.playlist_now, q.name, q.index + 1, q.items.size) },
                         // In a playlist, Previous / Next go between its entries.
                         onStepEntry = current.queue?.let { q ->
@@ -1227,4 +1247,23 @@ suspend fun deliverSessions(source: CatalogSource, store: SessionStore) {
         val r = source.deliverSessions(batch)
         if (r is ApiResult.Ok) store.markDelivered(r.value) else return
     }
+}
+
+/**
+ * Play next: the concert to start when [current] ends (PlayNext.pick), as its card shows it; null when
+ * nothing fits. Watched and unavailable concerts are skipped, as far as the summaries tell.
+ */
+private suspend fun pickUpNext(api: CatalogSource, current: ConcertDetail, home: Home?): UpNext? {
+    val index = (api.catalogIndex() as? ApiResult.Ok)?.value.orEmpty()
+    val shelves = home?.shelves?.flatMap { it.items }.orEmpty().distinctBy { it.id }
+    val key = PlayNext.key(current.artist)
+    val same = index.filter { key != null && PlayNext.key(it.artist) == key && it.id != current.id }.map { it.id }
+    // The same artist's concerts and a sample of the rest, for the last resort.
+    val sample = index.asSequence().map { it.id }.filter { it != current.id && it !in same }.shuffled().take(40).toList()
+    val known = ((api.summaries(same + sample) as? ApiResult.Ok)?.value.orEmpty() + shelves).associateBy { it.id }
+    fun skip(id: String) = known[id]?.let { it.progress?.watched == true || !it.available } ?: false
+    // Without summaries the last resort can't tell watched ones apart: only the sampled, known ones.
+    val pool = index.filter { it.id in same || known.containsKey(it.id) }
+    val id = PlayNext.pick(current.id, key, current.date, pool, shelves, ::skip) ?: return null
+    return (known[id] ?: (api.summaries(listOf(id)) as? ApiResult.Ok)?.value?.firstOrNull())?.toUpNext()
 }

@@ -179,6 +179,10 @@ fun PlayerScreen(
     queueLabel: String? = null,
     /** Playing a playlist: Previous / Next (buttons and remote) move between its entries instead of songs. */
     onStepEntry: ((Int) -> Unit)? = null,
+    /** Play next: the concert that starts when this one ends (after a countdown); null = none. */
+    upNext: UpNext? = null,
+    /** Start [upNext] now (the countdown ran out, OK on its card, or the end was reached). */
+    onPlayNext: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -248,11 +252,35 @@ fun PlayerScreen(
     val total = remember(concert.id) { concert.totalSeconds() }
     // The viewing for the watch history (spec 007 research R1), fed by the clock below.
     val tracker = remember(concert.id) { SessionTracker(concert.id, songs, concert.playlist.map { it.durationSeconds }, total) }
+    // Play next jumped over the credits: from then on the concert counts as played to its end.
+    var finishedEarly by remember { mutableStateOf(false) }
     fun report() {
         val index = player.currentMediaItemIndex
         val file = concert.playlist.getOrNull(index) ?: return
         val position = player.currentPosition / 1000.0
-        onProgress(ProgressReport(file.id, position, playedAcross(concert.playlist, index, position), total))
+        val played = playedAcross(concert.playlist, index, position)
+        onProgress(ProgressReport(file.id, position, if (finishedEarly && total != null) maxOf(played, total) else played, total))
+    }
+
+    // Play next: the card shows at the credits (or 15 s before the end) and counts down while playing.
+    val cue = remember(concert.id) {
+        PlayNext.cueAt(songs, concert.playlist.indices.map { playedAcross(concert.playlist, it, 0.0) }, total)
+    }
+    var nextShown by remember { mutableStateOf(false) }
+    var nextDismissed by remember { mutableStateOf(false) }
+    var nextPlayedMs by remember { mutableLongStateOf(0L) }
+    var nextGone by remember { mutableStateOf(false) }
+    // Chosen after the player opens: read fresh by the clock and the end listener.
+    val upNextNow by rememberUpdatedState(upNext)
+    val playNextNow by rememberUpdatedState(onPlayNext)
+    fun goNext() {
+        if (nextGone) return
+        nextGone = true
+        finishedEarly = true
+        total?.let { tracker.reachEnd(it) }
+        player.pause()
+        report()
+        playNextNow()
     }
 
     DisposableEffect(player) {
@@ -279,6 +307,7 @@ fun PlayerScreen(
             override fun onPlaybackStateChanged(state: Int) {
                 // The end of the concert: save it (now watched) and go back to its page.
                 if (state == Player.STATE_ENDED) {
+                    if (onEnded == null && upNextNow != null && !nextDismissed) return goNext()
                     report()
                     (onEnded ?: onBack)()
                 }
@@ -352,6 +381,21 @@ fun PlayerScreen(
             duration = player.duration.takeIf { it > 0 } ?: ((concert.playlist.getOrNull(player.currentMediaItemIndex)?.durationSeconds ?: 0.0) * 1000).toLong()
             fileIndex = player.currentMediaItemIndex
             tracker.tick(fileIndex, position / 1000.0, player.isPlaying, SystemClock.elapsedRealtime())
+            if (upNextNow != null && cue != null && !nextDismissed && !nextGone) {
+                val across = playedAcross(concert.playlist, fileIndex, position / 1000.0)
+                if (across >= cue) {
+                    if (!nextShown) {
+                        nextShown = true
+                        nextPlayedMs = 0L
+                    } else if (player.isPlaying) {
+                        nextPlayedMs += 250
+                        if (nextPlayedMs >= UP_NEXT_SECONDS * 1000L) goNext()
+                    }
+                } else if (nextShown) {
+                    // Seeked back before the credits: the card goes, and comes again later.
+                    nextShown = false
+                }
+            }
             if (controls && playing && System.currentTimeMillis() - lastInput > HIDE_AFTER_MS && !(setlistOpen || audioOpen || subtitlesOpen)) controls = false
             delay(250)
         }
@@ -492,6 +536,10 @@ fun PlayerScreen(
             subtitlesOpen -> subtitlesOpen = false
             stats -> stats = false
             controls -> controls = false
+            nextShown && !nextDismissed -> {
+                nextDismissed = true
+                nextShown = false
+            }
             else -> onBack()
         }
     }
@@ -576,7 +624,13 @@ fun PlayerScreen(
                         runCatching { bar.requestFocus() }
                         true
                     } else if (controls || (setlistOpen || audioOpen || subtitlesOpen)) false else when (e.key) {
-                        Key.DirectionCenter, Key.Enter -> { togglePlay(); controls = true; true }
+                        Key.DirectionCenter, Key.Enter -> {
+                            if (nextShown && !nextDismissed) goNext() else {
+                                togglePlay()
+                                controls = true
+                            }
+                            true
+                        }
                         Key.DirectionLeft -> { controls = true; scrub(-1, e.nativeKeyEvent.repeatCount); true }
                         Key.DirectionRight -> { controls = true; scrub(1, e.nativeKeyEvent.repeatCount); true }
                         Key.DirectionUp -> { controls = true; true }
@@ -788,6 +842,17 @@ fun PlayerScreen(
         }
 
         // The song that just started, while the controls are hidden.
+        AnimatedVisibility(
+            nextShown && !nextDismissed && upNext != null && !(setlistOpen || audioOpen || subtitlesOpen),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 40.dp, bottom = if (controls) 130.dp else 40.dp),
+            enter = fadeIn() + slideInHorizontally { it / 3 },
+            exit = fadeOut(),
+        ) {
+            upNext?.let { next ->
+                val left = UP_NEXT_SECONDS - (nextPlayedMs / 1000).toInt()
+                UpNextCard(next, left.coerceAtLeast(0), 1f - nextPlayedMs / (UP_NEXT_SECONDS * 1000f))
+            }
+        }
         AnimatedVisibility(toast != null && !controls && !(setlistOpen || audioOpen || subtitlesOpen), modifier = Modifier.align(Alignment.BottomStart), enter = fadeIn(), exit = fadeOut()) {
             toast?.let {
                 Row(

@@ -154,6 +154,9 @@ fun SettingsScreen(
     /** The sound with the opening animation. */
     startupSound: Boolean,
     onStartupSound: (Boolean) -> Unit,
+    /** Play next: when a concert ends, the next one starts after a countdown. */
+    playNext: Boolean = true,
+    onPlayNext: (Boolean) -> Unit = {},
     /** Collections (spec 012) under Playlists. */
     showCollections: Boolean,
     onShowCollections: (Boolean) -> Unit,
@@ -289,6 +292,7 @@ fun SettingsScreen(
                         SubtitlesGroup(subtitles, onSubtitles, pickers)
                         Group(stringResource(R.string.settings_player)) {
                             SongNameRow(songNameSeconds, onSongNameSeconds, pickers = pickers)
+                            SettingRow(stringResource(R.string.play_next), stringResource(R.string.play_next_hint), toggle = playNext, onClick = { onPlayNext(!playNext) })
                             SettingRow(stringResource(R.string.startup_sound), stringResource(R.string.startup_sound_hint), toggle = startupSound, onClick = { onStartupSound(!startupSound) })
                         }
                         Group(stringResource(R.string.settings_concert_page)) {

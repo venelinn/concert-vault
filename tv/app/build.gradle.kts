@@ -27,8 +27,8 @@ android {
         minSdk = 28
         targetSdk = 37
         // Bump with every install that changes the icon or banner: Google TV caches them per version.
-        versionCode = 57
-        versionName = "0.13.2"
+        versionCode = 61
+        versionName = "0.14.3"
     }
 
     signingConfigs {

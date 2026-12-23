@@ -77,6 +77,8 @@ data class TvSettings(
     val screensaverShade: Boolean = true,
     /** A short sound with the opening animation when the app starts. */
     val startupSound: Boolean = true,
+    /** When a concert ends, the next one starts after a 15 s countdown (Play next). */
+    val playNext: Boolean = true,
     /** Seconds the song name shows when a new song starts in the player; 0 = off. */
     val songNameSeconds: Int = DEFAULT_SONG_NAME_SECONDS,
     /** How the concert page shows its setlist. */
@@ -134,6 +136,7 @@ private val SHOW_COLLECTIONS = booleanPreferencesKey("show_collections")
 private val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
 const val RECENT_SEARCHES_MAX = 8
 private val STARTUP_SOUND = booleanPreferencesKey("startup_sound")
+private val PLAY_NEXT = booleanPreferencesKey("play_next")
 private val SONG_NAME_SECONDS = intPreferencesKey("song_name_seconds")
 private val SETLIST_STYLE = stringPreferencesKey("setlist_style")
 
@@ -167,6 +170,7 @@ class SettingsRepository(private val context: Context) {
             showCollections = p[SHOW_COLLECTIONS] ?: true,
             recentSearches = p[RECENT_SEARCHES]?.let { runCatching { settingsJson.decodeFromString<List<String>>(it) }.getOrNull() } ?: emptyList(),
             startupSound = p[STARTUP_SOUND] ?: true,
+            playNext = p[PLAY_NEXT] ?: true,
             songNameSeconds = p[SONG_NAME_SECONDS] ?: DEFAULT_SONG_NAME_SECONDS,
             setlistStyle = runCatching { SetlistStyle.valueOf(p[SETLIST_STYLE] ?: "") }.getOrDefault(SetlistStyle.Cards),
         )
@@ -315,6 +319,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setShowCollections(on: Boolean) {
         context.store.edit { it[SHOW_COLLECTIONS] = on }
+    }
+
+    suspend fun setPlayNext(on: Boolean) {
+        context.store.edit { it[PLAY_NEXT] = on }
     }
 
     suspend fun setStartupSound(on: Boolean) {
