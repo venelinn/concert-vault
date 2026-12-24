@@ -414,6 +414,9 @@ fun PlayerScreen(
     }
     // A new song while the picture is clean: show its name for as long as Settings says.
     LaunchedEffect(current?.number) {
+        // A jump to another song cancels the last name's wait before it cleared: clear it here, or the
+        // old name ("Intro") stays up for good when the new one isn't shown (controls open after a seek).
+        toast = null
         if (songNameSeconds > 0 && current != null && !controls && !(setlistOpen || audioOpen || subtitlesOpen) && position > 1500) {
             toast = current
             delay(songNameSeconds * 1000L)
