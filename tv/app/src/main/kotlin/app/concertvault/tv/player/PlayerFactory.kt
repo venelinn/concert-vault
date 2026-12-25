@@ -8,6 +8,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.concertvault.tv.data.AudioMode
 import app.concertvault.tv.data.httpClient
@@ -34,7 +35,10 @@ fun buildPlayer(
     /** Picks the audio track (Settings → Playback → Audio track); the default selector when null. */
     trackSelector: PreferringTrackSelector? = null,
 ): ExoPlayer {
-    val renderers = DefaultRenderersFactory(context)
+    val renderers = object : DefaultRenderersFactory(context) {
+        override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink? =
+            super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)?.let(::PassthroughGuard)
+    }
         .setExtensionRendererMode(
             when (audioMode) {
                 AudioMode.Auto -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
