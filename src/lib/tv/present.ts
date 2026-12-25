@@ -42,6 +42,8 @@ export type PlayableFile = {
   id: string
   url: string
   durationSeconds: number | null
+  /** The file's size, for the player's Info panel. */
+  bytes: number | null
   container: string
   videoCodec: string | null
   audioCodec: string | null
@@ -119,6 +121,7 @@ export function toPlayableFile(f: MediaFileRow, oneOfMany = false, film = false)
     id: f.id,
     url: `media/${f.id}`,
     durationSeconds: f.duration_seconds,
+    bytes: f.bytes ?? null,
     container: f.format,
     videoCodec: f.video_codec,
     audioCodec: f.audio_codec,

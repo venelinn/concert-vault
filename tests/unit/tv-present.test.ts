@@ -57,7 +57,7 @@ test("samples cover each container/codec combination once", () => {
 
 test("format label without codecs", () => {
   assert.equal(formatLabel("M2TS", undefined), "M2TS")
-  assert.equal(formatLabel("MKV", { id: "x", url: "media/x", durationSeconds: null, container: "MKV", videoCodec: "hevc", audioCodec: null, audioChannels: 2, title: null, chapters: [] }), "MKV · HEVC · Stereo")
+  assert.equal(formatLabel("MKV", { id: "x", url: "media/x", durationSeconds: null, bytes: null, container: "MKV", videoCodec: "hevc", audioCodec: null, audioChannels: 2, title: null, chapters: [] }), "MKV · HEVC · Stereo")
 })
 
 test("named chapters become the file's songs; generic ones are left out", async () => {

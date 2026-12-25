@@ -26,6 +26,7 @@ data class Manifest(
 data class NasPlayableFile(
     val id: String,
     val durationSeconds: Double? = null,
+    val bytes: Long? = null,
     val container: String,
     val videoCodec: String? = null,
     val audioCodec: String? = null,

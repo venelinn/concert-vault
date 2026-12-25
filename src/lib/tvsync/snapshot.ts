@@ -134,8 +134,8 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
     // The Mac's "media/<id>" url is replaced by the file's place on the NAS.
     const onNasFile = (file: PlayableFile): NasPlayableFile => {
       const rel = relPaths.get(file.id)
-      const { id, durationSeconds, container, videoCodec, audioCodec, audioChannels, title, chapters } = file
-      return { id, durationSeconds, container, videoCodec, audioCodec, audioChannels, title, chapters, location: rel ? nasLocation(path.join(row.source_path, rel), mounts) : null, previews: {} }
+      const { id, durationSeconds, bytes, container, videoCodec, audioCodec, audioChannels, title, chapters } = file
+      return { id, durationSeconds, bytes, container, videoCodec, audioCodec, audioChannels, title, chapters, location: rel ? nasLocation(path.join(row.source_path, rel), mounts) : null, previews: {} }
     }
     const playlist = detail.playlist.map(onNasFile)
     const extras = detail.extras.map(onNasFile).filter((f) => f.location !== null)

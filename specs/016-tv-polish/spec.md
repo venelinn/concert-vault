@@ -1,4 +1,4 @@
-# Spec 016: TV fixes and polish (2026-12-24, TV 0.14.4–0.15.2)
+# Spec 016: TV fixes and polish (2026-12-24, TV 0.14.4–0.15.5)
 
 Status: built. Written with the work, from the owner's notes after a night of watching.
 
@@ -27,4 +27,8 @@ Status: built. Written with the work, from the owner's notes after a night of wa
 - **The focused card shows the sound** after HD and CC ("PCM Stereo", "DTS 5.1"), from `quality.audioCodec`
   and the channels, named as on the concert page.
 - **Tighter durations on the TV:** "2h 25min", "47min".
+- **Info panel shows the file size** ("17.1 GB"; `PlayableFile.bytes`, also in the NAS snapshot).
+- **The chapters / setlist panel closes after 10 s without a key** (`SETLIST_HIDE_AFTER_MS`).
+- **Back on Home goes to the top first:** from any rail, Back returns to the featured concert's Play (the
+  menu just above); from the top it asks to exit, as before (`RailsState.toTop`).
 - Flag reasons and Settings → Flagged on TV: spec 010 (update 2026-12-24).

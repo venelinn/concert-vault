@@ -123,6 +123,8 @@ import app.concertvault.tv.data.history.Session
 import app.concertvault.tv.data.history.SessionTracker
 
 private const val HIDE_AFTER_MS = 5_000L
+/** The setlist panel closes after this long without a key. */
+private const val SETLIST_HIDE_AFTER_MS = 10_000L
 
 /** The screensaver over a paused concert closed ([n] makes each one new): show where it stopped, or [resume] it. */
 data class PlayerWake(val n: Int, val resume: Boolean)
@@ -401,6 +403,11 @@ fun PlayerScreen(
                 }
             }
             if (controls && playing && System.currentTimeMillis() - lastInput > HIDE_AFTER_MS && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen)) controls = false
+            // The chapters / setlist panel closes after 10 s without a key, back to a clean picture.
+            if (setlistOpen && System.currentTimeMillis() - lastInput > SETLIST_HIDE_AFTER_MS) {
+                setlistOpen = false
+                controls = false
+            }
             delay(250)
         }
     }
@@ -932,6 +939,13 @@ fun PlayerScreen(
     }
 }
 
+/** "17.1 GB", "850 MB": decimal units, as Finder shows file sizes. */
+private fun fileSize(bytes: Long): String = when {
+    bytes >= 1_000_000_000L -> "%.1f GB".format(java.util.Locale.ROOT, bytes / 1e9)
+    bytes >= 1_000_000L -> "%.0f MB".format(java.util.Locale.ROOT, bytes / 1e6)
+    else -> "%.0f KB".format(java.util.Locale.ROOT, bytes / 1e3)
+}
+
 /** The picture as the decoder gets it. */
 private data class VideoIn(val width: Int, val height: Int, val fps: Float?, val decoder: String?)
 
@@ -1003,6 +1017,7 @@ private fun InfoPanel(
             stringResource(R.string.player_info_format) to listOfNotNull(file?.container?.uppercase(), file?.videoCodec?.let { VIDEO_CODECS[it] ?: it.uppercase() }).joinToString(" · ").ifBlank { null },
             stringResource(R.string.player_info_picture) to video?.takeIf { it.width > 0 }?.let { "${it.width}×${it.height}" },
         )
+        file?.bytes?.takeIf { it > 0 }?.let { InfoRow(stringResource(R.string.player_info_size), fileSize(it)) }
         InfoPair(
             stringResource(R.string.player_info_frame_rate) to video?.fps?.let { "%.3f fps".format(it) },
             stringResource(R.string.player_info_sound) to (soundLabel(file?.audioCodec, audio?.channels ?: file?.audioChannels)?.let { s ->

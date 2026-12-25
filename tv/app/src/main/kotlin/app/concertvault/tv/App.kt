@@ -1222,7 +1222,10 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
 
     // Back on a root screen would close the app: ask first, so a stray press doesn't quit.
     var confirmExit by remember { mutableStateOf(false) }
-    if (stack.size == 1 && current !is Screen.Player) BackHandler { confirmExit = true }
+    if (stack.size == 1 && current !is Screen.Player) BackHandler {
+        // Down the Home rails, Back first goes up to the top; from the top it asks to exit.
+        if (current == Screen.Home && homeState.row >= 0 && homeState.hasTop) homeState.toTop++ else confirmExit = true
+    }
     if (confirmExit) {
         ExitDialog(onStay = { confirmExit = false }, onExit = { (context as? Activity)?.finish() })
     }

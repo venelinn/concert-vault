@@ -24,6 +24,8 @@ data class PlayableFile(
     val id: String,
     val url: String,
     val durationSeconds: Double? = null,
+    /** The file's size in bytes (older Macs and snapshots: none). */
+    val bytes: Long? = null,
     val container: String,
     val videoCodec: String? = null,
     val audioCodec: String? = null,

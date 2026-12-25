@@ -50,6 +50,10 @@ class RailsState {
     /** Home's featured concert on show (spec 009), kept while you open a concert and come back. */
     var hero by mutableIntStateOf(0)
     val rails = mutableMapOf<String, RailState>()
+    /** Home: a featured concert is on show above the rails (Back can go up to it). */
+    var hasTop by mutableStateOf(false)
+    /** Home: bumped by Back while a rail has focus, to go back up to the top (the hero and the menu). */
+    var toTop by mutableIntStateOf(0)
     /** How far the page has slid up, in px (the focused rail sits at the top). */
     val y = Animatable(0f)
 

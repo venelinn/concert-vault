@@ -128,7 +128,7 @@ class NasSource(
     )
 
     private fun playableFile(f: NasPlayableFile) = PlayableFile(
-        id = f.id, url = f.location?.let(media) ?: "", durationSeconds = f.durationSeconds,
+        id = f.id, url = f.location?.let(media) ?: "", durationSeconds = f.durationSeconds, bytes = f.bytes,
         container = f.container, videoCodec = f.videoCodec, audioCodec = f.audioCodec,
         audioChannels = f.audioChannels, title = f.title, chapters = f.chapters,
     )

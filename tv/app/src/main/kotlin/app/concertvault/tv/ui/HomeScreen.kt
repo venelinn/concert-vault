@@ -163,6 +163,15 @@ fun HomeScreen(
     LaunchedEffect(Unit) {
         runCatching { if (state.row >= 0) railsFocus.requestFocus() else play.requestFocus() }
     }
+    state.hasTop = featured != null
+    // Back from anywhere down the rails: straight up to the featured concert and the menu above it.
+    // (Only a press made while Home shows: coming back from a concert keeps the place.)
+    val toTopSeen = remember { state.toTop }
+    LaunchedEffect(state.toTop) {
+        if (state.toTop == toTopSeen || featured == null) return@LaunchedEffect
+        state.row = -1
+        runCatching { play.requestFocus() }
+    }
 
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Palette.Background).onPreviewKeyEvent { e ->

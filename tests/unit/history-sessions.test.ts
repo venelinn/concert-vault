@@ -65,7 +65,7 @@ test("clearing history removes viewings and songs", () => {
 
 test("index songs end where the next song starts, else at the file's end (spec 007 GET /index)", async () => {
   const { indexSongs } = await import("../../src/lib/tv/search-index.ts")
-  const file = (over: object) => ({ id: "f", url: "", durationSeconds: 600, container: "MKV", videoCodec: null, audioCodec: null, audioChannels: null, title: null, chapters: [], ...over })
+  const file = (over: object) => ({ id: "f", url: "", durationSeconds: 600, bytes: null, container: "MKV", videoCodec: null, audioCodec: null, audioChannels: null, title: null, chapters: [], ...over })
   const songs = indexSongs([
     file({ chapters: [{ start: 0, title: "One" }, { start: 200, title: "Two" }] }),
     file({ title: "Three", durationSeconds: 300 }),
