@@ -469,8 +469,8 @@
     <string name="player_flag">Flag a problem</string>
     <string name="player_flagged">Flagged · change</string>
     <string name="player_flag_title">What\'s wrong?</string>
-    <string name="player_flag_note">Shows on the Mac in Settings → Chapters, with where you were and what the TV saw. Press again to take it off.</string>
-    <string name="player_flagged_reason">%1$s flagged · see it in Concertio on the Mac</string>
+    <string name="player_flag_note">Shows on the Mac in Settings → Flagged on TV, with where you were and what the TV saw. Press again to take it off.</string>
+    <string name="player_flagged_reason">%1$s flagged · see it on the Mac in Settings → Flagged on TV</string>
     <string name="player_unflagged_reason">%1$s · flag removed</string>
     <string name="flag_chapters">Wrong chapters</string>
     <string name="flag_chapters_hint">A song starts at the wrong time, or has the wrong name</string>
