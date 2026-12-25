@@ -214,9 +214,9 @@ class Api(
     override suspend fun reportProgress(concertId: String, report: ProgressReport): ApiResult<Unit> =
         unit(send("progress/$concertId", json.encodeToString(report), "PUT"))
 
-    /** Flags / unflags the chapters for a review (spec 010, idempotent on the Mac). */
-    override suspend fun setChaptersFlag(id: String, flagged: Boolean, mark: ReviewMark): ApiResult<Unit> =
-        unit(if (flagged) send("review/$id", json.encodeToString(mark), "PUT") else send("review/$id", null, "DELETE"))
+    /** Flags the concert for [reason], or takes that reason off (spec 010, idempotent on the Mac). */
+    override suspend fun setFlag(id: String, reason: String, flagged: Boolean, mark: ReviewMark): ApiResult<Unit> =
+        unit(if (flagged) send("review/$id", json.encodeToString(mark.copy(reason = reason)), "PUT") else send("review/$id?reason=$reason", null, "DELETE"))
 
     /** "Start over" / "Mark unwatched". */
     override suspend fun clearProgress(concertId: String): ApiResult<Unit> = unit(send("progress/$concertId", null, "DELETE"))

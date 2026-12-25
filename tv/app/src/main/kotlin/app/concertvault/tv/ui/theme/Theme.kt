@@ -26,6 +26,10 @@ object Palette {
     /** Progress bars: a full, YouTube-like red (the accent reads pale as a thin line). */
     val Progress = Color(0xFFFF0000)
     val Error = Color(0xFFFF8A80)
+    /** Picture tiers, as on the web and its Stats chart (src/lib/resolution-tone.ts): 4K blue, HD green, SD amber. */
+    val Uhd = Color(0xFF3987E5)
+    val Hd = Color(0xFF199E70)
+    val Sd = Color(0xFFC98500)
 }
 
 private val scheme = darkColorScheme(

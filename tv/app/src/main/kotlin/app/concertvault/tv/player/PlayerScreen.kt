@@ -100,6 +100,7 @@ import app.concertvault.tv.data.DEFAULT_SONG_NAME_SECONDS
 import app.concertvault.tv.data.ConcertDetail
 import app.concertvault.tv.data.ProgressReport
 import app.concertvault.tv.data.ApiResult
+import app.concertvault.tv.data.FlagReason
 import app.concertvault.tv.data.ReviewMark
 import app.concertvault.tv.data.Song
 import app.concertvault.tv.data.StartAt
@@ -111,6 +112,7 @@ import app.concertvault.tv.data.songsOf
 import app.concertvault.tv.ui.BandTitle
 import app.concertvault.tv.ui.Chip
 import app.concertvault.tv.ui.OutlineChip
+import app.concertvault.tv.ui.ResolutionChip
 import app.concertvault.tv.ui.durationLabel
 import app.concertvault.tv.data.PlayableFile
 import app.concertvault.tv.ui.Icons
@@ -224,6 +226,8 @@ fun PlayerScreen(
     var setlistOpen by remember { mutableStateOf(false) }
     var audioOpen by remember { mutableStateOf(false) }
     var subtitlesOpen by remember { mutableStateOf(false) }
+    // "What's wrong?": the Flag button's reasons (spec 010).
+    var flagOpen by remember { mutableStateOf(false) }
     // Subtitles on screen: a track is selected and shown ("Off" only hides it, so turning it back on is instant).
     var subtitlesShown by remember { mutableStateOf(selector.subtitles != SubtitleWant.Off) }
     var subtitleOptions by remember { mutableStateOf<List<SubtitleOption>>(emptyList()) }
@@ -244,8 +248,8 @@ fun PlayerScreen(
     var scrubStep by remember { mutableLongStateOf(0L) }
     var barFocused by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    // Chapters flagged for a review on the Mac (spec 010), and the line confirming a press.
-    var chaptersFlagged by remember(concert.id) { mutableStateOf(concert.chaptersFlagged) }
+    // Flagged on the Mac, and why (spec 010: wrong chapters, won't play, sound…); the line confirming a press.
+    var flags by remember(concert.id) { mutableStateOf(concert.flagReasons) }
     var flagNotice by remember { mutableStateOf<FlagNotice?>(null) }
 
     // Progress for resume and Continue watching (FR-020): every 15 s while playing, on pause, at the end, on leaving.
@@ -396,7 +400,7 @@ fun PlayerScreen(
                     nextShown = false
                 }
             }
-            if (controls && playing && System.currentTimeMillis() - lastInput > HIDE_AFTER_MS && !(setlistOpen || audioOpen || subtitlesOpen)) controls = false
+            if (controls && playing && System.currentTimeMillis() - lastInput > HIDE_AFTER_MS && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen)) controls = false
             delay(250)
         }
     }
@@ -417,7 +421,7 @@ fun PlayerScreen(
         // A jump to another song cancels the last name's wait before it cleared: clear it here, or the
         // old name ("Intro") stays up for good when the new one isn't shown (controls open after a seek).
         toast = null
-        if (songNameSeconds > 0 && current != null && !controls && !(setlistOpen || audioOpen || subtitlesOpen) && position > 1500) {
+        if (songNameSeconds > 0 && current != null && !controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen) && position > 1500) {
             toast = current
             delay(songNameSeconds * 1000L)
             toast = null
@@ -431,17 +435,36 @@ fun PlayerScreen(
         }
     }
 
-    /** Flags (or unflags) the chapters, with where playback is: the song and the time in this file. */
-    fun toggleChaptersFlag() {
-        val flag = !chaptersFlagged
+    /**
+     * What the player saw, for the Mac's list: file, picture and decoder, sound and how it plays, where
+     * playback is and any error. Lets a "won't play" or "sound" flag be looked into from the Mac.
+     */
+    fun flagDetail(): String {
+        val file = concert.playlist.getOrNull(fileIndex)
+        val sound = soundLabel(file?.audioCodec, audioIn?.channels ?: file?.audioChannels)
+        return listOfNotNull(
+            listOfNotNull(file?.container?.uppercase(), file?.videoCodec).joinToString(" ").ifBlank { null },
+            videoIn?.takeIf { it.width > 0 }?.let { v -> listOfNotNull("${v.width}×${v.height}", v.decoder).joinToString(" ") },
+            listOfNotNull(sound, audioIn?.sampleRate?.let { "${it / 1000} kHz" }).joinToString(" ").ifBlank { null },
+            audioPath,
+            "at ${clock(position / 1000.0)}" + (if (playing) "" else " (paused)"),
+            droppedFrames.takeIf { it > 0 }?.let { "$it dropped frames" },
+            error?.let { "error: $it" },
+        ).joinToString(" · ").take(400)
+    }
+
+    /** Flags the concert for [reason], or takes that reason off, with where playback is (spec 010). */
+    fun toggleFlag(reason: FlagReason) {
+        val flag = reason.key !in flags
         val at = position / 1000.0
-        val mark = ReviewMark(positionSeconds = at, song = songAt(songs, fileIndex, at)?.title)
-        chaptersFlagged = flag
+        val mark = ReviewMark(positionSeconds = at, song = songAt(songs, fileIndex, at)?.title, detail = flagDetail())
+        val before = flags
+        flags = if (flag) FlagReason.ordered(flags + reason.key) else flags - reason.key
         lastInput = System.currentTimeMillis()
         scope.launch {
-            val ok = api.setChaptersFlag(concert.id, flag, mark) is ApiResult.Ok
-            if (!ok) chaptersFlagged = !flag
-            flagNotice = if (!ok) FlagNotice.Failed else if (flag) FlagNotice.Flagged else FlagNotice.Unflagged
+            val ok = api.setFlag(concert.id, reason.key, flag, mark) is ApiResult.Ok
+            if (!ok) flags = before
+            flagNotice = FlagNotice(if (!ok) FlagNotice.Kind.Failed else if (flag) FlagNotice.Kind.Flagged else FlagNotice.Kind.Unflagged, reason)
         }
     }
 
@@ -537,6 +560,7 @@ fun PlayerScreen(
             setlistOpen -> setlistOpen = false
             audioOpen -> audioOpen = false
             subtitlesOpen -> subtitlesOpen = false
+            flagOpen -> flagOpen = false
             stats -> stats = false
             controls -> controls = false
             nextShown && !nextDismissed -> {
@@ -551,8 +575,8 @@ fun PlayerScreen(
     val bar = remember { FocusRequester() }
     val playPause = remember { FocusRequester() }
     LaunchedEffect(controls, setlistOpen, audioOpen, subtitlesOpen) {
-        if (!controls && !(setlistOpen || audioOpen || subtitlesOpen)) runCatching { root.requestFocus() }
-        if (controls && !(setlistOpen || audioOpen || subtitlesOpen)) runCatching { bar.requestFocus() }
+        if (!controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen)) runCatching { root.requestFocus() }
+        if (controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen)) runCatching { bar.requestFocus() }
     }
 
     // Back from the screensaver over this paused concert: where it stopped, with Play ready (or playing on).
@@ -564,7 +588,7 @@ fun PlayerScreen(
         } else {
             controls = true
             withFrameNanos { }
-            if (!(setlistOpen || audioOpen || subtitlesOpen)) runCatching { playPause.requestFocus() }
+            if (!(setlistOpen || audioOpen || subtitlesOpen || flagOpen)) runCatching { playPause.requestFocus() }
         }
     }
 
@@ -586,7 +610,7 @@ fun PlayerScreen(
                 // Clean picture: a short press of Left/Right jumps 10 s back or on when released; holding it
                 // scrubs as before. Songs are a step away with the remote's previous/next keys and the buttons.
                 val sideways = e.key == Key.DirectionLeft || e.key == Key.DirectionRight
-                if (sideways && (tapPending != 0 || (!controls && !(setlistOpen || audioOpen || subtitlesOpen)))) {
+                if (sideways && (tapPending != 0 || (!controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen)))) {
                     val direction = if (e.key == Key.DirectionRight) 1 else -1
                     when {
                         e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 && tapPending == 0 -> tapPending = direction
@@ -607,7 +631,7 @@ fun PlayerScreen(
                 }
                 // Up on the progress bar (nothing is above it): hide everything for a clean picture, paused or
                 // not. Left/Right then jump 10 s, Up brings the controls back.
-                if (e.key == Key.DirectionUp && barFocused && controls && scrubTarget == null && !(setlistOpen || audioOpen || subtitlesOpen)) {
+                if (e.key == Key.DirectionUp && barFocused && controls && scrubTarget == null && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen)) {
                     if (e.type == KeyEventType.KeyDown) {
                         controls = false
                         stats = false
@@ -623,10 +647,10 @@ fun PlayerScreen(
                     Key.MediaNext -> { step(1); true }
                     Key.MediaPrevious -> { step(-1); true }
                     // Controls showing but nothing focused (e.g. keys pressed mid-fade): put focus on the bar.
-                    else -> if (controls && !(setlistOpen || audioOpen || subtitlesOpen) && !controlsFocused) {
+                    else -> if (controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen) && !controlsFocused) {
                         runCatching { bar.requestFocus() }
                         true
-                    } else if (controls || (setlistOpen || audioOpen || subtitlesOpen)) false else when (e.key) {
+                    } else if (controls || (setlistOpen || audioOpen || subtitlesOpen || flagOpen)) false else when (e.key) {
                         Key.DirectionCenter, Key.Enter -> {
                             if (nextShown && !nextDismissed) goNext() else {
                                 togglePlay()
@@ -668,7 +692,7 @@ fun PlayerScreen(
         }
 
         // Controls: title at the top left, transport and progress at the bottom.
-        AnimatedVisibility(controls || (setlistOpen || audioOpen || subtitlesOpen), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(controls || (setlistOpen || audioOpen || subtitlesOpen || flagOpen), enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.35f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
                 // Paused: dim the picture from the left so the details read.
@@ -689,11 +713,12 @@ fun PlayerScreen(
                         )
                     }
                     // Paused: when and where, the picture and sound, and the plot.
-                    AnimatedVisibility(!playing && !(setlistOpen || audioOpen || subtitlesOpen), enter = fadeIn(), exit = fadeOut()) {
+                    AnimatedVisibility(!playing && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen), enter = fadeIn(), exit = fadeOut()) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                             if (concert.metaLine.isNotBlank()) Text(concert.metaLine, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                concert.quality?.let { Chip(it, strong = true) }
+                                concert.quality?.let { ResolutionChip(it) }
+                                if (concert.subtitles) OutlineChip(stringResource(R.string.closed_captions))
                                 concert.soundLabel?.let { OutlineChip(it) }
                                 durationLabel(concert.durationSeconds)?.let { Chip(it) }
                             }
@@ -701,7 +726,7 @@ fun PlayerScreen(
                         }
                     }
                 }
-                if (!(setlistOpen || audioOpen || subtitlesOpen)) {
+                if (!(setlistOpen || audioOpen || subtitlesOpen || flagOpen)) {
                     Column(
                         Modifier.align(Alignment.BottomStart).fillMaxWidth().onFocusChanged { controlsFocused = it.hasFocus }.padding(horizontal = 40.dp, vertical = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -752,11 +777,7 @@ fun PlayerScreen(
                                     IconControl(Icons.Subtitles, stringResource(R.string.player_subtitles), selected = subtitlesShown && subtitleOptions.any { it.selected }) { subtitlesOpen = true }
                                 }
                                 if (concert.mediaType == "video") {
-                                    IconControl(
-                                        Icons.Flag,
-                                        stringResource(if (chaptersFlagged) R.string.player_unflag_chapters else R.string.player_flag_chapters),
-                                        selected = chaptersFlagged,
-                                    ) { toggleChaptersFlag() }
+                                    IconControl(Icons.Flag, stringResource(if (flags.isEmpty()) R.string.player_flag else R.string.player_flagged), selected = flags.isNotEmpty()) { flagOpen = true }
                                 }
                                 // The last button: Right stops here instead of wrapping round to the first.
                                 IconControl(Icons.Info, stringResource(R.string.player_stats), Modifier.stopAt(Key.DirectionRight), selected = stats) { stats = !stats }
@@ -811,23 +832,33 @@ fun PlayerScreen(
             SubtitlePanel(options = subtitleOptions, shown = subtitlesShown, onPick = ::chooseSubtitles)
         }
 
-        // "Flagged for a chapters review" after the Flag button, above the controls (spec 010).
-        AnimatedVisibility(flagNotice != null, modifier = Modifier.align(Alignment.TopEnd), enter = fadeIn(), exit = fadeOut()) {
+        // What's wrong: the reasons to flag, on the right like the audio tracks (spec 010).
+        AnimatedVisibility(
+            flagOpen,
+            modifier = Modifier.align(Alignment.CenterEnd),
+            enter = slideInHorizontally { it / 3 } + fadeIn(),
+            exit = slideOutHorizontally { it / 3 } + fadeOut(),
+        ) {
+            FlagPanel(flagged = flags, film = concert.film, onPick = ::toggleFlag)
+        }
+
+        // "Sound problem flagged" after a reason is picked, above the controls (spec 010).
+        // Top right; at the foot of the flag panel while it is open, clear of its title.
+        AnimatedVisibility(flagNotice != null, modifier = Modifier.align(if (flagOpen) Alignment.BottomEnd else Alignment.TopEnd), enter = fadeIn(), exit = fadeOut()) {
             flagNotice?.let { notice ->
                 Row(
-                    Modifier.padding(top = 32.dp, end = 48.dp).background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(24.dp)).padding(horizontal = 18.dp, vertical = 10.dp),
+                    Modifier.padding(top = 32.dp, end = 48.dp, bottom = if (flagOpen) 48.dp else 0.dp).background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(24.dp)).padding(horizontal = 18.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(Icons.Flag, contentDescription = null, tint = if (notice == FlagNotice.Failed) Palette.Error else Palette.Accent, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Flag, contentDescription = null, tint = if (notice.kind == FlagNotice.Kind.Failed) Palette.Error else Palette.Accent, modifier = Modifier.size(18.dp))
+                    val reason = stringResource(flagLabel(notice.reason))
                     Text(
-                        stringResource(
-                            when (notice) {
-                                FlagNotice.Flagged -> R.string.player_chapters_flagged
-                                FlagNotice.Unflagged -> R.string.player_chapters_unflagged
-                                FlagNotice.Failed -> R.string.player_chapters_flag_failed
-                            },
-                        ),
+                        when (notice.kind) {
+                            FlagNotice.Kind.Flagged -> stringResource(R.string.player_flagged_reason, reason)
+                            FlagNotice.Kind.Unflagged -> stringResource(R.string.player_unflagged_reason, reason)
+                            FlagNotice.Kind.Failed -> stringResource(R.string.player_chapters_flag_failed)
+                        },
                         style = MaterialTheme.typography.titleSmall,
                         color = Color.White,
                     )
@@ -836,7 +867,7 @@ fun PlayerScreen(
         }
 
         // A quick jump: "−10 s" on the left or "+10 s" on the right, added up over quick presses.
-        val jumpShown = jumped != 0L && !(setlistOpen || audioOpen || subtitlesOpen)
+        val jumpShown = jumped != 0L && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen)
         AnimatedVisibility(jumpShown && jumped < 0, modifier = Modifier.align(Alignment.CenterStart), enter = fadeIn(), exit = fadeOut()) {
             JumpHint(stringResource(R.string.player_jump_back, -jumped / 1000), Modifier.padding(start = 72.dp))
         }
@@ -846,7 +877,7 @@ fun PlayerScreen(
 
         // The song that just started, while the controls are hidden.
         AnimatedVisibility(
-            nextShown && !nextDismissed && upNext != null && !(setlistOpen || audioOpen || subtitlesOpen),
+            nextShown && !nextDismissed && upNext != null && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen),
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 40.dp, bottom = if (controls) 130.dp else 40.dp),
             enter = fadeIn() + slideInHorizontally { it / 3 },
             exit = fadeOut(),
@@ -856,7 +887,7 @@ fun PlayerScreen(
                 UpNextCard(next, left.coerceAtLeast(0), 1f - nextPlayedMs / (UP_NEXT_SECONDS * 1000f))
             }
         }
-        AnimatedVisibility(toast != null && !controls && !(setlistOpen || audioOpen || subtitlesOpen), modifier = Modifier.align(Alignment.BottomStart), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(toast != null && !controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen), modifier = Modifier.align(Alignment.BottomStart), enter = fadeIn(), exit = fadeOut()) {
             toast?.let {
                 Row(
                     Modifier.padding(32.dp).background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(24.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -1027,7 +1058,59 @@ internal fun GlassPill(content: @Composable () -> Unit) {
     ) { content() }
 }
 
-private enum class FlagNotice { Flagged, Unflagged, Failed }
+private data class FlagNotice(val kind: Kind, val reason: FlagReason) {
+    enum class Kind { Flagged, Unflagged, Failed }
+}
+
+/** The name of a reason, as the panel and the confirmation show it. */
+fun flagLabel(reason: FlagReason): Int = when (reason) {
+    FlagReason.Chapters -> R.string.flag_chapters
+    FlagReason.Playback -> R.string.flag_playback
+    FlagReason.Sound -> R.string.flag_sound
+    FlagReason.Picture -> R.string.flag_picture
+    FlagReason.Subtitles -> R.string.flag_subtitles
+    FlagReason.Info -> R.string.flag_info
+}
+
+private fun flagHint(reason: FlagReason, film: Boolean): Int = when (reason) {
+    FlagReason.Chapters -> if (film) R.string.flag_chapters_hint_film else R.string.flag_chapters_hint
+    FlagReason.Playback -> R.string.flag_playback_hint
+    FlagReason.Sound -> R.string.flag_sound_hint
+    FlagReason.Picture -> R.string.flag_picture_hint
+    FlagReason.Subtitles -> R.string.flag_subtitles_hint
+    FlagReason.Info -> R.string.flag_info_hint
+}
+
+/**
+ * The Flag button's panel: what's wrong, one row per reason with a line saying what it covers; OK flags
+ * it (marked, sent to the Mac with where playback is) or takes it off again. Several can be flagged.
+ */
+@Composable
+private fun FlagPanel(flagged: List<String>, film: Boolean, onPick: (FlagReason) -> Unit) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    Column(
+        Modifier
+            .fillMaxHeight()
+            .width(420.dp)
+            .padding(vertical = 16.dp, horizontal = 16.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.Black.copy(alpha = 0.62f))
+            .padding(vertical = 12.dp, horizontal = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(stringResource(R.string.player_flag_title), style = MaterialTheme.typography.titleMedium, color = Palette.TextMuted, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+        FlagReason.entries.forEachIndexed { i, r ->
+            AudioRow(
+                stringResource(flagLabel(r)),
+                stringResource(flagHint(r, film)),
+                marked = r.key in flagged,
+                if (i == 0) Modifier.focusRequester(first) else Modifier,
+            ) { onPick(r) }
+        }
+        Text(stringResource(R.string.player_flag_note), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.55f), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+    }
+}
 
 /** How long the "+10 s" hint stays after the last quick jump. */
 private const val JUMP_HINT_MS = 900L

@@ -116,10 +116,13 @@ fun ConcertScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (concert.metaLine.isNotBlank()) Text(concert.metaLine, style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     durationLabel(concert.durationSeconds)?.let { Chip(it) }
-                    concert.quality?.let { Chip(it, strong = true) }
+                    concert.quality?.let { ResolutionChip(it) }
+                    if (concert.subtitles) OutlineChip(stringResource(R.string.closed_captions))
                     concert.soundLabel?.let { OutlineChip(it) }
                     if (concert.progress?.watched == true) Chip(stringResource(R.string.watched))
-                    if (concert.chaptersFlagged) FlagChip(stringResource(R.string.concert_chapters_flagged))
+                    // "Flagged: Sound problem, Wrong chapters" (spec 010).
+                    val flagged = concert.flagReasons.mapNotNull { app.concertvault.tv.data.FlagReason.of(it) }
+                    if (flagged.isNotEmpty()) FlagChip(stringResource(R.string.concert_flagged, flagged.map { stringResource(app.concertvault.tv.player.flagLabel(it)) }.joinToString(", ")))
                 }
                 // Left part-way: how far, and how much is left.
                 val resume = concert.resumeAt()

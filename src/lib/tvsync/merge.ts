@@ -10,7 +10,7 @@ import { applyPlaylistRecord, parsePlaylistRecord } from "../db/playlists.ts"
 import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 import type { Db } from "../db/connection.ts"
-import { clearReview, flagForReview } from "../db/chapter-review.ts"
+import { clearReason, clearReview, flagForReview, isFlagReason, reasonsOf } from "../db/chapter-review.ts"
 import { stmt } from "../db/statements.ts"
 import { recordRemoval, removedAt } from "../db/viewing-removal.ts"
 import { parseSession, storeSession } from "../history/sessions.ts"
@@ -29,9 +29,12 @@ export type ViewingChange = {
   watched?: boolean
   /** kind "session": one viewing (spec 007 contracts/viewing-sessions.md). */
   session?: unknown
-  /** kind "review": flagged (true) or unflagged for a chapters review, with where playback was (spec 010). */
+  /** kind "review": flagged (true) or unflagged, with where playback was (spec 010). */
   review?: boolean
   song?: string | null
+  /** kind "review": why ("chapters", "playback", "sound"…; none = "chapters"), and what the TV saw. */
+  reason?: string | null
+  detail?: string | null
   /** kind "playlist": the whole playlist as the TV has it, or its deletion (spec 011); concertId is the playlist id. */
   playlist?: unknown
   /** kind "songlist": a song list saved or deleted on the TV (spec 012 phase 2); concertId is its id. */
@@ -78,15 +81,24 @@ export function applyChange(db: Db, c: ViewingChange, device: string | null = nu
   if (!known) return false
 
   if (c.kind === "review") {
-    const row = stmt(db, "SELECT flagged_at FROM chapter_review WHERE concert_id = ?").get(c.concertId) as { flagged_at: string } | undefined
-    if (row && row.flagged_at >= c.at) return false
+    const reason = isFlagReason(c.reason) ? c.reason : null
+    const row = stmt(db, "SELECT flagged_at, reasons FROM chapter_review WHERE concert_id = ?").get(c.concertId) as { flagged_at: string; reasons: string | null } | undefined
     if (c.review === false) {
-      clearReview(db, c.concertId, c.at)
+      if (row && row.flagged_at >= c.at) return false
+      if (reason) clearReason(db, c.concertId, reason, c.at)
+      else clearReview(db, c.concertId, c.at)
       return row !== undefined
     }
+    // An older change still adds a reason the flag doesn't have yet (another TV flagged it meanwhile).
+    if (row && row.flagged_at >= c.at && reasonsOf(row.reasons).includes(reason ?? "chapters")) return false
     const cleared = removedAt(db, c.concertId, "review")
     if (cleared && cleared >= c.at) return false
-    return flagForReview(db, c.concertId, { positionSeconds: num(c.position), song: typeof c.song === "string" ? c.song : null, device }, c.at)
+    return flagForReview(
+      db,
+      c.concertId,
+      { positionSeconds: num(c.position), song: typeof c.song === "string" ? c.song : null, device, reason, detail: typeof c.detail === "string" ? c.detail : null },
+      c.at,
+    )
   }
 
   if (c.kind === "list") {

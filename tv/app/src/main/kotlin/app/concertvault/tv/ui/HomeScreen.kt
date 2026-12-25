@@ -313,7 +313,7 @@ private fun SpotlightInfo(s: Spotlight, plotLines: Int = 2) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (s.meta.isNotBlank()) Text(s.meta, style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             durationLabel(s.duration)?.let { Chip(it) }
-            s.quality?.let { Chip(it, strong = true) }
+            s.quality?.let { ResolutionChip(it) }
             if (s.inMyList) Chip(stringResource(R.string.on_my_list))
         }
         if (s.left != null && s.share != null) {
@@ -411,9 +411,10 @@ private fun BrandMark(modifier: Modifier = Modifier) {
     Canvas(modifier) { drawWaveform(1f) }
 }
 
-/** "2 h 05 min" / "47 min"; null when unknown. */
+/** "2h 5min" / "47min"; null when unknown. */
 fun durationLabel(seconds: Double?): String? {
     if (seconds == null || seconds <= 0) return null
     val minutes = (seconds / 60).toInt()
-    return if (minutes >= 60) "${minutes / 60} h ${String.format(java.util.Locale.ROOT, "%02d", minutes % 60)} min" else "$minutes min"
+    // Tight, to save room on cards and chips: "2h 25min", "47min".
+    return if (minutes >= 60) "${minutes / 60}h ${minutes % 60}min" else "${minutes}min"
 }

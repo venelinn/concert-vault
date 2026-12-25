@@ -174,7 +174,7 @@ private fun Details(concert: IndexConcert, hint: String?, modifier: Modifier) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).padding(end = 4.dp))
                 for (b in badges) {
-                    Text(
+                    if (b == concert.quality) ResolutionChip(b, small = true) else Text(
                         b,
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.border(1.dp, Palette.Text.copy(alpha = 0.45f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),

@@ -9,7 +9,7 @@ export const QUALITY_TIERS = ["4K", "Full HD", "HD", "SD"] as const
 export type QualityTier = (typeof QUALITY_TIERS)[number]
 const QUALITY_KEYS: Record<QualityTier, string> = { "4K": "4k", "Full HD": "fhd", HD: "hd", SD: "sd" }
 /** Sound tags' short URL keys (?sound=51). */
-const SOUND_KEYS: Record<SoundTag, string> = { immersive: "atmos", "7.1": "71", "5.1": "51", stereo: "stereo", lossless: "lossless", hires: "hires" }
+const SOUND_KEYS: Record<SoundTag, string> = { immersive: "atmos", "7.1": "71", "5.1": "51", stereo: "stereo", dts: "dts", lossless: "lossless", hires: "hires" }
 export type CatalogState = {
   q: string
   sort: CatalogSort

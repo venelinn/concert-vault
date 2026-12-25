@@ -438,6 +438,10 @@ export const TABLES: Table[] = [
       { name: "position_seconds", type: "real", nullable: true },
       { name: "song", type: "text", nullable: true },
       { name: "device", type: "text", nullable: true },
+      // JSON array of FLAG_REASONS ("chapters", "playback", "sound"…); null = ["chapters"] (older flags).
+      { name: "reasons", type: "json", nullable: true },
+      // What the TV saw while playing (sound format and output, decoder, last error).
+      { name: "detail", type: "text", nullable: true },
     ],
     indexes: [{ name: "chapter_review_flagged_at", columns: "flagged_at" }],
   },
@@ -607,6 +611,8 @@ export const ADDED_COLUMNS: { table: string; column: string }[] = [
   { table: "concert", column: "performers" },
   { table: "concert", column: "content_type" },
   { table: "viewing_removal", column: "review_removed_at" },
+  { table: "chapter_review", column: "reasons" },
+  { table: "chapter_review", column: "detail" },
   { table: "show", column: "plot" },
   { table: "show", column: "tmdb_id" },
   { table: "show", column: "poster_artwork_id" },

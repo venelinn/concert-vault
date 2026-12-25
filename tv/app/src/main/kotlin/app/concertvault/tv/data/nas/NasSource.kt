@@ -109,19 +109,19 @@ class NasSource(
 
     private fun summary(c: ConcertNas) = ConcertSummary(
         id = c.id, artist = c.artist, title = c.title, date = c.date, venue = c.venue, city = c.city,
-        mediaType = c.mediaType, available = playable(c), quality = c.quality, durationSeconds = c.durationSeconds,
+        mediaType = c.mediaType, available = playable(c), quality = c.quality, subtitles = c.subtitles, audioCodec = c.audioCodec, audioChannels = c.audioChannels, durationSeconds = c.durationSeconds,
         poster = c.poster, backdrop = small(c.backdrop), logo = c.logo, color = c.color,
         inMyList = inList(c), progress = progressOf(c),
     )
 
     private fun detail(c: ConcertNas) = ConcertDetail(
         id = c.id, artist = c.artist, title = c.title, date = c.date, venue = c.venue, city = c.city,
-        mediaType = c.mediaType, available = playable(c), quality = c.quality, durationSeconds = c.durationSeconds,
+        mediaType = c.mediaType, available = playable(c), quality = c.quality, subtitles = c.subtitles, audioCodec = c.audioCodec, audioChannels = c.audioChannels, durationSeconds = c.durationSeconds,
         poster = c.poster, backdrop = c.backdrop, logo = c.logo, color = c.color,
         inMyList = inList(c), progress = progressOf(c), plot = c.plot, formatLabel = c.formatLabel,
         playlist = c.playlist.map(::playableFile),
         resume = resumeOf(c),
-        chaptersFlagged = viewing.reviewChange(c.id) ?: c.chaptersFlagged,
+        flags = viewing.reviewFlags(c.id, c.flags.ifEmpty { if (c.chaptersFlagged) listOf("chapters") else emptyList() }),
         // Only the extras this TV can reach on the NAS.
         extras = if (!playable(c)) emptyList() else c.extras.map(::playableFile).filter { it.url.isNotEmpty() },
         film = c.film,
@@ -250,9 +250,9 @@ class NasSource(
     }
 
     /** Kept in the viewing file; the Mac merges it on its next publish (spec 010). */
-    override suspend fun setChaptersFlag(id: String, flagged: Boolean, mark: ReviewMark): ApiResult<Unit> {
+    override suspend fun setFlag(id: String, reason: String, flagged: Boolean, mark: ReviewMark): ApiResult<Unit> {
         if (byId[id] == null) return ApiResult.Failed("notFound")
-        viewing.setReview(id, flagged, mark.positionSeconds, mark.song)
+        viewing.setReview(id, reason, flagged, mark.positionSeconds, mark.song, mark.detail)
         return ApiResult.Ok(Unit)
     }
 

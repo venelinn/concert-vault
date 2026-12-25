@@ -6,6 +6,7 @@ import { useFormatter, useTranslations } from "next-intl"
 import { useState, useTransition } from "react"
 import { dismissReview } from "@/actions/chapters"
 import { Button } from "@/components/ui/Button"
+import { Chip } from "@/components/ui/Chip"
 import type { ReviewItem } from "@/lib/db/chapter-review"
 import { formatConcertDate } from "@/lib/format-date"
 import { formatClock } from "@/lib/setlist"
@@ -18,8 +19,9 @@ type ChapterReviewsProps = {
   canFix: boolean
 }
 
-// Concerts flagged on a TV because their chapters are wrong (spec 010), newest first, with where the
-// owner was when they flagged it. Saving the chapters takes a concert off; Dismiss does it by hand.
+// Concerts flagged on a TV (spec 010), newest first: why (wrong chapters, won't play, sound…), where the
+// owner was, and what the TV saw while playing. Saving the chapters takes the "chapters" reason off;
+// Dismiss takes the whole flag off by hand. Fix chapters only shows for a chapters flag.
 export function ChapterReviews({ items, canFix }: ChapterReviewsProps) {
   const t = useTranslations("Chapters")
   const tCommon = useTranslations("Common")
@@ -46,7 +48,7 @@ export function ChapterReviews({ items, canFix }: ChapterReviewsProps) {
         const where = at && item.song ? t("review.atSong", { time: at, song: item.song }) : at ? t("review.at", { time: at }) : null
         return (
           <li key={item.id} className={styles.reviews__item}>
-            {canFix && (
+            {canFix && item.reasons.includes("chapters") && (
               <Button
                 icon={ListMusic}
                 label={t("queue.draft")}
@@ -61,10 +63,18 @@ export function ChapterReviews({ items, canFix }: ChapterReviewsProps) {
                 <span className={styles.reviews__artist}>{artist}</span>
                 <span className={styles.reviews__show}>{show}</span>
               </Link>
+              <p className={styles.reviews__reasons}>
+                {item.reasons.map((r) => (
+                  <Chip key={r} tone={r === "chapters" ? "default" : "warning"}>
+                    {t(`review.reason.${r}`)}
+                  </Chip>
+                ))}
+              </p>
               <p className={styles.reviews__note}>
                 {where && <span className={styles.reviews__where}>{where}</span>}
                 <span>{item.device ? t("review.flaggedOn", { device: item.device, when }) : t("review.flagged", { when })}</span>
               </p>
+              {item.detail && <p className={styles.reviews__detail}>{t("review.detail", { detail: item.detail })}</p>}
             </div>
             <Button
               icon={X}

@@ -311,7 +311,9 @@ private fun CardDetails(c: ConcertSummary, line: String?, width: Dp, focused: Bo
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             val meta = listOfNotNull(c.date?.take(4), durationLabel(c.durationSeconds))
             if (meta.isNotEmpty()) Text(meta.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.75f))
-            c.quality?.let { QualityBadge(it) }
+            c.quality?.let { ResolutionChip(it, small = true) }
+            if (c.subtitles) QualityBadge(stringResource(R.string.closed_captions))
+            app.concertvault.tv.data.soundLabel(c.audioCodec, c.audioChannels)?.let { QualityBadge(it) }
             if (c.progress?.watched == true) Icon(Icons.Check, contentDescription = stringResource(R.string.watched), tint = Palette.Accent, modifier = Modifier.size(14.dp))
             val p = c.progress
             val d = p?.durationSeconds ?: c.durationSeconds

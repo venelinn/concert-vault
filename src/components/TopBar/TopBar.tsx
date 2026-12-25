@@ -79,7 +79,8 @@ function NavLinks({ items, reviews = 0, list }: NavLinksProps) {
   return NAV_ITEMS.filter((item) => !items || items.includes(item.key)).map((item) => (
     <Link
       key={item.key}
-      href={item.href}
+      // With something flagged on a TV, Settings opens straight on the list.
+      href={item.key === "settings" && reviews > 0 ? "/settings/flagged" : item.href}
       className={styles.topbar__pill}
       data-home={String(item.key === "home")}
       aria-current={isActive(item.key, item.href) ? "page" : undefined}

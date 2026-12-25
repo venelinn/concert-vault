@@ -48,6 +48,11 @@ data class ConcertNas(
     val mediaType: String,
     val available: Boolean,
     val quality: String? = null,
+    /** The main file has subtitles the player can show: a "CC" label beside HD / SD. */
+    val subtitles: Boolean = false,
+    /** The main file's sound (ffprobe codec name, channels), for the card's "DTS 5.1". */
+    val audioCodec: String? = null,
+    val audioChannels: Int? = null,
     val durationSeconds: Double? = null,
     val poster: String? = null,
     val backdrop: String? = null,
@@ -56,6 +61,8 @@ data class ConcertNas(
     val inMyList: Boolean = false,
     /** Flagged for a chapters review when the Mac published (spec 010). */
     val chaptersFlagged: Boolean = false,
+    /** Why it was flagged when the Mac published (older snapshots: only [chaptersFlagged]). */
+    val flags: List<String> = emptyList(),
     val progress: Progress? = null,
     val plot: String? = null,
     val formatLabel: String = "",

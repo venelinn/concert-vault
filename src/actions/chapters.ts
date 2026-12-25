@@ -9,7 +9,7 @@ import { access } from "node:fs/promises"
 import path from "node:path"
 import { adoptConvertedFile, adoptFileChapters } from "@/lib/chapters/refresh"
 import { chapterVideos, mainVideo, openSession, readDraft, startSession, stopSession, toolInstalled } from "@/lib/chapters/tool"
-import { clearReview } from "@/lib/db/chapter-review"
+import { clearReason, clearReview } from "@/lib/db/chapter-review"
 import { effective, getConcert, listMediaFiles } from "@/lib/db/concerts"
 import { getDb } from "@/lib/db/connection"
 import { getSettings } from "@/lib/db/settings"
@@ -81,8 +81,8 @@ export async function saveChapters(concertId: string, video?: string): Promise<R
   const outcome = await writeChapterFile(getDb(), concertId, found.target.relPath, chapters)
   if ("error" in outcome) return err(outcome.error === "offline" ? "sourceOffline" : "concertNotFound")
   if (outcome.result === "skipped-not-ours") return err("chaptersFileNotOurs")
-  // Fixed: a flag from the TV (spec 010) is done.
-  clearReview(getDb(), concertId)
+  // Fixed: a "wrong chapters" flag from the TV (spec 010) is done; other reasons stay.
+  clearReason(getDb(), concertId, "chapters")
   revalidatePath("/", "layout")
   return ok({ count: chapters.length })
 }
@@ -94,7 +94,7 @@ export async function refreshChapters(concertId: string, video?: string): Promis
   if (!found.ok) return found
   const count = await adoptFileChapters(getDb(), concertId, found.target.relPath, found.target.absPath)
   if (count > 0) {
-    clearReview(getDb(), concertId)
+    clearReason(getDb(), concertId, "chapters")
     revalidatePath("/", "layout")
   }
   return ok({ count })
@@ -122,7 +122,7 @@ export async function adoptConvertedVideo(concertId: string, input: { from: stri
   const db = getDb()
   if (!(await adoptConvertedFile(db, concertId, relPath, newRel, newAbs))) return err("chaptersConvertedNotFound")
   const count = await adoptFileChapters(db, concertId, newRel, newAbs)
-  if (count > 0) clearReview(db, concertId)
+  if (count > 0) clearReason(db, concertId, "chapters")
   revalidatePath("/", "layout")
   return ok({ count })
 }

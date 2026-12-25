@@ -210,6 +210,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     var backupStatus by remember { mutableStateOf<String?>(null) }
     val concertsState = remember { ConcertsState() }
     val myListState = remember { ConcertsState() }
+    val documentariesState = remember { app.concertvault.tv.ui.DocumentariesState() }
     var notice by remember { mutableStateOf<String?>(null) }
     // The opening animation plays over the first screen while it loads.
     var intro by remember { mutableStateOf(true) }
@@ -826,6 +827,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 )
             }
             Screen.Documentaries -> DocumentariesScreen(
+                state = documentariesState,
                 shows = playlists?.filter { it.isShow && it.items.isNotEmpty() },
                 films = docFilms,
                 concerts = playlistConcerts,

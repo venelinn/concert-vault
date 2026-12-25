@@ -46,7 +46,25 @@ data class ProgressReport(val fileId: String?, val positionSeconds: Double, val 
 
 /** PUT /review/:concertId body (spec 010): where playback was when the chapters were flagged. */
 @Serializable
-data class ReviewMark(val positionSeconds: Double? = null, val song: String? = null)
+data class ReviewMark(
+    val positionSeconds: Double? = null,
+    val song: String? = null,
+    /** Why ([FlagReason.key]); the Mac takes none as "chapters". */
+    val reason: String? = null,
+    /** What the player saw: sound format and output, decoder, last error. */
+    val detail: String? = null,
+)
+
+/** Why a concert is flagged on the TV (spec 010, 2026-12-24); the Mac lists it with the reason. */
+enum class FlagReason(val key: String) {
+    Chapters("chapters"), Playback("playback"), Sound("sound"), Picture("picture"), Subtitles("subtitles"), Info("info");
+
+    companion object {
+        fun of(key: String) = entries.firstOrNull { it.key == key }
+        /** Known keys only, in menu order. */
+        fun ordered(keys: Collection<String>): List<String> = entries.map { it.key }.filter { it in keys }
+    }
+}
 
 @Serializable
 data class ConcertDetail(
@@ -59,6 +77,11 @@ data class ConcertDetail(
     val mediaType: String,
     val available: Boolean,
     val quality: String? = null,
+    /** The main file has subtitles the player can show: a "CC" label beside HD / SD. */
+    val subtitles: Boolean = false,
+    /** The main file's sound (ffprobe codec name, channels), for the card's "DTS 5.1". */
+    val audioCodec: String? = null,
+    val audioChannels: Int? = null,
     val durationSeconds: Double? = null,
     val poster: String? = null,
     val backdrop: String? = null,
@@ -72,11 +95,15 @@ data class ConcertDetail(
     val resume: Resume? = null,
     /** Flagged for a chapters review (spec 010); the owner fixes it on the Mac. */
     val chaptersFlagged: Boolean = false,
+    /** Why it is flagged ([FlagReason] keys); an older Mac sends only [chaptersFlagged]. */
+    val flags: List<String> = emptyList(),
     /** Its extras (the "Extras" / "Bonus" folder), each played on its own; never part of [playlist]. */
     val extras: List<PlayableFile> = emptyList(),
     /** A documentary or film (spec 013): subtitles may come on by themselves (spec 014). */
     val film: Boolean = false,
 ) {
+    /** The flag's reasons, also from an older Mac that only knows "chapters flagged". */
+    val flagReasons: List<String> get() = flags.ifEmpty { if (chaptersFlagged) listOf(FlagReason.Chapters.key) else emptyList() }
     val show get() = title ?: venue
 
     /** The first file's sound ("Dolby Digital 5.1"): the format label without the container and picture codec. */
@@ -120,6 +147,11 @@ data class ConcertSummary(
     val mediaType: String,
     val available: Boolean,
     val quality: String? = null,
+    /** The main file has subtitles the player can show: a "CC" label beside HD / SD. */
+    val subtitles: Boolean = false,
+    /** The main file's sound (ffprobe codec name, channels), for the card's "DTS 5.1". */
+    val audioCodec: String? = null,
+    val audioChannels: Int? = null,
     val durationSeconds: Double? = null,
     val poster: String? = null,
     val backdrop: String? = null,
@@ -191,7 +223,7 @@ data class SoundCount(val sound: String, val count: Int)
 
 /** Sound filter tags: the Mac's names and the web URL keys (?sound=51), in display order. */
 enum class SoundTag(val tag: String, val urlKey: String) {
-    Immersive("immersive", "atmos"), Ch71("7.1", "71"), Ch51("5.1", "51"), Stereo("stereo", "stereo"), Lossless("lossless", "lossless"), HiRes("hires", "hires");
+    Immersive("immersive", "atmos"), Ch71("7.1", "71"), Ch51("5.1", "51"), Stereo("stereo", "stereo"), Dts("dts", "dts"), Lossless("lossless", "lossless"), HiRes("hires", "hires");
 
     companion object {
         fun of(tag: String) = entries.firstOrNull { it.tag == tag }

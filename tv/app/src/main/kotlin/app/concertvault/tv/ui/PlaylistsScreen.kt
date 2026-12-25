@@ -54,7 +54,7 @@ fun playlistName(p: Playlist): String = p.name
 fun playlistSeconds(p: Playlist, concerts: Map<String, ConcertSummary>): Double =
     p.items.sumOf { if (it.isSong) it.seconds ?: 0.0 else concerts[it.concertId]?.durationSeconds ?: 0.0 }
 
-/** "12 items · 2 h 05 min"; a TV show counts episodes (spec 013). */
+/** "12 items · 2h 5min"; a TV show counts episodes (spec 013). */
 @Composable
 fun playlistMeta(p: Playlist, concerts: Map<String, ConcertSummary>): String =
     listOfNotNull(

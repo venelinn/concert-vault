@@ -32,8 +32,8 @@ interface CatalogSource {
         if (durationSeconds == null || durationSeconds <= 0) ApiResult.Failed("noDuration")
         else reportProgress(concertId, ProgressReport(null, 0.0, durationSeconds, durationSeconds))
 
-    /** Flags the concert's chapters for a review on the Mac (spec 010), with where playback was; or unflags it. */
-    suspend fun setChaptersFlag(id: String, flagged: Boolean, mark: ReviewMark = ReviewMark()): ApiResult<Unit>
+    /** Flags the concert on the Mac for [reason] (a [FlagReason] key, spec 010), with where playback was; or takes that reason off. */
+    suspend fun setFlag(id: String, reason: String, flagged: Boolean, mark: ReviewMark = ReviewMark()): ApiResult<Unit>
     suspend fun samples(): ApiResult<Samples>
 
     /**

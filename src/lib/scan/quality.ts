@@ -18,7 +18,12 @@ export type FileQuality = {
   lossless: boolean
   /** Chapter marks read by the same probe (song titles in most concert MKV/MP4s); not a quality. */
   chapters?: Chapter[]
+  /** Subtitle tracks the TV player can show (SUBTITLE_CODECS); undefined when not probed. */
+  subtitles?: number
 }
+
+/** Subtitle formats the TV player shows (spec 014: text and Blu-ray / DVD / DVB pictures). */
+export const SUBTITLE_CODECS = new Set(["subrip", "srt", "ass", "ssa", "webvtt", "mov_text", "hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle"])
 
 export const EMPTY_QUALITY: FileQuality = {
   width: null,
@@ -106,6 +111,7 @@ export function qualityFromProbe(data: { streams?: ProbeStream[]; format?: { bit
     bitDepth: num(audio?.bits_per_raw_sample),
     bitrate: num(data.format?.bit_rate),
     lossless: audio ? LOSSLESS_CODECS.test(audio.codec_name ?? "") || /dts-hd ma/i.test(audio.profile ?? "") : false,
+    subtitles: streams.filter((s) => s.codec_type === "subtitle" && SUBTITLE_CODECS.has(s.codec_name ?? "")).length,
   }
 }
 
@@ -139,6 +145,12 @@ export type ConcertQuality = {
   hiRes: boolean
   bitDepth: number | null
   sampleRate: number | null
+  /** The main file has subtitles the TV can show (the TV's "CC" label); absent in older scans. */
+  subtitles?: boolean
+  /** The main file's best audio track is DTS (DTS, DTS-HD, DTS:X): the Sound filter's "DTS". */
+  dts?: boolean
+  /** The main file's best audio codec as ffprobe names it ("dts", "truehd", "ac3"…), for the TV's cards. */
+  audioCodec?: string | null
 }
 
 export function resolutionClass(width: number | null, height: number | null): ConcertQuality["resolution"] {
@@ -171,11 +183,14 @@ export function summarizeQuality(files: { bytes: number; quality: FileQuality }[
     hiRes: main.lossless && ((main.bitDepth ?? 0) > 16 || (main.sampleRate ?? 0) > 48_000),
     bitDepth: main.bitDepth,
     sampleRate: main.sampleRate,
+    subtitles: (main.subtitles ?? 0) > 0,
+    dts: main.audioCodec === "dts",
+    audioCodec: main.audioCodec,
   }
 }
 
 /** Sound filter tags (Catalog → Sound, TV Concerts tab), from a concert's best audio track. */
-export const SOUND_TAGS = ["immersive", "7.1", "5.1", "stereo", "lossless", "hires"] as const
+export const SOUND_TAGS = ["immersive", "7.1", "5.1", "stereo", "dts", "lossless", "hires"] as const
 export type SoundTag = (typeof SOUND_TAGS)[number]
 
 /** The sound tags of a concert: Atmos / DTS:X, its channel layout, lossless and hi-res. */
@@ -186,6 +201,7 @@ export function soundTags(q: ConcertQuality | null | undefined): SoundTag[] {
   if (q.channels === "7.1") out.push("7.1")
   else if (q.channels === "5.1") out.push("5.1")
   else if (q.channels === "Stereo" || q.channels === "Mono") out.push("stereo")
+  if (q.dts) out.push("dts")
   if (q.lossless) out.push("lossless")
   if (q.hiRes) out.push("hires")
   return out
@@ -207,6 +223,8 @@ export function soundTagSql(tag: SoundTag, column = "c.quality"): string {
       return `${j("lossless")} = 1`
     case "hires":
       return `${j("hiRes")} = 1`
+    case "dts":
+      return `${j("dts")} = 1`
   }
 }
 

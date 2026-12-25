@@ -263,6 +263,7 @@ internal fun soundLabel(tag: SoundTag): String = stringResource(
         SoundTag.Ch71 -> R.string.sound_71
         SoundTag.Ch51 -> R.string.sound_51
         SoundTag.Stereo -> R.string.sound_stereo
+        SoundTag.Dts -> R.string.sound_dts
         SoundTag.Lossless -> R.string.sound_lossless
         SoundTag.HiRes -> R.string.sound_hires
     },

@@ -116,14 +116,17 @@ fun PosterCard(
                         Box(Modifier.fillMaxHeight().fillMaxWidth(share).background(Palette.Progress))
                     }
                 }
-                concert.quality?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Palette.Text,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(4.dp)
-                            .background(Palette.Background.copy(alpha = 0.7f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp),
-                    )
+                // "HD", and "CC" when the film has subtitles the player can show.
+                if (concert.quality != null || concert.subtitles) Row(Modifier.align(Alignment.BottomStart).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    concert.quality?.let { ResolutionChip(it, small = true) }
+                    if (concert.subtitles) {
+                        Text(
+                            stringResource(R.string.closed_captions),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Palette.Text,
+                            modifier = Modifier.background(Palette.Background.copy(alpha = 0.7f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp),
+                        )
+                    }
                 }
             }
         }

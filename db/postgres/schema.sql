@@ -320,7 +320,9 @@ CREATE TABLE IF NOT EXISTS chapter_review (
   flagged_at timestamptz NOT NULL,
   position_seconds double precision,
   song text,
-  device text
+  device text,
+  reasons jsonb,
+  detail text
 );
 CREATE INDEX IF NOT EXISTS chapter_review_flagged_at ON chapter_review (flagged_at);
 

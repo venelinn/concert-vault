@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { test } from "node:test"
-import { clearReview, flagForReview, isFlaggedForReview, reviewCount, reviewQueue } from "../../src/lib/db/chapter-review.ts"
+import { clearReason, clearReview, flagForReview, flagReasons, isFlaggedForReview, reviewCount, reviewQueue } from "../../src/lib/db/chapter-review.ts"
 import { openDatabase } from "../../src/lib/db/connection.ts"
 import { insertConcert } from "../../src/lib/db/concerts.ts"
 import { insertSource } from "../../src/lib/db/sources.ts"
@@ -65,4 +65,30 @@ test("flags from a TV arrive through the NAS, newest wins", async () => {
   writeTv(folder, [{ concertId: ids[0], kind: "review", review: false, at: t(6) }])
   await mergeViewing(db, folder)
   assert.equal(reviewCount(db), 0)
+})
+
+test("a flag gathers reasons; saving chapters takes only the chapters reason off", () => {
+  const { db, ids } = seed()
+  flagForReview(db, ids[0], { reason: "sound", detail: "DTS 5.1 · 96 kHz · passed through" }, t(1))
+  flagForReview(db, ids[0], {}, t(2)) // an older TV: no reason = chapters
+  assert.deepEqual(flagReasons(db, ids[0]), ["chapters", "sound"])
+  assert.equal(reviewQueue(db)[0].detail, "DTS 5.1 · 96 kHz · passed through", "a flag without details keeps the earlier ones")
+  clearReason(db, ids[0], "chapters", t(3))
+  assert.deepEqual(flagReasons(db, ids[0]), ["sound"])
+  clearReason(db, ids[0], "sound", t(4))
+  assert.equal(isFlaggedForReview(db, ids[0]), false)
+  assert.deepEqual(flagReasons(db, ids[1]), [])
+})
+
+test("a reason from a TV arrives through the NAS, and can be taken off there", async () => {
+  const { db, ids, folder } = seed()
+  flagForReview(db, ids[0], {}, t(3)) // chapters, flagged on another TV later
+  writeTv(folder, [
+    { concertId: ids[0], kind: "review", review: true, reason: "playback", detail: "stuck at 0:00", at: t(1) },
+  ])
+  await mergeViewing(db, folder)
+  assert.deepEqual(flagReasons(db, ids[0]), ["chapters", "playback"], "an older change still adds its reason")
+  writeTv(folder, [{ concertId: ids[0], kind: "review", review: false, reason: "playback", at: t(6) }])
+  await mergeViewing(db, folder)
+  assert.deepEqual(flagReasons(db, ids[0]), ["chapters"])
 })

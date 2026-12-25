@@ -49,3 +49,20 @@ device?) and `viewing_removal.review_removed_at`. Code: `src/lib/db/chapter-revi
 ## Contracts
 
 See `contracts/chapter-review.md`.
+
+## Update 2026-12-24 (TV 0.15): reasons and Settings → Flagged on TV
+
+- **FR-009** Flag opens "What's wrong?" in the player (a panel like Audio): Wrong chapters, Won't play,
+  Sound problem, Picture problem, Subtitles problem, Wrong info or artwork, each with a line saying what it
+  covers. OK flags a reason (ticked) or takes it off; several can be flagged. The confirmation names it
+  ("Sound problem flagged · see it in Concertio on the Mac").
+- **FR-010** Each flag carries what the player saw (`detail`): container and codec, picture size and
+  decoder, sound and how it plays (passed through / decoded), where playback is, dropped frames, the last
+  error. So a "won't play" can be looked into from the Mac.
+- **FR-011** One row per concert keeps the set of reasons (`chapter_review.reasons`, JSON; null = chapters).
+  Saving chapters takes only the `chapters` reason off (`clearReason`); Dismiss takes the whole flag off.
+- **FR-012** The list moved to its own page, **Settings → Flagged on TV** (`/settings/flagged`), with the red
+  count on its menu item; the top bar's Settings pill opens it while anything is flagged. Each row shows the
+  reasons as chips, where the owner was, the TV, when, and "TV saw: …". Fix chapters shows only for a
+  chapters flag. Settings → Chapters no longer lists flags.
+- **FR-013** The TV concert page chip reads "Flagged: Sound problem, Wrong chapters".

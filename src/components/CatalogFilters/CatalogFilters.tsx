@@ -21,7 +21,7 @@ type CatalogFiltersProps = {
 export const QUALITY_LABEL_KEYS: Record<QualityTier, string> = { "4K": "uhd", "Full HD": "fhd", HD: "hd", SD: "sd" }
 
 /** Message keys for the sound tags (Catalog.sound.*). */
-export const SOUND_LABEL_KEYS: Record<SoundTag, string> = { immersive: "immersive", "7.1": "s71", "5.1": "s51", stereo: "stereo", lossless: "lossless", hires: "hires" }
+export const SOUND_LABEL_KEYS: Record<SoundTag, string> = { immersive: "immersive", "7.1": "s71", "5.1": "s51", stereo: "stereo", dts: "dts", lossless: "lossless", hires: "hires" }
 
 const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
 

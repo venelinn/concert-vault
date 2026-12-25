@@ -1,7 +1,7 @@
 // Loads catalog data for the TV API and maps it through present.ts (contracts/tv-api.md).
 
 import { artistArtFor, backdropsFor, postersFor, resolveConcertArt } from "../artwork/repo.ts"
-import { isFlaggedForReview } from "../db/chapter-review.ts"
+import { flagReasons } from "../db/chapter-review.ts"
 import { getConcert, listMediaFiles } from "../db/concerts.ts"
 import { listExtras } from "../db/extras.ts"
 import type { Db } from "../db/connection.ts"
@@ -36,6 +36,7 @@ export async function loadDetail(db: Db, id: string, viewing?: ViewingData): Pro
   const available = concert.status === "present" && !!source && (await isOnline(source.path))
   const art = resolveConcertArt(db, concert)
   const playlist = tvPlaylist(listMediaFiles(db, id))
+  const flags = flagReasons(db, id)
   return toDetail({
     item,
     plot: concert.plot,
@@ -46,7 +47,8 @@ export async function loadDetail(db: Db, id: string, viewing?: ViewingData): Pro
     playlist,
     // Only a file the TV will actually play can be resumed.
     resume: placeResume(resumeFor(db, id), playlist.map((f) => ({ id: f.id, durationSeconds: f.duration_seconds }))),
-    chaptersFlagged: isFlaggedForReview(db, id),
+    flags,
+    chaptersFlagged: flags.includes("chapters"),
     extras: listExtras(db, id),
     viewing,
   })

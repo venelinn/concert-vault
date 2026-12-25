@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.res.stringResource
+import app.concertvault.tv.R
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -129,7 +131,8 @@ fun ConcertList(
                         Text(head.orEmpty(), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(200.dp))
                         Text(under.orEmpty(), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         c.date?.let { Text(it.take(4), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = Palette.TextMuted) }
-                        c.quality?.let { Chip(it, strong = true) }
+                        c.quality?.let { ResolutionChip(it) }
+                        if (c.subtitles) OutlineChip(stringResource(R.string.closed_captions))
                         if (c.inMyList) androidx.tv.material3.Icon(Icons.Check, contentDescription = null, tint = Palette.TextMuted, modifier = Modifier.width(14.dp))
                     }
                 }

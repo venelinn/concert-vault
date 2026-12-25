@@ -4,6 +4,7 @@ import java.io.File
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import app.concertvault.tv.data.FlagReason
 import app.concertvault.tv.data.history.Session
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -31,6 +32,9 @@ class ViewingLog(private val file: File) {
         /** kind "review": flagged (true) or unflagged for a chapters review, with where playback was (spec 010). */
         val review: Boolean? = null,
         val song: String? = null,
+        /** kind "review": why ([FlagReason] key; null = "chapters", older TVs) and what the player saw. */
+        val reason: String? = null,
+        val detail: String? = null,
         /** kind "playlist": the whole playlist as this TV has it, or its deletion (spec 011); concertId is its id. */
         val playlist: app.concertvault.tv.data.Playlist? = null,
         /** kind "songlist": a song list saved or deleted on this TV (spec 012 phase 2); concertId is its id. */
@@ -88,11 +92,19 @@ class ViewingLog(private val file: File) {
         add(Change(playlist.id, "playlist", playlist.deletedAt ?: playlist.updatedAt, playlist = playlist))
 
     /** The last chapters flag made on this TV and not merged yet, or null. */
-    @Synchronized fun reviewChange(id: String): Boolean? =
-        changes.lastOrNull { it.concertId == id && it.kind == "review" }?.review
+    /** The flag's reasons as [base] (the snapshot's) with this TV's changes not merged yet on top. */
+    @Synchronized fun reviewFlags(id: String, base: List<String>): List<String> {
+        val set = base.toMutableSet()
+        for (c in changes) if (c.concertId == id && c.kind == "review") {
+            val r = c.reason ?: "chapters"
+            if (c.review == true) set += r else set -= r
+        }
+        return FlagReason.ordered(set)
+    }
 
-    fun setReview(id: String, flagged: Boolean, position: Double?, song: String?) {
-        add(Change(id, "review", now(), review = flagged, position = position?.takeIf { flagged }, song = song?.take(200)?.takeIf { flagged }))
+    fun setReview(id: String, reason: String, flagged: Boolean, position: Double?, song: String?, detail: String? = null) {
+        add(Change(id, "review", now(), review = flagged, position = position?.takeIf { flagged }, song = song?.take(200)?.takeIf { flagged },
+            reason = reason, detail = detail?.take(400)?.takeIf { flagged }))
         onUrgent?.invoke()
     }
 
@@ -139,7 +151,8 @@ class ViewingLog(private val file: File) {
     @Synchronized private fun add(change: Change) {
         // Progress reports come every few seconds: keep only the newest for a concert.
         if (change.kind == "progress") changes.removeAll { it.concertId == change.concertId && it.kind == "progress" }
-        if (change.kind == "review") changes.removeAll { it.concertId == change.concertId && it.kind == "review" }
+        // One change per reason: flagging "sound" keeps a "chapters" flag waiting for the Mac.
+        if (change.kind == "review") changes.removeAll { it.concertId == change.concertId && it.kind == "review" && (it.reason ?: "chapters") == (change.reason ?: "chapters") }
         if (change.kind == "playlist" || change.kind == "songlist") changes.removeAll { it.concertId == change.concertId && it.kind == change.kind }
         changes.add(change)
         save()

@@ -1,6 +1,6 @@
 "use client"
 
-import { BarChart3, BookOpen, CloudDownload, Folder, Globe, HardDriveDownload, Library, ListMusic, PanelLeftClose, PanelLeftOpen, Tv, type LucideIcon } from "lucide-react"
+import { BarChart3, BookOpen, CloudDownload, Flag, Folder, Globe, HardDriveDownload, Library, ListMusic, PanelLeftClose, PanelLeftOpen, Tv, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -9,7 +9,7 @@ import { cx } from "@/lib/cx"
 import { SETTINGS_NAV_COOKIE } from "./cookie"
 import styles from "./SettingsNav.module.scss"
 
-type Item = { key: "sources" | "stats" | "chapters" | "collections" | "online" | "backup" | "publish" | "tv" | "install"; href: string; icon: LucideIcon; tone: 1 | 2 | 3 | 4 | 5 | 6 }
+type Item = { key: "sources" | "stats" | "flagged" | "chapters" | "collections" | "online" | "backup" | "publish" | "tv" | "install"; href: string; icon: LucideIcon; tone: 1 | 2 | 3 | 4 | 5 | 6 }
 
 /** The Settings menu. `tone` matches each page's card colour (SettingsGroup). */
 export const SETTINGS_GROUPS: { key: "library" | "data"; items: Item[] }[] = [
@@ -18,6 +18,7 @@ export const SETTINGS_GROUPS: { key: "library" | "data"; items: Item[] }[] = [
     items: [
       { key: "stats", href: "/settings/stats", icon: BarChart3, tone: 2 },
       { key: "sources", href: "/settings/sources", icon: Folder, tone: 1 },
+      { key: "flagged", href: "/settings/flagged", icon: Flag, tone: 5 },
       { key: "chapters", href: "/settings/chapters", icon: ListMusic, tone: 3 },
       { key: "collections", href: "/settings/collections", icon: Library, tone: 4 },
     ],
@@ -46,7 +47,7 @@ function onLaptop(change: () => void) {
 
 type SettingsNavProps = {
   initialCollapsed: boolean | null
-  /** Concerts flagged on a TV for a chapters review (spec 010): a count on Chapters. */
+  /** Concerts flagged on a TV (spec 010): a count on Flagged. */
   reviews?: number
 }
 
@@ -85,7 +86,7 @@ export function SettingsNav({ initialCollapsed, reviews = 0 }: SettingsNavProps)
             {group.items.map((item) => {
               const Icon = item.icon
               const current = pathname.startsWith(item.href)
-              const count = item.key === "chapters" ? reviews : 0
+              const count = item.key === "flagged" ? reviews : 0
               const name = count > 0 ? `${t(`item.${item.key}`)}, ${t("reviews", { count })}` : t(`item.${item.key}`)
               return (
                 <li key={item.key} className={styles.nav__item}>

@@ -59,6 +59,7 @@
     <string name="sound_stereo">Stereo</string>
     <string name="sound_lossless">Lossless</string>
     <string name="sound_hires">Hi-Res</string>
+    <string name="sound_dts">DTS</string>
     <string name="audio_track_best">Best available</string>
     <string name="audio_track_best_hint">Surround (5.1, 7.1) when your sound system plays it, else the best stereo track</string>
     <string name="audio_track_stereo">Stereo first</string>
@@ -465,12 +466,28 @@
     <string name="screensaver_sound_hires">Hi-Res</string>
     <string name="screensaver_sound_stereo">Stereo</string>
     <!-- Chapters review (spec 010) -->
-    <string name="player_flag_chapters">Flag wrong chapters</string>
-    <string name="player_unflag_chapters">Chapters flagged · press to unflag</string>
-    <string name="player_chapters_flagged">Chapters flagged · fix them in Concertio on the Mac</string>
-    <string name="player_chapters_unflagged">Chapters flag removed</string>
+    <string name="player_flag">Flag a problem</string>
+    <string name="player_flagged">Flagged · change</string>
+    <string name="player_flag_title">What\'s wrong?</string>
+    <string name="player_flag_note">Shows on the Mac in Settings → Chapters, with where you were and what the TV saw. Press again to take it off.</string>
+    <string name="player_flagged_reason">%1$s flagged · see it in Concertio on the Mac</string>
+    <string name="player_unflagged_reason">%1$s · flag removed</string>
+    <string name="flag_chapters">Wrong chapters</string>
+    <string name="flag_chapters_hint">A song starts at the wrong time, or has the wrong name</string>
+    <string name="flag_chapters_hint_film">A chapter starts at the wrong time, or has the wrong name</string>
+    <string name="flag_playback">Won\'t play</string>
+    <string name="flag_playback_hint">Stuck, freezes, stops or skips</string>
+    <string name="flag_sound">Sound problem</string>
+    <string name="flag_sound_hint">No sound, chops, crackles or out of sync</string>
+    <string name="flag_picture">Picture problem</string>
+    <string name="flag_picture_hint">Stutters, blocky, wrong shape or colours</string>
+    <string name="flag_subtitles">Subtitles problem</string>
+    <string name="flag_subtitles_hint">Missing, out of sync or the wrong language</string>
+    <string name="flag_info">Wrong info or artwork</string>
+    <string name="flag_info_hint">Artist, date, title, poster or logo</string>
     <string name="player_chapters_flag_failed">Couldn\'t reach the Mac · try again</string>
     <string name="concert_chapters_flagged">Chapters flagged</string>
+    <string name="concert_flagged">Flagged: %1$s</string>
     <!-- Documentaries (spec 013) -->
     <string name="nav_documentaries">Documentaries</string>
     <string name="documentaries_title">Documentaries</string>
@@ -518,4 +535,6 @@
     <string name="subtitles_position_high_hint">Clear of on-screen names and captions</string>
     <string name="subtitles_bold">Bold</string>
     <string name="subtitles_preview">This is how your subtitles look.</string>
+    <!-- Beside HD / SD when the film has subtitles the player can show. -->
+    <string name="closed_captions">CC</string>
 </resources>

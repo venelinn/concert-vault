@@ -21,6 +21,11 @@ export type ConcertSummary = {
   mediaType: "audio" | "video"
   available: boolean
   quality: ResolutionTier | null
+  /** Subtitles the TV can show are in the main file (the "CC" label beside HD / SD). */
+  subtitles: boolean
+  /** The main file's sound, for the card's "DTS 5.1" (ffprobe codec name, channel count). */
+  audioCodec: string | null
+  audioChannels: number | null
   durationSeconds: number | null
   poster: string | null
   /** Wide image behind the focused concert (rows) or the page (details). */
@@ -56,8 +61,10 @@ export type ConcertDetail = ConcertSummary & {
   formatLabel: string
   playlist: PlayableFile[]
   resume: { fileId: string; positionSeconds: number } | null
-  /** Flagged on a TV for a chapters review (spec 010). */
+  /** Flagged on a TV for wrong chapters (spec 010); what older TVs read. */
   chaptersFlagged: boolean
+  /** Why it is flagged on a TV ("chapters", "playback", "sound"…; empty = not flagged). */
+  flags: string[]
   /** The concert's extras (FR-002 rule 3a), each played on its own; never part of [playlist]. */
   extras: PlayableFile[]
   /** A documentary or film (spec 013): its subtitles may come on by themselves (spec 014). */
@@ -75,6 +82,8 @@ export function artUrl(view: ArtworkView | null | undefined, size: "sm" | "lg"):
   return view ? `art/${view.id}/${size}?v=${view.version}` : null
 }
 
+const CHANNEL_COUNT: Record<string, number> = { "7.1": 8, "5.1": 6, Stereo: 2, Mono: 1 }
+
 export function toSummary(item: CatalogItem, art: SummaryArt = {}, viewing: ViewingData = {}): ConcertSummary {
   return {
     id: item.id,
@@ -87,6 +96,9 @@ export function toSummary(item: CatalogItem, art: SummaryArt = {}, viewing: View
     mediaType: item.mediaType,
     available: item.status === "present",
     quality: resolutionTier(item.quality?.resolution) ?? null,
+    subtitles: item.quality?.subtitles === true,
+    audioCodec: item.quality?.audioCodec ?? null,
+    audioChannels: CHANNEL_COUNT[item.quality?.channels ?? ""] ?? null,
     durationSeconds: item.durationSeconds,
     poster: artUrl(art.poster, "sm"),
     // Cards are at most ~700 px wide on a 1080p TV: the 1280 px backdrop and 400 px logo are plenty
@@ -170,6 +182,7 @@ export function toDetail(input: {
   viewing?: ViewingData
   resume?: { fileId: string; positionSeconds: number } | null
   chaptersFlagged?: boolean
+  flags?: string[]
   extras?: MediaFileRow[]
 }): ConcertDetail {
   const playlist = input.playlist.map((f) => toPlayableFile(f, input.playlist.length > 1, input.item.film))
@@ -184,6 +197,7 @@ export function toDetail(input: {
     playlist,
     resume: input.resume ?? null,
     chaptersFlagged: input.chaptersFlagged ?? false,
+    flags: input.flags ?? [],
     // Each extra stands alone: titled by its own name ("Like A Prayer"), its chapters kept.
     extras: (input.extras ?? []).map((f) => toPlayableFile(f, true)),
     film: input.item.film,

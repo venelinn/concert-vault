@@ -104,6 +104,7 @@
       "s51": "5.1",
       "stereo": "Stereo",
       "lossless": "Lossless",
+      "dts": "DTS",
       "hires": "Hi-Res"
     },
     "decadeLabel": "Decade",
@@ -996,6 +997,7 @@
       "chapters": "Chapters",
       "collections": "Collections",
       "online": "Posters & band info",
+      "flagged": "Flagged on TV",
       "backup": "Backup & export",
       "publish": "Publish to the web",
       "tv": "TV",
@@ -1007,6 +1009,7 @@
       "chapters": "Song titles for your videos",
       "collections": "Lists that fill themselves",
       "online": "Official posters, photos and bios",
+      "flagged": "Problems you marked while watching",
       "backup": "Download or restore your catalog",
       "publish": "A read-only copy online",
       "tv": "Watch on your Google TV",
@@ -1016,6 +1019,7 @@
       "collections": "Collections fill themselves from your catalog: documentaries, series like MTV Unplugged, festivals, venues and decades. Choose which ones show under Playlists, here and on your TVs. A collection needs at least 3 concerts.",
       "chapters": "Give a concert video its songs: the Concert Chapters app listens to the video, looks up the setlist and drafts where each song starts. You check the draft, then save it next to the video. The video itself is never changed.",
       "online": "Concertio works fully offline. Turn this on to look up official posters, band photos, bios and genres when you ask for them.",
+      "flagged": "Concerts you flagged on a TV while watching: wrong chapters, won't play, sound, picture, subtitles or wrong info. Each shows where you were and what the TV saw, so it can be looked into here.",
       "backup": "Keep a copy of your catalog (sources, details, notes and duplicate choices) or move it to another database.",
       "publish": "Builds a password-protected, read-only copy of your catalog (posters, band info and notes, with no folder paths, drive names or file details) and puts it on your Netlify site. Your Mac stays the only source.",
       "tv": "Play your concerts on a Google TV at home with the Concertio TV app. Files stream from this Mac as they are. Nothing leaves your home network, and only TVs you pair can connect."
@@ -1150,12 +1154,22 @@
     },
     "review": {
       "title": "{count, plural, one {# concert flagged on TV} other {# concerts flagged on TV}}",
-      "description": "Concerts you flagged on the TV because their chapters are wrong. Saving the chapters again takes a concert off this list.",
+      "description": "Newest first. Saving a concert's chapters again takes its chapters flag off; dismiss the others once they're sorted.",
+      "empty": "Nothing flagged. On the TV, press Flag in the player when something's wrong with a concert.",
+      "reason": {
+        "chapters": "Wrong chapters",
+        "playback": "Won't play",
+        "sound": "Sound problem",
+        "picture": "Picture problem",
+        "subtitles": "Subtitles problem",
+        "info": "Wrong info or artwork"
+      },
+      "detail": "TV saw: {detail}",
       "at": "At {time}",
       "atSong": "At {time}, in {song}",
       "flagged": "Flagged {when}",
       "flaggedOn": "Flagged on {device} {when}",
-      "dismissFor": "Dismiss: the chapters of {name} are fine"
+      "dismissFor": "Dismiss the flag on {name}"
     }
   },
   "BandArt": {

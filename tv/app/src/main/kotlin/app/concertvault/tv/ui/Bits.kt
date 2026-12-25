@@ -34,7 +34,7 @@ import coil3.request.crossfade
 /** "#2b3a55" → Color, or null. */
 fun parseColor(hex: String?): Color? = hex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
 
-/** A small outlined label: "4K", "DTS 5.1", "2 h 05 min". */
+/** A small outlined label: "4K", "DTS 5.1", "2h 5min". */
 @Composable
 fun Chip(text: String, strong: Boolean = false) {
     Text(
@@ -44,6 +44,31 @@ fun Chip(text: String, strong: Boolean = false) {
         modifier = Modifier
             .background(if (strong) Palette.Text else Palette.Text.copy(alpha = 0.14f), RoundedCornerShape(4.dp))
             .padding(horizontal = 7.dp, vertical = 2.dp),
+    )
+}
+
+/**
+ * The picture tier ("4K", "HD", "SD") as everywhere on the web: a border in the tier's colour, a light
+ * fill of it over dark, white text. [small] for the labels on cards.
+ */
+@Composable
+fun ResolutionChip(tier: String, small: Boolean = false) {
+    val tone = when (tier) {
+        "4K" -> Palette.Uhd
+        "HD" -> Palette.Hd
+        "SD" -> Palette.Sd
+        else -> Palette.Text.copy(alpha = 0.45f)
+    }
+    val shape = RoundedCornerShape(4.dp)
+    Text(
+        tier,
+        style = if (small) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
+        color = Color.White,
+        modifier = Modifier
+            .background(Color.Black.copy(alpha = 0.55f), shape)
+            .background(tone.copy(alpha = 0.3f), shape)
+            .border(1.dp, tone, shape)
+            .padding(horizontal = if (small) 5.dp else 7.dp, vertical = if (small) 1.dp else 2.dp),
     )
 }
 
