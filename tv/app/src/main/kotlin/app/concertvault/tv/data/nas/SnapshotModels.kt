@@ -70,6 +70,8 @@ data class ConcertNas(
     val playlist: List<NasPlayableFile> = emptyList(),
     /** Extras on the NAS (older snapshots have none). */
     val extras: List<NasPlayableFile> = emptyList(),
+    /** The band's members (spec 017); photos are snapshot paths. Older snapshots have none. */
+    val members: app.concertvault.tv.data.TvMembers? = null,
     val resume: Resume? = null,
     val addedAt: String = "",
     val sortDate: String? = null,
@@ -82,6 +84,8 @@ data class ConcertNas(
     val resolution: String? = null,
     /** A documentary or movie rather than a concert recording (the Type filter). */
     val film: Boolean = false,
+    /** A home video (spec 018): kept out of the Concerts tab, the screensaver and Play next. */
+    val home: Boolean = false,
     /** The backdrop is good enough for the screensaver (spec 008). */
     val ambient: Boolean = false,
     val searchText: String = "",

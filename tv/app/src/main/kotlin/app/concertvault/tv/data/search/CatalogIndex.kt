@@ -29,6 +29,8 @@ data class IndexConcert(
     val audioCodec: String? = null,
     /** Picture tier as on the cards: "4K", "HD" (Full HD too) or "SD"; older Macs: null. */
     val quality: String? = null,
+    /** A home video (spec 018): not in the screensaver; Play next keeps home videos and concerts apart. */
+    val home: Boolean = false,
 )
 
 /** The whole index with the Mac's version (ETag), cached on the TV when paired. */
@@ -40,7 +42,7 @@ fun ConcertNas.toIndex(): IndexConcert = IndexConcert(
     id = id, artist = artist, title = title, date = date, venue = venue, city = city, poster = poster,
     playCount = playCount, lastPlayedAt = lastPlayedAt,
     ambient = backdrop?.takeIf { ambient }, logo = logo, sound = sound,
-    audioCodec = playlist.firstOrNull()?.audioCodec, quality = quality,
+    audioCodec = playlist.firstOrNull()?.audioCodec, quality = quality, home = home,
     songs = buildList {
         playlist.forEachIndexed { f, file ->
             if (file.chapters.isNotEmpty()) {

@@ -37,8 +37,9 @@
   }
 
   &__legend {
+    @include typo.ui-caption;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 5rem), 1fr));
     gap: var(--spacing-2) var(--spacing-4);
     margin: 0;
     padding: 0;
@@ -60,7 +61,6 @@
   }
 
   &__name {
-    @include typo.ui-body;
 
     color: var(--on-surface);
   }

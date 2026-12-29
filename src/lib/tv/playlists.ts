@@ -9,6 +9,7 @@ import { pickedShowArt } from "../shows/art.ts"
 import { showView } from "../shows/view.ts"
 import { artUrl } from "./present.ts"
 import { listShows } from "../shows/repo.ts"
+import { homeLists } from "../playlists/view.ts"
 
 export type TvEpisodeItem = { season?: number; episode?: number; episodeName?: string | null; episodePlot?: string | null }
 
@@ -17,7 +18,7 @@ export type TvPlaylist = Omit<PlaylistRecord, "items"> & {
   /** Read-only on the TV: a collection built from data (spec 012) or a TV show (spec 013). */
   auto: boolean
   /** Set for collections: what they're built from; "song" / "guest" for song lists (the owner may delete those); "show" for a TV show. */
-  category?: Category | "song" | "guest" | "show"
+  category?: Category | "song" | "guest" | "show" | "home"
   /** A show's own cover and backdrop (Show images), when the owner picked them. */
   cover?: string | null
   backdrop?: string | null
@@ -50,6 +51,26 @@ export function tvShows(db: Db): TvPlaylist[] {
 
 /** Collections never change on a TV; a fixed time keeps the NAS copy the same between publishes. */
 const COLLECTION_STAMP = "2000-01-01T00:00:00.000Z"
+
+/**
+ * Spec 018: a read-only playlist per Home videos folder, named after its source (category "home"), then
+ * "Home videos" for those typed by hand elsewhere. TV 0.17 shows them beside My list, older TVs among
+ * the collections.
+ */
+export function tvHomeVideos(db: Db): TvPlaylist[] {
+  return homeLists(db).map((l) => ({
+    id: l.id,
+    name: l.name ?? "Home videos",
+    description: null,
+    // Fixed, so the NAS copy stays the same between publishes while nothing changes.
+    updatedAt: COLLECTION_STAMP,
+    createdAt: COLLECTION_STAMP,
+    deletedAt: null,
+    items: l.ids.map((concertId) => ({ concertId })),
+    auto: true,
+    category: "home" as const,
+  }))
+}
 
 /** Song lists, then collections, as read-only playlists (songs, or whole concerts), oldest show first. */
 export function tvCollections(db: Db): TvPlaylist[] {
@@ -84,5 +105,5 @@ export function tvPlaylists(db: Db, withDeleted = false): TvPlaylist[] {
   const own = allPlaylistRecords(db)
     .filter((p) => withDeleted || !p.deletedAt)
     .map((p) => ({ ...p, auto: false }))
-  return [...own, ...tvCollections(db), ...tvShows(db)]
+  return [...own, ...tvHomeVideos(db), ...tvCollections(db), ...tvShows(db)]
 }

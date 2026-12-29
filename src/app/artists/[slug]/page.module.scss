@@ -10,6 +10,13 @@
     padding: 0 var(--page-gutter) var(--spacing-16);
   }
 
+  // Members (spec 017): a size container, so the row picks its circle size from its own width.
+  &__members {
+    display: grid;
+    gap: var(--spacing-8);
+    container-type: inline-size;
+  }
+
   &__actions {
     display: flex;
     flex-wrap: wrap;

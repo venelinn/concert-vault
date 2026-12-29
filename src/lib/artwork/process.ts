@@ -8,13 +8,17 @@ import sharp, { type Sharp } from "sharp"
 import { artworkDir } from "../db/connection.ts"
 
 export type ArtworkRole = "poster" | "backdrop" | "logo"
+/** Every shape the cache makes: the artwork roles plus a band member's square portrait (spec 017 M6). */
+export type ImageShape = ArtworkRole | "portrait"
 export type ArtworkSize = "sm" | "lg"
 
 /** Output sizes per role: sm for grids/cards, lg for hero/detail (sharp on Retina screens). */
-export const SIZES: Record<ArtworkRole, Record<ArtworkSize, { width: number; height: number }>> = {
+export const SIZES: Record<ImageShape, Record<ArtworkSize, { width: number; height: number }>> = {
   poster: { sm: { width: 400, height: 600 }, lg: { width: 1000, height: 1500 } },
   backdrop: { sm: { width: 1280, height: 720 }, lg: { width: 2560, height: 1440 } },
   logo: { sm: { width: 400, height: 200 }, lg: { width: 1000, height: 500 } },
+  /** A band member's round photo (spec 017 M6): web rows use sm, the TV lg. */
+  portrait: { sm: { width: 240, height: 240 }, lg: { width: 480, height: 480 } },
 }
 
 /** Bump when sizes/quality change: older cached files no longer match and are rebuilt. */
@@ -30,12 +34,12 @@ export const CACHE_VERSION = 2
 export type Fit = "crop" | "fill"
 
 /** Slot shape (width ÷ height) per role. */
-const SLOT_RATIO: Record<ArtworkRole, number> = { poster: 2 / 3, backdrop: 16 / 9, logo: 2 }
+const SLOT_RATIO: Record<ImageShape, number> = { poster: 2 / 3, backdrop: 16 / 9, logo: 2, portrait: 1 }
 /** How far a source's shape may be from the slot's and still be cropped (×/÷). A square in a 2:3 poster is 1.5 off → fill; a 4:3 frame in 16:9 is 1.33 → crop. */
 const CROP_TOLERANCE = 1.35
 
-export function fitFor(role: ArtworkRole, width: number, height: number, prefer?: Fit): Fit {
-  if (role === "logo" || prefer === "crop") return "crop"
+export function fitFor(role: ImageShape, width: number, height: number, prefer?: Fit): Fit {
+  if (role === "logo" || role === "portrait" || prefer === "crop") return "crop"
   if (prefer === "fill") return "fill"
   const off = width / height / SLOT_RATIO[role]
   return off > CROP_TOLERANCE || off < 1 / CROP_TOLERANCE ? "fill" : "crop"
@@ -171,7 +175,7 @@ async function withoutMargins(source: Sharp, width: number, height: number): Pro
  * Posters are cropped with sharp's "attention" strategy so a 16:9 video frame keeps its subject.
  */
 /** `prefer`: force a fit (video frames are always cropped: a small 16:9 picture inside a poster looks worse). */
-export async function processImage(input: string | Uint8Array, role: ArtworkRole, cacheKey: string, prefer?: Fit): Promise<Processed> {
+export async function processImage(input: string | Uint8Array, role: ImageShape, cacheKey: string, prefer?: Fit): Promise<Processed> {
   await mkdir(artworkDir(), { recursive: true })
   const rotated = sharp(input, { failOn: "error" }).rotate()
   const meta = await rotated.metadata()
@@ -184,6 +188,10 @@ export async function processImage(input: string | Uint8Array, role: ArtworkRole
   const { image: source, width: srcW, height: srcH } =
     role === "backdrop" ? await withoutBars(rotated, rotW, rotH) : role === "logo" ? await withoutMargins(rotated, rotW, rotH) : { image: rotated, width: rotW, height: rotH }
   const fit = fitFor(role, srcW, srcH, prefer)
+  // A tall portrait (spec 017) keeps its top: the face is near the top of nearly every Commons portrait,
+  // and an attention crop tends to land on hands or a microphone. Wide ones keep the attention crop.
+  const cropped = () =>
+    role === "portrait" && srcH > srcW ? source.clone().extract({ left: 0, top: Math.min(srcH - srcW, Math.round(srcH * 0.04)), width: srcW, height: srcW }) : source.clone()
 
   for (const size of ["sm", "lg"] as const) {
     const { width, height } = SIZES[role][size]
@@ -198,10 +206,9 @@ export async function processImage(input: string | Uint8Array, role: ArtworkRole
       ])
       await sharp(backdrop).composite([{ input: front, gravity: "centre" }]).webp(webp).toFile(tmp)
     } else {
-      await source
-        .clone()
+      await cropped()
         // Never upscale: a small source stays small rather than being stretched soft.
-        .resize({ width, height, fit: role === "logo" ? "inside" : "cover", position: role === "poster" ? sharp.strategy.attention : "centre", withoutEnlargement: true })
+        .resize({ width, height, fit: role === "logo" ? "inside" : "cover", position: role === "poster" || role === "portrait" ? sharp.strategy.attention : "centre", withoutEnlargement: true })
         .webp(webp)
         .toFile(tmp)
     }
@@ -211,7 +218,7 @@ export async function processImage(input: string | Uint8Array, role: ArtworkRole
   const stats = await source.clone().stats()
   const placeholderBuf = await source
     .clone()
-    .resize({ width: 16, height: role === "poster" ? 24 : 9, fit: "cover" })
+    .resize({ width: 16, height: role === "poster" ? 24 : role === "portrait" ? 16 : 9, fit: "cover" })
     .blur(1)
     .webp({ quality: 40 })
     .toBuffer()

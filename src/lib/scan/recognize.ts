@@ -69,8 +69,19 @@ function isFolderOfShows(direct: FileEntry[]): boolean {
   return dates.size >= 2
 }
 
-function visit(dir: DirNode, out: Candidate[]): void {
+/**
+ * Spec 018: in a Home videos folder every video is its own item (a wedding folder holds the film, the
+ * intro and a dance: each gets its own details). Disc and extras folders aren't special there.
+ */
+export type RecognizeOptions = { eachFile?: boolean }
+
+function visit(dir: DirNode, out: Candidate[], options: RecognizeOptions = {}): void {
   const direct = media(dir.files)
+  if (options.eachFile) {
+    for (const f of direct) out.push(fileCandidate(f, dir.files))
+    for (const d of dir.dirs) visit(d, out, options)
+    return
+  }
   const discDirs = dir.dirs.filter((d) => isDiscFolder(d.name))
   const otherDirs = dir.dirs.filter((d) => !isDiscFolder(d.name))
 
@@ -118,10 +129,10 @@ function collectAll(dir: DirNode, pick: (files: FileEntry[]) => FileEntry[]): Fi
 }
 
 /** Applies FR-002 rules 1–3a to a source tree. */
-export function recognize(root: DirNode): Candidate[] {
+export function recognize(root: DirNode, options: RecognizeOptions = {}): Candidate[] {
   const out: Candidate[] = []
   // Rule 1: media files directly in the source folder are each one concert.
   for (const f of media(root.files)) out.push(fileCandidate(f, root.files))
-  for (const d of root.dirs) visit(d, out)
+  for (const d of root.dirs) visit(d, out, options)
   return out
 }

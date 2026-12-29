@@ -6,16 +6,18 @@ import { MAX_IMAGE_BYTES } from "@/lib/upload-limits"
 import { revalidatePath } from "next/cache"
 import { backdropQuality, byGrade, type BackdropQuality } from "@/lib/artwork/backdrop-grade"
 import { artistLogo, listArtworkFor, onlyCached, resolveConcertArt, toView, type ArtworkView } from "@/lib/artwork/repo"
-import { effective, getConcert } from "@/lib/db/concerts"
+import { effective, getConcert, setOverrides } from "@/lib/db/concerts"
 import { getDb } from "@/lib/db/connection"
 import { getSettings } from "@/lib/db/settings"
 import { stmt } from "@/lib/db/statements"
+import { detailsFromMatch, type FilledDetail } from "@/lib/fix/match-details"
 import { addManualConcertArtwork, chooseConcertArtwork, concertsOfArtist, refreshConcert, removeManualArtwork, renameArtist, reuseManualArtwork, type FieldChange } from "@/lib/fix/local"
 import { applyConcertMatch, clearConcertMatch, fetchBand, saveConcertImage } from "@/lib/online/fetch"
 import sharp from "sharp"
 import { getImage } from "@/lib/online/http"
 import { cachedImage } from "@/lib/online/image-cache"
-import { audiodbArtists, coverArtSearch, fanartArtist, fanartOptions, isArtworkHost, musicbrainzArtists, tmdbImages, tmdbSearch, type ArtistCandidate, type CoverCandidate, type OnlineImage } from "@/lib/online/providers"
+import { deleteMembers } from "@/lib/members/store"
+import { audiodbArtists, coverArtSearch, fanartArtist, fanartOptions, isArtworkHost, musicbrainzArtists, tmdbImages, tmdbMovieText, tmdbSearch, type ArtistCandidate, type CoverCandidate, type OnlineImage } from "@/lib/online/providers"
 import { EDITING_ENABLED } from "@/lib/edit-mode"
 import { err, ok, type Result } from "@/lib/result"
 import { syncCandidate } from "@/lib/scan/runner"
@@ -47,22 +49,34 @@ export async function searchConcertCovers(input: { concertId: string; query: str
   return ok({ candidates: [...tmdb, ...mb] })
 }
 
-/** Applies a chosen cover (pinned), or "None of these" when `candidate` is null. */
-export async function pickConcertCover(input: { concertId: string; candidate: CoverCandidate | null }): Promise<Result> {
+/**
+ * Applies a chosen cover (pinned), or "None of these" when `candidate` is null. The pick's date, venue
+ * and city fill the concert's empty fields as ordinary corrections (`filled` says which).
+ */
+export async function pickConcertCover(input: { concertId: string; candidate: CoverCandidate | null }): Promise<Result<{ filled: FilledDetail[] }>> {
   if (!EDITING_ENABLED) return err("readOnly")
   const db = getDb()
-  if (!getConcert(db, input.concertId)) return err("concertNotFound")
+  const concert = getConcert(db, input.concertId)
+  if (!concert) return err("concertNotFound")
   if (!input.candidate) {
     await clearConcertMatch(db, input.concertId)
     refresh()
-    return ok()
+    return ok({ filled: [] })
   }
   if (!onlineOn()) return err("onlineOff")
   const c = input.candidate
   for (const url of [c.posterUrl, c.backdropUrl]) if (url && !isArtworkHost(url)) return err("invalidImageUrl")
+  // TMDb's own page has the tagline ("Nippon Budokan in Tokyo, Japan in May 2005"); the search doesn't.
+  const key = getSettings(db).tmdb_api_key
+  const text = c.provider === "tmdb" && key ? await tmdbMovieText(key, c.id) : null
   await applyConcertMatch(db, input.concertId, c)
+  const filled = detailsFromMatch(
+    { title: c.title, overview: text?.overview ?? c.overview, tagline: text?.tagline ?? null, released: text?.released ?? c.released ?? c.year },
+    effective(concert),
+  )
+  if (filled.length) setOverrides(db, input.concertId, Object.fromEntries(filled.map((f) => [f.field, f.value])))
   refresh()
-  return ok()
+  return ok({ filled })
 }
 
 export async function searchBands(query: string): Promise<Result<{ candidates: ArtistCandidate[] }>> {
@@ -91,6 +105,8 @@ export async function pickBand(input: { concertId: string; musicbrainzId: string
     stmt(db, "UPDATE artist_lookup SET state = 'no_match', pinned = 1 WHERE artist_key = ?").run(concert.artist_key)
     const old = stmt(db, "SELECT id FROM artwork WHERE artist_key = ? AND origin = 'online'").all(concert.artist_key) as { id: string }[]
     for (const o of old) stmt(db, "DELETE FROM artwork WHERE id = ?").run(o.id)
+    // Not this band after all: its members go too (spec 017 FR-005).
+    await deleteMembers(db, concert.artist_key)
     refresh()
     return ok()
   }

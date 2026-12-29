@@ -119,7 +119,7 @@ export function tvStats(db: Db, days: number, now = new Date()): TvStatsView {
     `SELECT w.concert_id AS concertId, w.started_at AS startedAt, w.played_seconds AS seconds,
             c.content_type = 'film' AS film, c.artist_key AS artistKey, COALESCE(c.artist_override, c.scanned_artist, w.artist) AS artist
      FROM watch_session w LEFT JOIN concert c ON c.id = w.concert_id
-     WHERE w.started_at >= ? ORDER BY w.started_at`,
+     WHERE w.started_at >= ? AND c.content_type IS NOT 'home' ORDER BY w.started_at`,
   ).all(since) as (Omit<StatsSession, "film"> & { film: number | null })[]
   const songs = (
     stmt(db, "SELECT COUNT(DISTINCT s.song_key) AS n FROM watch_session_song s JOIN watch_session w ON w.id = s.session_id WHERE w.started_at >= ?").get(since) as { n: number }

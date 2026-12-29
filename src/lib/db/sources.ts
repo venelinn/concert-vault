@@ -13,6 +13,7 @@ export type SourceRow = {
   added_at: string
   last_synced_at: string | null
   write_sidecars: number
+  home_videos: number
 }
 
 export type SourceWithCounts = SourceRow & { concerts: number; withNotes: number }
@@ -65,6 +66,24 @@ export function relocateSource(db: Db, id: string, path: string): void {
 /** Opt-in for writing Kodi/Jellyfin sidecars next to this source's media (FR-055). */
 export function setWriteSidecars(db: Db, id: string, on: boolean): void {
   stmt(db, "UPDATE source SET write_sidecars = ? WHERE id = ?").run(on ? 1 : 0, id)
+}
+
+/** Spec 018: the folder holds home videos. Its items follow, except those the owner typed by hand. */
+export function setHomeVideos(db: Db, id: string, on: boolean): void {
+  transaction(db, () => {
+    stmt(db, "UPDATE source SET home_videos = ? WHERE id = ?").run(on ? 1 : 0, id)
+    applySourceType(db, id)
+  })
+}
+
+/**
+ * Items the owner didn't type by hand follow their source's Home videos switch. Run when the switch
+ * changes and after each sync (a new item, or one that moved in from another folder).
+ */
+export function applySourceType(db: Db, id: string): void {
+  const home = (stmt(db, "SELECT home_videos FROM source WHERE id = ?").get(id) as { home_videos: number } | undefined)?.home_videos === 1
+  if (home) stmt(db, "UPDATE concert SET content_type = 'home' WHERE source_id = ? AND type_by_owner = 0 AND content_type IS NOT 'home'").run(id)
+  else stmt(db, "UPDATE concert SET content_type = NULL WHERE source_id = ? AND type_by_owner = 0 AND content_type = 'home'").run(id)
 }
 
 export function markSynced(db: Db, id: string, at = nowIso()): void {

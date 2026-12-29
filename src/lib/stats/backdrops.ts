@@ -71,7 +71,7 @@ export type ResolvedBackdrop = { concert: ConcertRow; row: ArtRow | null; graded
 /** Resolves and grades every concert's backdrop in two queries (no N+1). */
 export function resolvedBackdrops(db: Db): { list: ResolvedBackdrop[]; byArtist: Map<string, ArtRow[]> } {
   ensureDerivedUpToDate(db)
-  const concerts = db.prepare("SELECT * FROM concert ORDER BY id").all() as unknown as ConcertRow[]
+  const concerts = db.prepare("SELECT * FROM concert WHERE content_type IS NOT 'home' ORDER BY id").all() as unknown as ConcertRow[]
   const art = db
     .prepare("SELECT id, concert_id, artist_key, origin, role, rank, width, height, fit, placeholder, backdrop_check, kept_backdrop FROM artwork WHERE role IN ('poster', 'backdrop')")
     .all() as unknown as ArtRow[]

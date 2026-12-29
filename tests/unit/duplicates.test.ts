@@ -77,3 +77,17 @@ test("dismissed until the set of copies changes; restore", () => {
   assert.equal(openGroupCount(db), 1)
   assert.equal(duplicateGroups(db, { sourceId: a }).length, 1)
 })
+
+test("Various Artists on one date are copies only of the same show (two episodes aired the same day are not)", () => {
+  const { db, a, b, add } = seed()
+  const police = add(a, "Various Artists", "2020-11-20")
+  const diana = add(a, "Various Artists", "2020-11-20")
+  setOverrides(db, police, { venue: "The Story Of The Songs: Police And Sting" })
+  setOverrides(db, diana, { venue: "The Story Of The Songs: Diana Ross" })
+  assert.equal(duplicateGroups(db).length, 0)
+  const copy = add(b, "various artists", "2020-11-20")
+  setOverrides(db, copy, { venue: "the story of the songs: police and sting" })
+  const groups = duplicateGroups(db)
+  assert.equal(groups.length, 1)
+  assert.deepEqual(new Set(groups[0].members.map((m) => m.id)), new Set([police, copy]))
+})

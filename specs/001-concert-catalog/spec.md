@@ -494,6 +494,17 @@ name or file name appears anywhere in the published files.
   that choice.
 - **FR-026**: The owner MUST be able to dismiss a group as "not duplicates". A dismissed group is
   hidden until its set of copies changes (a copy is added or removed), and then it is shown again.
+- **FR-024b**: The owner MUST be able to join a concert into another when the scanner split one show
+  into several (a "Part 2" file, a second disc folder): Fix details & artwork → Files & name → "Same
+  show in other files" lists the concerts of the same source and artist (same matched film first).
+  A joined concert is either **part of the show** (its videos play after the concert's own, in name
+  order, read without the extension so "Live.m4v" comes before "Live - Part 2.mp4") or **extras**
+  (listed under Extras, played apart). The join is kept as a rule (`concert_join`) applied at every
+  sync and "Refresh from files", so the member never comes back as a concert of its own; joining moves
+  its corrections, pinned match and pictures (where the concert has none), My list, progress,
+  viewings, playlists and series answers to the concert, keeping file ids. Same source only. "Split
+  off" removes the rule and the member returns as a fresh concert. Files and folders are never moved;
+  the rule is exported in backups and left out of the published copy.
 - **FR-027**: Duplicate detection MUST always reflect the current catalog (after syncs,
   corrections, removals and imports). It never changes or deletes files.
 
@@ -543,6 +554,12 @@ name or file name appears anywhere in the published files.
   country, years active, and an image when one is available), and pick one, or choose "None of
   these". This is subject to FR-035: only the search text and the chosen artist's identifier are
   sent, and only when the owner asks.
+- **FR-044a**: Picking a concert in Fix → Concert poster (TMDb or MusicBrainz) MUST also fill the
+  concert's empty date, venue and city as ordinary corrections, and say which. The date the text
+  names (overview, TMDb tagline) wins; the release year is used only when the text names none, and
+  the message says it is the release year. A date already set is never replaced, only made more
+  precise when the years agree (2005 → 2005-05). Only the TMDb id is sent for the details
+  (`src/lib/fix/match-details.ts`).
 - **FR-045**: A match the owner picked (or "None of these") MUST be pinned. "Fetch artist images"
   for all artists MUST NOT change a pinned artist. The owner can unpin it to allow automatic
   lookup again.

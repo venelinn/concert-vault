@@ -73,7 +73,8 @@ function sessions(db: Db, now: Date, from?: string, to?: string): Row[] {
             ws.started_at, ws.ended_at, ws.played_seconds, ws.furthest_seconds, ws.duration_seconds, ws.finished,
             c.artist_key, (c.id IS NOT NULL) AS in_catalog
      FROM watch_session ws LEFT JOIN concert c ON c.id = ws.concert_id
-     WHERE ${where.join(" AND ")}
+     -- Spec 018: watching home videos isn't concert watching.
+     WHERE c.content_type IS NOT 'home' AND ${where.join(" AND ")}
      ORDER BY ws.started_at`,
   ).all(...args) as Row[]
 }
@@ -198,7 +199,7 @@ export function watchingStats(db: Db, now = new Date()): WatchingStats {
     }))
 
   const seen = new Set(all.filter((r) => r.in_catalog).map((r) => r.concert_id)).size
-  const catalog = Number((stmt(db, "SELECT COUNT(*) AS n FROM concert").get() as { n: number }).n)
+  const catalog = Number((stmt(db, "SELECT COUNT(*) AS n FROM concert WHERE content_type IS NOT 'home'").get() as { n: number }).n)
   const years = [...new Set(all.map((r) => new Date(r.started_at).getFullYear()))].sort((a, b) => b - a)
 
   return {

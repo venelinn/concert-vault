@@ -19,7 +19,7 @@ type PosterProps = {
   label: string
   artwork?: PosterArtwork | null
   generated: { artist: string; date?: string | null; venue?: string | null; paletteKey: string | null }
-  badges?: { missing?: boolean; offline?: boolean; duplicates?: number; film?: boolean }
+  badges?: { missing?: boolean; offline?: boolean; duplicates?: number; film?: boolean; clip?: boolean; home?: boolean }
   /** Best resolution label ("4K", "HD") shown in the corner, Netflix-style (FR-051). */
   qualityLabel?: string | null
   /** Raw resolution ("4K", "Full HD", "HD", "SD") so the corner label gets its tier colour. */
@@ -126,7 +126,7 @@ export function Poster({
               {soundLabel && <span className={styles.poster__sound}>{soundLabel}</span>}
             </span>
           )}
-          {(badges?.film || badges?.missing || badges?.offline || Boolean(badges?.duplicates) || Boolean(stackCount && stackCount > 1)) && (
+          {(badges?.film || badges?.clip || badges?.home || badges?.missing || badges?.offline || Boolean(badges?.duplicates) || Boolean(stackCount && stackCount > 1)) && (
             <span className={styles.poster__badges}>
               {/* A band group: just the number (the caption and the link's name already say "6 concerts"). */}
               {Boolean(stackCount && stackCount > 1) && (
@@ -136,6 +136,8 @@ export function Poster({
                 </span>
               )}
               {badges?.film && <span className={styles.poster__badge}>{t("film")}</span>}
+              {badges?.clip && <span className={styles.poster__badge}>{t("clip")}</span>}
+              {badges?.home && <span className={styles.poster__badge}>{t("home")}</span>}
               {badges?.missing && <span className={cx(styles.poster__badge, styles["poster__badge--warning"])}>{t("missing")}</span>}
               {badges?.offline && <span className={styles.poster__badge}>{t("offline")}</span>}
               {Boolean(badges?.duplicates) && (

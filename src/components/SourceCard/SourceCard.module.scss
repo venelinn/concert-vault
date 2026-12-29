@@ -114,6 +114,18 @@
     border-block-start: 1px solid var(--outline-variant);
   }
 
+  &__switches {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-3);
+  }
+
+  &__switch {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+  }
+
   &__warning {
     @include typo.ui-body;
   }

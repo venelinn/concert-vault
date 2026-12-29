@@ -11,9 +11,12 @@ concerts in `localStorage` and send the list via Netlify Forms, `__forms.html` s
 `scripts/publish.ts`; research F1–F6, contract `contracts/picks-form.md`); `specs/006-chapters/` (spec only, written after the work: Settings →
 Chapters and the separate Concert Chapters app); `specs/008-tv-screensaver/` (spec only: idle screensaver on the TV, Settings → Screensaver, `isAmbientBackdrop` in `src/lib/artwork/ambient.ts`); `specs/009-backdrop-quality/` (spec only: Posters & band info → Backdrop quality with grade filters and fixes, grades in `src/lib/artwork/backdrop-grade.ts`); `specs/010-chapter-review/` (spec only: flag a concert in the TV player with reasons — wrong chapters, won't play, sound, picture, subtitles, info — and what the player saw; `chapter_review` in `src/lib/db/chapter-review.ts`; Settings → Flagged on TV with a red count; saving chapters clears only the chapters reason); `specs/011-playlists/` (YouTube-style playlists of concerts and songs, web + TV 0.6.0: `src/lib/db/playlists.ts`,
 `src/lib/playlists/`, TV API `/playlists`, NAS viewing kind `playlist`); `specs/012-smart-playlists/` (Collections from data under Playlists: series approved by the owner in Settings → Collections, festivals, venues, decades, documentaries; `src/lib/collections/`, TMDb details cache `tmdb_facts`; TV 0.7.0); `specs/014-subtitles/` (TV 0.13.0: subtitles inside the video file, Subtitles button and panel in the player,
-Settings → Playback → Subtitles; `tv/.../player/Subtitles.kt`; a new track reloads the player, Media3 1.9.0); `specs/016-tv-polish/` (TV 0.14.4–0.15: 96 kHz DTS passes only its core, `player/PassthroughGuard.kt`; CC label from `quality.subtitles`; DTS sound filter; `ResolutionChip`; Documentaries keep their place); `specs/015-play-next/` (TV 0.14: Play next when a concert ends, the same artist first, a 15 s card, at a credits chapter when there is one; `tv/.../player/PlayNext.kt`, Settings → Playback → Play next); `specs/007-watch-history-search/` (TV viewings →
+Settings → Playback → Subtitles; `tv/.../player/Subtitles.kt`; a new track reloads the player, Media3 1.9.0); `specs/016-tv-polish/` (TV 0.14.4–0.15: 96 kHz DTS passes only its core, `player/PassthroughGuard.kt`; CC label from `quality.subtitles`; DTS sound filter; `ResolutionChip`; Documentaries keep their place); TV 0.16.2: Picture shape button in the player (Automatic, 16:9, 4:3, 16:10, 2.35:1) stretches a squeezed DVD back, kept per concert on the TV, `tv/.../player/PictureShape.kt`; `specs/015-play-next/` (TV 0.14: Play next when a concert ends, the same artist first, a 15 s card, at a credits chapter when there is one; `tv/.../player/PlayNext.kt`, Settings → Playback → Play next); `specs/007-watch-history-search/` (TV viewings →
 `watch_session` history and Stats → Watching; TV search suggestions incl. songs, voice, Watch Next,
-On this day, song versions; contracts `viewing-sessions.md`, `song-key.md`, `tv-links.md`). Later ideas: `specs/ROADMAP.md`.
+On this day, song versions; contracts `viewing-sessions.md`, `song-key.md`, `tv-links.md`); `specs/017-band-members/` (built, TV 0.16.0: band members with
+round photos, "In this concert" lineup by date on web + TV 0.16.0; MusicBrainz `member of band` + Wikidata
+P18 → Commons, table `band_member`, square `portrait` art served via `getArtwork`, `src/lib/members/`;
+research M1–M16, contract `contracts/members.md`; Wikimedia hosts get a User-Agent with the repo URL or they answer 429; Wikipedia lead photo fallback; band page "Member photos" modal: Update photos, your own photo, remove — `photo_source` `manual`/`none` survive fetches). Later ideas: `specs/ROADMAP.md`.
 
 ## Before any UI work (components, pages, SCSS)
 
@@ -79,6 +82,16 @@ enhancement (the page must work without them). No polyfill packages.
   placeholder chapter names in any language ("Chapter 01", "Епизод 02") count as unnamed (`GENERIC` in
   `src/lib/setlist.ts`). Bar order: Play in VLC, then Done (`outline`) and Put chapters into the video
   (`tinted`, a full-size accent-tinted `Button` variant).
+- Joined concerts (spec 001 FR-024b): Fix → Files & name → "Same show in other files" joins a split
+  show's "Part 2" / second disc into one concert, as parts or extras. Rule table `concert_join`, folded in
+  by `foldJoins` at every sync and refresh (`src/lib/scan/joins.ts`, `src/lib/db/joins.ts`,
+  `src/actions/joins.ts`); nothing on disk moves. `naturalCompare` reads names without the extension.
+- Home videos (spec 018, `specs/018-home-videos/`): `content_type = 'home'`, set per source (Settings →
+  Sources switch, `source.home_videos`, `applySourceType` after each sync) or per item (Type control,
+  `type_by_owner` wins). Out of Concerts, Home rows, bands, stats, collections and online lookups; in
+  search, My list, playlists and one Playlists card per Home videos source (`homeLists`, id
+  `home-<source id>`; hand-typed elsewhere: `home-videos`). Never published. New
+  catalog queries must add `content_type IS NOT 'home'` where only concerts belong.
 - Stats headline: share of all details filled in, the city and setlist included (both optional for
   "fully detailed"), rounded down (spec 006 FR-012).
 

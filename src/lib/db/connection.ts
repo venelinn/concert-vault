@@ -40,17 +40,27 @@ function migrate(db: Db): void {
     const columns = (TABLES.find((t) => t.name === table)?.columns ?? []).map((c) => c.name)
     const existing = new Set((db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name))
     const shared = columns.filter((c) => existing.has(c)).join(", ")
+    // Foreign keys are off for the swap: with them on, dropping a table that others point to
+    // (concert) would delete their rows through ON DELETE CASCADE. The pragma only takes effect
+    // outside a transaction.
+    db.exec("PRAGMA foreign_keys = OFF")
     db.exec("BEGIN IMMEDIATE")
     try {
       db.exec(createTableSql(table, `${table}__new`))
       db.exec(`INSERT INTO ${table}__new (${shared}) SELECT ${shared} FROM ${table}`)
       db.exec(`DROP TABLE ${table}`)
       db.exec(`ALTER TABLE ${table}__new RENAME TO ${table}`)
+      const broken = db.prepare("PRAGMA foreign_key_check").all()
+      if (broken.length) throw new Error(`Rebuilding ${table} would break ${broken.length} references`)
       db.exec("COMMIT")
     } catch (error) {
       db.exec("ROLLBACK")
       throw error
+    } finally {
+      db.exec("PRAGMA foreign_keys = ON")
     }
+    // The table's indexes went with the old table.
+    db.exec(sqliteDdl())
   }
 }
 

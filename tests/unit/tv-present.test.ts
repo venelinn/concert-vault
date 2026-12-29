@@ -92,3 +92,21 @@ test("cards get small artwork; a concert's detail keeps the large backdrop and l
   assert.equal(detail.backdrop, "art/b/lg?v=1")
   assert.equal(detail.logo, "art/l/lg?v=1")
 })
+
+test("a concert's detail carries its members row with 480 px photos (spec 017)", async () => {
+  const { db, id } = seed()
+  const [item] = (await import("../../src/lib/db/queries.ts")).catalogItemsByIds(db, [id])
+  const photo = { id: "m1", version: "7", placeholder: "", dominantColor: "#000000", origin: "online", role: "poster" } as never
+  const member = (mid: string, name: string, p: unknown = null) => ({ id: mid, name, roles: ["guitar"], photo: p as never, initials: "X", tone: 2, years: null })
+  const detail = toDetail({ item, plot: null, available: true, poster: null, backdrop: null, playlist: [], members: { kind: "lineup", list: [member("m1", "Ed O'Brien", photo), member("m2", "Thom Yorke")], more: 3 } })
+  assert.deepEqual(detail.members, {
+    kind: "lineup",
+    list: [
+      { id: "m1", name: "Ed O'Brien", roles: ["guitar"], photo: "art/m1/lg?v=7", initials: "X", tone: 2 },
+      { id: "m2", name: "Thom Yorke", roles: ["guitar"], photo: null, initials: "X", tone: 2 },
+    ],
+    more: 3,
+  })
+  assert.equal(toDetail({ item, plot: null, available: true, poster: null, backdrop: null, playlist: [] }).members, null)
+  assert.equal((await loadDetail(db, id))?.members, null)
+})

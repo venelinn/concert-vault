@@ -19,6 +19,10 @@ export const CORRECTABLE_FIELDS: readonly CorrectableField[] = ["artist", "date"
 /** Fields the owner may save empty on purpose (stored as ""), hiding a wrong scanned value. */
 export const CLEARABLE_FIELDS: readonly CorrectableField[] = ["venue", "city"]
 
+/** What a catalog item is besides a concert recording (null). */
+export type ContentType = "film" | "clip" | "home" | null
+export const isContentType = (value: unknown): value is ContentType => value === null || value === "film" || value === "clip" || value === "home"
+
 export type ConcertRow = {
   id: string
   source_id: string
@@ -57,8 +61,9 @@ export type ConcertRow = {
   match_pinned: number
   /** JSON array of performer names (multi-artist events), null otherwise. */
   performers: string | null
-  /** "film": a documentary or movie (null = a concert recording). */
-  content_type: "film" | null
+  /** "film": a documentary or movie; "clip": one song or a short excerpt (null = a concert recording). */
+  content_type: ContentType
+  type_by_owner: number
 }
 
 export type MediaFileRow = {
@@ -129,7 +134,7 @@ function derived(row: ConcertRow) {
     sort_date: sortDate(e.date),
     sort_artist: sortKeyArtist(e.artist),
     artist_key: key,
-    dup_key: dupKey(key, e.date),
+    dup_key: dupKey(key, e.date, effectiveTitle(row) ?? e.venue),
   }
 }
 
@@ -148,7 +153,7 @@ export function listMediaFiles(db: Db, concertId: string): MediaFileRow[] {
 }
 
 /** Bumped when derived columns change meaning; older rows are recomputed once (PRAGMA user_version). */
-const DERIVED_VERSION = 2
+const DERIVED_VERSION = 3
 
 /** Recomputes every concert's derived columns once after an upgrade (e.g. titles added to search). */
 export function ensureDerivedUpToDate(db: Db): void {
@@ -190,9 +195,11 @@ export function insertConcert(
   stmt(
     db,
     `INSERT INTO concert (id, source_id, rel_path, kind, scanned_artist, scanned_date, scanned_venue, scanned_city,
-       format, media_type, total_bytes, duration_seconds, quality, notes, status, is_preferred, added_at, scanned_at, search_text)
+       format, media_type, total_bytes, duration_seconds, quality, notes, status, is_preferred, added_at, scanned_at, search_text, content_type)
      VALUES (:id, :source_id, :rel_path, :kind, :scanned_artist, :scanned_date, :scanned_venue, :scanned_city,
-       :format, :media_type, :total_bytes, :duration_seconds, :quality, '', 'present', 0, :now, :now, '')`,
+       :format, :media_type, :total_bytes, :duration_seconds, :quality, '', 'present', 0, :now, :now, '',
+       -- spec 018: a new item in a Home videos folder is a home video
+       CASE WHEN (SELECT home_videos FROM source WHERE id = :source_id) = 1 THEN 'home' END)`,
   ).run({
     id,
     source_id: input.source_id,
@@ -232,9 +239,12 @@ export function setPerformers(db: Db, id: string, names: string[]): void {
   recomputeDerived(db, id)
 }
 
-/** Marks a concert as a documentary / movie, or back to a concert recording. */
-export function setFilm(db: Db, id: string, film: boolean): void {
-  stmt(db, "UPDATE concert SET content_type = ? WHERE id = ?").run(film ? "film" : null, id)
+/**
+ * The owner marks a concert as a documentary / movie, a clip or a home video, or back to a concert
+ * recording (null). Their pick then wins over the source's Home videos switch (spec 018).
+ */
+export function setContentType(db: Db, id: string, type: ContentType): void {
+  stmt(db, "UPDATE concert SET content_type = ?, type_by_owner = 1 WHERE id = ?").run(type, id)
 }
 
 /** Sets or clears owner corrections (FR-021). Empty strings clear (revert) a field. */

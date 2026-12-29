@@ -17,7 +17,7 @@ function knownArtists(db: Db): Known[] {
               (SELECT COALESCE(x.artist_override, x.scanned_artist) FROM concert x WHERE x.artist_key = c.artist_key
                GROUP BY COALESCE(x.artist_override, x.scanned_artist) ORDER BY COUNT(*) DESC LIMIT 1) AS name,
               EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND l.state = 'matched') AS identified
-       FROM concert c WHERE c.artist_key IS NOT NULL GROUP BY c.artist_key`,
+       FROM concert c WHERE c.artist_key IS NOT NULL AND c.content_type IS NOT 'home' GROUP BY c.artist_key`,
     )
     .all() as { key: string; concerts: number; name: string; identified: number }[]
   return rows
@@ -46,7 +46,7 @@ export function resolveKnownArtists(db: Db, sourceId?: string): number {
     .prepare(
       `SELECT c.id, c.scanned_artist, c.scanned_venue, c.title, c.rel_path, c.artist_key,
               (SELECT COUNT(*) FROM concert y WHERE y.artist_key = c.artist_key) AS own
-       FROM concert c WHERE c.artist_override IS NULL ${sourceId ? "AND c.source_id = ?" : ""}`,
+       FROM concert c WHERE c.artist_override IS NULL AND c.content_type IS NOT 'home' ${sourceId ? "AND c.source_id = ?" : ""}`,
     )
     .all(...(sourceId ? [sourceId] : [])) as {
     id: string; scanned_artist: string | null; scanned_venue: string | null; title: string | null; rel_path: string; artist_key: string | null; own: number

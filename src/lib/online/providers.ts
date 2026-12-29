@@ -1,6 +1,7 @@
 // Metadata providers (research R12, R12a). Only artist / title / year leave the machine.
 
 import { bandNameVariants } from "../various.ts"
+import { parseMembers, parsePageImages, parsePortraits, parseSitelinks, portraitsQuery, type MbArtistRels, type ParsedMember } from "../members/parse.ts"
 import { fetchStatus, getImage, getJson, tryJson } from "./http.ts"
 import { pickMovie, titleScore, type MovieCandidate } from "./match.ts"
 
@@ -43,6 +44,8 @@ export type CoverCandidate = {
   id: string
   title: string
   year: string | null
+  /** The first release, "YYYY-MM-DD" (or shorter). */
+  released: string | null
   overview: string | null
   posterUrl: string | null
   backdropUrl: string | null
@@ -51,7 +54,7 @@ export type CoverCandidate = {
 }
 
 /** Hosts the app may download chosen artwork from (prevents fetching arbitrary URLs). */
-export const ARTWORK_HOSTS = ["image.tmdb.org", "coverartarchive.org", "archive.org", "www.theaudiodb.com", "r2.theaudiodb.com", "assets.fanart.tv"]
+export const ARTWORK_HOSTS = ["image.tmdb.org", "coverartarchive.org", "archive.org", "www.theaudiodb.com", "r2.theaudiodb.com", "assets.fanart.tv", "commons.wikimedia.org", "upload.wikimedia.org", "thumb.wikimedia.org"]
 
 export function isArtworkHost(url: string): boolean {
   try {
@@ -74,6 +77,7 @@ export async function tmdbSearch(key: string, query: string): Promise<CoverCandi
     id: String(m.id),
     title: m.title,
     year: m.release_date?.slice(0, 4) || null,
+    released: m.release_date || null,
     overview: m.overview || null,
     posterUrl: m.poster_path ? `https://image.tmdb.org/t/p/original${m.poster_path}` : null,
     backdropUrl: m.backdrop_path ? `https://image.tmdb.org/t/p/original${m.backdrop_path}` : null,
@@ -93,6 +97,7 @@ export async function coverArtSearch(query: string): Promise<CoverCandidate[]> {
     id: rg.id,
     title: `${rg["artist-credit"]?.[0]?.name ? `${rg["artist-credit"][0].name} — ` : ""}${rg.title}`,
     year: rg["first-release-date"]?.slice(0, 4) || null,
+    released: rg["first-release-date"] || null,
     overview: null,
     posterUrl: `https://coverartarchive.org/release-group/${rg.id}/front-1200`,
     backdropUrl: null,
@@ -458,6 +463,16 @@ export async function tmdbFacts(key: string, movieId: string): Promise<{ genres:
   return { genres: names(data.genres), keywords: names(data.keywords?.keywords), companies: names(data.production_companies) }
 }
 
+/** A picked film's own words, read for its date, venue and city (Fix → Concert poster). Sends only the TMDb id. */
+export async function tmdbMovieText(key: string, movieId: string): Promise<{ overview: string | null; tagline: string | null; released: string | null } | null> {
+  if (!/^\d+$/.test(movieId)) return null
+  const url = new URL(`https://api.themoviedb.org/3/movie/${movieId}`)
+  url.searchParams.set("api_key", key)
+  const data = await tryJson<{ overview?: string; tagline?: string; release_date?: string }>(url.toString())
+  if (!data) return null
+  return { overview: data.overview?.trim() || null, tagline: data.tagline?.trim() || null, released: data.release_date || null }
+}
+
 /** fanart.tv images as Fix-modal options (previews are made small by the app's thumbnail route). */
 export function fanartOptions(images: FanartImages, releaseGroupId: string | null): { posters: OnlineImage[]; backdrops: OnlineImage[] } {
   const opt = (url: string, kind: OnlineImage["kind"]): OnlineImage => ({ url, thumb: url, width: null, height: null, source: "fanart", kind })
@@ -499,4 +514,65 @@ export async function tmdbTvShow(key: string, name: string, seasons: number[] | 
     }
   }
   return { id: String(show.id), overview: show.overview?.trim() || null, episodes }
+}
+
+/**
+ * A band's members from MusicBrainz (spec 017 research M1): one call with the band's id. `null` when the
+ * lookup failed (try again next time); `person` for a solo artist.
+ */
+export async function musicbrainzMembers(mbid: string): Promise<{ person: boolean; members: ParsedMember[] } | null> {
+  const data = await tryJson<MbArtistRels>(`https://musicbrainz.org/ws/2/artist/${encodeURIComponent(mbid)}?inc=artist-rels&fmt=json`)
+  return data?.id ? parseMembers(data) : null
+}
+
+/**
+ * Members' Wikidata items and portraits (P18), for all of a band's members in one query (research M2).
+ * Sends only MusicBrainz ids. `null` when the lookup failed.
+ */
+export async function wikidataPortraits(mbids: string[]): Promise<Map<string, { wikidataId: string | null; file: string | null }> | null> {
+  if (mbids.length === 0) return new Map()
+  const url = `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(portraitsQuery(mbids))}`
+  const data = await tryJson<Parameters<typeof parsePortraits>[0]>(url)
+  return data ? parsePortraits(data) : null
+}
+
+/**
+ * The free-licence lead photo of each member's Wikipedia article, for members whose Wikidata item has no
+ * image (research M15). Sends Wikidata ids, then article titles (the members' names) to Wikipedia; English
+ * first, then up to two other languages. Wikidata id → file name, or null when no article has one.
+ * `null` when the Wikidata lookup failed.
+ */
+export async function wikipediaLeadImages(wikidataIds: string[]): Promise<Map<string, string | null> | null> {
+  const ids = wikidataIds.filter((id) => /^Q\d+$/.test(id))
+  const sites = new Map<string, [string, string][]>()
+  for (let i = 0; i < ids.length; i += 50) {
+    const batch = ids.slice(i, i + 50)
+    const data = await tryJson<Parameters<typeof parseSitelinks>[0]>(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${batch.join("|")}&props=sitelinks&format=json`)
+    if (!data) return null
+    for (const [id, links] of parseSitelinks(data, batch)) sites.set(id, links)
+  }
+  const out = new Map<string, string | null>(ids.map((id) => [id, null]))
+  // Round n asks each still-unanswered member's n-th article, a language at a time, 50 titles a request.
+  for (let round = 0; round < 3; round++) {
+    const byLang = new Map<string, { id: string; title: string }[]>()
+    for (const [id, links] of sites) {
+      if (out.get(id) || !links[round]) continue
+      const [lang, title] = links[round]
+      byLang.set(lang, [...(byLang.get(lang) ?? []), { id, title }])
+    }
+    for (const [lang, asks] of byLang) {
+      if (!/^[a-z-]{2,20}$/.test(lang)) continue
+      for (let i = 0; i < asks.length; i += 50) {
+        const batch = asks.slice(i, i + 50)
+        const titles = batch.map((a) => a.title)
+        const data = await tryJson<Parameters<typeof parsePageImages>[0]>(
+          `https://${lang}.wikipedia.org/w/api.php?action=query&prop=pageimages&piprop=name&pilicense=free&redirects=1&format=json&titles=${encodeURIComponent(titles.join("|"))}`,
+        )
+        if (!data) continue
+        const images = parsePageImages(data, titles)
+        for (const a of batch) if (images.get(a.title)) out.set(a.id, images.get(a.title)!)
+      }
+    }
+  }
+  return out
 }

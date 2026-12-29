@@ -4,7 +4,6 @@
 .band {
   display: grid;
   gap: var(--spacing-4);
-  max-inline-size: 72ch;
 
   &__facts {
     display: flex;
@@ -14,11 +13,11 @@
   }
 
   &__fact {
+    @include typo.ui-caption($bold: true);
     padding: var(--spacing-1) var(--spacing-3);
     border-radius: var(--radius-pill);
     background: var(--chip-surface);
     color: var(--on-surface);
-    @include typo.ui-caption($bold: true);
   }
 
   &__bio {

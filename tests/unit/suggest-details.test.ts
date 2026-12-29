@@ -97,3 +97,12 @@ test("more ways a city is named: City, Country · Live in an unknown town · the
   // A description of the wrong film doesn't say where a show was.
   assert.equal(city({ plot: "Two elderly ex-soldiers undertake a vigilante campaign on the streets of Tel Aviv." }), undefined)
 })
+
+test("one short video without chapters is suggested as a clip", async () => {
+  const { suggestClip } = await import("../../src/lib/fix/suggest.ts")
+  assert.deepEqual(suggestClip({ video: true, files: 1, chaptered: 0, seconds: 242 }), { field: "type", value: "clip", source: "length", evidence: "4:02" })
+  assert.equal(suggestClip({ video: true, files: 1, chaptered: 0, seconds: 24 * 60 }), null) // too long to guess
+  assert.equal(suggestClip({ video: true, files: 1, chaptered: 1, seconds: 242 }), null) // has chapters
+  assert.equal(suggestClip({ video: true, files: 3, chaptered: 0, seconds: 242 }), null) // several files
+  assert.equal(suggestClip({ video: false, files: 1, chaptered: 0, seconds: 242 }), null) // audio
+})

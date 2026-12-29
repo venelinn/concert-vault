@@ -8,6 +8,7 @@ import type { MediaFileRow } from "../db/concerts.ts"
 import { allChapters, namedChapters, trackTitle } from "../setlist.ts"
 import type { CatalogItem } from "../db/queries.ts"
 import { resolutionTier, type ResolutionTier } from "../resolution-tone.ts"
+import type { MembersRowData } from "../members/view.ts"
 
 export type TvProgress = { playedSeconds: number; durationSeconds: number | null; watched: boolean }
 
@@ -71,6 +72,24 @@ export type ConcertDetail = ConcertSummary & {
   extras: PlayableFile[]
   /** A documentary or film (spec 013): its subtitles may come on by themselves (spec 014). */
   film: boolean
+  /** A home video (spec 018): the TV keeps it out of Concerts, Home rows and Play next. */
+  home: boolean
+  /** The band's members for this concert (spec 017 contracts/members.md); null when there's no row. */
+  members: TvMembers | null
+}
+
+/** A member tile on the TV (spec 017): `photo` is the 480 px portrait, `initials` / `tone` when there's none. */
+export type TvMember = { id: string; name: string; roles: string[]; photo: string | null; initials: string; tone: number }
+
+export type TvMembers = { kind: "lineup" | "current"; list: TvMember[]; more: number }
+
+export function toTvMembers(data: (MembersRowData & { kind: "lineup" | "current" }) | null | undefined): TvMembers | null {
+  if (!data || data.list.length === 0) return null
+  return {
+    kind: data.kind,
+    list: data.list.map((m) => ({ id: m.id, name: m.name, roles: m.roles, photo: artUrl(m.photo, "lg"), initials: m.initials, tone: m.tone })),
+    more: data.more,
+  }
 }
 
 /** Viewing data joined in by the caller (watch list and progress arrive with US2/US5). */
@@ -187,6 +206,7 @@ export function toDetail(input: {
   chaptersFlagged?: boolean
   flags?: string[]
   extras?: MediaFileRow[]
+  members?: (MembersRowData & { kind: "lineup" | "current" }) | null
 }): ConcertDetail {
   const playlist = input.playlist.map((f) => toPlayableFile(f, input.playlist.length > 1, input.item.film))
   const summary = toSummary(input.item, { poster: input.poster, backdrop: input.backdrop, logo: input.logo }, input.viewing)
@@ -204,5 +224,7 @@ export function toDetail(input: {
     // Each extra stands alone: titled by its own name ("Like A Prayer"), its chapters kept.
     extras: (input.extras ?? []).map((f) => toPlayableFile(f, true)),
     film: input.item.film,
+    home: input.item.home,
+    members: toTvMembers(input.members),
   }
 }

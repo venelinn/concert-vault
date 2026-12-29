@@ -13,6 +13,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.Box
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -167,6 +169,10 @@ fun PlayerScreen(
     rememberedSubtitle: String? = null,
     /** Subtitles were chosen in the Subtitles panel: a track's signature or [SubtitleChoice.OFF]. */
     onSubtitleChoice: (String) -> Unit = {},
+    /** The picture shape chosen for this concert before ([PictureShape] name; null = Automatic). */
+    rememberedShape: String? = null,
+    /** A shape was chosen in the Picture shape panel (null: back to Automatic). */
+    onShapeChoice: (String?) -> Unit = {},
     /** Settings → Playback: seconds the song name shows when a new song starts; 0 = off. */
     songNameSeconds: Int = DEFAULT_SONG_NAME_SECONDS,
     /** Paused by the viewer (not buffering): the position in seconds, so the screensaver can start over it (spec 008 FR-010); null while playing. */
@@ -225,9 +231,17 @@ fun PlayerScreen(
     var duration by remember { mutableLongStateOf(0L) }
     var fileIndex by remember { mutableStateOf(startAt?.fileIndex ?: 0) }
     var controls by remember { mutableStateOf(false) }
+    // Up during playback: the controls with the paused screen's details (when and where, picture and
+    // sound, the plot), until the controls hide again.
+    var details by remember { mutableStateOf(false) }
+    LaunchedEffect(controls) { if (!controls) details = false }
     var setlistOpen by remember { mutableStateOf(false) }
     var audioOpen by remember { mutableStateOf(false) }
     var subtitlesOpen by remember { mutableStateOf(false) }
+    var shapeOpen by remember { mutableStateOf(false) }
+    var shape by remember(concert.id) { mutableStateOf(PictureShape.of(rememberedShape)) }
+    // The file's own shape (width × pixel shape ÷ height), for "As the file says: 4:3".
+    var fileRatio by remember { mutableStateOf<Float?>(null) }
     // "What's wrong?": the Flag button's reasons (spec 010).
     var flagOpen by remember { mutableStateOf(false) }
     // Subtitles on screen: a track is selected and shown ("Off" only hides it, so turning it back on is instant).
@@ -303,6 +317,10 @@ fun PlayerScreen(
                 // Paused (by any key, the remote's or the on-screen one): show the controls with the concert's details.
                 if (!isPlaying && player.playbackState == Player.STATE_READY && !player.playWhenReady) controls = true
                 if (!isPlaying && player.playbackState == Player.STATE_READY) report()
+            }
+
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                if (videoSize.width > 0 && videoSize.height > 0) fileRatio = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
             }
 
             override fun onTracksChanged(tracks: Tracks) {
@@ -402,7 +420,7 @@ fun PlayerScreen(
                     nextShown = false
                 }
             }
-            if (controls && playing && System.currentTimeMillis() - lastInput > HIDE_AFTER_MS && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen)) controls = false
+            if (controls && playing && System.currentTimeMillis() - lastInput > HIDE_AFTER_MS && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen || shapeOpen)) controls = false
             // The chapters / setlist panel closes after 10 s without a key, back to a clean picture.
             if (setlistOpen && System.currentTimeMillis() - lastInput > SETLIST_HIDE_AFTER_MS) {
                 setlistOpen = false
@@ -428,7 +446,7 @@ fun PlayerScreen(
         // A jump to another song cancels the last name's wait before it cleared: clear it here, or the
         // old name ("Intro") stays up for good when the new one isn't shown (controls open after a seek).
         toast = null
-        if (songNameSeconds > 0 && current != null && !controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen) && position > 1500) {
+        if (songNameSeconds > 0 && current != null && !controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen || shapeOpen) && position > 1500) {
             toast = current
             delay(songNameSeconds * 1000L)
             toast = null
@@ -568,6 +586,7 @@ fun PlayerScreen(
             audioOpen -> audioOpen = false
             subtitlesOpen -> subtitlesOpen = false
             flagOpen -> flagOpen = false
+            shapeOpen -> shapeOpen = false
             stats -> stats = false
             controls -> controls = false
             nextShown && !nextDismissed -> {
@@ -581,9 +600,9 @@ fun PlayerScreen(
     val root = remember { FocusRequester() }
     val bar = remember { FocusRequester() }
     val playPause = remember { FocusRequester() }
-    LaunchedEffect(controls, setlistOpen, audioOpen, subtitlesOpen) {
-        if (!controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen)) runCatching { root.requestFocus() }
-        if (controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen)) runCatching { bar.requestFocus() }
+    LaunchedEffect(controls, setlistOpen, audioOpen, subtitlesOpen, flagOpen, shapeOpen) {
+        if (!controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen || shapeOpen)) runCatching { root.requestFocus() }
+        if (controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen || shapeOpen)) runCatching { bar.requestFocus() }
     }
 
     // Back from the screensaver over this paused concert: where it stopped, with Play ready (or playing on).
@@ -595,7 +614,7 @@ fun PlayerScreen(
         } else {
             controls = true
             withFrameNanos { }
-            if (!(setlistOpen || audioOpen || subtitlesOpen || flagOpen)) runCatching { playPause.requestFocus() }
+            if (!(setlistOpen || audioOpen || subtitlesOpen || flagOpen || shapeOpen)) runCatching { playPause.requestFocus() }
         }
     }
 
@@ -617,7 +636,7 @@ fun PlayerScreen(
                 // Clean picture: a short press of Left/Right jumps 10 s back or on when released; holding it
                 // scrubs as before. Songs are a step away with the remote's previous/next keys and the buttons.
                 val sideways = e.key == Key.DirectionLeft || e.key == Key.DirectionRight
-                if (sideways && (tapPending != 0 || (!controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen)))) {
+                if (sideways && (tapPending != 0 || (!controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen || shapeOpen)))) {
                     val direction = if (e.key == Key.DirectionRight) 1 else -1
                     when {
                         e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 && tapPending == 0 -> tapPending = direction
@@ -638,7 +657,7 @@ fun PlayerScreen(
                 }
                 // Up on the progress bar (nothing is above it): hide everything for a clean picture, paused or
                 // not. Left/Right then jump 10 s, Up brings the controls back.
-                if (e.key == Key.DirectionUp && barFocused && controls && scrubTarget == null && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen)) {
+                if (e.key == Key.DirectionUp && barFocused && controls && scrubTarget == null && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen || shapeOpen)) {
                     if (e.type == KeyEventType.KeyDown) {
                         controls = false
                         stats = false
@@ -654,10 +673,10 @@ fun PlayerScreen(
                     Key.MediaNext -> { step(1); true }
                     Key.MediaPrevious -> { step(-1); true }
                     // Controls showing but nothing focused (e.g. keys pressed mid-fade): put focus on the bar.
-                    else -> if (controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen) && !controlsFocused) {
+                    else -> if (controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen || shapeOpen) && !controlsFocused) {
                         runCatching { bar.requestFocus() }
                         true
-                    } else if (controls || (setlistOpen || audioOpen || subtitlesOpen || flagOpen)) false else when (e.key) {
+                    } else if (controls || (setlistOpen || audioOpen || subtitlesOpen || flagOpen || shapeOpen)) false else when (e.key) {
                         Key.DirectionCenter, Key.Enter -> {
                             if (nextShown && !nextDismissed) goNext() else {
                                 togglePlay()
@@ -667,7 +686,7 @@ fun PlayerScreen(
                         }
                         Key.DirectionLeft -> { controls = true; scrub(-1, e.nativeKeyEvent.repeatCount); true }
                         Key.DirectionRight -> { controls = true; scrub(1, e.nativeKeyEvent.repeatCount); true }
-                        Key.DirectionUp -> { controls = true; true }
+                        Key.DirectionUp -> { controls = true; details = true; true }
                         Key.DirectionDown -> { if (songs.isNotEmpty()) setlistOpen = true else controls = true; true }
                         else -> false
                     }
@@ -689,21 +708,23 @@ fun PlayerScreen(
                     }
                 },
                 update = { view ->
+                    // A chosen shape: the box below has that shape and the picture fills it (stretched).
+                    view.resizeMode = if (shape.ratio == null) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_FILL
                     view.subtitleView?.let { sv ->
                         sv.applyLook(subtitles, subtitleFont, lifted = controls)
                         sv.visibility = if (subtitlesShown) android.view.View.VISIBLE else android.view.View.GONE
                     }
                 },
-                modifier = Modifier.fillMaxSize(),
+                modifier = shape.ratio?.let { Modifier.fillMaxSize().wrapContentSize(Alignment.Center).aspectRatio(it) } ?: Modifier.fillMaxSize(),
             )
         }
 
         // Controls: title at the top left, transport and progress at the bottom.
-        AnimatedVisibility(controls || (setlistOpen || audioOpen || subtitlesOpen || flagOpen), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(controls || (setlistOpen || audioOpen || subtitlesOpen || flagOpen || shapeOpen), enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.35f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
-                // Paused: dim the picture from the left so the details read.
-                AnimatedVisibility(!playing, enter = fadeIn(), exit = fadeOut()) {
+                // Paused, or details asked for with Up: dim the picture from the left so the details read.
+                AnimatedVisibility(!playing || details, enter = fadeIn(), exit = fadeOut()) {
                     Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.75f), 0.55f to Color.Black.copy(alpha = 0.25f), 1f to Color.Transparent)))
                 }
                 Column(Modifier.align(Alignment.TopStart).padding(start = 40.dp, top = 28.dp).width(520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -719,8 +740,8 @@ fun PlayerScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    // Paused: when and where, the picture and sound, and the plot.
-                    AnimatedVisibility(!playing && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen), enter = fadeIn(), exit = fadeOut()) {
+                    // Paused, or Up while playing: when and where, the picture and sound, and the plot.
+                    AnimatedVisibility((!playing || details) && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen || shapeOpen), enter = fadeIn(), exit = fadeOut()) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                             if (concert.metaLine.isNotBlank()) Text(concert.metaLine, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -733,7 +754,7 @@ fun PlayerScreen(
                         }
                     }
                 }
-                if (!(setlistOpen || audioOpen || subtitlesOpen || flagOpen)) {
+                if (!(setlistOpen || audioOpen || subtitlesOpen || flagOpen || shapeOpen)) {
                     Column(
                         Modifier.align(Alignment.BottomStart).fillMaxWidth().onFocusChanged { controlsFocused = it.hasFocus }.padding(horizontal = 40.dp, vertical = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -782,6 +803,9 @@ fun PlayerScreen(
                                 if (audioOptions.size > 1) IconControl(Icons.Audio, stringResource(R.string.player_audio)) { audioOpen = true }
                                 if (subtitleOptions.isNotEmpty()) {
                                     IconControl(Icons.Subtitles, stringResource(R.string.player_subtitles), selected = subtitlesShown && subtitleOptions.any { it.selected }) { subtitlesOpen = true }
+                                }
+                                if (concert.mediaType == "video") {
+                                    IconControl(Icons.Ratio, stringResource(R.string.player_shape), selected = shape != PictureShape.Auto) { shapeOpen = true }
                                 }
                                 if (concert.mediaType == "video") {
                                     IconControl(Icons.Flag, stringResource(if (flags.isEmpty()) R.string.player_flag else R.string.player_flagged), selected = flags.isNotEmpty()) { flagOpen = true }
@@ -839,6 +863,25 @@ fun PlayerScreen(
             SubtitlePanel(options = subtitleOptions, shown = subtitlesShown, onPick = ::chooseSubtitles)
         }
 
+        // Picture shape, on the right like the audio tracks.
+        AnimatedVisibility(
+            shapeOpen,
+            modifier = Modifier.align(Alignment.CenterEnd),
+            enter = slideInHorizontally { it / 3 } + fadeIn(),
+            exit = slideOutHorizontally { it / 3 } + fadeOut(),
+        ) {
+            ShapePanel(
+                chosen = shape,
+                fileShape = fileRatio?.let { PictureShape.describe(it) },
+                onPick = { picked ->
+                    shape = picked
+                    onShapeChoice(picked.takeIf { it != PictureShape.Auto }?.name)
+                    shapeOpen = false
+                    controls = false
+                },
+            )
+        }
+
         // What's wrong: the reasons to flag, on the right like the audio tracks (spec 010).
         AnimatedVisibility(
             flagOpen,
@@ -874,7 +917,7 @@ fun PlayerScreen(
         }
 
         // A quick jump: "−10 s" on the left or "+10 s" on the right, added up over quick presses.
-        val jumpShown = jumped != 0L && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen)
+        val jumpShown = jumped != 0L && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen || shapeOpen)
         AnimatedVisibility(jumpShown && jumped < 0, modifier = Modifier.align(Alignment.CenterStart), enter = fadeIn(), exit = fadeOut()) {
             JumpHint(stringResource(R.string.player_jump_back, -jumped / 1000), Modifier.padding(start = 72.dp))
         }
@@ -884,7 +927,7 @@ fun PlayerScreen(
 
         // The song that just started, while the controls are hidden.
         AnimatedVisibility(
-            nextShown && !nextDismissed && upNext != null && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen),
+            nextShown && !nextDismissed && upNext != null && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen || shapeOpen),
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 40.dp, bottom = if (controls) 130.dp else 40.dp),
             enter = fadeIn() + slideInHorizontally { it / 3 },
             exit = fadeOut(),
@@ -894,7 +937,7 @@ fun PlayerScreen(
                 UpNextCard(next, left.coerceAtLeast(0), 1f - nextPlayedMs / (UP_NEXT_SECONDS * 1000f))
             }
         }
-        AnimatedVisibility(toast != null && !controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen), modifier = Modifier.align(Alignment.BottomStart), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(toast != null && !controls && !(setlistOpen || audioOpen || subtitlesOpen || flagOpen || shapeOpen), modifier = Modifier.align(Alignment.BottomStart), enter = fadeIn(), exit = fadeOut()) {
             toast?.let {
                 Row(
                     Modifier.padding(32.dp).background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(24.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -1443,6 +1486,31 @@ private fun SubtitlePanel(options: List<SubtitleOption>, shown: Boolean, onPick:
                 AudioRow(o.label, null, marked = i == showing, if (i == showing) Modifier.focusRequester(first) else Modifier) { onPick(o) }
             }
         }
+    }
+}
+
+/** Picture shape: Automatic (the file's own shape) first, then the shapes to stretch the picture to. */
+@Composable
+private fun ShapePanel(chosen: PictureShape, fileShape: String?, onPick: (PictureShape) -> Unit) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    Column(
+        Modifier
+            .fillMaxHeight()
+            .width(420.dp)
+            .padding(vertical = 16.dp, horizontal = 16.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.Black.copy(alpha = 0.62f))
+            .padding(vertical = 12.dp, horizontal = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(stringResource(R.string.player_shape), style = MaterialTheme.typography.titleMedium, color = Palette.TextMuted, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+        for (s in PictureShape.entries) {
+            val title = if (s == PictureShape.Auto) stringResource(R.string.player_shape_auto) else s.label
+            val hint = if (s == PictureShape.Auto) fileShape?.let { stringResource(R.string.player_shape_auto_hint, it) } ?: stringResource(R.string.player_shape_auto_hint_unknown) else null
+            AudioRow(title, hint, marked = s == chosen, if (s == chosen) Modifier.focusRequester(first) else Modifier) { onPick(s) }
+        }
+        Text(stringResource(R.string.player_shape_hint), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
     }
 }
 

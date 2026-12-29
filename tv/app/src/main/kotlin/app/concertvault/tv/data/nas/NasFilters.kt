@@ -22,6 +22,8 @@ fun filterConcerts(concerts: List<ConcertNas>, f: BrowseFilters, inList: (Concer
             (f.decades.isEmpty() || decadeOf(c) in f.decades) &&
             // Documentaries live in their own tab (spec 013): only the Type filter or My list shows them here.
             (if (f.kind == null) f.list || !c.film else c.film == (f.kind == Kind.Film)) &&
+            // Home videos (spec 018) never show here; My list still does.
+            (f.list || !c.home) &&
             (!f.list || inList(c))
     }
 }
@@ -32,7 +34,8 @@ fun decadeOf(c: ConcertNas): Int? = c.sortDate?.take(3)?.toIntOrNull()?.let { it
 /** The Filters panel's Picture, Decade and Type choices with how many concerts each has (whole catalog). */
 data class NasFacets(val qualities: List<QualityCount>, val decades: List<DecadeCount>, val types: TypeCounts)
 
-fun facetsOf(concerts: List<ConcertNas>): NasFacets {
+fun facetsOf(all: List<ConcertNas>): NasFacets {
+    val concerts = all.filterNot { it.home }
     val byTier = concerts.groupingBy { it.resolution }.eachCount()
     val qualities = Picture.entries.mapNotNull { p -> byTier[p.tier]?.let { QualityCount(p.tier, it) } }
     val decades = concerts.mapNotNull(::decadeOf).groupingBy { it }.eachCount().entries

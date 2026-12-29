@@ -52,7 +52,7 @@ test("SQL export: transaction, verbatim schema, literals, dependency order, batc
   assert.ok(sql.includes(readFileSync(defaultSchemaPath(), "utf8").trimEnd()))
   assert.ok(sql.includes("'/Volumes/It''s here'") && sql.includes("'Guns N'' Roses'"))
   assert.ok(sql.includes(`'{"resolution":"1080p"}'::jsonb`))
-  assert.match(sql, /'Ext', '\/Volumes\/It''s here', '[^']+', NULL, false\)/) // bool → false
+  assert.match(sql, /'Ext', '\/Volumes\/It''s here', '[^']+', NULL, false, false\)/) // bools → false
   assert.equal((sql.match(/^INSERT INTO concert /gm) ?? []).length, 2) // 500 + 1
   const order = ["INSERT INTO source", "INSERT INTO concert"].map((s) => sql.indexOf(s))
   assert.ok(order[0] > 0 && order[0] < order[1])

@@ -58,6 +58,7 @@ export async function WatchingStats({ stats, cardClassName, gridClassName }: Wat
         <Section id="watching-weeks" title={t("weeks.title")} className={card}>
           <ColumnChart
             label={t("weeks.label")}
+            labels="vertical"
             columns={stats.weeks.map((w) => ({ key: w.key, label: weekLabel(w.start), value: w.seconds, short: w.seconds ? duration(w.seconds) : "", display: t("weekOf", { week: weekLabel(w.start), time: duration(w.seconds) }) }))}
           />
         </Section>

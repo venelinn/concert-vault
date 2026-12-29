@@ -33,7 +33,7 @@ export function onThisDayIds(db: Db, today = new Date(), limit = LIMIT): string[
   return (
     stmt(
       db,
-      `SELECT id FROM (SELECT c.id, COALESCE(c.date_override, c.scanned_date) AS d FROM concert c)
+      `SELECT id FROM (SELECT c.id, COALESCE(c.date_override, c.scanned_date) AS d FROM concert c WHERE c.content_type IS NOT 'home')
        WHERE length(d) = 10 AND substr(d, 6) = ? AND CAST(substr(d, 1, 4) AS INTEGER) < ?
        ORDER BY d DESC LIMIT ?`,
     ).all(md, today.getFullYear(), limit) as { id: string }[]

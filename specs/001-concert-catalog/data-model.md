@@ -64,7 +64,7 @@ files and their concert artwork, after the owner confirms. Files on disk are nev
 | sort_date | text | Derived: the effective date, padded so partial dates sort first within their period (`1997` → `1997-00-00`). Null when the date is unknown, and sorted last. |
 | sort_artist | text | Derived: the effective artist, lowercased, with a leading "the ", "a " or "an " removed (FR-015). Null when unknown. |
 | artist_key | text, nullable | Derived: the normalized effective artist (research R5). Null when unknown. It links the concert to `artist_lookup` and online artist artwork. |
-| dup_key | text, nullable | Derived: `artist_key` + `\|` + effective date. Null unless the artist is known and the date is a full `YYYY-MM-DD` date (FR-023, research R10). |
+| dup_key | text, nullable | Derived: `artist_key` + `\|` + effective date. Null unless the artist is known and the date is a full `YYYY-MM-DD` date (FR-023, research R10). For "Various Artists" the normalized show is added (`\|<show>`), null without one: episodes of a series aired on one day are not copies. |
 
 **Effective value** = the override if it isn't null, otherwise the scanned value. Every list, sort,
 filter, search, shelf, artwork lookup and duplicate check uses effective values (acceptance
@@ -306,3 +306,30 @@ All columns are nullable, so older backups import unchanged.
   upload is kept in the data folder as `<cache_key>-original` so it can be cropped for another use.
   Each upload gets a unique `source_ref` (`upload:<token>:<name>`).
 - **setting.fanart_api_key**: see above.
+
+## Amendment 2026-12-28: concert_join (FR-024b)
+
+Concerts the owner joined into another (a show split across files or disc folders).
+
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid | PK |
+| concert_id | uuid | → concert, CASCADE: the concert the member is joined into |
+| source_id | uuid | → source, CASCADE (joins stay within one source) |
+| member_rel_path | text | the member's path as the scanner sees it; UNIQUE with source_id |
+| member_kind | text | `folder` \| `file` |
+| role | text | `part` (more of the show) \| `extra` (listed under Extras) |
+| joined_at | timestamp | |
+
+Applied after recognition by `foldJoins` (`src/lib/scan/joins.ts`); a rule whose concert isn't found
+in a walk is ignored, so the member shows up on its own instead of disappearing. Owner data: exported,
+wiped from the published snapshot.
+
+## Amendment 2026-12-29: home videos (spec 018)
+
+- `source.home_videos` (bool, default false): the folder holds home videos.
+- `concert.content_type` also takes `'home'`. A new item in a Home videos folder is inserted as `'home'`;
+  after each sync and when the switch changes, items follow their source (`applySourceType`) unless
+  `concert.type_by_owner` (bool, default false) is set, which the item page's Type control sets.
+- The CHECK change rebuilds `concert` (REBUILT_TABLES marker `'home'`). Exported in backups as part of
+  `concert` and `source`; the published copy deletes home items.

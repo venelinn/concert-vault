@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowRight, ArrowUpRight, Building2, CalendarDays, CircleCheck, Clapperboard, Landmark, MapPin, Sparkles, Users, UsersRound, type LucideIcon } from "lucide-react"
+import { ArrowRight, ArrowUpRight, Building2, CalendarDays, CircleCheck, Clapperboard, Landmark, MapPin, Sparkles, Users, UsersRound, Video, type LucideIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useFormatter, useTranslations } from "next-intl"
 import { useState, useTransition } from "react"
@@ -22,18 +22,19 @@ type SuggestionsFormProps = {
   posters: Record<string, PosterArtwork>
 }
 
-type Group = "event" | "band" | "film" | "date" | "place" | "city"
+type Group = "event" | "band" | "film" | "clip" | "date" | "place" | "city"
 const GROUPS: { key: Group; icon: LucideIcon }[] = [
   { key: "event", icon: UsersRound },
   { key: "band", icon: Users },
   { key: "film", icon: Clapperboard },
+  { key: "clip", icon: Video },
   { key: "date", icon: CalendarDays },
   { key: "place", icon: MapPin },
   { key: "city", icon: Building2 },
 ]
 
 const groupOf = (s: Suggestion): Group =>
-  s.field === "artist" ? (isVarious(s.value) ? "event" : "band") : s.field === "type" ? "film" : s.field === "date" ? "date" : s.field === "city" ? "city" : "place"
+  s.field === "artist" ? (isVarious(s.value) ? "event" : "band") : s.field === "type" ? (s.value === "clip" ? "clip" : "film") : s.field === "date" ? "date" : s.field === "city" ? "city" : "place"
 
 const keyOf = (id: string, s: Suggestion) => `${id}:${s.field}`
 
@@ -79,7 +80,7 @@ export function SuggestionsForm({ concerts, posters }: SuggestionsFormProps) {
 
   /** How a value reads: dates in words, Various Artists and the type spelled out, empty as "Not set". */
   const show = (field: Suggestion["field"], value: string | null) => {
-    if (field === "type") return value === "film" ? t("film") : t("concert")
+    if (field === "type") return value === "film" ? t("film") : value === "clip" ? t("clip") : t("concert")
     if (!value) return t("notSet")
     if (field === "date") return formatConcertDate(format, value, "long") ?? value
     if (field === "artist" && isVarious(value)) return t("various")

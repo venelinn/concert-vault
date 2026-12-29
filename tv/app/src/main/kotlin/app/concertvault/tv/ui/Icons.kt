@@ -155,6 +155,13 @@ object Icons {
         moveTo(6.5f, 12.5f); lineTo(11f, 12.5f); moveTo(13.5f, 12.5f); lineTo(17.5f, 12.5f)
         moveTo(6.5f, 15.5f); lineTo(14f, 15.5f)
     }
+    /** A tall and a wide rectangle crossing (lucide "ratio", ISC licence): the picture shape. */
+    val Ratio = icon("ratio", filled = false, stroke = 2f) {
+        moveTo(8f, 2f); horizontalLineTo(16f); arcTo(2f, 2f, 0f, false, true, 18f, 4f); verticalLineTo(20f); arcTo(2f, 2f, 0f, false, true, 16f, 22f)
+        horizontalLineTo(8f); arcTo(2f, 2f, 0f, false, true, 6f, 20f); verticalLineTo(4f); arcTo(2f, 2f, 0f, false, true, 8f, 2f); close()
+        moveTo(4f, 6f); horizontalLineTo(20f); arcTo(2f, 2f, 0f, false, true, 22f, 8f); verticalLineTo(16f); arcTo(2f, 2f, 0f, false, true, 20f, 18f)
+        horizontalLineTo(4f); arcTo(2f, 2f, 0f, false, true, 2f, 16f); verticalLineTo(8f); arcTo(2f, 2f, 0f, false, true, 4f, 6f); close()
+    }
     val Mic = icon("mic", filled = false) {
         moveTo(9f, 6f); curveTo(9f, 3.5f, 15f, 3.5f, 15f, 6f); lineTo(15f, 12f); curveTo(15f, 14.5f, 9f, 14.5f, 9f, 12f); close()
         moveTo(6f, 11.5f); curveTo(6f, 18f, 18f, 18f, 18f, 11.5f)

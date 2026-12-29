@@ -57,6 +57,9 @@ type ConcertDetail = ConcertSummary & {
   extras: PlayableFile[]      // spec 001 FR-002 rule 3a: the "Extras"/"Bonus" files, each played alone
                               // (title = cleaned file name); never in `playlist`, no progress recorded
   film: boolean               // spec 013 documentary/film; spec 014: its subtitles may come on by default
+  home: boolean               // spec 018 home video: never in /browse unless searched; additive (absent = false)
+  members: TvMembers | null   // spec 017: the band's lineup on the concert's date (TV 0.16.0);
+                              // specs/017-band-members/contracts/members.md
 }
 ```
 

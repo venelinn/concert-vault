@@ -48,6 +48,8 @@ export const TABLES: Table[] = [
       { name: "added_at", type: "timestamp" },
       { name: "last_synced_at", type: "timestamp", nullable: true },
       bool("write_sidecars", "0"),
+      /** Spec 018: the folder holds home videos (weddings, school shows); new items there are typed "home". */
+      bool("home_videos", "0"),
     ],
     indexes: [{ name: "source_name_ci", columns: "lower(name)", unique: true }],
   },
@@ -75,6 +77,8 @@ export const TABLES: Table[] = [
       /** The owner's pick for the band card photo / band page backdrop (any of the band's or its concerts' images). */
       { name: "photo_artwork_id", type: "uuid", nullable: true },
       { name: "backdrop_artwork_id", type: "uuid", nullable: true },
+      /** When the band's members were last fetched (spec 017 M8); NULL = due. */
+      { name: "members_checked_at", type: "timestamp", nullable: true },
     ],
   },
   {
@@ -127,8 +131,13 @@ export const TABLES: Table[] = [
       bool("match_pinned", "0"),
       /** Who played at a multi-artist event (JSON array of names); the artist is then "Various Artists". */
       { name: "performers", type: "json", nullable: true },
-      /** "film": a documentary or movie rather than a concert recording (null = concert). */
-      { name: "content_type", type: "text", nullable: true, check: "content_type IN ('film')" },
+      /**
+       * "film": a documentary or movie; "clip": one song, a music video or a short excerpt; "home": a home
+       * video (spec 018: kept out of Concerts, found by search and playlists) (null = concert).
+       */
+      { name: "content_type", type: "text", nullable: true, check: "content_type IN ('film', 'clip', 'home')" },
+      /** Spec 018: the owner picked the type by hand; a source's Home videos switch leaves it alone. */
+      bool("type_by_owner", "0"),
     ],
     uniques: [["source_id", "rel_path"]],
     indexes: [
@@ -251,6 +260,8 @@ export const TABLES: Table[] = [
       { name: "bytes", type: "integer" },
       { name: "sha256", type: "text" },
       { name: "written_at", type: "timestamp" },
+      // What an image sidecar was made from ("<cache key>@<mtime>.<format>"), so a sync skips re-encoding it.
+      { name: "made_from", type: "text", nullable: true },
     ],
     uniques: [["source_id", "rel_path"]],
   },
@@ -391,6 +402,31 @@ export const TABLES: Table[] = [
     ],
   },
   {
+    // A band's members (spec 017, data-model.md): public facts from MusicBrainz, a portrait from Wikimedia
+    // Commons. The row's id is also its photo's id and cache key, so /art and the TV copy serve it.
+    name: "band_member",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "artist_key", type: "text", references: { table: "artist_lookup", column: "artist_key", onDelete: "CASCADE" } },
+      { name: "musicbrainz_id", type: "text" },
+      { name: "wikidata_id", type: "text", nullable: true },
+      { name: "name", type: "text" },
+      { name: "roles", type: "json", default: "'[]'" },
+      bool("founder", "0"),
+      { name: "spans", type: "json" },
+      { name: "sort_order", type: "integer" },
+      { name: "photo_source", type: "text", nullable: true },
+      { name: "photo_cache_key", type: "text", nullable: true },
+      { name: "photo_width", type: "integer", nullable: true },
+      { name: "photo_height", type: "integer", nullable: true },
+      { name: "photo_placeholder", type: "text", nullable: true },
+      { name: "photo_color", type: "text", nullable: true },
+      { name: "fetched_at", type: "timestamp" },
+    ],
+    uniques: [["artist_key", "musicbrainz_id"]],
+    indexes: [{ name: "band_member_artist", columns: "artist_key" }],
+  },
+  {
     // Cache of TMDb details by TMDb id (spec 012 FR-002): genres, keywords, studios. Not backed up.
     name: "tmdb_facts",
     columns: [
@@ -457,6 +493,23 @@ export const TABLES: Table[] = [
       { name: "ignored_at", type: "timestamp" },
     ],
     uniques: [["concert_id", "field"]],
+  },
+  {
+    // Concerts the owner joined into one (FR-024b): the member's files (a "Part 2", a second disc) are
+    // folded into the concert at every sync, as more of the show or as its extras. Same source only,
+    // because file paths are relative to the source. Owner data: exported in backups.
+    name: "concert_join",
+    columns: [
+      { name: "id", type: "uuid", primaryKey: true },
+      { name: "concert_id", type: "uuid", references: { table: "concert", column: "id", onDelete: "CASCADE" } },
+      { name: "source_id", type: "uuid", references: { table: "source", column: "id", onDelete: "CASCADE" } },
+      { name: "member_rel_path", type: "text" },
+      { name: "member_kind", type: "text", check: "member_kind IN ('folder', 'file')" },
+      { name: "role", type: "text", check: "role IN ('part', 'extra')" },
+      { name: "joined_at", type: "timestamp" },
+    ],
+    uniques: [["source_id", "member_rel_path"]],
+    indexes: [{ name: "concert_join_concert", columns: "concert_id" }],
   },
   {
     // TVs whose viewing files the Mac merges (spec 003 data-model.md nas_device). Not exported.
@@ -605,6 +658,7 @@ export const ADDED_COLUMNS: { table: string; column: string }[] = [
   { table: "artist_lookup", column: "fanart_checked_at" },
   { table: "artist_lookup", column: "photo_artwork_id" },
   { table: "artist_lookup", column: "backdrop_artwork_id" },
+  { table: "artist_lookup", column: "members_checked_at" },
   { table: "artwork", column: "fit" },
   { table: "artwork", column: "backdrop_check" },
   { table: "artwork", column: "kept_backdrop" },
@@ -617,6 +671,9 @@ export const ADDED_COLUMNS: { table: string; column: string }[] = [
   { table: "show", column: "tmdb_id" },
   { table: "show", column: "poster_artwork_id" },
   { table: "show", column: "backdrop_artwork_id" },
+  { table: "sidecar_file", column: "made_from" },
+  { table: "source", column: "home_videos" },
+  { table: "concert", column: "type_by_owner" },
 ]
 
 export function columnDdl(table: string, column: string): string {
@@ -633,6 +690,7 @@ export function columnDdl(table: string, column: string): string {
 export const REBUILT_TABLES: { table: string; marker: string }[] = [
   { table: "setting", marker: "nas_sync_folder" },
   { table: "sidecar_file", marker: "'chapters'" },
+  { table: "concert", marker: "'home'" },
 ]
 
 /** CREATE TABLE statement for one table, optionally under another name (used by rebuilds). */

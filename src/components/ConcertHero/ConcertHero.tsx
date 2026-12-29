@@ -31,6 +31,12 @@ type ConcertHeroProps = {
   missing: boolean
   /** A documentary or movie rather than a concert recording. */
   film?: boolean
+  /** One song, a music video or a short excerpt. */
+  clip?: boolean
+  /** A home video (spec 018). */
+  home?: boolean
+  /** The home video playlist it belongs to: its breadcrumb is Playlists → that list. */
+  homeList?: { name: string; href: string } | null
   artistKey: string | null
   backdrop: PosterArtwork | null
   /** The catalog view to go back to (keeps its filters and sort). */
@@ -74,8 +80,16 @@ export function ConcertHero(props: ConcertHeroProps) {
         <Breadcrumbs
           label={t("breadcrumb")}
           items={[
-            { label: t("crumbCatalog"), href: props.backHref },
-            ...(props.artist ? [{ label: props.artist, href: `/artists/${slugify(props.artist)}` }] : []),
+            // Spec 018: a home video lives under Playlists → Home videos, never under Concerts or a band.
+            ...(props.home
+              ? [
+                  { label: t("crumbPlaylists"), href: "/playlists" },
+                  { label: props.homeList?.name ?? t("crumbHomeVideos"), href: props.homeList?.href ?? "/playlists" },
+                ]
+              : [
+                  { label: t("crumbCatalog"), href: props.backHref },
+                  ...(props.artist ? [{ label: props.artist, href: `/artists/${slugify(props.artist)}` }] : []),
+                ]),
             { label: stripArtistPrefix(props.title, props.artist) ?? props.venue ?? formatConcertDate(format, props.date) ?? t("crumbConcert") },
           ]}
         />
@@ -108,6 +122,16 @@ export function ConcertHero(props: ConcertHeroProps) {
           {props.film && (
             <li>
               <Chip>{tPoster("film")}</Chip>
+            </li>
+          )}
+          {props.clip && (
+            <li>
+              <Chip>{tPoster("clip")}</Chip>
+            </li>
+          )}
+          {props.home && (
+            <li>
+              <Chip>{tPoster("home")}</Chip>
             </li>
           )}
           {props.missing && (

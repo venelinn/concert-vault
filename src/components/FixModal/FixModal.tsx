@@ -2,20 +2,27 @@
 
 import { Check, CircleAlert, CircleCheck, FolderSync, Images, MicVocal, RefreshCw, Search, Ticket, X, type LucideIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useTranslations } from "next-intl"
+import { useFormatter, useTranslations } from "next-intl"
 import { useEffect, useState, useTransition, type FormEvent } from "react"
+import { joinConcerts, listJoins, splitConcert, type JoinView } from "@/actions/joins"
 import { listArtwork, pickBand, pickConcertCover, refreshFromFiles, renameArtistEverywhere, renamePreview, searchBands, searchConcertCovers, type ArtworkOption } from "@/actions/fix"
 import { ArtworkPicker } from "@/components/ArtworkPicker"
 import { Button } from "@/components/ui/Button"
-import { Input } from "@/components/ui/Field"
+import { Input, Select } from "@/components/ui/Field"
+import { Heading } from "@/components/ui/Heading"
 import { Modal } from "@/components/ui/Modal"
 import { Skeleton } from "@/components/ui/Skeleton"
 import type { FieldChange } from "@/lib/fix/local"
+import type { FilledDetail } from "@/lib/fix/match-details"
+import { formatConcertDate } from "@/lib/format-date"
 import type { ArtistCandidate, CoverCandidate } from "@/lib/online/providers"
 import { cx } from "@/lib/cx"
 import styles from "./FixModal.module.scss"
 
 type Tab = "cover" | "band" | "artwork" | "files"
+
+/** "Live in Wroclaw - Part 2.mp4" from its path in the source. */
+const fileName = (relPath: string) => relPath.split("/").pop() ?? relPath
 type Outcome = { ok: boolean; error?: string; values?: Record<string, string | number> } | void
 const TAB_ICONS: Record<Tab, LucideIcon> = { cover: Ticket, band: MicVocal, artwork: Images, files: FolderSync }
 type FixModalProps = {
@@ -37,6 +44,7 @@ type FixModalProps = {
 export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, artist, show, year, initialTab }: FixModalProps) {
   const t = useTranslations("Fix")
   const tErr = useTranslations("Errors")
+  const format = useFormatter()
   const router = useRouter()
   const [tab, setTab] = useState<Tab>(initialTab ?? (onlineEnabled ? "cover" : "artwork"))
   const [message, setMessage] = useState<{ text: string; kind: "done" | "error" } | null>(null)
@@ -58,18 +66,42 @@ export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, 
   const [renameTo, setRenameTo] = useState(artist)
   const [renameCount, setRenameCount] = useState<number | null>(null)
   const [changes, setChanges] = useState<FieldChange[] | null>(null)
+  const [joins, setJoins] = useState<JoinView | null>(null)
+  const [joinId, setJoinId] = useState("")
+  const [joinRole, setJoinRole] = useState<"part" | "extra">("part")
 
-  const run = (fn: () => Promise<Outcome>, doneText?: string, busyKey?: string) => {
+  const run = <R extends Outcome>(fn: () => Promise<R>, doneText?: string | ((result: R) => string), busyKey?: string) => {
     setBusy(busyKey ?? null)
     startTransition(async () => {
       const result = await fn()
       setBusy(null)
       if (result && !result.ok) fail(tErr(result.error ?? "saveFailed", result.values))
       else {
-        if (doneText) done(doneText)
+        if (doneText) done(typeof doneText === "function" ? doneText(result) : doneText)
         router.refresh()
       }
     })
+  }
+
+  /** "Poster updated and pinned. Also filled in: date May 2005 and city Tokyo." */
+  const coverDone = (result: Outcome & { filled?: FilledDetail[] }) => {
+    const filled = result?.filled ?? []
+    if (!filled.length) return t("coverSet")
+    const parts = filled.map((f) =>
+      f.field === "date"
+        ? t(f.from === "release" ? "filled.dateRelease" : "filled.date", { value: formatConcertDate(format, f.value) ?? f.value })
+        : t(`filled.${f.field}`, { value: f.value }),
+    )
+    return t("coverFilled", { list: format.list(parts, { type: "conjunction" }) })
+  }
+
+  /** Runs a join or split, then lists the joins again. */
+  const withJoins = async <R extends Outcome>(action: Promise<R>) => {
+    const r = await action
+    setJoinId("")
+    const next = await listJoins(concertId)
+    if (next.ok) setJoins(next)
+    return r
   }
 
   const loadArt = async () => {
@@ -92,7 +124,10 @@ export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, 
     if (!open) return
     let cancelled = false
     if (tab === "artwork") void listArtwork(concertId).then((r) => !cancelled && r.ok && setArt(r.options))
-    if (tab === "files") void renamePreview(concertId).then((r) => !cancelled && r.ok && setRenameCount(r.count))
+    if (tab === "files") {
+      void renamePreview(concertId).then((r) => !cancelled && r.ok && setRenameCount(r.count))
+      void listJoins(concertId).then((r) => !cancelled && r.ok && setJoins(r))
+    }
     return () => {
       cancelled = true
     }
@@ -203,7 +238,7 @@ export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, 
                         full
                         loading={busy === `cover:${c.id}`}
                         disabled={pending}
-                        onClick={() => run(() => pickConcertCover({ concertId, candidate: c }), t("coverSet"), `cover:${c.id}`)}
+                        onClick={() => run(() => pickConcertCover({ concertId, candidate: c }), coverDone, `cover:${c.id}`)}
                       />
                     </li>
                   ))}
@@ -301,6 +336,56 @@ export function FixModal({ concertId, open, onClose, onlineEnabled, coverQuery, 
               <Input id="fix-rename" label={t("renameLabel", { count: renameCount ?? 0 })} value={renameTo} onChange={(e) => setRenameTo(e.target.value)} full />
               <Button type="submit" label={busy === "rename" ? t("saving") : t("rename")} variant="secondary" loading={busy === "rename"} disabled={pending || !renameTo.trim()} />
             </form>
+            {joins && (joins.members.length > 0 || joins.candidates.length > 0) && (
+              <section className={styles.fix__join} aria-labelledby="fix-join-heading">
+                <Heading as="h3" size="h5" id="fix-join-heading">
+                  {t("join.heading")}
+                </Heading>
+                <p className={styles.fix__note}>{t("join.intro")}</p>
+                {joins.members.length > 0 && (
+                  <ul className={styles.fix__joined} aria-label={t("join.joined")}>
+                    {joins.members.map((m) => (
+                      <li key={m.relPath} className={styles["fix__joined-item"]}>
+                        <span className={styles["fix__joined-name"]}>{fileName(m.relPath)}</span>
+                        <span className={styles.fix__note}>{t(m.role === "part" ? "join.rolePart" : "join.roleExtra")}</span>
+                        <Button
+                          label={t("join.split")}
+                          variant="ghost"
+                          size="sm"
+                          loading={busy === `split-${m.relPath}`}
+                          disabled={pending}
+                          onClick={() => run(async () => withJoins(splitConcert({ concertId, memberRelPath: m.relPath })), t("join.splitDone"), `split-${m.relPath}`)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {joins.candidates.length > 0 && (
+                  <form
+                    className={styles.fix__search}
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      if (!joinId) return
+                      run(async () => withJoins(joinConcerts({ concertId, memberId: joinId, role: joinRole })), t("join.done"), "join")
+                    }}
+                  >
+                    <Select id="fix-join-pick" label={t("join.pick")} value={joinId} onChange={(e) => setJoinId(e.target.value)} full>
+                      <option value="">{t("join.choose")}</option>
+                      {joins.candidates.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {fileName(c.relPath)}
+                        </option>
+                      ))}
+                    </Select>
+                    <Select id="fix-join-role" label={t("join.as")} value={joinRole} onChange={(e) => setJoinRole(e.target.value === "extra" ? "extra" : "part")}>
+                      <option value="part">{t("join.rolePart")}</option>
+                      <option value="extra">{t("join.roleExtra")}</option>
+                    </Select>
+                    <Button type="submit" label={busy === "join" ? t("join.joining") : t("join.join")} variant="secondary" loading={busy === "join"} disabled={pending || !joinId} />
+                  </form>
+                )}
+              </section>
+            )}
           </div>
         )}
       </div>

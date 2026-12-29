@@ -5,6 +5,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { getFormatter, getTranslations } from "next-intl/server"
 import { AboutBand } from "@/components/AboutBand"
+import { ConcertMembers } from "@/components/MembersRow"
 import { ConcertHero } from "@/components/ConcertHero"
 import { ViewTransitionTarget } from "@/components/ViewTransitionTarget"
 import { ConcertNotes } from "@/components/ConcertNotes"
@@ -20,7 +21,7 @@ import { stmt } from "@/lib/db/statements"
 import { formatConcertDate } from "@/lib/format-date"
 import { qualityBadges } from "@/lib/scan/quality"
 import { stripArtistPrefix } from "@/lib/slug"
-import { bandFor, cached, canonicalSlug, load, moreFromBand } from "./data"
+import { bandFor, membersRowFor, cached, canonicalSlug, load, moreFromBand } from "./data"
 import styles from "./page.module.scss"
 
 type Props = { params: Promise<{ slug: string }> }
@@ -54,6 +55,7 @@ export default async function PublishedConcertPage({ params }: Props) {
   const e = effective(concert)
   const { backdrop } = resolveConcertArt(db, concert)
   const band = bandFor(db, concert.artist_key, e.artist)
+  const members = membersRowFor(db, concert.artist_key, e.date)
   const others = moreFromBand(db, concert.id, concert.artist_key)
   const tCommon = await getTranslations("Common")
   const tConcert = await getTranslations("Concert")
@@ -92,6 +94,11 @@ export default async function PublishedConcertPage({ params }: Props) {
             <Setlist setlist={setlist} />
           </div>
           <MoreFromBand artist={e.artist} concerts={others} posters={postersFor(db, others.map((o) => o.id))} />
+          {members && (
+            <div className={styles.concert__card}>
+              <ConcertMembers data={members} />
+            </div>
+          )}
           {band && (
             <div className={styles.concert__card}>
               <AboutBand band={band} />

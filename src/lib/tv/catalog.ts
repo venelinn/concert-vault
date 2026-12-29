@@ -10,6 +10,8 @@ import { getSource, isOnline } from "../db/sources.ts"
 import { listIdSet } from "../db/watchlist.ts"
 import { progressMap, resumeFor } from "../db/progress.ts"
 import { placeResume, tvPlaylist } from "./playlist.ts"
+import { membersFor } from "../members/store.ts"
+import { concertMembers } from "../members/view.ts"
 import { toDetail, toSummary, type ConcertDetail, type ConcertSummary, type ViewingData } from "./present.ts"
 
 /** The owner's viewing data for marking concerts: My list and playback progress. */
@@ -50,6 +52,8 @@ export async function loadDetail(db: Db, id: string, viewing?: ViewingData): Pro
     flags,
     chaptersFlagged: flags.includes("chapters"),
     extras: listExtras(db, id),
+    // Members on the concert's date (spec 017), like the web page.
+    members: concertMembers(membersFor(db, concert.artist_key), item.date),
     viewing,
   })
 }

@@ -3,8 +3,9 @@
 import { FolderInput, Pencil, RefreshCw, Trash2 } from "lucide-react"
 import { useFormatter, useNow, useTranslations } from "next-intl"
 import { useState, useTransition } from "react"
-import { relocateSource, removeSource, renameSource, setSourceSidecars, type SourceSummary } from "@/actions/sources"
+import { relocateSource, removeSource, renameSource, setSourceHomeVideos, setSourceSidecars, type SourceSummary } from "@/actions/sources"
 import { FolderPicker } from "@/components/FolderPicker"
+import { InfoTip } from "@/components/InfoTip"
 import { requestSync } from "@/components/SyncPanel"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Field"
@@ -50,7 +51,7 @@ export function SourceCard({ source, syncing }: SourceCardProps) {
         <div className={styles.card__title}>
           <p className={styles.card__status} data-online={String(source.online)}>
             <span className={styles["card__status-label"]}>{source.online ? t("online") : t("offline")}</span>
-            <span className={styles.card__count}>· {t("concerts", { count: source.concerts })}</span>
+            <span className={styles.card__count}>· {t(source.homeVideos ? "videos" : "concerts", { count: source.concerts })}</span>
           </p>
           <Heading as="h2" size="h3" id={`source-${source.id}-name`} className={styles.card__name}>
             {source.name}
@@ -79,15 +80,34 @@ export function SourceCard({ source, syncing }: SourceCardProps) {
       </p>
 
       <div className={styles.card__foot}>
-        <Switch
-          id={`sidecars-${source.id}`}
-          label={t("sidecarsShort")}
-          defaultChecked={source.writeSidecars}
-          onChange={(e) => {
-            const on = e.target.checked
-            startTransition(async () => void (await setSourceSidecars({ id: source.id, on })))
-          }}
-        />
+        <div className={styles.card__switches}>
+          <Switch
+            id={`sidecars-${source.id}`}
+            label={t("sidecarsShort")}
+            defaultChecked={source.writeSidecars}
+            onChange={(e) => {
+              const on = e.target.checked
+              startTransition(async () => void (await setSourceSidecars({ id: source.id, on })))
+            }}
+          />
+          {/* The icon sits beside the switch, not in its label, so opening it doesn't flip the switch. */}
+          <div className={styles.card__switch}>
+            <Switch
+              id={`home-videos-${source.id}`}
+              label={t("homeVideos")}
+              defaultChecked={source.homeVideos}
+              onChange={(e) => {
+                const on = e.target.checked
+                // A sync follows: in a Home videos folder each video is its own item (spec 018).
+              startTransition(async () => {
+                const result = await setSourceHomeVideos({ id: source.id, on })
+                if (result.ok && source.online && !syncing) await requestSync(source.id)
+              })
+              }}
+            />
+            <InfoTip label={t("homeVideosAbout")}>{t("homeVideosDescription")}</InfoTip>
+          </div>
+        </div>
         <Button
           icon={RefreshCw}
           label={t("sync")}

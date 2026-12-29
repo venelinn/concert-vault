@@ -23,8 +23,8 @@ export type CatalogState = {
   /** Decades by first year, e.g. 1990 (any of them). */
   decades: number[]
   media: "audio" | "video" | null
-  /** Concert recordings or documentaries / movies only. */
-  type: "concert" | "film" | null
+  /** Concert recordings, documentaries / movies or clips only. */
+  type: "concert" | "film" | "clip" | null
   page: number
   /** Group a band's concerts into one stacked card (default on). */
   group: boolean
@@ -75,7 +75,7 @@ export function parseCatalogState(params: Params): CatalogState {
     sound,
     decades,
     media: media === "audio" || media === "video" ? media : null,
-    type: type === "concert" || type === "film" ? type : null,
+    type: type === "concert" || type === "film" || type === "clip" ? type : null,
     page: Number.isInteger(page) && page > 1 ? page : 1,
     group: one(params.group) !== "0",
     dups: dups === "only" || dups === "preferred" ? dups : null,

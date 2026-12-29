@@ -501,6 +501,13 @@
     <string name="show_watched_count">%1$d of %2$d watched</string>
     <string name="show_all_watched">All watched</string>
     <string name="concert_extras">Extras</string>
+    <!-- Band members on a concert's page (spec 017) -->
+    <string name="members_in_this_concert">In this concert</string>
+    <string name="members_title">Members</string>
+    <string name="members_more">and %1$d more</string>
+    <string name="members_credit">Photos: Wikimedia Commons</string>
+    <string name="members_show">Band members</string>
+    <string name="members_show_hint">Who played in the concert, with photos, below the setlist</string>
     <string name="show_mark_watched">Mark as watched</string>
     <string name="show_mark_unwatched">Mark as unwatched</string>
     <string name="my_list_card_meta">Saved to watch</string>
@@ -511,6 +518,12 @@
     <!-- Subtitles (spec 014) -->
     <string name="player_subtitles">Subtitles</string>
     <string name="player_subtitles_off">Off</string>
+    <!-- Picture shape: stretch a squeezed DVD back to 16:9 -->
+    <string name="player_shape">Picture shape</string>
+    <string name="player_shape_auto">Automatic</string>
+    <string name="player_shape_auto_hint">As the file says: %1$s</string>
+    <string name="player_shape_auto_hint_unknown">As the file says</string>
+    <string name="player_shape_hint">The file says one shape but the picture looks squeezed or stretched? Pick the shape it should be. Kept for this concert.</string>
     <string name="settings_subtitles">Subtitles</string>
     <string name="subtitles_footnote">Turn subtitles on or off with the Subtitles button in the player\'s controls; the choice is kept for each video. Style, size and bold apply to text subtitles: Blu-ray and DVD subtitles are pictures and keep their own look.</string>
     <string name="subtitles_default_on">On by default for documentaries</string>

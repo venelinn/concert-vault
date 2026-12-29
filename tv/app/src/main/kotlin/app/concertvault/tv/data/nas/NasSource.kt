@@ -125,6 +125,8 @@ class NasSource(
         // Only the extras this TV can reach on the NAS.
         extras = if (!playable(c)) emptyList() else c.extras.map(::playableFile).filter { it.url.isNotEmpty() },
         film = c.film,
+        home = c.home,
+        members = c.members,
     )
 
     private fun playableFile(f: NasPlayableFile) = PlayableFile(

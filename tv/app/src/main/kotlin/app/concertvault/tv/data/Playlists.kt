@@ -53,6 +53,9 @@ data class Playlist(
 ) {
     /** A TV show (spec 013): its episodes in order, shown under Documentaries. */
     val isShow: Boolean get() = category == "show"
+
+    /** A folder of home videos (spec 018), shown beside My list. */
+    val isHomeVideos: Boolean get() = category == "home"
 }
 
 @Serializable

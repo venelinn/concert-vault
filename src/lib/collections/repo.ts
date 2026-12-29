@@ -26,7 +26,7 @@ function concertRows(db: Db): ConcertRow[] {
     `SELECT id, COALESCE(artist_override, scanned_artist) AS artist, title, rel_path,
             NULLIF(COALESCE(venue_override, scanned_venue), '') AS venue, COALESCE(date_override, scanned_date) AS date,
             content_type, match_provider, match_id, source_id
-     FROM concert WHERE status = 'present'`,
+     FROM concert WHERE status = 'present' AND content_type IS NOT 'home'`,
   ).all() as ConcertRow[]
 }
 
@@ -196,7 +196,7 @@ export function applySongList(db: Db, rec: SongListRecord): boolean {
 
 /** Every present concert with its songs, for filling song lists. */
 function songConcerts(db: Db): SongListConcert[] {
-  const concerts = stmt(db, "SELECT id, COALESCE(date_override, scanned_date) AS date, COALESCE(artist_override, scanned_artist) AS artist FROM concert WHERE status = 'present'").all() as { id: string; date: string | null; artist: string | null }[]
+  const concerts = stmt(db, "SELECT id, COALESCE(date_override, scanned_date) AS date, COALESCE(artist_override, scanned_artist) AS artist FROM concert WHERE status = 'present' AND content_type IS NOT 'home'").all() as { id: string; date: string | null; artist: string | null }[]
   const files = stmt(db, "SELECT concert_id, id, rel_path, bytes, duration_seconds, chapters FROM media_file ORDER BY concert_id").all() as ({ concert_id: string } & Parameters<typeof concertSongs>[0][number])[]
   const byConcert = new Map<string, Parameters<typeof concertSongs>[0]>()
   for (const f of files) byConcert.set(f.concert_id, [...(byConcert.get(f.concert_id) ?? []), f])

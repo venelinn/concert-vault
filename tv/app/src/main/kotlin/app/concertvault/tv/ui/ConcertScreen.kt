@@ -2,6 +2,8 @@ package app.concertvault.tv.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,6 +80,8 @@ fun ConcertScreen(
     onToggleList: suspend (inList: Boolean) -> Boolean,
     /** How the setlist shows (Settings → Playback → Concert page). */
     setlistStyle: SetlistStyle = SetlistStyle.Cards,
+    /** The band's members below the setlist (Settings → Playback → Concert page, spec 017). */
+    showMembers: Boolean = true,
     /** Opens the artist's other concerts; null hides the button (no others, or no catalog index yet). */
     onMoreFrom: (() -> Unit)? = null,
     /** "Save to playlist" for the whole concert, or (holding OK on a setlist song) for one song (spec 011). */
@@ -108,7 +112,12 @@ fun ConcertScreen(
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Palette.Background, 0.45f to Palette.Background.copy(alpha = 0.8f), 1f to Palette.Background.copy(alpha = 0.15f))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Palette.Background)))
 
-        Column(Modifier.fillMaxSize().padding(top = 40.dp, bottom = 24.dp)) {
+        // The page fills the screen; the band's members (spec 017) sit below it, and moving down to them
+        // scrolls the page up (the backdrop stays put).
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val screen = maxHeight
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxWidth().height(screen).padding(top = 40.dp, bottom = 24.dp)) {
             Column(Modifier.padding(start = 48.dp).width(560.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val (head, under) = headline(concert.artist, concert.show, concert.logo)
                 BandTitle(head, concert.logo, maxWidth = 280.dp, maxHeight = 84.dp)
@@ -236,6 +245,16 @@ fun ConcertScreen(
                     },
                 ) { onPlay(it.startAt()) }
             }
+        }
+        concert.members?.takeIf { showMembers && it.list.isNotEmpty() }?.let { members ->
+            MembersRow(
+                members,
+                Modifier.fillMaxWidth()
+                    .background(Brush.verticalGradient(0f to Color.Transparent, 0.25f to Palette.Background.copy(alpha = 0.92f), 1f to Palette.Background))
+                    .padding(top = 28.dp, bottom = 48.dp),
+            )
+        }
+        }
         }
     }
 }

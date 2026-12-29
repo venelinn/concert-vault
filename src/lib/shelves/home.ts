@@ -23,7 +23,12 @@ const SELECT = `
 
 export type HomeShelf = { id: string; titleKey: string; titleValues?: Record<string, string | number>; seeAll: string | null; items: CatalogItem[] }
 
+/** A shelf's items. Home videos (spec 018) stay out, except where the owner put them (My list). */
 function rows(db: Db, where: string, order: string, ...args: (string | number)[]): CatalogItem[] {
+  return homeRows(db, `${where ? `(${where}) AND ` : ""}c.content_type IS NOT 'home'`, order, ...args)
+}
+
+function homeRows(db: Db, where: string, order: string, ...args: (string | number)[]): CatalogItem[] {
   return (db.prepare(`${SELECT} ${where ? `WHERE ${where}` : ""} ORDER BY ${order} LIMIT ${LIMIT}`).all(...args) as Parameters<typeof toItem>[0][]).map(toItem)
 }
 
@@ -84,9 +89,9 @@ export function featuredConcertIds(db: Db, today = new Date(), count = FEATURED_
   take(good, false)
   take(soft, false)
   if (picked.length > 0) return picked
-  const own = (db.prepare(`SELECT c.id FROM concert c WHERE EXISTS (SELECT 1 FROM artwork a WHERE a.concert_id = c.id AND a.role = 'backdrop') ORDER BY c.id`).all() as { id: string }[]).map((r) => r.id)
+  const own = (db.prepare(`SELECT c.id FROM concert c WHERE EXISTS (SELECT 1 FROM artwork a WHERE a.concert_id = c.id AND a.role = 'backdrop') AND c.content_type IS NOT 'home' ORDER BY c.id`).all() as { id: string }[]).map((r) => r.id)
   if (own.length > 0) return shuffle(own).slice(0, count)
-  const newest = (db.prepare("SELECT id FROM concert ORDER BY added_at DESC LIMIT 1").get() as { id: string } | undefined)?.id
+  const newest = (db.prepare("SELECT id FROM concert WHERE content_type IS NOT 'home' ORDER BY added_at DESC LIMIT 1").get() as { id: string } | undefined)?.id
   return newest ? [newest] : []
 }
 
@@ -104,7 +109,7 @@ export function homeShelves(db: Db): HomeShelf[] {
       id: "my-list",
       titleKey: "myList",
       seeAll: catalog({ list: true }),
-      items: rows(db, "c.id IN (SELECT concert_id FROM watchlist_entry)", "(SELECT w.added_at FROM watchlist_entry w WHERE w.concert_id = c.id) DESC, c.id"),
+      items: homeRows(db, "c.id IN (SELECT concert_id FROM watchlist_entry)", "(SELECT w.added_at FROM watchlist_entry w WHERE w.concert_id = c.id) DESC, c.id"),
     },
     { id: "recent", titleKey: "recent", seeAll: catalog({ sort: "added", dir: "desc" }), items: rows(db, "", "c.added_at DESC, c.sort_date DESC") },
     { id: "atmos", titleKey: "atmos", seeAll: null, items: rows(db, `json_extract(c.quality, '$.atmos') = 1`, "c.sort_date DESC") },
@@ -131,7 +136,7 @@ export function homeShelves(db: Db): HomeShelf[] {
     })
   }
   const decades = db
-    .prepare(`SELECT DISTINCT (CAST(substr(sort_date, 1, 4) AS INTEGER) / 10) * 10 AS decade FROM concert WHERE sort_date IS NOT NULL ORDER BY decade DESC LIMIT 4`)
+    .prepare(`SELECT DISTINCT (CAST(substr(sort_date, 1, 4) AS INTEGER) / 10) * 10 AS decade FROM concert WHERE sort_date IS NOT NULL AND content_type IS NOT 'home' ORDER BY decade DESC LIMIT 4`)
     .all() as { decade: number }[]
   for (const { decade } of decades) {
     shelves.push({

@@ -9,7 +9,7 @@ import sharp from "sharp"
 import { existingCachePath } from "../artwork/process.ts"
 import { artistLogo, resolveConcertArt } from "../artwork/repo.ts"
 import { effective, effectiveTitle, getConcert, listMediaFiles, type ConcertRow } from "../db/concerts.ts"
-import { buildSetlist, namedChapters, ogmChapters, setlistText, type Chapter, type Setlist } from "../setlist.ts"
+import { buildSetlist, namedChapters, ogmChapters, setlistText, trackTitle, type Chapter, type Setlist } from "../setlist.ts"
 import { nowIso, type Db } from "../db/connection.ts"
 import { getSource, isOnline } from "../db/sources.ts"
 import { stmt } from "../db/statements.ts"
@@ -49,7 +49,8 @@ const xml = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 /** Kodi `<movie>` NFO. The band becomes a movie "set" so Kodi groups its concerts. */
 export function buildNfo(concert: ConcertRow, genre: string | null, setlist: Setlist | null = null): string {
   const e = effective(concert)
-  const title = effectiveTitle(concert) ?? e.venue ?? e.artist ?? path.posix.basename(concert.rel_path)
+  // Never the bare file name ("8 Happy Years.m4v"): it would come back as the title on the next sync.
+  const title = effectiveTitle(concert) ?? e.venue ?? e.artist ?? trackTitle(path.posix.basename(concert.rel_path))
   // Title is the show only; the band is in <artist> and <set>, so the NFO round-trips cleanly on re-read.
   const lines = [`  <title>${xml(title)}</title>`]
   if (e.date) lines.push(`  <year>${e.date.slice(0, 4)}</year>`)
@@ -68,11 +69,41 @@ function sha256(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex")
 }
 
-/** Writes one sidecar under the ownership guard. */
-async function writeOne(db: Db, sourceId: string, sourceRoot: string, relPath: string, kind: SidecarKind, bytes: Uint8Array): Promise<SidecarOutcome> {
+type SidecarRecord = { sha256: string; bytes: number; made_from: string | null }
+
+function recordOf(db: Db, sourceId: string, relPath: string): SidecarRecord | undefined {
+  return stmt(db, "SELECT sha256, bytes, made_from FROM sidecar_file WHERE source_id = ? AND rel_path = ?").get(sourceId, relPath) as SidecarRecord | undefined
+}
+
+/** Whether the file we wrote is still there at the size we wrote: a stat, no read (cheap over SMB). */
+async function stillOurs(abs: string, record: SidecarRecord | undefined): Promise<boolean> {
+  if (!record) return false
+  try {
+    return (await stat(abs)).size === record.bytes
+  } catch {
+    return false
+  }
+}
+
+function sidecarPath(sourceRoot: string, relPath: string): string {
   const abs = path.resolve(sourceRoot, relPath)
   if (!abs.startsWith(path.resolve(sourceRoot) + path.sep)) throw new Error("Path escapes the source folder")
-  const record = stmt(db, "SELECT sha256 FROM sidecar_file WHERE source_id = ? AND rel_path = ?").get(sourceId, relPath) as { sha256: string } | undefined
+  return abs
+}
+
+/**
+ * Writes one sidecar under the ownership guard. `madeFrom` names what the bytes were made from (an
+ * artwork image and its version), so the next sync can tell an image is unchanged without encoding it.
+ */
+async function writeOne(db: Db, sourceId: string, sourceRoot: string, relPath: string, kind: SidecarKind, bytes: Uint8Array, madeFrom: string | null = null): Promise<SidecarOutcome> {
+  const abs = sidecarPath(sourceRoot, relPath)
+  const record = recordOf(db, sourceId, relPath)
+  const hash = sha256(bytes)
+  // Same content as last time and the file still has the size we wrote: nothing to read or write.
+  if (record?.sha256 === hash && (await stillOurs(abs, record))) {
+    if (madeFrom && record.made_from !== madeFrom) stmt(db, "UPDATE sidecar_file SET made_from = ? WHERE source_id = ? AND rel_path = ?").run(madeFrom, sourceId, relPath)
+    return { kind, relPath, result: "unchanged" }
+  }
   let current: Uint8Array | null = null
   try {
     current = await readFile(abs)
@@ -83,7 +114,7 @@ async function writeOne(db: Db, sourceId: string, sourceRoot: string, relPath: s
     const currentHash = sha256(current)
     // Exists but not ours (or edited since we wrote it): leave it alone (Principle IV).
     if (!record || record.sha256 !== currentHash) return { kind, relPath, result: "skipped-not-ours" }
-    if (currentHash === sha256(bytes)) return { kind, relPath, result: "unchanged" }
+    if (currentHash === hash) return { kind, relPath, result: "unchanged" }
   }
   const tmp = `${abs}.cv-${randomUUID().slice(0, 8)}.tmp`
   try {
@@ -94,9 +125,9 @@ async function writeOne(db: Db, sourceId: string, sourceRoot: string, relPath: s
   }
   stmt(
     db,
-    `INSERT INTO sidecar_file (id, source_id, rel_path, kind, bytes, sha256, written_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (source_id, rel_path) DO UPDATE SET kind = excluded.kind, bytes = excluded.bytes, sha256 = excluded.sha256, written_at = excluded.written_at`,
-  ).run(randomUUID(), sourceId, relPath, kind, bytes.byteLength, sha256(bytes), nowIso())
+    `INSERT INTO sidecar_file (id, source_id, rel_path, kind, bytes, sha256, written_at, made_from) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (source_id, rel_path) DO UPDATE SET kind = excluded.kind, bytes = excluded.bytes, sha256 = excluded.sha256, written_at = excluded.written_at, made_from = excluded.made_from`,
+  ).run(randomUUID(), sourceId, relPath, kind, bytes.byteLength, hash, nowIso(), madeFrom)
   return { kind, relPath, result: "written" }
 }
 
@@ -117,9 +148,18 @@ export async function writeChapterFile(db: Db, concertId: string, mediaRelPath: 
   return outcome
 }
 
-async function cachedAs(cacheKey: string, format: "jpeg" | "png"): Promise<Uint8Array | null> {
+/** The cached large image of an artwork and its version (the file's change time), or null. */
+async function cachedSource(cacheKey: string, format: "jpeg" | "png"): Promise<{ file: string; madeFrom: string } | null> {
   const file = existingCachePath(cacheKey, "lg")
   if (!file) return null
+  try {
+    return { file, madeFrom: `${cacheKey}@${Math.round((await stat(file)).mtimeMs)}.${format}` }
+  } catch {
+    return null
+  }
+}
+
+async function encoded(file: string, format: "jpeg" | "png"): Promise<Uint8Array | null> {
   try {
     const img = sharp(file)
     return new Uint8Array(format === "jpeg" ? await img.jpeg({ quality: 90, mozjpeg: true }).toBuffer() : await img.png().toBuffer())
@@ -166,8 +206,19 @@ export async function saveConcertSidecars(db: Db, concertId: string): Promise<Si
       continue
     }
     const row = stmt(db, "SELECT cache_key FROM artwork WHERE id = ?").get(view.id) as { cache_key: string } | undefined
-    const bytes = row ? await cachedAs(row.cache_key, format) : null
-    out.push(bytes ? await writeOne(db, source.id, source.path, names[kind], kind, bytes) : { kind, relPath: names[kind], result: "no-artwork" })
+    const from = row ? await cachedSource(row.cache_key, format) : null
+    if (!from) {
+      out.push({ kind, relPath: names[kind], result: "no-artwork" })
+      continue
+    }
+    // Made from the same image as last time and still on disk at our size: no encoding, no read-back.
+    const record = recordOf(db, source.id, names[kind])
+    if (record?.made_from === from.madeFrom && (await stillOurs(sidecarPath(source.path, names[kind]), record))) {
+      out.push({ kind, relPath: names[kind], result: "unchanged" })
+      continue
+    }
+    const bytes = await encoded(from.file, format)
+    out.push(bytes ? await writeOne(db, source.id, source.path, names[kind], kind, bytes, from.madeFrom) : { kind, relPath: names[kind], result: "no-artwork" })
   }
   return out
 }

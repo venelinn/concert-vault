@@ -11,8 +11,10 @@ import { getSource, isOnline } from "../db/sources.ts"
 import { stmt } from "../db/statements.ts"
 import { artistKey as toArtistKey } from "../duplicates/keys.ts"
 import { classify } from "../scan/media-types.ts"
-import type { Candidate, DirNode, FileEntry } from "../scan/recognize.ts"
+import { recognize, type Candidate, type DirNode, type FileEntry } from "../scan/recognize.ts"
 import { walkSource } from "../scan/walk.ts"
+import { foldJoins } from "../scan/joins.ts"
+import { joinedMembers } from "../db/joins.ts"
 
 export type FieldChange = { field: string; before: string | number | null; after: string | number | null }
 
@@ -21,11 +23,27 @@ function flatten(node: DirNode, prefix: string): FileEntry[] {
   return [...own, ...node.dirs.flatMap((d) => flatten(d, prefix))]
 }
 
+/** The walked folder with paths relative to the source, as the scanner sees it. */
+function rebase(node: DirNode, prefix: string): DirNode {
+  const at = (rel: string) => (rel ? `${prefix}/${rel}` : prefix)
+  return {
+    name: node.name || path.posix.basename(prefix),
+    relPath: at(node.relPath),
+    files: node.files.map((f) => ({ ...f, relPath: at(f.relPath) })),
+    dirs: node.dirs.map((d) => rebase(d, prefix)),
+  }
+}
+
 /** Rebuilds the recognition candidate for one concert by reading only its folder (or file + sidecars). */
 export async function candidateFor(sourcePath: string, concert: ConcertRow): Promise<Candidate | null> {
   if (concert.kind === "folder") {
     const walk = await walkSource(path.join(sourcePath, concert.rel_path))
     if (!walk.complete) return null
+    // The scanner's own rules: a sub-folder that is a concert of its own stays out, extras are extras.
+    const own = recognize({ name: "", relPath: "", files: [], dirs: [rebase(walk.root, concert.rel_path)] }).find(
+      (c) => c.relPath === concert.rel_path,
+    )
+    if (own) return own
     const files = flatten(walk.root, concert.rel_path)
     const media = files.filter((f) => ["audio", "video"].includes(classify(f.name)))
     if (media.length === 0) return null
@@ -62,6 +80,15 @@ export async function candidateFor(sourcePath: string, concert: ConcertRow): Pro
   }
 }
 
+/** FR-024b: the concert's candidate with the files of what the owner joined into it. */
+export async function withJoined(db: Db, sourcePath: string, own: Candidate, concertId: string): Promise<Candidate> {
+  const members = joinedMembers(db, concertId)
+  if (members.length === 0) return own
+  const found = await Promise.all(members.map((m) => candidateFor(sourcePath, { rel_path: m.relPath, kind: m.kind } as ConcertRow)))
+  const rules = members.map((m) => ({ concertRelPath: own.relPath, memberRelPath: m.relPath, role: m.role }))
+  return foldJoins([own, ...found.filter((c): c is Candidate => c !== null)], rules)[0]
+}
+
 const SCANNED = ["scanned_artist", "scanned_date", "scanned_venue", "scanned_city", "format", "media_type", "duration_seconds"] as const
 
 /** "Refresh from files" for one concert (FR-047). Returns the changed scanned values. */
@@ -74,8 +101,9 @@ export async function refreshConcert(
   if (!before) return { ok: false, error: "concertNotFound" }
   const source = getSource(db, before.source_id)
   if (!source || !(await isOnline(source.path)) || before.status === "missing") return { ok: false, error: "sourceOffline" }
-  const candidate = await candidateFor(source.path, before)
-  if (!candidate) return { ok: false, error: "concertMoved" }
+  const own = await candidateFor(source.path, before)
+  if (!own) return { ok: false, error: "concertMoved" }
+  const candidate = await withJoined(db, source.path, own, concertId)
   await syncOne(db, source.id, candidate)
   const after = getConcert(db, concertId)
   if (!after) return { ok: false, error: "concertNotFound" }

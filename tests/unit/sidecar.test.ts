@@ -130,6 +130,51 @@ test("writer: NFO round-trips, never overwrites foreign files, replaces only its
   assert.equal(readFileSync(nfoPath, "utf8"), "<movie><title>Mine</title></movie>")
 })
 
+test("a re-sync leaves unchanged image sidecars alone without re-encoding them; a new poster is written", async () => {
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), "cv-sidecar-fast-")))
+  process.env.CONCERT_VAULT_DATA_DIR = path.join(root, "data")
+  const lib = path.join(root, "lib")
+  mkdirSync(path.join(lib, "Show 2002"), { recursive: true })
+  writeFileSync(path.join(lib, "Show 2002", "a.mkv"), "media")
+  const db = openDatabase(path.join(root, "data", "t.db"))
+  const sourceId = insertSource(db, { path: lib, name: "Lib" })
+  const id = insertConcert(db, {
+    source_id: sourceId, rel_path: "Show 2002", kind: "folder", scanned_artist: "Wilco", scanned_date: "2002-06-12",
+    scanned_venue: "Chicago", scanned_city: null, format: "MKV", media_type: "video", total_bytes: 5, duration_seconds: null, quality: null,
+  })
+  const { default: sharp } = await import("sharp")
+  const { processImage } = await import("../../src/lib/artwork/process.ts")
+  const { upsertConcertArtwork } = await import("../../src/lib/artwork/repo.ts")
+  const poster = async (color: string) => {
+    const artId = "6a000000-0000-4000-8000-000000000001"
+    const image = await sharp({ create: { width: 400, height: 600, channels: 3, background: color } }).jpeg().toBuffer()
+    upsertConcertArtwork(db, { id: artId, concertId: id, origin: "video_frame", role: "poster", sourceRef: "Show 2002/a.mkv", sourceSize: 5, sourceMtime: "x", rank: 0 }, await processImage(image, "poster", artId))
+  }
+  const posterResult = async () => {
+    const out = await saveConcertSidecars(db, id)
+    assert.ok(Array.isArray(out))
+    return out.find((o) => o.kind === "poster")?.result
+  }
+  const posterFile = path.join(lib, "Show 2002", "poster.jpg")
+
+  await poster("#335577")
+  assert.equal(await posterResult(), "written")
+  const written = readFileSync(posterFile)
+  assert.equal(await posterResult(), "unchanged")
+  assert.deepEqual(readFileSync(posterFile), written)
+
+  // A new image in the cache (a later mtime) is encoded and written again.
+  await new Promise((r) => setTimeout(r, 20))
+  await poster("#aa2211")
+  assert.equal(await posterResult(), "written")
+  assert.notDeepEqual(readFileSync(posterFile), written)
+
+  // The owner replaces the poster with their own (another size): it's left alone.
+  writeFileSync(posterFile, "my own poster")
+  assert.equal(await posterResult(), "skipped-not-ours")
+  assert.equal(readFileSync(posterFile, "utf8"), "my own poster")
+})
+
 test("NFO builder escapes XML and groups the band as a set", () => {
   const nfo = buildNfo(
     { title: "Rock & Roll <Live>", plot: null, match_provider: "tmdb", match_id: "42", rel_path: "x", artist_override: null, scanned_artist: "AC/DC", date_override: null, scanned_date: "1991", venue_override: null, scanned_venue: null, city_override: null, scanned_city: null } as never,

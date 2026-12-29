@@ -103,6 +103,10 @@ data class ConcertDetail(
     val extras: List<PlayableFile> = emptyList(),
     /** A documentary or film (spec 013): subtitles may come on by themselves (spec 014). */
     val film: Boolean = false,
+    /** A home video (spec 018): Play next stays among home videos. */
+    val home: Boolean = false,
+    /** The band's members for this concert (spec 017); null from an older Mac or snapshot. */
+    val members: TvMembers? = null,
 ) {
     /** The flag's reasons, also from an older Mac that only knows "chapters flagged". */
     val flagReasons: List<String> get() = flags.ifEmpty { if (chaptersFlagged) listOf(FlagReason.Chapters.key) else emptyList() }
@@ -288,3 +292,22 @@ fun soundLabel(codec: String?, channels: Int?): String? {
     }
     return listOfNotNull(name, layout).joinToString(" ").ifBlank { null }
 }
+
+/** A band member tile (spec 017 contracts/members.md): [photo] is a 480 px portrait, else [initials] on a [tone] tint. */
+@Serializable
+data class TvMember(
+    val id: String,
+    val name: String,
+    val roles: List<String> = emptyList(),
+    val photo: String? = null,
+    val initials: String = "",
+    val tone: Int = 1,
+)
+
+/** "In this concert" ([kind] "lineup") or "Members" ("current"); [more] were left out of [list]. */
+@Serializable
+data class TvMembers(
+    val kind: String = "lineup",
+    val list: List<TvMember> = emptyList(),
+    val more: Int = 0,
+)

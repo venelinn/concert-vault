@@ -34,6 +34,8 @@ export type IndexConcert = {
   audioCodec: string | null
   /** Picture tier as on the cards: 4K, HD (Full HD too) or SD (resolutionTier). */
   quality: ResolutionTier | null
+  /** Spec 018: a home video (the TV keeps it out of the screensaver and Play next); additive. */
+  home: boolean
 }
 export type CatalogIndex = { version: string; concerts: IndexConcert[] }
 
@@ -59,7 +61,9 @@ export function buildIndex(db: Db, summaries: ConcertSummary[]): CatalogIndex {
     else byConcert.set(f.concert_id, [f])
   }
   const plays = playCounts(db)
-  const quality = new Map((stmt(db, "SELECT id, quality FROM concert").all() as { id: string; quality: string | null }[]).map((r) => [r.id, r.quality]))
+  const rows = stmt(db, "SELECT id, quality, content_type FROM concert").all() as { id: string; quality: string | null; content_type: string | null }[]
+  const quality = new Map(rows.map((r) => [r.id, r.quality]))
+  const home = new Set(rows.filter((r) => r.content_type === "home").map((r) => r.id))
   const ambientOf = (backdrop: string | null): string | null => {
     const id = artIdOf(backdrop)
     return id && isAmbientBackdrop(getArtwork(db, id)) ? backdrop!.replace(/\/sm\?/, "/lg?") : null
@@ -83,6 +87,7 @@ export function buildIndex(db: Db, summaries: ConcertSummary[]): CatalogIndex {
       sound: soundTags(parseQuality(quality.get(c.id) ?? null)),
       audioCodec: playlist[0]?.audioCodec ?? null,
       quality: c.quality,
+      home: home.has(c.id),
     }
   })
   const version = createHash("sha256").update(JSON.stringify(concerts)).digest("hex").slice(0, 16)

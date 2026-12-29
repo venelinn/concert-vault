@@ -1,10 +1,11 @@
 // Sync runner (research R4, FR-008–FR-010): one run at a time, sources one after another,
 // offline sources skipped without changes, missing-marking only after a complete walk.
 
+import { trackTitle } from "../setlist.ts"
 import { randomUUID } from "node:crypto"
 import path from "node:path"
 import { nowIso, transaction, type Db } from "../db/connection.ts"
-import { getSource, isOnline, listSources, markSynced, type SourceRow } from "../db/sources.ts"
+import { applySourceType, getSource, isOnline, listSources, markSynced, type SourceRow } from "../db/sources.ts"
 import { stmt } from "../db/statements.ts"
 import { parseName, type ParsedName, stripDiscMarker } from "../parse/name.ts"
 import { normalizeText } from "../search/normalize.ts"
@@ -18,7 +19,10 @@ import { episodeDefaults, ensureShow, linkScannedEpisode, pruneEmptyShows, setSh
 import { artistKey } from "../duplicates/keys.ts"
 import { VARIOUS_ARTISTS } from "../various.ts"
 import { recognize, type Candidate } from "./recognize.ts"
+import { foldJoins } from "./joins.ts"
+import { joinRules } from "../db/joins.ts"
 import { createLimiter } from "./limit.ts"
+import { extensionOf, VIDEO_EXTENSIONS } from "./media-types.ts"
 import { readConcertMedia, type TagInfo } from "./tags.ts"
 import { readFile } from "node:fs/promises"
 import { parseNfo, parseShowNfo, type NfoInfo } from "./nfo.ts"
@@ -30,6 +34,28 @@ import { measureBackdropsInUse } from "../artwork/backdrop-check.ts"
 const BATCH_SIZE = 25
 const READ_CONCURRENCY = 4
 const KEEP_RUNS = 20
+
+/**
+ * Spec 018: in a Home videos folder each video is its own item. A folder that was one item until now
+ * hands its row (details, pictures, viewing data) to its longest video, which is the main film; the
+ * other videos come in as new items.
+ */
+export function adoptFoldersAsFiles(db: Db, sourceId: string, candidatePaths: string[]): number {
+  const wanted = new Set(candidatePaths)
+  const taken = new Set((stmt(db, "SELECT rel_path FROM concert WHERE source_id = ?").all(sourceId) as { rel_path: string }[]).map((r) => r.rel_path))
+  let moved = 0
+  const folders = stmt(db, "SELECT id, rel_path FROM concert WHERE source_id = ? AND kind = 'folder' AND status = 'present'").all(sourceId) as { id: string; rel_path: string }[]
+  for (const f of folders) {
+    if (wanted.has(f.rel_path)) continue
+    const main = (stmt(db, "SELECT rel_path FROM media_file WHERE concert_id = ? ORDER BY duration_seconds DESC, bytes DESC").all(f.id) as { rel_path: string }[])
+      .find((m) => wanted.has(m.rel_path) && !taken.has(m.rel_path))
+    if (!main) continue
+    stmt(db, "UPDATE concert SET rel_path = ?, kind = 'file' WHERE id = ?").run(main.rel_path, f.id)
+    taken.add(main.rel_path)
+    moved++
+  }
+  return moved
+}
 
 export type SyncSourceState = "pending" | "running" | "done" | "offline" | "failed" | "interrupted"
 export type SyncRunState = "running" | "done" | "failed" | "interrupted"
@@ -149,8 +175,11 @@ function knownArtists(db: Db): Set<string> {
  */
 const finderName = (text: string | null) => (text === null ? null : text.replace(/:/g, "/"))
 
-export function nameFor(candidate: Candidate, known: ReadonlySet<string> = new Set()): ParsedName {
+export function nameFor(candidate: Candidate, known: ReadonlySet<string> = new Set(), home = false): ParsedName {
   const result = namesFrom(candidate, known)
+  // Spec 018: a home video nothing could be read from ("8 Happy Years.m4v", "sesia.m2ts") is named after
+  // its file, so it has a name to click and fix.
+  if (home && !result.artist && !result.venue) result.artist = trackTitle(candidate.name) || null
   return { ...result, artist: finderName(result.artist), venue: finderName(result.venue), city: finderName(result.city) }
 }
 
@@ -199,6 +228,11 @@ function namesFrom(candidate: Candidate, known: ReadonlySet<string>): ParsedName
   return result
 }
 
+export function isFileName(title: string | null | undefined): boolean {
+  const t = title?.trim() ?? ""
+  return t.includes(".") && VIDEO_EXTENSIONS.has(extensionOf(t))
+}
+
 /** First Kodi/Jellyfin NFO that parses (movie.nfo preferred). Scene NFOs are ignored. */
 async function readNfo(sourcePath: string, candidate: Candidate): Promise<NfoInfo | null> {
   const ordered = [...candidate.nfoFiles].sort((a, b) => Number(b.name.toLowerCase() === "movie.nfo") - Number(a.name.toLowerCase() === "movie.nfo"))
@@ -206,7 +240,10 @@ async function readNfo(sourcePath: string, candidate: Candidate): Promise<NfoInf
     if (f.size > 512 * 1024) continue
     try {
       const info = parseNfo(await readFile(path.join(sourcePath, f.relPath), "utf8"))
-      if (info) return info
+      // A title that is just a file name ("8 Happy Years.m4v", written before the video had a name;
+      // "Intro.mp4" in the NFO an "Intro.m4v" shares) says nothing: the name read from the file is better.
+      // Nor does one that only repeats the artist (an NFO written when that was all there was to say).
+      if (info) return isFileName(info.title) || (info.title && info.title.trim() === info.artist?.trim()) ? { ...info, title: null } : info
     } catch {
       // unreadable: ignore
     }
@@ -251,7 +288,9 @@ export async function syncOneSource(
 
   const walk = await walkSource(source.path, { signal, onDir: (dir) => setCurrent(dir || ".") })
   const limit = createLimiter(READ_CONCURRENCY)
-  const candidates = recognize(walk.root)
+  // FR-024b: parts and discs the owner joined into one concert are folded into it.
+  const candidates = foldJoins(recognize(walk.root, { eachFile: source.home_videos === 1 }), joinRules(db, source.id))
+  if (walk.complete && source.home_videos === 1) transaction(db, () => adoptFoldersAsFiles(db, source.id, candidates.map((c) => c.relPath)))
   stmt(db, "UPDATE sync_source SET total = ? WHERE id = ?").run(candidates.length, syncSourceId)
   const counters: Counters = { found: 0, added: 0, updated: 0, missing: 0 }
   const seen = new Set<string>()
@@ -284,7 +323,7 @@ export async function syncOneSource(
         const nfo = candidate.nfoFiles.length > 0 ? await readNfo(source.path, candidate) : null
         const folderPlot = candidate.episode ? await showPlot(candidate.relPath.split("/").slice(0, -1).join("/")) : null
         const extras = await readExtras(source.path, candidate, limit)
-        return { candidate, tags, nfo, folderPlot, extras, ...resolveDetails(candidate, nameFor(candidate, known), tags, durations, qualities, nfo) }
+        return { candidate, tags, nfo, folderPlot, extras, ...resolveDetails(candidate, nameFor(candidate, known, source.home_videos === 1), tags, durations, qualities, nfo) }
       }),
     )
     const merged = transaction(db, () =>
@@ -323,6 +362,7 @@ export async function syncOneSource(
   const complete = walk.complete && !signal.aborted
   if (complete) {
     counters.missing = transaction(db, () => markMissing(db, source.id, seen))
+    applySourceType(db, source.id)
     resolveKnownArtists(db, source.id)
     saveProgress(db, syncSourceId, counters)
     markSynced(db, source.id)
@@ -343,7 +383,7 @@ export async function syncCandidate(db: Db, sourceId: string, candidate: Candida
   const limit = createLimiter(READ_CONCURRENCY)
   const { tags, durations, qualities } = await readConcertMedia(abs, limit)
   const nfo = candidate.nfoFiles.length > 0 ? await readNfo(source.path, candidate) : null
-  const { fields, files } = resolveDetails(candidate, nameFor(candidate, knownArtists(db)), tags, durations, qualities, nfo)
+  const { fields, files } = resolveDetails(candidate, nameFor(candidate, knownArtists(db), source.home_videos === 1), tags, durations, qualities, nfo)
   const extras = await readExtras(source.path, candidate, limit)
   const result = transaction(db, () => {
     const r = upsertConcert(db, source.id, candidate.relPath, fields, files)

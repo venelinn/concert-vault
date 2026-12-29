@@ -14,6 +14,8 @@ type ColumnChartProps = {
   columns: Column[]
   /** Accessible name of the chart. */
   label: string
+  /** "vertical" turns the labels under the columns to read bottom-to-top (long labels, many columns). */
+  labels?: "horizontal" | "vertical"
 }
 
 /** Headroom above the tallest column for its figure, as a share of the plot height. */
@@ -23,13 +25,13 @@ const HEADROOM = 14
 // recessive baseline, 4px rounded data-ends anchored to a square baseline). Pure SVG, no client JS:
 // geometry is set with SVG attributes (percentages), colours with token classes. A hidden list carries
 // the same figures for screen readers; mouse users get a native tooltip per column.
-export function ColumnChart({ columns, label }: ColumnChartProps) {
+export function ColumnChart({ columns, label, labels = "horizontal" }: ColumnChartProps) {
   if (columns.length === 0) return null
   const max = Math.max(1, ...columns.map((c) => c.value))
   const slot = 100 / columns.length
   const width = slot * 0.62
   return (
-    <figure className={styles.chart} aria-label={label}>
+    <figure className={styles.chart} aria-label={label} data-labels={labels}>
       <svg className={styles.chart__plot} aria-hidden="true">
         {columns.map((c, i) => {
           const height = (c.value / max) * (100 - HEADROOM)

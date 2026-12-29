@@ -14,7 +14,8 @@ CREATE TABLE IF NOT EXISTS source (
   path text NOT NULL UNIQUE,
   added_at timestamptz NOT NULL,
   last_synced_at timestamptz,
-  write_sidecars boolean NOT NULL DEFAULT false
+  write_sidecars boolean NOT NULL DEFAULT false,
+  home_videos boolean NOT NULL DEFAULT false
 );
 CREATE UNIQUE INDEX IF NOT EXISTS source_name_ci ON source (lower(name));
 
@@ -37,7 +38,8 @@ CREATE TABLE IF NOT EXISTS artist_lookup (
   bio_source text,
   fanart_checked_at timestamptz,
   photo_artwork_id uuid,
-  backdrop_artwork_id uuid
+  backdrop_artwork_id uuid,
+  members_checked_at timestamptz
 );
 
 CREATE TABLE IF NOT EXISTS concert (
@@ -77,7 +79,8 @@ CREATE TABLE IF NOT EXISTS concert (
   match_id text,
   match_pinned boolean NOT NULL DEFAULT false,
   performers jsonb,
-  content_type text CHECK (content_type IN ('film')),
+  content_type text CHECK (content_type IN ('film', 'clip', 'home')),
+  type_by_owner boolean NOT NULL DEFAULT false,
   UNIQUE (source_id, rel_path)
 );
 CREATE INDEX IF NOT EXISTS concert_sort_date ON concert (sort_date);
@@ -184,6 +187,7 @@ CREATE TABLE IF NOT EXISTS sidecar_file (
   bytes bigint NOT NULL,
   sha256 text NOT NULL,
   written_at timestamptz NOT NULL,
+  made_from text,
   UNIQUE (source_id, rel_path)
 );
 
@@ -277,6 +281,27 @@ CREATE TABLE IF NOT EXISTS show_artwork (
 );
 CREATE INDEX IF NOT EXISTS show_artwork_show ON show_artwork (show_id);
 
+CREATE TABLE IF NOT EXISTS band_member (
+  id uuid PRIMARY KEY,
+  artist_key text NOT NULL REFERENCES artist_lookup(artist_key) ON DELETE CASCADE,
+  musicbrainz_id text NOT NULL,
+  wikidata_id text,
+  name text NOT NULL,
+  roles jsonb NOT NULL DEFAULT '[]',
+  founder boolean NOT NULL DEFAULT false,
+  spans jsonb NOT NULL,
+  sort_order bigint NOT NULL,
+  photo_source text,
+  photo_cache_key text,
+  photo_width bigint,
+  photo_height bigint,
+  photo_placeholder text,
+  photo_color text,
+  fetched_at timestamptz NOT NULL,
+  UNIQUE (artist_key, musicbrainz_id)
+);
+CREATE INDEX IF NOT EXISTS band_member_artist ON band_member (artist_key);
+
 CREATE TABLE IF NOT EXISTS song_list (
   id text PRIMARY KEY,
   kind text NOT NULL CHECK (kind IN ('song', 'guest')),
@@ -333,6 +358,18 @@ CREATE TABLE IF NOT EXISTS missing_ignore (
   ignored_at timestamptz NOT NULL,
   UNIQUE (concert_id, field)
 );
+
+CREATE TABLE IF NOT EXISTS concert_join (
+  id uuid PRIMARY KEY,
+  concert_id uuid NOT NULL REFERENCES concert (id) ON DELETE CASCADE,
+  source_id uuid NOT NULL REFERENCES source (id) ON DELETE CASCADE,
+  member_rel_path text NOT NULL,
+  member_kind text NOT NULL CHECK (member_kind IN ('folder', 'file')),
+  role text NOT NULL CHECK (role IN ('part', 'extra')),
+  joined_at timestamptz NOT NULL,
+  UNIQUE (source_id, member_rel_path)
+);
+CREATE INDEX IF NOT EXISTS concert_join_concert ON concert_join (concert_id);
 
 CREATE TABLE IF NOT EXISTS nas_device (
   id text PRIMARY KEY CHECK (length(id) BETWEEN 8 AND 64),

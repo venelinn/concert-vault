@@ -19,7 +19,7 @@ object Ambient {
 
     /** The concerts to show; with [betterSound] only those with surround sound, unless there are none. */
     fun pool(concerts: List<IndexConcert>, betterSound: Boolean): List<IndexConcert> {
-        val all = concerts.filter { it.ambient != null }
+        val all = concerts.filter { it.ambient != null && !it.home }
         if (!betterSound) return all
         return all.filter(::betterSound).ifEmpty { all }
     }

@@ -252,9 +252,10 @@ export function PlaylistEntries({ playlistId, entries, reorder, ordered = false 
               <span className={styles.entries__number} aria-hidden="true">
                 {i + 1}
               </span>
-              <span className={styles.entries__thumb} aria-hidden="true" data-shape={e.backdrop ? "wide" : "poster"}>
+              {/* The picture opens it too; the title below is the one link keyboards and screen readers get. */}
+              <Link href={concertHref(e.concert)} className={styles.entries__thumb} aria-hidden="true" tabIndex={-1} draggable={false} data-shape={e.backdrop ? "wide" : "poster"}>
                 {picture && <img src={`/art/${picture.id}/sm?v=${picture.version}`} alt="" loading="lazy" decoding="async" draggable={false} />}
-              </span>
+              </Link>
               <span className={styles.entries__text}>
                 <Link href={concertHref(e.concert)} className={styles.entries__title} draggable={false}>
                   {title}

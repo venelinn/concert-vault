@@ -30,6 +30,10 @@ export type CatalogItem = {
   title: string | null
   /** A documentary or movie rather than a concert recording. */
   film: boolean
+  /** One song, a music video or a short excerpt. */
+  clip: boolean
+  /** A home video (spec 018): kept out of Concerts, found by search and playlists. */
+  home: boolean
   /** In grouped mode: how many of this band's concerts match (≥ 2 means a stacked band card). */
   groupCount?: number
 }
@@ -101,6 +105,8 @@ export function toItem(r: Row): CatalogItem {
     quality: parseQuality(r.quality),
     title: r.title,
     film: r.content_type === "film",
+    clip: r.content_type === "clip",
+    home: r.content_type === "home",
   }
 }
 
@@ -147,7 +153,7 @@ export function catalogQuery(
     where.push(`c.sort_date IS NOT NULL AND CAST(substr(c.sort_date, 1, 3) AS INTEGER) * 10 IN (${marks(state.decades.length)})`)
     args.push(...state.decades)
   }
-  if (state.type) where.push(state.type === "film" ? "c.content_type = 'film'" : "c.content_type IS NULL")
+  if (state.type) where.push(state.type === "film" ? "c.content_type = 'film'" : state.type === "clip" ? "c.content_type = 'clip'" : "c.content_type IS NULL")
   if (state.media) {
     where.push("c.media_type = ?")
     args.push(state.media)
@@ -168,6 +174,8 @@ export function catalogQuery(
   // Spec 013: documentaries live under Documentaries; Concerts shows them only when asked (the Type
   // filter, a search, My list or a Missing check).
   if (!state.type && !state.q && !state.list && !state.missing) where.push("c.content_type IS NOT 'film'")
+  // Spec 018: home videos never show in Concerts; a search and My list still find them.
+  if (!state.q && !state.list) where.push("c.content_type IS NOT 'home'")
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : ""
   const dir = state.dir === "asc" ? "ASC" : "DESC"
   const order = {
@@ -236,8 +244,8 @@ export type CatalogFacets = {
   /** Sound tags that some concert has, with how many. */
   sounds: { sound: SoundTag; count: number }[]
   decades: { decade: number; count: number }[]
-  /** How many concert recordings and documentaries / movies (the Type filter shows only with both). */
-  types: { concert: number; film: number }
+  /** How many concert recordings, documentaries / movies and clips (the Type filter shows with two or more kinds). */
+  types: { concert: number; film: number; clip: number }
 }
 
 export function catalogFacets(db: Db): CatalogFacets {
@@ -247,19 +255,19 @@ export function catalogFacets(db: Db): CatalogFacets {
      WHERE l.genre IS NOT NULL AND l.genre <> '' GROUP BY lower(l.genre) ORDER BY count DESC, l.genre`,
   ).all() as { genre: string; count: number }[]
   const byTier = new Map(
-    (stmt(db, "SELECT json_extract(quality, '$.resolution') AS quality, COUNT(*) AS count FROM concert WHERE quality IS NOT NULL GROUP BY 1").all() as { quality: string | null; count: number }[]).map(
+    (stmt(db, "SELECT json_extract(quality, '$.resolution') AS quality, COUNT(*) AS count FROM concert WHERE quality IS NOT NULL AND content_type IS NOT 'home' GROUP BY 1").all() as { quality: string | null; count: number }[]).map(
       (r) => [r.quality, r.count],
     ),
   )
   const qualities = QUALITY_TIERS.filter((q) => byTier.has(q)).map((quality) => ({ quality, count: byTier.get(quality) ?? 0 }))
-  const soundCounts = stmt(db, `SELECT ${SOUND_TAGS.map((tag, i) => `SUM(${soundTagSql(tag, "quality")}) AS s${i}`).join(", ")} FROM concert WHERE quality IS NOT NULL`).get() as Record<string, number | null>
+  const soundCounts = stmt(db, `SELECT ${SOUND_TAGS.map((tag, i) => `SUM(${soundTagSql(tag, "quality")}) AS s${i}`).join(", ")} FROM concert WHERE quality IS NOT NULL AND content_type IS NOT 'home'`).get() as Record<string, number | null>
   const sounds = SOUND_TAGS.map((sound, i) => ({ sound, count: soundCounts[`s${i}`] ?? 0 })).filter((s) => s.count > 0)
   const decades = stmt(
     db,
-    "SELECT CAST(substr(sort_date, 1, 3) AS INTEGER) * 10 AS decade, COUNT(*) AS count FROM concert WHERE sort_date IS NOT NULL GROUP BY decade ORDER BY decade DESC",
+    "SELECT CAST(substr(sort_date, 1, 3) AS INTEGER) * 10 AS decade, COUNT(*) AS count FROM concert WHERE sort_date IS NOT NULL AND content_type IS NOT 'home' GROUP BY decade ORDER BY decade DESC",
   ).all() as { decade: number; count: number }[]
-  const types = stmt(db, "SELECT SUM(content_type IS NULL) AS concert, SUM(content_type = 'film') AS film FROM concert").get() as { concert: number | null; film: number | null }
-  return { genres: genres.map((g) => ({ ...g })), qualities, sounds, decades: decades.map((d) => ({ ...d })), types: { concert: types.concert ?? 0, film: types.film ?? 0 } }
+  const types = stmt(db, "SELECT SUM(content_type IS NULL) AS concert, SUM(content_type = 'film') AS film, SUM(content_type = 'clip') AS clip FROM concert").get() as { concert: number | null; film: number | null; clip: number | null }
+  return { genres: genres.map((g) => ({ ...g })), qualities, sounds, decades: decades.map((d) => ({ ...d })), types: { concert: types.concert ?? 0, film: types.film ?? 0, clip: types.clip ?? 0 } }
 }
 
 /** All concerts of one band, newest first (band page). */
@@ -270,7 +278,7 @@ export function concertsByArtist(db: Db, artistKey: string): CatalogItem[] {
 
 /** Multi-artist events this band played at (its name is in their performers list), newest first. */
 export function eventsWithPerformer(db: Db, artistKey: string): CatalogItem[] {
-  const rows = db.prepare("SELECT id, performers FROM concert WHERE performers IS NOT NULL AND (artist_key IS NULL OR artist_key <> ?)").all(artistKey) as { id: string; performers: string }[]
+  const rows = db.prepare("SELECT id, performers FROM concert WHERE performers IS NOT NULL AND content_type IS NOT 'home' AND (artist_key IS NULL OR artist_key <> ?)").all(artistKey) as { id: string; performers: string }[]
   const ids = rows.filter((r) => parsePerformers(r.performers).some((p) => artistKeyOf(p) === artistKey)).map((r) => r.id)
   return catalogItemsByIds(db, ids).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
 }

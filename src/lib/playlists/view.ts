@@ -104,6 +104,45 @@ export function myListCard(db: Db, name: string): PlaylistCardView {
   return { id: "my-list", name, description: null, auto: true, count: ids.length, seconds, covers: coversOf(db, ids.slice(0, 4)), coverArtist: null, href: "/catalog?list=1" }
 }
 
+/**
+ * Spec 018: home videos as built-in playlists, one per Home videos folder (named after its source,
+ * id "home-<source id>"), then "home-videos" for those typed by hand in other folders (name null: the
+ * caller says "Home videos"). Newest first; empty lists are left out.
+ */
+export const HOME_VIDEOS_ID = "home-videos"
+export const HOME_PREFIX = "home-"
+
+export type HomeList = { id: string; name: string | null; ids: string[] }
+
+export function homeLists(db: Db): HomeList[] {
+  const rows = stmt(
+    db,
+    `SELECT c.id, c.source_id, s.name AS source_name, s.home_videos FROM concert c JOIN source s ON s.id = c.source_id
+      WHERE c.content_type = 'home' ORDER BY lower(s.name), (c.sort_date IS NULL), c.sort_date DESC, c.added_at DESC, c.id`,
+  ).all() as { id: string; source_id: string; source_name: string; home_videos: number }[]
+  const lists = new Map<string, HomeList>()
+  for (const r of rows) {
+    const id = r.home_videos === 1 ? HOME_PREFIX + r.source_id : HOME_VIDEOS_ID
+    const list = lists.get(id) ?? { id, name: r.home_videos === 1 ? r.source_name : null, ids: [] }
+    list.ids.push(r.id)
+    lists.set(id, list)
+  }
+  return [...lists.values()].sort((a, b) => (a.id === HOME_VIDEOS_ID ? 1 : b.id === HOME_VIDEOS_ID ? -1 : 0))
+}
+
+/** The list a home video belongs to (its page's breadcrumb). */
+export function homeListOf(db: Db, concertId: string): HomeList | null {
+  return homeLists(db).find((l) => l.ids.includes(concertId)) ?? null
+}
+
+/** The home video cards beside My list ([fallback] names the hand-typed list). */
+export function homeVideoCards(db: Db, fallback: string): PlaylistCardView[] {
+  return homeLists(db).map((l) => {
+    const seconds = l.ids.reduce((n, id) => n + (concertRow(db, id)?.duration_seconds ?? 0), 0)
+    return { id: l.id, name: l.name ?? fallback, description: null, auto: true, count: l.ids.length, seconds, covers: coversOf(db, l.ids.slice(0, 4)), coverArtist: null }
+  })
+}
+
 /** The owner's song lists, then the collections they chose to show (spec 012), as cards. */
 export function collectionCards(db: Db): PlaylistCardView[] {
   const lists = songLists(db).map((l): PlaylistCardView => {
@@ -121,6 +160,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export function playlistView(db: Db, id: string): PlaylistView | null {
   if (!UUID.test(id)) {
     const epoch = new Date(0).toISOString()
+    const home = id.startsWith(HOME_PREFIX) ? homeLists(db).find((l) => l.id === id) : undefined
+    if (home) {
+      const items = home.ids.map((concertId) => ({ concertId, fileId: null, songKey: null, title: null, start: null, seconds: null, addedAt: epoch }))
+      return { ...entriesView(db, items), id, name: home.name, description: null, auto: true, updatedAt: null, reorder: null }
+    }
     // A song list (spec 012 phase 2): songs, oldest show first; the owner may delete it.
     const list = songLists(db).find((x) => x.id === id)
     if (list) {

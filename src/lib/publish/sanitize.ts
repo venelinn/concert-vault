@@ -14,6 +14,8 @@ import { trackTitle } from "../setlist.ts"
 export function sanitizeDatabase(db: Db): void {
   db.exec("BEGIN")
   try {
+    // Spec 018: home videos (weddings, school shows) never leave the Mac, not even their names.
+    db.exec("DELETE FROM concert WHERE content_type = 'home'")
     // A file's name can also sit in a concert's text fields (a scan with nothing better uses the file
     // name as title or venue, e.g. "50 years.the.crickets.mkv"): replace it with its cleaned title.
     const changed = scrubFileNames(db)
@@ -46,6 +48,7 @@ export function sanitizeDatabase(db: Db): void {
       DELETE FROM chapter_review;
       DELETE FROM viewing_removal;
       DELETE FROM nas_device;
+      DELETE FROM concert_join;
       DELETE FROM playback_progress;
       DELETE FROM watch_session_song;
       DELETE FROM watch_session;

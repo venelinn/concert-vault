@@ -30,22 +30,32 @@ class NasFiltersTest {
     private fun ids(f: BrowseFilters, listed: Set<String> = emptySet()) = filterConcerts(all, f) { it.id in listed }.map { it.id }
 
     @Test
-    fun `no filters keeps everything in order`() = assertEquals(listOf("a", "b", "c", "d"), ids(BrowseFilters()))
+    // Documentaries live in their own tab (spec 013): without the Type filter the film "c" stays out.
+    fun `no filters keeps every concert in order`() = assertEquals(listOf("a", "b", "d"), ids(BrowseFilters()))
 
     @Test
     fun `any choice within a field matches, genres case-insensitively`() {
         assertEquals(listOf("a", "b", "d"), ids(BrowseFilters(genres = setOf("ROCK", "Metal"))))
-        assertEquals(listOf("a", "c"), ids(BrowseFilters(sound = setOf(SoundTag.Ch51))))
+        assertEquals(listOf("a"), ids(BrowseFilters(sound = setOf(SoundTag.Ch51))))
         assertEquals(listOf("a", "b"), ids(BrowseFilters(picture = setOf(Picture.Uhd, Picture.FullHd))))
     }
 
     @Test
     fun `fields together must all match`() {
         assertEquals(listOf("a"), ids(BrowseFilters(genres = setOf("rock"), sound = setOf(SoundTag.Ch51))))
-        assertEquals(listOf("a", "c"), ids(BrowseFilters(decades = setOf(1980))))
+        assertEquals(listOf("a"), ids(BrowseFilters(decades = setOf(1980))))
         assertEquals(listOf("c"), ids(BrowseFilters(decades = setOf(1980), kind = Kind.Film)))
         assertEquals(listOf("a"), ids(BrowseFilters(decades = setOf(1980), kind = Kind.Concert)))
         assertEquals(listOf("b"), ids(BrowseFilters(list = true, picture = setOf(Picture.Uhd)), listed = setOf("a", "b")))
+    }
+
+    @Test
+    fun `home videos stay out of Concerts and its counts, My list still shows them`() {
+        val withHome = all + ConcertNas(id = "h", mediaType = "video", available = true, sortDate = "2020-03-10", home = true)
+        assertEquals(listOf("a", "b", "d"), filterConcerts(withHome, BrowseFilters()) { false }.map { it.id })
+        assertEquals(listOf("h"), filterConcerts(withHome, BrowseFilters(list = true)) { it.id == "h" }.map { it.id })
+        assertEquals(TypeCounts(concert = 3, film = 1), facetsOf(withHome).types)
+        assertEquals(listOf(DecadeCount(2020, 1), DecadeCount(1980, 2)), facetsOf(withHome).decades)
     }
 
     @Test

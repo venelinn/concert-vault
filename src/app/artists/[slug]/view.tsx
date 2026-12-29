@@ -5,6 +5,7 @@ import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { AboutBand } from "@/components/AboutBand"
 import { BandHero } from "@/components/BandHero"
+import { BandMembers } from "@/components/MembersRow"
 import { PosterGrid } from "@/components/PosterGrid"
 import { Section } from "@/components/ui/Section"
 import { artistArtFor, onlyCached, postersFor, resolveConcertArt } from "@/lib/artwork/repo"
@@ -13,6 +14,8 @@ import { getConcert } from "@/lib/db/concerts"
 import { getDb } from "@/lib/db/connection"
 import { concertsByArtist, eventsWithPerformer, type CatalogItem } from "@/lib/db/queries"
 import { stmt } from "@/lib/db/statements"
+import { membersFor } from "@/lib/members/store"
+import { bandPageMembers } from "@/lib/members/view"
 import styles from "./page.module.scss"
 
 /** The band page body, shared by the local page and the published copy (page.publish.tsx). */
@@ -38,6 +41,7 @@ export async function BandView({ slug, actions, posterAction, posterMeta }: Band
   const concerts = concertsByArtist(db, band.artistKey)
   const events = eventsWithPerformer(db, band.artistKey)
   const posters = Object.fromEntries(postersFor(db, [...concerts, ...events].map((c) => c.id)))
+  const members = bandPageMembers(membersFor(db, band.artistKey))
   const facts = [info?.genre, info?.origin_place, info?.formed_year ? t("formed", { year: info.formed_year }) : null].filter((f): f is string => Boolean(f))
 
   return (
@@ -65,6 +69,11 @@ export async function BandView({ slug, actions, posterAction, posterMeta }: Band
               photo: art?.photo ?? null,
             }}
           />
+        )}
+        {members && (
+          <div className={styles.band__members}>
+            <BandMembers data={members} />
+          </div>
         )}
       </div>
     </div>

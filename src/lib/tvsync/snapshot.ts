@@ -47,6 +47,8 @@ export type ConcertNas = Omit<ConcertDetail, "playlist" | "extras"> & {
   resolution: QualityTier | null
   /** A documentary or movie rather than a concert recording (the Type filter). */
   film: boolean
+  /** A home video (spec 018): kept out of Concerts, Home rows, Play next and stats; search and playlists find it. */
+  home: boolean
   /** The backdrop is a real picture, Full HD or more, filling the frame: shown by the TV screensaver (spec 008). */
   ambient: boolean
   searchText: string
@@ -148,6 +150,8 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
       poster: snapshotArt(db, detail.poster, files),
       backdrop: snapshotArt(db, detail.backdrop, files),
       logo: snapshotArt(db, detail.logo, files),
+      // Member photos as NAS files too (spec 017), so the row shows with the Mac off.
+      members: detail.members ? { ...detail.members, list: detail.members.list.map((m) => ({ ...m, photo: snapshotArt(db, m.photo, files) })) } : null,
       playlist,
       extras,
       addedAt: row.added_at,
@@ -158,6 +162,7 @@ export async function buildCatalog(db: Db, mounts: SmbMount[]): Promise<BuiltCat
       sound: soundTags(parseQuality(row.quality)),
       resolution: parseQuality(row.quality)?.resolution ?? null,
       film: row.content_type === "film",
+      home: row.content_type === "home",
       // The backdrop is good enough for the TV screensaver (spec 008).
       ambient: isAmbientBackdrop(getArtwork(db, artIdOf(detail.backdrop) ?? "")),
       // Not the Mac's search_text: that one includes the owner's notes, which never leave the Mac.

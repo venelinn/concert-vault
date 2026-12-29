@@ -1,8 +1,11 @@
 @use "styles/typo-mixins" as typo;
+@use "styles/mixins";
 
+// The copies are rows of a table (picture, sound, length, size line up to compare). In a narrow card
+// each row becomes a stacked card with the column name beside each value.
 .group {
   display: grid;
-  gap: var(--spacing-4);
+  gap: var(--spacing-3);
   padding: var(--spacing-4);
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-lg);
@@ -10,60 +13,201 @@
   &__header {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: start;
     justify-content: space-between;
     gap: var(--spacing-2);
   }
 
-  &__members {
+  &__title {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
-    gap: var(--spacing-4);
+    gap: var(--spacing-1);
+    min-inline-size: 0;
   }
 
-  &__member {
-    --_ring: transparent;
+  &__meta {
+    margin: 0;
+    @include typo.ui-body;
+    color: var(--on-surface-variant);
+  }
 
-    display: grid;
-    align-content: start;
-    gap: var(--spacing-2);
-    padding: var(--spacing-2);
-    border-radius: var(--radius-card);
-    box-shadow: 0 0 0 2px var(--_ring);
+  &__caption {
+    @include mixins.visually-hidden;
+  }
+
+  // The table's own box answers the container query below (an element can't query its own width).
+  &__body {
+    container-type: inline-size;
+  }
+
+  &__table {
+    inline-size: 100%;
+    border-collapse: collapse;
+
+    thead th {
+      padding: var(--spacing-2) var(--spacing-3);
+      border-block-end: 1px solid var(--outline-variant);
+      text-align: start;
+      @include typo.ui-small($bold: true);
+      color: var(--on-surface-variant);
+      white-space: nowrap;
+    }
+
+    thead {
+      display: var(--_group-head-display, table-header-group);
+    }
+  }
+
+  &__row {
+    display: var(--_group-row-display, table-row);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spacing-2) var(--spacing-3);
+    padding: var(--_group-row-padding, 0);
+    border-block-end: 1px solid var(--outline-variant);
+    background: var(--_group-row-bg, transparent);
+
+    &:last-child {
+      border-block-end: 0;
+    }
 
     &[data-preferred="true"] {
-      --_ring: var(--primary);
+      --_group-row-bg: color-mix(in srgb, var(--primary) 10%, transparent);
     }
   }
 
-  &__facts {
+  &__copy,
+  &__fact,
+  &__action {
+    display: var(--_group-cell-display, table-cell);
+    padding: var(--_group-cell-padding, var(--spacing-3));
+    vertical-align: middle;
+    text-align: start;
+  }
+
+  &__copy {
+    grid-column: 1 / -1;
+    inline-size: var(--_group-copy-size, 55%);
+    @include typo.ui-body;
+  }
+
+  // Floats beside the name; the name is a grid, so it keeps its own column beside the thumbnail.
+  &__thumb {
+    float: inline-start;
+    inline-size: 3.5rem;
+    margin-inline-end: var(--spacing-3);
+  }
+
+  &__name {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 2px var(--spacing-2);
-    margin: 0;
-    @include typo.ui-small;
-
-    dt {
-      color: var(--on-surface-variant);
-    }
-
-    dd {
-      min-inline-size: 0;
-      margin: 0;
-      color: var(--on-surface);
-    }
+    align-content: center;
+    min-block-size: 5.25rem;
+    gap: var(--spacing-1);
+    min-inline-size: 0;
   }
 
-  &__path {
+  &__file {
+    @include typo.ui-body($bold: true);
+    color: var(--on-surface);
     overflow-wrap: anywhere;
   }
 
-  &__badge {
-    justify-self: start;
+  &__folder {
+    @include typo.ui-caption;
+    color: var(--on-surface-variant);
+  }
+
+  // The whole path on disk, wrapped anywhere so it never runs under the other columns; selectable to copy.
+  &__path {
+    @include typo.ui-small;
+    color: var(--on-surface-variant);
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+
+  &__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-1);
+  }
+
+  &__tag {
     padding: 1px var(--spacing-2);
     border-radius: var(--radius-pill);
-    background: var(--primary-container);
-    color: var(--on-primary-container);
+    background: var(--_group-tag-bg, var(--surface-container-high));
+    color: var(--_group-tag-color, var(--on-surface));
     @include typo.ui-small($bold: true);
+
+    &[data-tone="preferred"] {
+      --_group-tag-bg: var(--primary-container);
+      --_group-tag-color: var(--on-primary-container);
+    }
+
+    &[data-tone="suggested"] {
+      --_group-tag-bg: color-mix(in srgb, var(--success) 18%, transparent);
+      --_group-tag-color: var(--success);
+    }
+
+    &[data-tone="missing"] {
+      --_group-tag-bg: var(--warning-container);
+      --_group-tag-color: var(--on-warning-container);
+    }
+  }
+
+  &__fact {
+    inline-size: var(--_group-fact-size, 7rem);
+    @include typo.ui-body;
+    color: var(--_group-fact-color, var(--on-surface));
+    white-space: nowrap;
+
+    &::before {
+      content: var(--_group-fact-label, none);
+      display: block;
+      @include typo.ui-small;
+      color: var(--on-surface-variant);
+    }
+
+    &[data-better="true"] {
+      --_group-fact-color: var(--success);
+    }
+  }
+
+  &__value {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-1);
+  }
+
+  &__icon {
+    inline-size: 1em;
+    block-size: 1em;
+    flex: none;
+  }
+
+  &__action {
+    grid-column: 1 / -1;
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  &__legend {
+    margin: 0;
+    @include typo.ui-caption;
+    color: var(--on-surface-variant);
+  }
+
+  // Narrow card: each copy stacks, the column names move next to their values.
+  @container (max-width: 40rem) {
+    .group__table {
+      --_group-head-display: none;
+      --_group-row-display: grid;
+      --_group-row-padding: var(--spacing-3) 0;
+      --_group-cell-display: block;
+      --_group-cell-padding: 0;
+      --_group-copy-size: auto;
+      --_group-fact-size: auto;
+    }
+
+    .group__fact {
+      --_group-fact-label: attr(data-label);
+    }
   }
 }

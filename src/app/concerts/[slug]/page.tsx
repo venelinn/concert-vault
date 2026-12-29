@@ -2,11 +2,13 @@ import type { Metadata } from "next"
 import { notFound, permanentRedirect } from "next/navigation"
 import { getFormatter, getTranslations } from "next-intl/server"
 import { formatConcertDate } from "@/lib/format-date"
+import { homeListOf } from "@/lib/playlists/view"
 import { ConcertExtras } from "@/components/ConcertExtras"
 import { ConcertFiles } from "@/components/ConcertFiles"
 import { ConcertHero } from "@/components/ConcertHero"
 import { ViewTransitionTarget } from "@/components/ViewTransitionTarget"
 import { AboutBand } from "@/components/AboutBand"
+import { ConcertMembers } from "@/components/MembersRow"
 import { ConcertActions } from "@/components/ConcertActions"
 import { PlayButton } from "@/components/PlayButton"
 import { MyListButton } from "@/components/MyListButton"
@@ -37,7 +39,7 @@ import { Performers } from "@/components/Performers"
 import { getSource, isOnline } from "@/lib/db/sources"
 import { extraName, listExtras } from "@/lib/db/extras"
 import { qualityBadges } from "@/lib/scan/quality"
-import { bandFor, cached, canonicalSlug, isReadableSlug, load, moreFromBand } from "./data"
+import { bandFor, membersRowFor, cached, canonicalSlug, isReadableSlug, load, moreFromBand } from "./data"
 import styles from "./page.module.scss"
 
 export const dynamic = "force-dynamic"
@@ -79,6 +81,9 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
     const back = typeof query.back === "string" ? `?back=${encodeURIComponent(query.back)}` : ""
     permanentRedirect(`/concerts/${canonical}${back}`)
   }
+  // Spec 018: a home video's breadcrumb goes to its playlist (its folder's, or "Home videos").
+  const home = concert.content_type === "home" ? homeListOf(db, concert.id) : null
+  const homeList = home ? { name: home.name ?? (await getTranslations("Playlists"))("homeVideos"), href: `/playlists/${home.id}` } : null
   const e = effective(concert)
   const performers = parsePerformers(concert.performers)
   const files = listMediaFiles(db, concert.id)
@@ -95,6 +100,7 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
   const { backdrop } = resolveConcertArt(db, concert)
   const online = getSettings(db).online_artwork
   const band = bandFor(db, concert.artist_key, e.artist)
+  const members = membersRowFor(db, concert.artist_key, e.date)
   const others = moreFromBand(db, concert.id, concert.artist_key)
   const otherPosters = postersFor(db, others.map((o) => o.id))
   const copies = duplicatesOf(db, concert.id).map((m) => ({ id: m.id, artist: m.artist, date: m.date, venue: m.venue, title: `${m.sourceName} · ${m.format}`, artist_key: m.artistKey }))
@@ -118,6 +124,9 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
         sourceOnline={sourceOnline}
         missing={concert.status === "missing"}
         film={concert.content_type === "film"}
+        clip={concert.content_type === "clip"}
+        home={concert.content_type === "home"}
+        homeList={homeList}
         artistKey={concert.artist_key}
         backdrop={cached(backdrop)}
         backHref={backHref(query.back)}
@@ -129,8 +138,8 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
           <>
             <PlayButton concertId={concert.id} available={sourceOnline && concert.status !== "missing"} />
             <MyListButton concertId={concert.id} inList={isInList(db, concert.id)} />
-            <WatchedButton concertId={concert.id} watched={Boolean(getProgress(db, concert.id)?.watched)} />
             <SaveToPlaylist item={{ concertId: concert.id }} playlists={playlists} />
+            <WatchedButton concertId={concert.id} watched={Boolean(getProgress(db, concert.id)?.watched)} />
           </>
         }
         performers={<Performers names={performers} bandSlugs={bandSlugs} />}
@@ -143,7 +152,7 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
               artist={e.artist ?? ""}
               show={stripArtistPrefix(effectiveTitle(concert), e.artist) ?? e.venue}
               year={e.date?.slice(0, 4)}
-              chaptersHref={concert.content_type !== "film" && mainVideo(files) ? `/settings/chapters/${canonical}` : undefined}
+              chaptersHref={concert.content_type === null && mainVideo(files) ? `/settings/chapters/${canonical}` : undefined}
             />
           )
         }
@@ -163,6 +172,11 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
           </div>
           <MoreFromBand id="also-in-collection" title={tDup("alsoIn")} artist={e.artist} concerts={copies} posters={postersFor(db, copies.map((c) => c.id))} />
           <MoreFromBand artist={e.artist} concerts={others} posters={otherPosters} />
+          {members && (
+            <div className={styles.concert__card}>
+              <ConcertMembers data={members} />
+            </div>
+          )}
           {band && (
             <div className={styles.concert__card}>
               <AboutBand band={band} />
@@ -189,7 +203,7 @@ export default async function ConcertPage({ params, searchParams }: ConcertPageP
                 concertId={concert.id}
                 options={detailOptions(db)}
                 performers={performers}
-                film={concert.content_type === "film"}
+                type={concert.content_type}
                 fields={{
                   artist: { scanned: concert.scanned_artist, override: concert.artist_override },
                   date: { scanned: concert.scanned_date, override: concert.date_override },

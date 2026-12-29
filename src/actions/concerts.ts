@@ -3,7 +3,7 @@
 // Concert notes & corrections (FR-020–FR-022, FR-048; contracts/server-interface.md "Concerts").
 
 import { revalidatePath } from "next/cache"
-import { CLEARABLE_FIELDS, CORRECTABLE_FIELDS, effective, effectiveTitle, getConcert, setNotes, setFilm, setOverrides, setPerformers, type CorrectableField } from "@/lib/db/concerts"
+import { CLEARABLE_FIELDS, CORRECTABLE_FIELDS, effective, effectiveTitle, getConcert, setNotes, setContentType, isContentType, setOverrides, setPerformers, type ContentType, type CorrectableField } from "@/lib/db/concerts"
 import { VARIOUS_ARTISTS, isVarious } from "@/lib/various"
 import { getDb, nowIso, transaction } from "@/lib/db/connection"
 import { stmt } from "@/lib/db/statements"
@@ -54,7 +54,7 @@ export async function applySuggestions(input: { id: string; field: "artist" | "t
   const db = getDb()
   for (const s of input) {
     if (!["artist", "type", "date", "venue", "city"].includes(s.field)) return err("invalidField")
-    if (s.field === "type" && s.value !== "film") return err("invalidField")
+    if (s.field === "type" && s.value !== "film" && s.value !== "clip") return err("invalidField")
     const value = s.value.trim()
     if (!value || value.length > 200) return err("valueTooLong")
     if (s.field === "date" && !isValidConcertDate(value)) return err("invalidDate")
@@ -62,7 +62,7 @@ export async function applySuggestions(input: { id: string; field: "artist" | "t
   }
   transaction(db, () => {
     for (const s of input) {
-      if (s.field === "type") setFilm(db, s.id, s.value === "film")
+      if (s.field === "type") setContentType(db, s.id, s.value === "clip" ? "clip" : "film")
       else if (s.field === "artist" && isVarious(s.value)) markAsEvent(db, s.id)
       else setOverrides(db, s.id, { [s.field]: s.value.trim() })
     }
@@ -99,12 +99,13 @@ export async function setMultiArtist(input: { id: string; on: boolean }): Promis
   return ok({ href: canonicalHref(input.id) })
 }
 
-/** Concert recording or documentary / movie (Details → Type). */
-export async function setConcertType(input: { id: string; film: boolean }): Promise<Result> {
+/** Concert recording, documentary / movie or clip (Details → Type). */
+export async function setConcertType(input: { id: string; type: ContentType }): Promise<Result> {
   if (!EDITING_ENABLED) return err("readOnly")
   const db = getDb()
   if (!getConcert(db, input.id)) return err("concertNotFound")
-  setFilm(db, input.id, Boolean(input.film))
+  if (!isContentType(input.type)) return err("invalidField")
+  setContentType(db, input.id, input.type)
   revalidatePath("/", "layout")
   return ok()
 }

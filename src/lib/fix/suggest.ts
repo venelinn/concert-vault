@@ -7,7 +7,7 @@ import { normalizeText } from "../search/normalize.ts"
 import { VARIOUS_ARTISTS, isVarious } from "../various.ts"
 import { cityBeforeVenue, cleanCity, knownPlaceCity, liveInCity, namedCity, regionCity } from "./places.ts"
 
-export type SuggestSource = "file" | "folder" | "title" | "venue" | "plot"
+export type SuggestSource = "file" | "folder" | "title" | "venue" | "plot" | "length"
 
 export type Suggestion = {
   field: "artist" | "type" | "date" | "venue" | "city"
@@ -309,6 +309,16 @@ const BONUS = /\b(also|features?|contains|includes|bonus|extras?|packaged|alongs
 const LIVE = /\b(concerts?|performances?)\b/i
 /** A numbered list item ("2. Suckerpunch"): three or more mean the description lists tracks or extras. */
 const LIST_ITEM = /(?:^|\s)\d{1,2}\.\s+\S/g
+
+/** A single video shorter than this, with no chapters, is most likely one song. */
+const CLIP_SECONDS = 10 * 60
+
+/** "clip" for one short video without chapters (a song, a music video), else null. The evidence is its length. */
+export function suggestClip(input: { video: boolean; files: number; chaptered: number; seconds: number | null }): Suggestion | null {
+  if (!input.video || input.files !== 1 || input.chaptered > 0 || input.seconds === null || input.seconds >= CLIP_SECONDS) return null
+  const total = Math.round(input.seconds)
+  return { field: "type", value: "clip", source: "length", evidence: `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}` }
+}
 
 /** "film" when the title, file name or description reads like a documentary or movie, else null. */
 export function suggestType(input: { title: string | null; plot: string | null; relPath: string }): Suggestion | null {

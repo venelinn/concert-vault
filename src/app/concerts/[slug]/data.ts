@@ -7,6 +7,8 @@ import { effective, effectiveTitle, getConcert } from "@/lib/db/concerts"
 import { getDb, type Db } from "@/lib/db/connection"
 import { stmt } from "@/lib/db/statements"
 import { concertSlug, parseConcertParam } from "@/lib/slug"
+import { membersFor } from "@/lib/members/store"
+import { concertMembers } from "@/lib/members/view"
 
 /** Resolves a readable slug ("…-374cb2ea") or an old full-UUID link to a concert. */
 export function load(param: string) {
@@ -66,4 +68,9 @@ export function moreFromBand(db: Db, concertId: string, artistKey: string | null
             NULLIF(COALESCE(venue_override, scanned_venue), '') AS venue, title, artist_key
      FROM concert WHERE artist_key = ? AND id <> ? ORDER BY sort_date DESC`,
   ).all(artistKey, concertId) as { id: string; artist: string | null; date: string | null; venue: string | null; title: string | null; artist_key: string | null }[]
+}
+
+/** The concert's members row (spec 017 FR-007): the lineup on its date, at the date's own precision. */
+export function membersRowFor(db: Db, artistKey: string | null, date: string | null) {
+  return concertMembers(membersFor(db, artistKey), date)
 }

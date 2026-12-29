@@ -24,8 +24,14 @@ export async function findVlc(): Promise<string | null> {
 
 export const BDMV = /^(.*?)\/BDMV\/STREAM\/[^/]+$/i
 
-/** File-name order a person expects ("2. x" before "10. x"). */
-export const naturalCompare = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true })
+const noExtension = (p: string) => p.replace(/\.[^./]+$/, "")
+
+/**
+ * File-name order a person expects ("2. x" before "10. x"), read without the extension so a show and
+ * its second part line up: "Live.m4v" before "Live - Part 2.mp4" (with it, " " sorts before ".").
+ */
+export const naturalCompare = (a: string, b: string) =>
+  noExtension(a).localeCompare(noExtension(b), undefined, { numeric: true }) || a.localeCompare(b, undefined, { numeric: true })
 
 /**
  * What to open, relative to the source root: a Blu-ray folder (the folder holding `BDMV`) is opened as

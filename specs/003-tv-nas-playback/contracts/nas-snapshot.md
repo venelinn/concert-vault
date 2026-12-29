@@ -76,6 +76,12 @@ Files already there aren't checked one by one: one listing per folder plus the p
   - `resolution` (`"4K"` · `"Full HD"` · `"HD"` · `"SD"` · null) and `film` (boolean), additive (absent =
     null / false): the Filters panel's Picture and Type (the TV counts them over `concerts`; a snapshot
     without them shows neither section).
+  - `home` (boolean, spec 018, additive; absent = false): a home video. The TV (0.17.0) keeps it out of
+    Concerts, Home rows, Featured, Play next, the screensaver and stats; search, My list, Continue
+    watching and playlists still show it. `playlists` gets one read-only playlist (category `"home"`) per
+    Home videos folder, named after its source, plus `home-videos` for ones typed by hand elsewhere.
+- `members` (spec 017, TV 0.16.0): as in `ConcertDetail`, with each `photo` a snapshot path
+  (`art/<id>-<version>-lg.webp`); older snapshots have none (specs/017-band-members/contracts/members.md).
 - MUST NOT contain: Mac folder paths (any source path, `/Volumes/`), source or drive names, notes,
   API keys, pairing tokens, device credentials (SC-007; enforced by `src/lib/tvsync/scan.ts`).
 

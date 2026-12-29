@@ -36,7 +36,9 @@
     "missing": "Missing",
     "offline": "Offline",
     "copies": "{count, plural, one {# copy} other {# copies}}",
-    "film": "Documentary"
+    "film": "Documentary",
+    "clip": "Clip",
+    "home": "Home video"
   },
   "OfflineBanner": {
     "message": "{count, plural, one {Source offline: {names}. Its concerts are still browsable; syncing it is paused.} other {Sources offline: {names}. Their concerts are still browsable; syncing them is paused.}}"
@@ -103,8 +105,8 @@
       "s71": "7.1",
       "s51": "5.1",
       "stereo": "Stereo",
-      "lossless": "Lossless",
       "dts": "DTS",
+      "lossless": "Lossless",
       "hires": "Hi-Res"
     },
     "decadeLabel": "Decade",
@@ -121,7 +123,8 @@
     "typeLabel": "Type",
     "type": {
       "concert": "Concerts",
-      "film": "Documentaries & movies"
+      "film": "Documentaries & movies",
+      "clip": "Clips"
     },
     "missingCount": "{label} · {count}",
     "ignore": "Ignore",
@@ -184,7 +187,11 @@
     "openFolder": "Change location of {name}",
     "renameNamed": "Rename {name}",
     "removeNamed": "Remove {name}",
-    "neverSyncedShort": "Never synced"
+    "neverSyncedShort": "Never synced",
+    "videos": "{count, plural, =0 {No videos} one {# video} other {# videos}}",
+    "homeVideos": "Home videos",
+    "homeVideosAbout": "About home videos",
+    "homeVideosDescription": "Weddings, school shows, family memories. They stay out of Concerts, Home rows, bands and stats; search and playlists still find them, and Playlists → Home videos lists them all. Never looked up online or published."
   },
   "FolderPicker": {
     "shortcuts": "Places",
@@ -277,7 +284,8 @@
     "songListSave": "Save “{name}”",
     "songListOpen": "Open “{name}”",
     "songListKind": "Smart playlist",
-    "myList": "My list"
+    "myList": "My list",
+    "homeVideos": "Home videos"
   },
   "Errors": {
     "notAbsolute": "Enter a full path, starting with /.",
@@ -297,11 +305,11 @@
     "tmdbKeyInvalid": "TMDb didn't accept that key.",
     "sourceOffline": "The source is offline or not writable.",
     "concertNotFound": "That concert no longer exists.",
-    "saveFailed": "Couldn't save that setting. Please try again.",
-    "notesTooLong": "Notes are too long (100,000 characters max).",
     "playlistNotFound": "That playlist no longer exists.",
     "invalidRequest": "That request isn't valid.",
     "noTmdbKey": "Add a TMDb key in Online lookups first.",
+    "saveFailed": "Couldn't save that setting. Please try again.",
+    "notesTooLong": "Notes are too long (100,000 characters max).",
     "invalidField": "That field can't be corrected.",
     "valueTooLong": "Use at most 200 characters.",
     "invalidDate": "Use YYYY, YYYY-MM or YYYY-MM-DD (a real date).",
@@ -311,6 +319,7 @@
     "noFile": "Choose an image first.",
     "invalidArtwork": "That image can't be used here.",
     "invalidId": "Invalid identifier.",
+    "joinRefused": "Those two can't be joined: both have to be on disk, in the same source.",
     "concertMoved": "This concert's files moved or changed shape — run a sync of its source instead.",
     "publishRunning": "A publish is already running.",
     "publishNotLinked": "Link a Netlify site first: run pnpm publish:site once in Terminal.",
@@ -336,7 +345,10 @@
     "chaptersNoDraft": "There are no chapters to save yet. Wait for the draft to finish.",
     "chaptersFileNotOurs": "A chapter file that Concertio didn't write is already next to this video, so it was left untouched.",
     "chaptersConvertedNotFound": "The MKV couldn't be matched to this concert's video. Sync the source to pick it up.",
-    "showNotFound": "That show isn't in the catalog any more."
+    "showNotFound": "That show isn't in the catalog any more.",
+    "bandNotIdentified": "Identify the band first: Fix details & artwork → Band on any of its concerts.",
+    "membersLookupFailed": "MusicBrainz didn’t answer. Try again in a minute.",
+    "memberNotFound": "That member is no longer listed. Close and open Member photos again."
   },
   "Concert": {
     "back": "Back to catalog",
@@ -362,6 +374,8 @@
     "playUnavailable": "Connect this concert's drive to play it.",
     "breadcrumb": "Breadcrumb",
     "crumbCatalog": "Concerts",
+    "crumbPlaylists": "Playlists",
+    "crumbHomeVideos": "Home videos",
     "crumbConcert": "This concert",
     "fileDetails": "Files",
     "performers": "Performers",
@@ -461,6 +475,14 @@
     "source": {
       "theaudiodb": "Biography: TheAudioDB",
       "wikipedia": "Biography: Wikipedia"
+    },
+    "members": {
+      "inThisConcert": "In this concert",
+      "members": "Members",
+      "current": "Current members",
+      "former": "Former members",
+      "more": "and {count} more",
+      "credit": "Photos: Wikimedia Commons"
     }
   },
   "Shelf": {
@@ -567,6 +589,8 @@
     "type": "Type",
     "typeConcert": "Concert",
     "typeFilm": "Documentary / movie",
+    "typeClip": "Clip",
+    "typeHome": "Home video",
     "removeNamed": "Remove {name} from the catalog"
   },
   "Fix": {
@@ -591,6 +615,13 @@
     "noneCover": "None of these (remove online poster)",
     "noneBand": "None of these (remove band info)",
     "coverSet": "Poster updated and pinned.",
+    "coverFilled": "Poster updated and pinned. Also filled in: {list}.",
+    "filled": {
+      "date": "date {value}",
+      "dateRelease": "year {value} (when it came out; change it if the show was earlier)",
+      "venue": "venue {value}",
+      "city": "city {value}"
+    },
     "coverCleared": "Online poster removed.",
     "bandSet": "Band identified and pinned.",
     "bandCleared": "Band info removed.",
@@ -627,6 +658,21 @@
     "renameLabel": "Rename this artist on all {count, plural, one {# concert} other {# concerts}}",
     "rename": "Rename everywhere",
     "renamed": "Artist renamed.",
+    "join": {
+      "heading": "Same show in other files",
+      "intro": "A second part or disc that shows up as a concert of its own can be joined into this one. The files stay where they are.",
+      "joined": "Joined",
+      "rolePart": "Part of the show",
+      "roleExtra": "Extras",
+      "pick": "Concert to join",
+      "choose": "Choose…",
+      "as": "Join as",
+      "join": "Join",
+      "joining": "Joining…",
+      "split": "Split off",
+      "done": "Joined. Its files are part of this concert now.",
+      "splitDone": "Split off. It's a concert of its own again."
+    },
     "roleHint": {
       "poster": "The tall image on cards and at the top of the concert page.",
       "backdrop": "The wide image behind the concert page header."
@@ -766,7 +812,23 @@
     "view": "Which groups",
     "open": "Open",
     "dismissed": "Not duplicates",
-    "alsoIn": "Also in your collection"
+    "alsoIn": "Also in your collection",
+    "copies": "{count, plural, one {# copy} other {# copies}}",
+    "caption": "Copies of {show}",
+    "copy": "Copy",
+    "picture": "Picture",
+    "sound": "Sound",
+    "length": "Length",
+    "unknown": "—",
+    "hours": "{hours}h {minutes}m",
+    "minutes": "{minutes}m",
+    "lossless": "Lossless",
+    "better": "Better",
+    "suggested": "Suggested to keep",
+    "legend": "Green marks the better copy where they differ.",
+    "noDifference": "These copies look the same: compare the folders.",
+    "filesMissing": "Files missing",
+    "extras": "{count, plural, one {Plus # bonus file} other {Plus # bonus files}} ({length}, {size}), not counted in the comparison"
   },
   "ConcertTable": {
     "caption": "{count, plural, one {# row} other {# rows}} on this page",
@@ -994,10 +1056,10 @@
     "item": {
       "sources": "Sources",
       "stats": "Stats",
+      "flagged": "Flagged on TV",
       "chapters": "Chapters",
       "collections": "Collections",
       "online": "Posters & band info",
-      "flagged": "Flagged on TV",
       "backup": "Backup & export",
       "publish": "Publish to the web",
       "tv": "TV",
@@ -1006,20 +1068,20 @@
     "hint": {
       "sources": "Folders Concertio reads",
       "stats": "What's in the library",
+      "flagged": "Problems you marked while watching",
       "chapters": "Song titles for your videos",
       "collections": "Lists that fill themselves",
       "online": "Official posters, photos and bios",
-      "flagged": "Problems you marked while watching",
       "backup": "Download or restore your catalog",
       "publish": "A read-only copy online",
       "tv": "Watch on your Google TV",
       "install": "Install Concertio and the TV app"
     },
     "lead": {
+      "flagged": "Concerts you flagged on a TV while watching: wrong chapters, won't play, sound, picture, subtitles or wrong info. Each shows where you were and what the TV saw, so it can be looked into here.",
       "collections": "Collections fill themselves from your catalog: documentaries, series like MTV Unplugged, festivals, venues and decades. Choose which ones show under Playlists, here and on your TVs. A collection needs at least 3 concerts.",
       "chapters": "Give a concert video its songs: the Concert Chapters app listens to the video, looks up the setlist and drafts where each song starts. You check the draft, then save it next to the video. The video itself is never changed.",
       "online": "Concertio works fully offline. Turn this on to look up official posters, band photos, bios and genres when you ask for them.",
-      "flagged": "Concerts you flagged on a TV while watching: wrong chapters, won't play, sound, picture, subtitles or wrong info. Each shows where you were and what the TV saw, so it can be looked into here.",
       "backup": "Keep a copy of your catalog (sources, details, notes and duplicate choices) or move it to another database.",
       "publish": "Builds a password-protected, read-only copy of your catalog (posters, band info and notes, with no folder paths, drive names or file details) and puts it on your Netlify site. Your Mac stays the only source.",
       "tv": "Play your concerts on a Google TV at home with the Concertio TV app. Files stream from this Mac as they are. Nothing leaves your home network, and only TVs you pair can connect."
@@ -1217,6 +1279,36 @@
       "fanartFailed": "fanart.tv didn't answer. Try again in a minute."
     }
   },
+  "MemberPhotos": {
+    "open": "Member photos",
+    "title": "Member photos for {name}",
+    "updateTitle": "Update from the internet",
+    "updateHint": "Looks the members up again on MusicBrainz, then their photos on Wikidata, Wikimedia Commons and Wikipedia. Only MusicBrainz and Wikidata ids and the members’ names are sent. Your own photos stay.",
+    "update": "Update photos",
+    "updating": "Updating…",
+    "updated": "Done: {added, plural, =0 {no new photos} one {# new photo} other {# new photos}}. {withPhoto} of {members} members have a photo.",
+    "onlineOff": "Turn on online lookups in Settings to update photos.",
+    "notIdentified": "Identify the band first: Fix details & artwork → Band on any of its concerts.",
+    "loading": "Loading members…",
+    "none": "No members are known for this band.",
+    "current": "Current members",
+    "former": "Former members",
+    "dropHint": "Add your own photo with the picture button, or drop an image on a member. JPEG, PNG or WebP, up to 4 MB. It’s cropped to a circle from the top.",
+    "upload": "Add your own photo of {name}",
+    "remove": "Remove the photo of {name}",
+    "reset": "Use the online photo of {name} again",
+    "added": "Your photo of {name} is in use.",
+    "removed": "{name} now shows initials.",
+    "resetDone": "{name} will get the online photo with the next update.",
+    "origin": {
+      "commons": "Wikimedia Commons",
+      "wikipedia": "Wikipedia",
+      "manual": "Your photo",
+      "removed": "Removed",
+      "missing": "No photo",
+      "pending": "Not downloaded yet"
+    }
+  },
   "MyList": {
     "label": "My list",
     "add": "Add to My list",
@@ -1320,13 +1412,15 @@
       "title": "From the title",
       "plot": "From the description",
       "folder": "From the folder name",
-      "venue": "From the venue"
+      "venue": "From the venue",
+      "length": "One short video, no chapters"
     },
     "knownPlace": "A well-known venue or festival",
     "onlyKnown": "{count, plural, one {Select only the # known venue} other {Select only the # known venues}}",
     "link": "{count, plural, one {# suggestion} other {# suggestions}}",
     "various": "Various Artists",
     "film": "Documentary / movie",
+    "clip": "Clip",
     "selected": "{selected} of {count} selected",
     "selectAll": "Select all",
     "selectNone": "Select none",
@@ -1344,6 +1438,10 @@
       "film": {
         "title": "Documentaries & movies",
         "description": "These read like a documentary or a film about the band, not a concert recording. They get a Documentary badge, show under the Documentaries & movies filter and don't need a venue."
+      },
+      "clip": {
+        "title": "Clips",
+        "description": "One short video with no chapters: most likely a single song or a music video. Clips get a Clip badge, show under the Clips filter and don't need a venue or a setlist."
       },
       "date": {
         "title": "Dates",

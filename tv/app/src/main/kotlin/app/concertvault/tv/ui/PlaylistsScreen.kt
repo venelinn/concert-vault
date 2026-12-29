@@ -96,6 +96,8 @@ fun PlaylistsScreen(
     /** My list as the first card (spec 013: it left the top tabs); its covers are the list's first concerts. */
     myList: Playlist?,
     onMyListOpen: () -> Unit,
+    /** The home video playlists (spec 018), one per folder, right after My list. */
+    homeVideos: List<Playlist> = emptyList(),
     onOpen: (Playlist) -> Unit,
     onPlay: (Playlist) -> Unit,
     onHome: () -> Unit,
@@ -127,6 +129,9 @@ fun PlaylistsScreen(
                 item(key = myList.id, contentType = "card") {
                     PlaylistCard(myList, concerts, onClick = onMyListOpen, onPlay = onMyListOpen, modifier = Modifier.focusRequester(first), meta = stringResource(R.string.my_list_card_meta))
                 }
+            }
+            itemsIndexed(homeVideos, key = { _, p -> p.id }) { _, p ->
+                PlaylistCard(p, concerts, onClick = { onOpen(p) }, onPlay = { onPlay(p) })
             }
             if (playlists.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, contentType = "none") {

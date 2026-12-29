@@ -12,6 +12,8 @@ import { getSettings } from "../db/settings.ts"
 import { stmt } from "../db/statements.ts"
 import { yearOf } from "../parse/date.ts"
 import { VARIOUS_KEY } from "../various.ts"
+import { fetchMembers, retryMissingPhotos } from "../members/fetch.ts"
+import { bandsMissingPhotos } from "../members/store.ts"
 import { bandFind, bandFindByMbid, coverArtFind, fanartArtist, getImage, tmdbFind, type BandInfo, type CoverCandidate, type CoverResult, type FanartImages } from "./providers.ts"
 
 export type OnlineJob = {
@@ -208,7 +210,14 @@ export async function clearConcertMatch(db: Db, concertId: string): Promise<void
 }
 
 /** Finds and stores one artist's information and images (TheAudioDB, Wikipedia fallback). */
-export async function fetchBand(db: Db, artistKey: string, displayName: string, identified?: { mbid: string }, fanartKey?: string | null): Promise<boolean> {
+export async function fetchBand(
+  db: Db,
+  artistKey: string,
+  displayName: string,
+  identified?: { mbid: string },
+  fanartKey?: string | null,
+  options: { refreshPhotos?: boolean } = {},
+): Promise<boolean> {
   const info: BandInfo | null = identified ? await bandFindByMbid(identified.mbid, displayName) : await bandFind(displayName)
   if (identified) {
     // Replace any previous (possibly wrong) online band images.
@@ -242,6 +251,8 @@ export async function fetchBand(db: Db, artistKey: string, displayName: string, 
   await saveArtistImages(db, artistKey, "backdrop", [...(fanart?.backgrounds ?? []), info.fanartUrl])
   await saveArtistImages(db, artistKey, "logo", [fanart?.logo ?? info.logoUrl])
   if (fanart) stmt(db, "UPDATE artist_lookup SET fanart_checked_at = ? WHERE artist_key = ?").run(nowIso(), artistKey)
+  // The band's members and their photos (spec 017); re-identifying replaces them (FR-005).
+  if (mbid) await fetchMembers(db, artistKey, mbid, { replace: Boolean(identified), refreshPhotos: options.refreshPhotos })
   return true
 }
 
@@ -261,10 +272,12 @@ export function startOnlineFetch(db: Db, options: { concertId?: string; force?: 
       ? stmt(db, "SELECT * FROM concert WHERE id = ?").all(options.concertId)
       : stmt(
           db,
-          `SELECT * FROM concert c WHERE (match_pinned = 0 AND NOT EXISTS
+          // Spec 018: home videos are never looked up on their own (their names are private); the owner
+          // can still search for one by hand in Fix details or with Find cover.
+          `SELECT * FROM concert c WHERE c.content_type IS NOT 'home' AND ((match_pinned = 0 AND NOT EXISTS
              (SELECT 1 FROM artwork a WHERE a.concert_id = c.id AND a.origin IN ('online', 'manual', 'folder') AND a.role = 'poster'))
            -- covers fetched before originals were used (TMDb w780/w1280) are fetched again in full quality
-           OR EXISTS (SELECT 1 FROM artwork a WHERE a.concert_id = c.id AND a.origin = 'online' AND a.source_ref LIKE 'https://image.tmdb.org/t/p/w%')`,
+           OR EXISTS (SELECT 1 FROM artwork a WHERE a.concert_id = c.id AND a.origin = 'online' AND a.source_ref LIKE 'https://image.tmdb.org/t/p/w%'))`,
         ).all()
   ) as ConcertRow[]
   const artists = (
@@ -273,7 +286,7 @@ export function startOnlineFetch(db: Db, options: { concertId?: string; force?: 
       : stmt(
           db,
           `SELECT c.artist_key, MIN(COALESCE(c.artist_override, c.scanned_artist)) AS name FROM concert c
-           WHERE c.artist_key IS NOT NULL AND c.artist_key <> '${VARIOUS_KEY}' AND NOT EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND (l.pinned = 1 OR l.looked_up_at IS NOT NULL))
+           WHERE c.artist_key IS NOT NULL AND c.artist_key <> '${VARIOUS_KEY}' AND c.content_type IS NOT 'home' AND NOT EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND (l.pinned = 1 OR l.looked_up_at IS NOT NULL))
            GROUP BY c.artist_key`,
         ).all()
   ) as { artist_key: string; name: string }[]
@@ -289,8 +302,18 @@ export function startOnlineFetch(db: Db, options: { concertId?: string; force?: 
   ) as { artist_key: string; musicbrainz_id: string; display_name: string }[]
   const freshArtists = new Set(artists.map((a) => a.artist_key))
   const fanartOnly = forFanart.filter((a) => !freshArtists.has(a.artist_key))
+  // Members (spec 017 M8): bands identified earlier whose members haven't been fetched yet (the backfill),
+  // or this concert's band when fetching one concert.
+  const forMembers = (
+    options.concertId
+      ? stmt(db, "SELECT l.artist_key, l.musicbrainz_id, l.display_name FROM artist_lookup l JOIN concert c ON c.artist_key = l.artist_key WHERE c.id = ? AND l.musicbrainz_id IS NOT NULL AND l.state = 'matched'").all(options.concertId)
+      : stmt(db, "SELECT artist_key, musicbrainz_id, display_name FROM artist_lookup WHERE state = 'matched' AND musicbrainz_id IS NOT NULL AND members_checked_at IS NULL ORDER BY display_name").all()
+  ) as { artist_key: string; musicbrainz_id: string; display_name: string }[]
+  const membersOnly = forMembers.filter((a) => !freshArtists.has(a.artist_key))
+  // Members whose portrait download failed earlier (throttled, offline): tried again, photos only.
+  const photoRetry = options.concertId ? [] : bandsMissingPhotos(db).filter((k) => !freshArtists.has(k) && !membersOnly.some((a) => a.artist_key === k))
 
-  const job: OnlineJob = { state: "running", total: concerts.length + artists.length + fanartOnly.length + 1, done: 0, current: null, covers: 0, bands: 0, images: 0, notFound: 0, error: null }
+  const job: OnlineJob = { state: "running", total: concerts.length + artists.length + fanartOnly.length + membersOnly.length + photoRetry.length + 1, done: 0, current: null, covers: 0, bands: 0, images: 0, notFound: 0, error: null }
   g.__cvOnlineJob = job
   const tmdbKey = settings.tmdb_api_key || null
 
@@ -298,7 +321,17 @@ export function startOnlineFetch(db: Db, options: { concertId?: string; force?: 
     try {
       for (const a of artists) {
         job.current = a.name
-        if (await fetchBand(db, a.artist_key, a.name, undefined, fanartKey)) job.bands++
+        if (await fetchBand(db, a.artist_key, a.name, undefined, fanartKey, { refreshPhotos: options.force })) job.bands++
+        job.done++
+      }
+      for (const a of membersOnly) {
+        job.current = a.display_name
+        await fetchMembers(db, a.artist_key, a.musicbrainz_id, { refreshPhotos: options.force })
+        job.done++
+      }
+      for (const key of photoRetry) {
+        job.current = key
+        job.images += await retryMissingPhotos(db, key)
         job.done++
       }
       for (const a of fanartOnly) {

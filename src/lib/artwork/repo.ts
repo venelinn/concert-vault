@@ -73,7 +73,32 @@ export function listArtworkFor(db: Db, concertId: string, artistKey: string | nu
 }
 
 export function getArtwork(db: Db, id: string): ArtworkRow | undefined {
-  return (stmt(db, "SELECT * FROM artwork WHERE id = ?").get(id) as ArtworkRow | undefined) ?? showArtwork(db, id)
+  return (stmt(db, "SELECT * FROM artwork WHERE id = ?").get(id) as ArtworkRow | undefined) ?? showArtwork(db, id) ?? memberPhoto(db, id)
+}
+
+/** The band_member columns a photo needs (spec 017). */
+export type MemberPhotoRow = { id: string; photo_source: string | null; photo_cache_key: string | null; photo_width: number | null; photo_height: number | null; photo_placeholder: string | null; photo_color: string | null; fetched_at: string }
+
+/**
+ * A band member's photo (spec 017 M5) in the artwork row's shape, so /art, the TV API and the NAS copy
+ * serve it alike. Callers of getArtwork only read the cache key and sizes; the role says "poster" because
+ * the row type has no portrait role (the image itself is the square `portrait` shape).
+ */
+function memberPhoto(db: Db, id: string): ArtworkRow | undefined {
+  const r = stmt(db, "SELECT id, photo_source, photo_cache_key, photo_width, photo_height, photo_placeholder, photo_color, fetched_at FROM band_member WHERE id = ?").get(id) as MemberPhotoRow | undefined
+  if (!r?.photo_cache_key) return undefined
+  return {
+    id: r.id, concert_id: null, artist_key: null, origin: "online", role: "poster", rank: 0,
+    source_ref: r.photo_source ?? "", source_size: null, source_mtime: null, cache_key: r.photo_cache_key,
+    width: r.photo_width ?? 0, height: r.photo_height ?? 0, dominant_color: r.photo_color ?? "#000000",
+    placeholder: r.photo_placeholder ?? "", created_at: r.fetched_at, fit: "crop", backdrop_check: null, kept_backdrop: 0,
+  }
+}
+
+/** A member's photo for the UI (`/art/<id>/<size>?v=…`), or null when the member has none. */
+export function memberPhotoView(r: MemberPhotoRow): ArtworkView | null {
+  if (!r.photo_cache_key || !r.photo_placeholder) return null
+  return toView({ id: r.id, placeholder: r.photo_placeholder, dominant_color: r.photo_color ?? "#000000", origin: "online", role: "poster" })
 }
 
 /** A show's own image (spec 013, table show_artwork) in the artwork row's shape, so /art and the TV copy serve it alike. */

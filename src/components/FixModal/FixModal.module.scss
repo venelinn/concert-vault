@@ -146,6 +146,36 @@
     inline-size: 40%;
   }
 
+  &__join {
+    display: grid;
+    gap: var(--spacing-3);
+    inline-size: 100%;
+    padding-block-start: var(--spacing-4);
+    border-block-start: 1px solid var(--outline-variant);
+  }
+
+  &__joined {
+    display: grid;
+    gap: var(--spacing-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__joined-item {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-1) var(--spacing-3);
+    align-items: center;
+  }
+
+  &__joined-name {
+    @include typo.ui-small(true);
+
+    overflow-wrap: anywhere;
+    color: var(--on-surface);
+  }
+
   &__note {
     @include typo.ui-small;
 

@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server"
 import { PlaylistEntries } from "@/components/PlaylistEntries"
 import { PlaylistHeader } from "@/components/PlaylistHeader"
 import { getDb } from "@/lib/db/connection"
-import { playlistView } from "@/lib/playlists/view"
+import { HOME_VIDEOS_ID, playlistView } from "@/lib/playlists/view"
 import { concertHref } from "@/lib/slug"
 import page from "../../page.module.scss"
 import styles from "./playlist.module.scss"
@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PlaylistPageProps): Promise<M
   const view = playlistView(getDb(), (await params).id)
   if (!view) return {}
   const t = await getTranslations("Playlists")
-  return { title: view.name ?? t("title") }
+  return { title: view.name ?? (view.id === HOME_VIDEOS_ID ? t("homeVideos") : t("title")) }
 }
 
 // One playlist (spec 011 US4) or collection (spec 012): header with cover and actions, then its entries in order;
@@ -35,7 +35,7 @@ export default async function PlaylistPage({ params }: PlaylistPageProps) {
     <div className={`${page.page} ${styles.playlist}`}>
       <PlaylistHeader
         id={view.id}
-        name={view.name ?? ""}
+        name={view.name ?? (view.id === HOME_VIDEOS_ID ? t("homeVideos") : "")}
         description={view.description}
         auto={view.auto}
         meta={meta}

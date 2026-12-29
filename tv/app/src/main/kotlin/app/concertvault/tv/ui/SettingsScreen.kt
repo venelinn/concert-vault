@@ -151,6 +151,9 @@ fun SettingsScreen(
     /** Concert page: how the setlist shows. */
     setlistStyle: SetlistStyle,
     onSetlistStyle: (SetlistStyle) -> Unit,
+    /** Concert page: the band's members below the setlist (spec 017). */
+    showMembers: Boolean = true,
+    onShowMembers: (Boolean) -> Unit = {},
     /** The sound with the opening animation. */
     startupSound: Boolean,
     onStartupSound: (Boolean) -> Unit,
@@ -305,6 +308,7 @@ fun SettingsScreen(
                                 Option(stringResource(title), stringResource(hint), st == setlistStyle) { onSetlistStyle(st) }
                             }
                             ChoiceRow(stringResource(R.string.setlist_style_label), styles, pickers = pickers)
+                            SettingRow(stringResource(R.string.members_show), stringResource(R.string.members_show_hint), toggle = showMembers, onClick = { onShowMembers(!showMembers) })
                         }
                         Group(stringResource(R.string.nav_playlists)) {
                             SettingRow(stringResource(R.string.collections_show), stringResource(R.string.collections_show_hint), toggle = showCollections, onClick = { onShowCollections(!showCollections) })

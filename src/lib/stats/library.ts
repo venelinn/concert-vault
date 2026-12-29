@@ -68,7 +68,8 @@ function rows(db: Db): Row[] {
               EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND l.state = 'matched') AS band_matched,
               -- Ignored by the owner ('rejected': not a band to look up).
               EXISTS (SELECT 1 FROM artist_lookup l WHERE l.artist_key = c.artist_key AND l.state = 'rejected') AS band_ignored
-       FROM concert c JOIN source s ON s.id = c.source_id`,
+       FROM concert c JOIN source s ON s.id = c.source_id
+       WHERE c.content_type IS NOT 'home'`,
     )
     .all() as Row[]
 }
@@ -90,15 +91,15 @@ function missingOf(r: Row, setlists: Set<string>): Record<MissingKey, boolean> {
   return {
     artist: !e.artist,
     date: !e.date,
-    // A documentary or movie has no venue to fill in.
-    venue: !e.venue && r.content_type !== "film",
-    // Where it was; a documentary or movie has none.
-    city: !e.city && r.content_type !== "film",
+    // A documentary, movie or clip has no venue to fill in.
+    venue: !e.venue && r.content_type === null,
+    // Where it was; a documentary, movie or clip has none.
+    city: !e.city && r.content_type === null,
     cover: r.has_cover !== 1,
     // "Various Artists" (multi-artist events) has no band to look up.
     band: r.band_matched !== 1 && r.artist_key !== VARIOUS_KEY,
-    // A documentary or movie has no setlist to fill in.
-    setlist: !setlists.has(r.id) && r.content_type !== "film",
+    // A documentary, movie or clip has no setlist to fill in.
+    setlist: !setlists.has(r.id) && r.content_type === null,
     files: r.status === "missing",
   }
 }

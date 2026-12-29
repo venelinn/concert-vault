@@ -67,6 +67,8 @@ data class TvSettings(
     val subtitles: SubtitleSettings = SubtitleSettings(),
     /** Subtitles chosen in the player, per concert: a track's signature or [SubtitleChoice.OFF]. */
     val subtitleChoices: Map<String, String> = emptyMap(),
+    /** Picture shapes chosen in the player, per concert ([app.concertvault.tv.player.PictureShape] names). */
+    val pictureShapes: Map<String, String> = emptyMap(),
     /** Minutes without a key press before the screensaver starts (spec 008); 0 = never. */
     val screensaverMinutes: Int = DEFAULT_SCREENSAVER_MINUTES,
     /** The screensaver suggests only concerts with surround sound (5.1, 7.1, Atmos / DTS:X). */
@@ -83,6 +85,8 @@ data class TvSettings(
     val songNameSeconds: Int = DEFAULT_SONG_NAME_SECONDS,
     /** How the concert page shows its setlist. */
     val setlistStyle: SetlistStyle = SetlistStyle.Cards,
+    /** The band's members (photos, names) below the setlist on a concert's page (spec 017). */
+    val showMembers: Boolean = true,
     /** Collections (spec 012) under Playlists; off hides them all on this TV. */
     val showCollections: Boolean = true,
     /** What was searched for on this TV, newest first (shown as pills on an empty search). */
@@ -115,6 +119,7 @@ private val SUBTITLES_SIZE = stringPreferencesKey("subtitles_size")
 private val SUBTITLES_POSITION = stringPreferencesKey("subtitles_position")
 private val SUBTITLES_BOLD = booleanPreferencesKey("subtitles_bold")
 private val SUBTITLE_CHOICES = stringPreferencesKey("subtitle_choices")
+private val PICTURE_SHAPES = stringPreferencesKey("picture_shapes")
 // File-share logins stay in this app-private store on the TV only (constitution: home file shares).
 private val SERVERS = stringPreferencesKey("smb_servers")
 private val SYNC_SHARE = stringPreferencesKey("sync_share")
@@ -137,6 +142,7 @@ private val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
 const val RECENT_SEARCHES_MAX = 8
 private val STARTUP_SOUND = booleanPreferencesKey("startup_sound")
 private val PLAY_NEXT = booleanPreferencesKey("play_next")
+private val SHOW_MEMBERS = booleanPreferencesKey("show_members")
 private val SONG_NAME_SECONDS = intPreferencesKey("song_name_seconds")
 private val SETLIST_STYLE = stringPreferencesKey("setlist_style")
 
@@ -163,6 +169,7 @@ class SettingsRepository(private val context: Context) {
             audioChoices = p[AUDIO_CHOICES]?.let { runCatching { settingsJson.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: emptyMap(),
             subtitles = subtitlesOf(p),
             subtitleChoices = p[SUBTITLE_CHOICES]?.let { runCatching { settingsJson.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: emptyMap(),
+            pictureShapes = p[PICTURE_SHAPES]?.let { runCatching { settingsJson.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: emptyMap(),
             screensaverMinutes = p[SCREENSAVER_MINUTES] ?: DEFAULT_SCREENSAVER_MINUTES,
             screensaverBetterSound = p[SCREENSAVER_SOUND] ?: false,
             screensaverClock = p[SCREENSAVER_CLOCK] ?: true,
@@ -173,6 +180,7 @@ class SettingsRepository(private val context: Context) {
             playNext = p[PLAY_NEXT] ?: true,
             songNameSeconds = p[SONG_NAME_SECONDS] ?: DEFAULT_SONG_NAME_SECONDS,
             setlistStyle = runCatching { SetlistStyle.valueOf(p[SETLIST_STYLE] ?: "") }.getOrDefault(SetlistStyle.Cards),
+            showMembers = p[SHOW_MEMBERS] ?: true,
         )
 
     private fun subtitlesOf(p: Preferences): SubtitleSettings {
@@ -204,6 +212,15 @@ class SettingsRepository(private val context: Context) {
         context.store.edit { p ->
             val next = (settingsOf(p).subtitleChoices - concertId) + (concertId to choice)
             p[SUBTITLE_CHOICES] = settingsJson.encodeToString(next.entries.toList().takeLast(500).associate { it.key to it.value })
+        }
+    }
+
+    /** Remembers (or with null forgets: Automatic) the picture shape chosen for a concert; the newest 500 are kept. */
+    suspend fun setPictureShape(concertId: String, shape: String?) {
+        context.store.edit { p ->
+            val now = settingsOf(p).pictureShapes - concertId
+            val next = if (shape == null) now else (now + (concertId to shape))
+            p[PICTURE_SHAPES] = settingsJson.encodeToString(next.entries.toList().takeLast(500).associate { it.key to it.value })
         }
     }
 
@@ -323,6 +340,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setPlayNext(on: Boolean) {
         context.store.edit { it[PLAY_NEXT] = on }
+    }
+
+    suspend fun setShowMembers(on: Boolean) {
+        context.store.edit { it[SHOW_MEMBERS] = on }
     }
 
     suspend fun setStartupSound(on: Boolean) {

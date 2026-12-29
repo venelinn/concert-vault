@@ -41,7 +41,7 @@ export function ConcertTable<T extends CatalogItem>({ items, posters, offlineSou
   const captionId = useId()
   const offline = new Set(offlineSourceIds)
   // What the row is when it isn't a concert recording: its own column, shown only when the page has one.
-  const kindOf = (item: T) => (item.groupCount && item.groupCount > 1 && item.artist ? null : item.film ? tPoster("film") : null)
+  const kindOf = (item: T) => (item.groupCount && item.groupCount > 1 && item.artist ? null : item.film ? tPoster("film") : item.clip ? tPoster("clip") : null)
   const showKind = items.some((item) => kindOf(item))
 
   const duration = (s: number | null) => {

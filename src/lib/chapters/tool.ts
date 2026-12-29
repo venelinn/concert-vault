@@ -9,6 +9,7 @@ import { statSync } from "node:fs"
 import { access, constants, readFile } from "node:fs/promises"
 import path from "node:path"
 import { classify } from "../scan/media-types.ts"
+import { naturalCompare } from "../play/vlc.ts"
 
 /** Shorter videos are clips, not concerts worth splitting into songs. */
 export const MIN_VIDEO_SECONDS = 20 * 60
@@ -50,7 +51,7 @@ export function mainVideo(files: VideoFile[]): string | null {
 export function chapterVideos(files: VideoFile[]): string[] {
   return qualifying(files)
     .map((f) => f.rel_path)
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }))
+    .sort(naturalCompare)
 }
 
 type VideoFile = { rel_path: string; duration_seconds: number | null; chapters?: unknown }

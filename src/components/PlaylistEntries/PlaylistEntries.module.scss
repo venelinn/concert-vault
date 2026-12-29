@@ -111,6 +111,7 @@
 
   // 16:9 like the TV's rows; a concert with only a poster shows it whole on a dark band.
   &__thumb {
+    display: block;
     overflow: hidden;
     aspect-ratio: 16 / 9;
     border-radius: var(--radius-sm);

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button"
 import { EmptyState } from "@/components/ui/EmptyState"
 import { Heading } from "@/components/ui/Heading"
 import { getDb } from "@/lib/db/connection"
-import { collectionCards, myListCard, playlistCards } from "@/lib/playlists/view"
+import { collectionCards, homeVideoCards, myListCard, playlistCards } from "@/lib/playlists/view"
 import styles from "../page.module.scss"
 import local from "./page.module.scss"
 
@@ -23,7 +23,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PlaylistsPage() {
   const t = await getTranslations("Playlists")
   const db = getDb()
-  const cards = [myListCard(db, t("myList")), ...playlistCards(db)]
+  // Spec 018: a playlist per Home videos folder right after My list (only those with videos).
+  const home = homeVideoCards(db, t("homeVideos"))
+  const cards = [myListCard(db, t("myList")), ...home, ...playlistCards(db)]
   const collections = collectionCards(db)
   return (
     <div className={styles.page}>
@@ -34,7 +36,7 @@ export default async function PlaylistsPage() {
         <NewPlaylistButton />
       </div>
       <PlaylistGrid playlists={cards} />
-      {cards.length === 1 && <EmptyState icon={ListMusic} title={t("noneTitle")} description={t("noneDescription")} bordered />}
+      {cards.length === home.length + 1 && <EmptyState icon={ListMusic} title={t("noneTitle")} description={t("noneDescription")} bordered />}
       {collections.length > 0 && (
         <section className={local.playlists__collections} aria-labelledby="collections-title">
           <div className={local.playlists__head}>

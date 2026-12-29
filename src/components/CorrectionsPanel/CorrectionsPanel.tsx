@@ -12,7 +12,7 @@ import { Modal } from "@/components/ui/Modal"
 import { Section } from "@/components/ui/Section"
 import { Switch } from "@/components/ui/Switch"
 import { Tooltip } from "@/components/ui/Tooltip"
-import type { CorrectableField } from "@/lib/db/concerts"
+import type { ContentType, CorrectableField } from "@/lib/db/concerts"
 import type { DetailOptions } from "@/lib/db/queries"
 import { formatConcertDate } from "@/lib/format-date"
 import { normalizeText } from "@/lib/search/normalize"
@@ -25,9 +25,17 @@ type CorrectionsPanelProps = {
   fields: Record<CorrectableField, FieldValues>
   options: DetailOptions
   performers: string[]
-  /** A documentary or movie rather than a concert recording. */
-  film: boolean
+  /** A documentary / movie, a clip or a home video rather than a concert recording (null). */
+  type: ContentType
 }
+
+const TYPES: { value: ContentType; label: "typeConcert" | "typeFilm" | "typeClip" | "typeHome" }[] = [
+  { value: null, label: "typeConcert" },
+  { value: "film", label: "typeFilm" },
+  { value: "clip", label: "typeClip" },
+  // Spec 018: kept out of Concerts; search and playlists still find it.
+  { value: "home", label: "typeHome" },
+]
 
 type Status = "saving" | "saved" | null
 /** Fields that can be saved empty on purpose (same as CLEARABLE_FIELDS on the server). */
@@ -39,7 +47,7 @@ const shown = ({ scanned, override }: FieldValues) => (override === "" ? "" : (o
 
 // Details (FR-021): every field saves as you go (on Enter, a pick, or leaving it). Corrections win,
 // survive syncs and can be reverted one by one or all at once.
-export function CorrectionsPanel({ concertId, fields, options, performers, film }: CorrectionsPanelProps) {
+export function CorrectionsPanel({ concertId, fields, options, performers, type }: CorrectionsPanelProps) {
   const t = useTranslations("Corrections")
   const tErr = useTranslations("Errors")
   const tCommon = useTranslations("Common")
@@ -91,10 +99,10 @@ export function CorrectionsPanel({ concertId, fields, options, performers, film 
     })
   }
 
-  const changeType = (next: boolean) => {
+  const changeType = (next: ContentType) => {
     setStatus((s) => ({ ...s, type: "saving" }))
     startTransition(async () => {
-      const result = await setConcertType({ id: concertId, film: next })
+      const result = await setConcertType({ id: concertId, type: next })
       if (result.ok) settle("type")
       else setStatus((s) => ({ ...s, type: null }))
     })
@@ -138,16 +146,16 @@ export function CorrectionsPanel({ concertId, fields, options, performers, film 
             <fieldset className={styles.details__type}>
               <legend className={styles.details__legend}>{t("type")}</legend>
               <div className={styles.details__segments}>
-                {([false, true] as const).map((value) => (
-                  <label key={String(value)} className={styles.details__segment}>
+                {TYPES.map(({ value, label }) => (
+                  <label key={label} className={styles.details__segment}>
                     <input
                       type="radio"
                       name={`${concertId}-type`}
                       className={styles["details__segment-input"]}
-                      checked={film === value}
+                      checked={type === value}
                       onChange={() => changeType(value)}
                     />
-                    {t(value ? "typeFilm" : "typeConcert")}
+                    {t(label)}
                   </label>
                 ))}
               </div>

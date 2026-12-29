@@ -6,9 +6,17 @@ import { getDb } from "../db/connection.ts"
 import { getSettings } from "../db/settings.ts"
 
 const USER_AGENT = "concert-vault/0.1 (personal media catalog)"
+// Wikimedia throttles (429) clients whose User-Agent names no contact page; it gets the project's public
+// repository (owner's choice, spec 017 M15). Other hosts keep the generic one.
+const WIKIMEDIA_USER_AGENT = "concert-vault/0.1 (https://github.com/venelinn/concert-vault; personal media catalog)"
+const WIKIMEDIA = /(^|\.)(wikimedia|wikipedia|wikidata)\.org$/
 const TIMEOUT_MS = 15_000
 const MAX_BYTES = 20 * 1024 * 1024
-const MIN_GAP_MS: Record<string, number> = { "musicbrainz.org": 1100, "www.theaudiodb.com": 1100, "webservice.fanart.tv": 400 }
+// Wikimedia Commons answers 429 to a quick run of thumbnails (spec 017): one a second.
+const MIN_GAP_MS: Record<string, number> = { "musicbrainz.org": 1100, "www.theaudiodb.com": 1100, "webservice.fanart.tv": 400, "commons.wikimedia.org": 1000 }
+/** Wikipedia's language sites share one pace (and one limit). */
+const paceKey = (host: string) => (host.endsWith(".wikipedia.org") ? "wikipedia.org" : host)
+const gapFor = (host: string) => MIN_GAP_MS[host] ?? (WIKIMEDIA.test(host) ? 1000 : 250)
 
 const lastCall = new Map<string, Promise<void>>()
 
@@ -23,18 +31,20 @@ export function assertOnline(): void {
 }
 
 async function pace(host: string): Promise<void> {
-  const gap = MIN_GAP_MS[host] ?? 250
-  const previous = lastCall.get(host) ?? Promise.resolve()
+  const gap = gapFor(host)
+  const key = paceKey(host)
+  const previous = lastCall.get(key) ?? Promise.resolve()
   const mine = previous.then(() => new Promise<void>((r) => setTimeout(r, gap)))
-  lastCall.set(host, mine)
+  lastCall.set(key, mine)
   await previous
 }
 
 async function request(url: string, accept: string): Promise<Response> {
   assertOnline()
-  await pace(new URL(url).host)
+  const host = new URL(url).host
+  await pace(host)
   const res = await fetch(url, {
-    headers: { "User-Agent": USER_AGENT, Accept: accept },
+    headers: { "User-Agent": WIKIMEDIA.test(host) ? WIKIMEDIA_USER_AGENT : USER_AGENT, Accept: accept },
     redirect: "follow",
     credentials: "omit",
     signal: AbortSignal.timeout(TIMEOUT_MS),

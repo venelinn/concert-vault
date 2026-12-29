@@ -18,6 +18,7 @@ import {
   relocateSource as relocateSourceRow,
   removeSource as removeSourceRow,
   renameSource as renameSourceRow,
+  setHomeVideos,
   setWriteSidecars,
   sourceArtworkCacheKeys,
 } from "@/lib/db/sources"
@@ -118,6 +119,7 @@ export type SourceSummary = {
   withNotes: number
   lastSyncedAt: string | null
   writeSidecars: boolean
+  homeVideos: boolean
 }
 
 export async function getSources(): Promise<SourceSummary[]> {
@@ -132,8 +134,18 @@ export async function getSources(): Promise<SourceSummary[]> {
       withNotes: s.withNotes,
       lastSyncedAt: s.last_synced_at,
       writeSidecars: s.write_sidecars === 1,
+      homeVideos: s.home_videos === 1,
     })),
   )
+}
+
+/** Spec 018: the folder holds home videos, kept out of Concerts (items typed by hand stay as they are). */
+export async function setSourceHomeVideos(input: { id: string; on: boolean }): Promise<Result> {
+  const db = getDb()
+  if (!getSource(db, input.id)) return err("sourceNotFound")
+  setHomeVideos(db, input.id, input.on)
+  revalidatePath("/", "layout")
+  return ok()
 }
 
 /** Turns sidecar writing on/off for a source (Constitution IV v2.0.0 opt-in). */

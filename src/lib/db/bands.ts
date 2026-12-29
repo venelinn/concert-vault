@@ -29,7 +29,7 @@ export function listBands(db: Db, sort: BandSort = "name"): BandSummary[] {
               (SELECT y.id FROM concert y WHERE y.artist_key = c.artist_key ORDER BY y.sort_date DESC LIMIT 1) AS latestConcertId,
               (SELECT l.genre FROM artist_lookup l WHERE l.artist_key = c.artist_key) AS genre,
               MIN(c.sort_artist) AS sortName
-       FROM concert c WHERE c.artist_key IS NOT NULL GROUP BY c.artist_key`,
+       FROM concert c WHERE c.artist_key IS NOT NULL AND c.content_type IS NOT 'home' GROUP BY c.artist_key`,
     )
     .all() as (Omit<BandSummary, "slug"> & { sortName: string | null })[]
   const bands = rows.map(({ sortName, ...b }) => ({ ...b, slug: slugify(b.name), sortName: sortName ?? b.name.toLowerCase() }))

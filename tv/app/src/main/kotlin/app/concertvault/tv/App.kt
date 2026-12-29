@@ -723,6 +723,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
             is Screen.Concert -> ConcertScreen(
                 concert = current.detail,
                 setlistStyle = s?.setlistStyle ?: SetlistStyle.Cards,
+                showMembers = s?.showMembers != false,
                 onPlay = { start -> push(Screen.Player(current.detail, start)) },
                 onStartOver = {
                     backend?.api?.let { api -> scope.launch { api.clearProgress(current.detail.id) } }
@@ -813,7 +814,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 val myListCard = app.concertvault.tv.data.Playlist(id = "my-list", name = stringResource(R.string.nav_my_list), updatedAt = "", items = listShelf?.items.orEmpty().map { app.concertvault.tv.data.PlaylistItem(it.id) }, auto = true)
                 PlaylistsScreen(
                 playlists = playlists?.filterNot { it.auto },
-                collections = if (s?.showCollections == false) emptyList() else playlists.orEmpty().filter { it.auto && !it.isShow && it.items.isNotEmpty() },
+                collections = if (s?.showCollections == false) emptyList() else playlists.orEmpty().filter { it.auto && !it.isShow && !it.isHomeVideos && it.items.isNotEmpty() },
+                homeVideos = playlists.orEmpty().filter { it.isHomeVideos && it.items.isNotEmpty() },
                 concerts = playlistConcerts + listShelf?.items.orEmpty().associateBy { it.id },
                 myList = myListCard,
                 onMyListOpen = { myListState.loadedFor = null; push(Screen.MyList) },
@@ -930,6 +932,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 onSongNameSeconds = { sec -> scope.launch { repo.setSongNameSeconds(sec) } },
                 setlistStyle = s?.setlistStyle ?: SetlistStyle.Cards,
                 onSetlistStyle = { st -> scope.launch { repo.setSetlistStyle(st) } },
+                showMembers = s?.showMembers != false,
+                onShowMembers = { on -> scope.launch { repo.setShowMembers(on) } },
                 screensaverBetterSound = s?.screensaverBetterSound == true,
                 onScreensaverBetterSound = { on -> scope.launch { repo.setScreensaverBetterSound(on) } },
                 screensaverClock = s?.screensaverClock != false,
@@ -1091,6 +1095,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                         subtitles = s.subtitles,
                         rememberedSubtitle = if (current.extra) null else s.subtitleChoices[current.concert.id],
                         onSubtitleChoice = { choice -> if (!current.test && !current.extra) scope.launch { repo.setSubtitleChoice(current.concert.id, choice) } },
+                        rememberedShape = s.pictureShapes[current.concert.id],
+                        onShapeChoice = { shape -> if (!current.test) scope.launch { repo.setPictureShape(current.concert.id, shape) } },
                         onSaveSong = if (current.extra) null else ({ song ->
                             val c = current.concert
                             saving = app.concertvault.tv.data.songItem(c.id, c.playlist, song, app.concertvault.tv.data.songLength(songsOf(c.playlist), song, c.playlist)) to song.title
@@ -1227,7 +1233,9 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         if (current == Screen.Home && homeState.row >= 0 && homeState.hasTop) homeState.toTop++ else confirmExit = true
     }
     if (confirmExit) {
-        ExitDialog(onStay = { confirmExit = false }, onExit = { (context as? Activity)?.finish() })
+        // The whole task goes: a launcher once stacked a second copy of the app under this one, and Exit
+        // only uncovered it (0.16.3; the manifest now keeps one copy, singleTask).
+        ExitDialog(onStay = { confirmExit = false }, onExit = { (context as? Activity)?.finishAndRemoveTask() })
     }
     saving?.let { (item, song) ->
         SavePlaylistDialog(
@@ -1262,11 +1270,13 @@ private suspend fun pickUpNext(api: CatalogSource, current: ConcertDetail, home:
     val index = (api.catalogIndex() as? ApiResult.Ok)?.value.orEmpty()
     val shelves = home?.shelves?.flatMap { it.items }.orEmpty().distinctBy { it.id }
     val key = PlayNext.key(current.artist)
-    val same = index.filter { key != null && PlayNext.key(it.artist) == key && it.id != current.id }.map { it.id }
+    val same = index.filter { key != null && PlayNext.key(it.artist) == key && it.id != current.id && it.home == current.home }.map { it.id }
     // The same artist's concerts and a sample of the rest, for the last resort.
-    val sample = index.asSequence().map { it.id }.filter { it != current.id && it !in same }.shuffled().take(40).toList()
+    val sample = index.asSequence().filter { it.home == current.home }.map { it.id }.filter { it != current.id && it !in same }.shuffled().take(40).toList()
     val known = ((api.summaries(same + sample) as? ApiResult.Ok)?.value.orEmpty() + shelves).associateBy { it.id }
-    fun skip(id: String) = known[id]?.let { it.progress?.watched == true || !it.available } ?: false
+    // Spec 018: a home video leads to another home video, a concert never to one.
+    val homeIds = index.filter { it.home }.map { it.id }.toSet()
+    fun skip(id: String) = (id in homeIds) != current.home || (known[id]?.let { it.progress?.watched == true || !it.available } ?: false)
     // Without summaries the last resort can't tell watched ones apart: only the sampled, known ones.
     val pool = index.filter { it.id in same || known.containsKey(it.id) }
     val id = PlayNext.pick(current.id, key, current.date, pool, shelves, ::skip) ?: return null

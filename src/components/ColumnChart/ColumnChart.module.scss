@@ -83,11 +83,27 @@
   &__label {
     @include typo.ui-small;
 
+    display: var(--_chart-label-display, block);
     flex: 1 1 0;
+    justify-content: var(--_chart-label-justify, normal);
+    align-items: var(--_chart-label-align, normal);
     min-inline-size: 0;
     color: var(--on-surface-variant);
     text-align: center;
+    white-space: var(--_chart-label-wrap, normal);
     font-variant-numeric: tabular-nums;
+    writing-mode: var(--_chart-label-writing, horizontal-tb);
+    rotate: var(--_chart-label-rotate, none);
+  }
+
+  // Bottom-to-top labels: each date on one line, centred under its column and starting at the baseline.
+  &[data-labels="vertical"] {
+    --_chart-label-display: flex;
+    --_chart-label-justify: flex-end;
+    --_chart-label-align: center;
+    --_chart-label-wrap: nowrap;
+    --_chart-label-writing: vertical-rl;
+    --_chart-label-rotate: 180deg;
   }
 
   &__a11y {

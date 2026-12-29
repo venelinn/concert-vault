@@ -1,0 +1,108 @@
+@use "styles/typo-mixins" as typo;
+@use "styles/motion";
+
+// Round photos in a wrapping grid (at most 12 plus "and N more", so it never needs to scroll). The card
+// around it is a size container: narrow cards get smaller circles.
+.members {
+  display: grid;
+  gap: var(--spacing-4);
+
+  &__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--_members-column, 6.5rem), 1fr));
+    gap: var(--spacing-5) var(--spacing-3);
+    padding: 0;
+    margin: 0;
+    list-style: none;
+
+    @container (width >= 36rem) {
+      --_members-column: 8rem;
+      --_members-photo: 6.5rem;
+    }
+  }
+
+  &__item {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: var(--spacing-1);
+    min-width: 0;
+    text-align: center;
+    opacity: var(--_members-opacity, 1);
+  }
+
+  &__photo {
+    @include motion.tone-tint;
+    @include motion.tone-modifiers;
+
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    inline-size: var(--_members-photo, 5rem);
+    block-size: var(--_members-photo, 5rem);
+    margin-block-end: var(--spacing-1);
+    overflow: hidden;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--_tint) 22%, var(--surface-container-high));
+    box-shadow: inset 0 0 0 1px var(--outline-variant);
+    filter: var(--_members-filter, none);
+  }
+
+  &__placeholder,
+  &__image {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  &__placeholder {
+    filter: blur(6px);
+    transform: scale(1.1);
+  }
+
+  &__initials {
+    color: var(--_tint);
+    @include typo.h4;
+  }
+
+  &__name {
+    max-inline-size: 100%;
+    color: var(--on-surface);
+    @include typo.ui-caption($bold: true);
+    overflow-wrap: anywhere;
+  }
+
+  &__roles,
+  &__years {
+    display: -webkit-box;
+    max-inline-size: 100%;
+    overflow: hidden;
+    color: var(--on-surface-variant);
+    @include typo.ui-small;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  &__more {
+    display: grid;
+    place-items: center;
+    align-self: start;
+    block-size: var(--_members-photo, 5rem);
+    color: var(--on-surface-variant);
+    @include typo.ui-caption;
+  }
+
+  &__credit {
+    color: var(--on-surface-variant);
+    @include typo.ui-small;
+  }
+
+  &[data-dimmed="true"] {
+    --_members-opacity: 0.62;
+    --_members-filter: grayscale(0.7);
+  }
+}
