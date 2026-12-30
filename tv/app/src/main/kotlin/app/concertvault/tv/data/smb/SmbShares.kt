@@ -104,6 +104,23 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
      * refused login: that is never retried.
      */
     @Synchronized
+    /**
+     * Runs [block]; when the connection behind it dropped (the server restarted, Wi-Fi blinked: "DiskShare
+     * has already been closed", a transport timeout), forgets it and tries once more on a fresh one. Server
+     * answers (not found, access denied) and refused logins are never retried: DSM blocks accounts after
+     * repeated failed logins.
+     */
+    private fun <T> reconnecting(host: String, block: () -> T): T = try {
+        block()
+    } catch (e: SMBApiException) {
+        throw e
+    } catch (e: Exception) {
+        if (e is IOException && (e.message?.startsWith("Login refused") == true || e.message?.startsWith("No login") == true)) throw e
+        runCatching { android.util.Log.w("SmbShares", "$host: connection dropped (${e.javaClass.simpleName}: ${e.message}); reconnecting once") }
+        forget(host)
+        block()
+    }
+
     fun forget(host: String) {
         shares.keys.filter { it.substringAfter('@').startsWith("$host/") }.forEach { shares.remove(it) }
         sessions.keys.filter { it.endsWith("@$host") }.forEach { k -> sessions.remove(k)?.let { runCatching { it.connection.close(true) } } }
@@ -181,7 +198,7 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
 
     /** Folders inside [path] of [share] (system folders like "@eaDir" and "#recycle" left out). */
     fun listFolders(host: String, share: String, path: String): List<String> =
-        share(host, share).list(smbPath(path))
+        reconnecting(host) { share(host, share).list(smbPath(path)) }
             .filter { it.fileAttributes and 0x10L != 0L }
             .map { it.fileName }
             .filter { it != "." && it != ".." && !it.startsWith("@") && !it.startsWith("#") && !it.startsWith(".") }
@@ -196,7 +213,7 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
      * folder from an empty one. Read-only: only a directory query, never a write.
      */
     fun listEntries(host: String, share: String, path: String): List<Entry> =
-        share(host, share).list(smbPath(path))
+        reconnecting(host) { share(host, share).list(smbPath(path)) }
             .filter { it.fileName != "." && it.fileName != ".." && !it.fileName.startsWith("@") && !it.fileName.startsWith("#") && !it.fileName.startsWith(".") }
             .map { Entry(it.fileName, it.fileAttributes and 0x10L != 0L, it.endOfFile, it.lastWriteTime.toEpochMillis()) }
 
@@ -213,9 +230,9 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
 
     /** A small file's text, or why not. */
     fun readText(host: String, share: String, path: String): Pair<String?, NasCheck> = try {
-        share(host, share).openFile(smbPath(path), setOf(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null).use { f ->
+        reconnecting(host) { share(host, share).openFile(smbPath(path), setOf(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null).use { f ->
             f.inputStream.bufferedReader().readText() to NasCheck.Ok
-        }
+        } }
     } catch (e: SMBApiException) {
         null to if (e.status == NtStatus.STATUS_OBJECT_NAME_NOT_FOUND || e.status == NtStatus.STATUS_OBJECT_PATH_NOT_FOUND) NasCheck.NoCatalog else NasCheck.NoFolder
     } catch (e: Exception) {
@@ -229,6 +246,29 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
      * reads stop there: a stream would ask once more just to hear "end of file", one more round trip
      * per file (most snapshot files are a single read).
      */
+    /**
+     * A file opened for reading at offsets (spec 005 Phase 10: chapters inside a video), one small request per
+     * read. Close it when done.
+     */
+    fun openSource(host: String, share: String, path: String): app.concertvault.tv.data.library.ChapterReader.Source {
+        val f = reconnecting(host) { share(host, share).openFile(smbPath(path), setOf(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null) }
+        return object : app.concertvault.tv.data.library.ChapterReader.Source {
+            override val size: Long = f.fileInformation.standardInformation.endOfFile
+            override fun read(offset: Long, length: Int): ByteArray {
+                val n = minOf(length.toLong(), size - offset).coerceAtLeast(0).toInt()
+                val out = ByteArray(n)
+                var got = 0
+                while (got < n) {
+                    val r = f.read(out, offset + got, got, n - got)
+                    if (r <= 0) break
+                    got += r
+                }
+                return if (got == n) out else out.copyOf(got)
+            }
+            override fun close() = f.close()
+        }
+    }
+
     fun download(host: String, share: String, path: String, to: java.io.File, size: Long? = null): Boolean = try {
         to.parentFile?.mkdirs()
         val tmp = java.io.File(to.path + ".part")

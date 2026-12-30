@@ -462,6 +462,17 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         )
     }
     var lookingUp by remember { mutableStateOf(false) }
+    // Setlists stored inside the videos (spec 005 Phase 10): read after scans and lookups, a few bytes each.
+    val chapterPass = remember {
+        app.concertvault.tv.data.library.ChapterPass(
+            libraryDb,
+            open = { location ->
+                val share = location.substringBefore('/')
+                settings?.shares?.let { fs -> fs.server(fs.shareHosts[share])?.host }?.let { host -> smbShares.openSource(host, share, location.substringAfter('/')) }
+            },
+            pauseWhilePlaying = { androidx.compose.runtime.snapshotFlow { stack.lastOrNull() is Screen.Player }.first { !it } },
+        )
+    }
     // Showing the TV's own library (not a Manager catalog): no Stats, band members or Collections there (FR-012a).
     var onLibrary by remember { mutableStateOf(false) }
     // Items per library folder, refreshed whenever a scan finishes or makes progress.
@@ -693,6 +704,18 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         }
     }
 
+    /** The chapter pass (Phase 10): setlists inside MKV/MP4 files; Home and search refresh as they arrive. */
+    suspend fun readChapters() {
+        var shown = 0
+        val found = withContext(Dispatchers.IO) {
+            runCatching {
+                chapterPass.run { if (++shown % 5 == 0) withContext(Dispatchers.Main) { refreshShown() } }
+            }.onFailure { android.util.Log.w("Chapters", "chapter pass stopped: ${it.message}") }.getOrDefault(0)
+        }
+        android.util.Log.i("Chapters", "setlists found inside videos: $found")
+        if (found > 0) refreshShown()
+    }
+
     /** Scans the library folders (spec 005 FR-009/FR-012); Home fills in as each folder is done. */
     fun scanLibrary(folders: List<app.concertvault.tv.data.LibraryFolderRef>? = null) = scope.launch {
         val s0 = settings ?: return@launch
@@ -706,7 +729,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         )
         repo.setLastScanAt(java.time.Instant.now().toString())
         syncConcertioFolder()
-        lookUpMissing()
+        lookUpMissing().join()
+        readChapters()
     }
 
     /** Opens the library: what's in library.db at once, and a scan when the last one is over 4 hours old. */

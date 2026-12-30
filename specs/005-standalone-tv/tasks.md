@@ -184,10 +184,10 @@ quickstart.md with `adb -s emulator-5554`, never the owner's TV until T071.
 
 **Independent Test**: a fake-NAS MKV and MP4 with embedded chapters show their setlists after the chapter pass.
 
-- [ ] T058 [P] [US2] Write `TVTEST/data/library/ChapterReaderTest.kt` with tiny MKV and MP4 files in `tv/app/src/test/resources/chapters/` (made with ffmpeg: Matroska `Chapters`, MP4 `chpl` and QuickTime chapter track)
-- [ ] T059 [US2] Create `TV/data/library/ChapterReader.kt`: read only the bytes needed over SMB (Matroska `SeekHead` → `Chapters`; MP4 `moov/udta/chpl` or the chapter text track), generic names via `Setlist.kt` `GENERIC`
-- [ ] T060 [US2] Low-priority chapter pass after scans and lookups for files with data-model.md `media_file.chapters_read_at` null; `.chapters.txt` wins; pause during playback; refresh song search
-- [ ] T061 [US2] Add embedded-chapter MKV and MP4 cases to `scripts/tv-fake-nas.sh`'s library
+- [X] T058 [P] [US2] Write `TVTEST/data/library/ChapterReaderTest.kt` with tiny MKV and MP4 files in `tv/app/src/test/resources/chapters/` (made with ffmpeg: Matroska `Chapters`, MP4 `chpl` and QuickTime chapter track) — Done (`ChapterReaderTest`, 4 tests): ffmpeg-made `songs.mkv`, `songs.mp4` (Nero `chpl`) and `songs-qt.mov` (QuickTime chapter track only); each read without touching the whole file; other types and garbage give nothing.
+- [X] T059 [US2] Create `TV/data/library/ChapterReader.kt`: read only the bytes needed over SMB (Matroska `SeekHead` → `Chapters`; MP4 `moov/udta/chpl` or the chapter text track), generic names via `Setlist.kt` `GENERIC` — Done: `data/library/ChapterReader.kt` (Matroska SeekHead → Chapters, top-level walk without entering clusters, hidden chapters skipped; MP4 `chpl`, else the `tref/chap` text track and its samples), over `SmbShares.openSource` (reads at offsets).
+- [X] T060 [US2] Low-priority chapter pass after scans and lookups for files with data-model.md `media_file.chapters_read_at` null; `.chapters.txt` wins; pause during playback; refresh song search — Done: `data/library/ChapterPass.kt` after each scan and lookup run; main videos with `chapters_read_at` null; kept only when `Setlist.usableChapters`; files marked read either way; unopenable files retried next pass; pauses during playback; view refreshed as setlists arrive. Checked on the emulator: both fake-NAS videos got their 4-song setlists.
+- [X] T061 [US2] Add embedded-chapter MKV and MP4 cases to `scripts/tv-fake-nas.sh`'s library — Done: `scripts/tv-fake-nas.sh` adds *Pink Floyd – Delicate Sound of Thunder* (MKV) and *Queen – Live Aid* (MP4) with embedded chapters. **Also fixed:** after a server restart, listings kept using the closed share ("DiskShare has already been closed"); `SmbShares.reconnecting` now forgets a dropped connection and tries once more (never after a refused login).
 
 ---
 

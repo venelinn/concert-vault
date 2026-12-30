@@ -46,6 +46,19 @@ for (const c of JSON.parse(readFileSync(cases, "utf8")).cases) {
 }
 console.log(`library: ${n} new files in ${out}`)
 JS
+  # Setlists stored only inside the video (spec 005 Phase 10): an MKV and an MP4 with named chapters.
+  chaptered() {
+    local target="$1"; shift
+    [ -f "$target" ] && return
+    mkdir -p "$(dirname "$target")"
+    local meta; meta="$(mktemp)"
+    { echo ";FFMETADATA1"; local start=0; for title in "$@"; do
+        printf '[CHAPTER]\nTIMEBASE=1/1000\nSTART=%d\nEND=%d\ntitle=%s\n' "$start" $((start + 3000)) "$title"; start=$((start + 3000)); done; } > "$meta"
+    ffmpeg -y -loglevel error -i "$t/v.mkv" -i "$meta" -map 0 -map_chapters 1 -c copy "$target"
+    rm -f "$meta"
+  }
+  chaptered "$DIR/Concerts/Pink Floyd - 1988 - Delicate Sound of Thunder/Pink Floyd - Delicate Sound of Thunder.mkv" "Shine On You Crazy Diamond" "Learning to Fly" "Sorrow" "Comfortably Numb"
+  chaptered "$DIR/Concerts/Queen - 1985-07-13 - Live Aid, Wembley/Queen - Live Aid.mp4" "Bohemian Rhapsody" "Radio Ga Ga" "Hammer to Fall" "We Are the Champions"
   cat > "$DIR/smb.conf" <<'CONF'
 [global]
     server string = fake-nas
