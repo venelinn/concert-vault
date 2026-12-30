@@ -71,6 +71,22 @@ class ViewingLog(private val file: File) {
 
     fun setInList(id: String, inList: Boolean) = add(Change(id, "list", now(), inList = inList))
 
+    /**
+     * A concert that moved or was renamed on the share got a new id (spec 005 FR-010): its My list entry,
+     * progress and watched mark, and its place in playlists, are written again under [to]. File ids map
+     * through [files] (old file id → new) so Resume finds its spot.
+     */
+    fun carryOver(from: String, to: String, files: Map<String, String> = emptyMap()) {
+        listChange(from)?.takeIf { it.inList }?.let { setInList(to, true) }
+        progressChange(from)?.takeIf { !it.cleared }?.let { p ->
+            setProgress(to, p.fileId?.let { files[it] ?: it }, p.position, p.played, p.duration, p.watched)
+        }
+        for (playlist in playlistChanges().values) {
+            if (playlist.deletedAt != null || playlist.items.none { it.concertId == from }) continue
+            setPlaylist(playlist.copy(items = playlist.items.map { if (it.concertId == from) it.copy(concertId = to, fileId = it.fileId?.let { f -> files[f] ?: f }) else it }))
+        }
+    }
+
     fun setProgress(id: String, fileId: String?, position: Double, played: Double, duration: Double?, watched: Boolean) =
         add(Change(id, "progress", now(), fileId = fileId, position = position, played = played, duration = duration, watched = watched))
 

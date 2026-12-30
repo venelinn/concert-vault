@@ -26,6 +26,7 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSIO
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // Migrations only add: viewing data never lives here, but scans shouldn't have to start over.
         if (oldVersion < 2) db.execSQL("ALTER TABLE concert ADD COLUMN content TEXT NOT NULL DEFAULT 'concerts'")
+        if (oldVersion < 3) db.execSQL("ALTER TABLE concert ADD COLUMN fingerprint TEXT")
     }
 
     /** Runs [block] in one transaction: all of it lands, or none of it. */
@@ -44,7 +45,8 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSIO
     companion object {
         const val NAME = "library.db"
         /** v2: `concert.content` (concerts, documentaries, home: from the folder's kind). */
-        const val VERSION = 2
+        /** v3: `concert.fingerprint` (LibraryDiff: an unchanged concert isn't read again). */
+        const val VERSION = 3
 
         /** data-model.md "library.db tables", schema v1. */
         val SCHEMA_V1 = listOf(

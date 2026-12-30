@@ -198,6 +198,9 @@ fun PlayerScreen(
     val context = LocalContext.current
     val songs = remember(concert.id) { songsOf(concert.playlist) }
     var error by remember { mutableStateOf<String?>(null) }
+    // The same failure in plain words (a moved file, a refused login, a server that's off); the raw error
+    // stays in the log and the stats overlay.
+    var errorHint by remember { mutableStateOf<Int?>(null) }
     var audioIn by remember { mutableStateOf<AudioIn?>(null) }
     var audioPath by remember { mutableStateOf<String?>(null) }
     var videoIn by remember { mutableStateOf<VideoIn?>(null) }
@@ -310,6 +313,15 @@ fun PlayerScreen(
                 val http = generateSequence(e.cause) { it.cause }.filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>().firstOrNull()
                 if (http?.responseCode == 401) return onUnpaired()
                 error = listOfNotNull(e.errorCodeName, e.cause?.message).joinToString(" — ")
+                android.util.Log.w("Player", "playback error: $error", e)
+                val causes = generateSequence<Throwable>(e) { it.cause }.mapNotNull { it.message }.joinToString(" ")
+                errorHint = when {
+                    "OBJECT_PATH_NOT_FOUND" in causes || "OBJECT_NAME_NOT_FOUND" in causes || e.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> app.concertvault.tv.R.string.player_error_moved
+                    "LOGON_FAILURE" in causes || "Login refused" in causes || "No login for" in causes -> app.concertvault.tv.R.string.player_error_login
+                    e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED || e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+                        "ConnectException" in causes || "SocketTimeout" in causes -> app.concertvault.tv.R.string.player_error_unreachable
+                    else -> null
+                }
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -990,7 +1002,7 @@ fun PlayerScreen(
         }
         if (!stats && error != null) {
             Text(
-                stringResource(R.string.player_error, error.orEmpty()),
+                errorHint?.let { stringResource(it) } ?: stringResource(R.string.player_error, error.orEmpty()),
                 style = MaterialTheme.typography.labelMedium,
                 color = Palette.Error,
                 modifier = Modifier.align(Alignment.TopEnd).padding(24.dp).background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp)).padding(12.dp),

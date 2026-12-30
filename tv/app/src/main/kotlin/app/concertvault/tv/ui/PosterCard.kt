@@ -91,12 +91,8 @@ fun PosterCard(
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
-                    // No artwork: the artist's name on a plain card, like the web's generated poster.
-                    Text(
-                        concert.artist ?: concert.show ?: "",
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.align(Alignment.Center).padding(8.dp),
-                    )
+                    // No artwork: a poster drawn from the artist, the show and the year (spec 005 T030).
+                    GeneratedPoster(concert.artist, concert.show, concert.date?.take(4))
                 }
                 if (concert.inMyList) {
                     Box(

@@ -65,8 +65,10 @@ fun PlaylistScreen(
     onDelete: () -> Unit,
     /** Collections: plays one of its concerts at random. */
     onSurprise: (() -> Unit)? = null,
-    /** A show's episode (spec 013): holding OK marks it watched or unwatched. */
+    /** Holding OK on a whole concert or an episode: mark it watched or unwatched. */
     onSetWatched: ((PlaylistItem, Boolean) -> Unit)? = null,
+    /** Holding OK on a whole concert: play it from the beginning (its progress cleared). */
+    onStartOver: ((Int) -> Unit)? = null,
     /** The entry that had focus when something was played from here (back from the player); null = the first. */
     focusIndex: Int? = null,
     /** Remembers the entry OK was pressed on, so Back from the player lands on it again. */
@@ -151,7 +153,8 @@ fun PlaylistScreen(
                         val focus = if (i == target) Modifier.focusRequester(entryFocus) else Modifier
                         val open = { onRemember(i); onPlay(i, false) }
                         if (playlist.isShow) EpisodeRow(item, concerts[item.concertId], onClick = open, onLongClick = if (onSetWatched == null) null else ({ episodeMenuFor = i }), modifier = focus)
-                        else EntryRow(i, item, concerts[item.concertId], onClick = open, onLongClick = if (playlist.auto) null else ({ menuFor = i }), modifier = focus)
+                        // Hold OK: move and remove (own playlists), and for a whole concert Start over and watched.
+                        else EntryRow(i, item, concerts[item.concertId], onClick = open, onLongClick = if (playlist.auto && item.isSong) null else ({ onRemember(i); menuFor = i }), modifier = focus)
                     }
                 }
             }
@@ -160,14 +163,23 @@ fun PlaylistScreen(
 
     menuFor?.let { i ->
         val item = playlist.items.getOrNull(i)
-        if (item == null) menuFor = null else EntryMenu(
-            canUp = i > 0,
-            canDown = i < playlist.items.lastIndex,
-            onUp = { onMove(i, i - 1); menuFor = null },
-            onDown = { onMove(i, i + 1); menuFor = null },
-            onRemove = { onRemove(item); menuFor = null },
-            onDismiss = { menuFor = null },
-        )
+        if (item == null) menuFor = null else {
+            val progress = concerts[item.concertId]?.progress
+            val concert = !item.isSong
+            EntryMenu(
+                canEdit = !playlist.auto,
+                canUp = i > 0,
+                canDown = i < playlist.items.lastIndex,
+                onUp = { onMove(i, i - 1); menuFor = null },
+                onDown = { onMove(i, i + 1); menuFor = null },
+                onRemove = { onRemove(item); menuFor = null },
+                // Start over only when there is somewhere to start over from.
+                onStartOver = if (concert && onStartOver != null && progress != null && (progress.watched || progress.playedSeconds >= 30)) ({ onStartOver(i); menuFor = null }) else null,
+                watched = progress?.watched == true,
+                onToggleWatched = if (concert && onSetWatched != null) ({ onSetWatched(item, progress?.watched != true); menuFor = null }) else null,
+                onDismiss = { menuFor = null },
+            )
+        }
     }
     episodeMenuFor?.let { i ->
         val item = playlist.items.getOrNull(i)
@@ -214,13 +226,31 @@ private fun EntryRow(index: Int, item: PlaylistItem, concert: ConcertSummary?, o
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).alpha(if (missing) 0.5f else 1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("${index + 1}", style = MaterialTheme.typography.labelLarge, color = Palette.TextMuted, modifier = Modifier.width(24.dp))
+            val p = if (item.isSong) null else concert?.progress
             Box(Modifier.size(width = 36.dp, height = 54.dp).clip(RoundedCornerShape(4.dp)).background(Palette.SurfaceRaised)) {
                 concert?.poster?.let { AsyncImage(model = backend.api.resolve(it), imageLoader = backend.images, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                // How far the concert was watched, as on show episodes: a full bar when watched.
+                if (p?.watched == true) {
+                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Palette.Accent))
+                } else if (p != null && p.playedSeconds >= 30 && (p.durationSeconds ?: 0.0) > 0) {
+                    val share = (p.playedSeconds / p.durationSeconds!!).toFloat().coerceIn(0f, 1f)
+                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Palette.Text.copy(alpha = 0.3f))) {
+                        Box(Modifier.fillMaxWidth(share).height(3.dp).background(Palette.Accent))
+                    }
+                }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val name = if (item.isSong) item.title.orEmpty() else (if (isVarious(concert?.artist) && concert?.show != null) listOf(concert.show) else listOfNotNull(concert?.artist, concert?.show)).joinToString(" – ")
-                Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val from = if (item.isSong) listOfNotNull(concert?.artist, concert?.show, concert?.date.prettyDate()) else listOfNotNull(stringResource(R.string.playlist_whole_concert), concert?.date.prettyDate())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (p?.watched == true) Icon(Icons.Check, contentDescription = stringResource(R.string.show_watched), modifier = Modifier.size(16.dp), tint = Palette.Accent)
+                }
+                val state = when {
+                    p?.watched == true -> stringResource(R.string.show_watched)
+                    p != null && p.playedSeconds >= 30 -> stringResource(R.string.playlist_resume_at, clock(p.playedSeconds))
+                    else -> null
+                }
+                val from = if (item.isSong) listOfNotNull(concert?.artist, concert?.show, concert?.date.prettyDate()) else listOfNotNull(state ?: stringResource(R.string.playlist_whole_concert), concert?.date.prettyDate())
                 Text(from.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Palette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val seconds = if (item.isSong) item.seconds else concert?.durationSeconds
@@ -316,17 +346,36 @@ private fun EpisodeRow(item: PlaylistItem, concert: ConcertSummary?, onClick: ()
 }
 
 @Composable
-private fun EntryMenu(canUp: Boolean, canDown: Boolean, onUp: () -> Unit, onDown: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
+private fun EntryMenu(
+    canEdit: Boolean,
+    canUp: Boolean,
+    canDown: Boolean,
+    onUp: () -> Unit,
+    onDown: () -> Unit,
+    onRemove: () -> Unit,
+    onStartOver: (() -> Unit)?,
+    watched: Boolean,
+    onToggleWatched: (() -> Unit)?,
+    onDismiss: () -> Unit,
+) {
     val first = remember { FocusRequester() }
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier.background(Palette.SurfaceRaised, RoundedCornerShape(16.dp)).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            val firstEnabled = if (canUp) 0 else if (canDown) 1 else 2
-            PillButton(stringResource(R.string.playlist_move_up), onClick = onUp, enabled = canUp, modifier = if (firstEnabled == 0) Modifier.focusRequester(first) else Modifier)
-            PillButton(stringResource(R.string.playlist_move_down), onClick = onDown, enabled = canDown, modifier = if (firstEnabled == 1) Modifier.focusRequester(first) else Modifier)
-            PillButton(stringResource(R.string.playlist_remove), onClick = onRemove, modifier = if (firstEnabled == 2) Modifier.focusRequester(first) else Modifier)
+            // The concert's own actions first (as on its page), then the list's.
+            var focusTaken = false
+            fun firstOnce(): Modifier = if (!focusTaken) { focusTaken = true; Modifier.focusRequester(first) } else Modifier
+            onStartOver?.let { PillButton(stringResource(R.string.playlist_start_over), onClick = it, icon = Icons.Previous, modifier = firstOnce()) }
+            onToggleWatched?.let {
+                PillButton(stringResource(if (watched) R.string.show_mark_unwatched else R.string.show_mark_watched), onClick = it, icon = if (watched) null else Icons.Check, modifier = firstOnce())
+            }
+            if (canEdit) {
+                PillButton(stringResource(R.string.playlist_move_up), onClick = onUp, enabled = canUp, modifier = if (canUp) firstOnce() else Modifier)
+                PillButton(stringResource(R.string.playlist_move_down), onClick = onDown, enabled = canDown, modifier = if (canDown) firstOnce() else Modifier)
+                PillButton(stringResource(R.string.playlist_remove), onClick = onRemove, modifier = firstOnce())
+            }
         }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }

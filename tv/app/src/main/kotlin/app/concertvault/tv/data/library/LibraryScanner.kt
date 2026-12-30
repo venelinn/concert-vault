@@ -48,6 +48,8 @@ data class ScanState(
     val found: Int = 0,
     val folder: String? = null,
     val unreachable: List<String> = emptyList(),
+    /** Folders on a server that refused the login (FR-002: never retried; fix the login in Settings). */
+    val refused: List<String> = emptyList(),
     val finishedAt: String? = null,
 )
 
@@ -61,8 +63,10 @@ class LibraryScanner(
     private val db: LibraryDb,
     /** Where library artwork is kept: `<artDir>/art/<id>.<ext>`, served like snapshot files. */
     private val artDir: File,
-    /** Between folders: suspends while a concert plays (FR-009). */
+    /** Between folders and concerts: suspends while a concert plays (FR-009). */
     private val pauseWhilePlaying: suspend () -> Unit = {},
+    /** A concert moved or was renamed (FR-010): old id, new id, old file id → new. */
+    private val onMoved: (from: String, to: String, files: Map<String, String>) -> Unit = { _, _, _ -> },
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Mutex()
@@ -73,36 +77,53 @@ class LibraryScanner(
     suspend fun scan(folders: List<LibraryFolderRef>, files: (share: String) -> LibraryFiles?, onFolderDone: suspend () -> Unit = {}) = lock.withLock {
         withContext(Dispatchers.IO) {
             val unreachable = mutableListOf<String>()
+            val refused = mutableListOf<String>()
+            val refusedShares = mutableSetOf<String>()
             var found = 0
             _state.value = ScanState(running = true)
             removeFoldersNotIn(folders)
             for (folder in folders) {
                 pauseWhilePlaying()
                 _state.value = _state.value.copy(folder = "${folder.share}/${folder.path}".trimEnd('/'))
+                val label = "${folder.share}/${folder.path}".trimEnd('/')
+                // A refused login is never tried again in the same scan (DSM locks accounts that keep failing).
+                if (folder.share in refusedShares) {
+                    refused += label
+                    markUnreachable(folder)
+                    continue
+                }
                 val source = files(folder.share)
+                var error: Throwable? = null
                 val count = if (source == null) null else runCatching { scanFolder(folder, source) }
-                    .onFailure { android.util.Log.w("LibraryScanner", "${folder.share}/${folder.path}: ${it.javaClass.name}: ${it.message}") }
+                    .onFailure { error = it; android.util.Log.w("LibraryScanner", "$label: ${it.javaClass.name}: ${it.message}") }
                     .getOrNull()
                 if (count == null) {
-                    unreachable += "${folder.share}/${folder.path}".trimEnd('/')
+                    if (error?.let(LibraryDiff::isLoginRefused) == true) {
+                        refused += label
+                        refusedShares += folder.share
+                    } else {
+                        unreachable += label
+                    }
                     markUnreachable(folder)
                 } else {
                     found += count
                 }
-                _state.value = _state.value.copy(found = found, unreachable = unreachable.toList())
+                _state.value = _state.value.copy(found = found, unreachable = unreachable.toList(), refused = refused.toList())
                 onFolderDone()
             }
-            _state.value = ScanState(running = false, found = found, unreachable = unreachable, finishedAt = Instant.now().toString())
+            _state.value = ScanState(running = false, found = found, unreachable = unreachable, refused = refused, finishedAt = Instant.now().toString())
         }
     }
 
     // ---- Listing
 
-    private class Listing(val root: DirNode, val texts: Set<String>)
+    private class Listing(val root: DirNode, val texts: Set<String>, val textSizes: Map<String, Long>, val textTimes: Map<String, Long>)
 
     /** The tree the Mac's folder walk would build (hidden, ignored and non-media entries left out). */
     private fun listTree(folder: LibraryFolderRef, files: LibraryFiles): Listing {
         val texts = mutableSetOf<String>()
+        val textSizes = mutableMapOf<String, Long>()
+        val textTimes = mutableMapOf<String, Long>()
         fun walk(relPath: String, name: String): DirNode {
             val path = listOf(folder.path.trim('/'), relPath).filter { it.isNotEmpty() }.joinToString("/")
             val entries = try {
@@ -120,7 +141,11 @@ class LibraryScanner(
                 if (e.isDir) {
                     if (!MediaTypes.isIgnoredFolder(e.name)) dirs += e.name
                 } else {
-                    if (e.name.endsWith(".chapters.txt", ignoreCase = true)) texts += childRel
+                    if (e.name.endsWith(".chapters.txt", ignoreCase = true)) {
+                        texts += childRel
+                        textSizes[childRel] = e.size
+                        textTimes[childRel] = e.mtimeMs
+                    }
                     val kind = MediaTypes.classify(e.name)
                     if (kind == FileKind.Other || MediaTypes.isIgnoredFile(e.name)) continue
                     fileEntries += FileEntry(e.name, childRel, e.size, e.mtimeMs)
@@ -133,7 +158,7 @@ class LibraryScanner(
                 dirs.sortedWith(Recognize.nameOrder).map { walk(if (relPath.isEmpty()) it else "$relPath/$it", it) },
             )
         }
-        return Listing(walk("", folder.path.substringAfterLast('/')), texts)
+        return Listing(walk("", folder.path.substringAfterLast('/')), texts, textSizes, textTimes)
     }
 
     // ---- One folder
@@ -149,29 +174,81 @@ class LibraryScanner(
         listOf(folder.path.trim('/'), relPath).filter { it.isNotEmpty() }.joinToString("/")
 
     /** Scans one library folder; the number of concerts, or throws when the folder can't be read. */
-    private fun scanFolder(folder: LibraryFolderRef, files: LibraryFiles): Int {
+    private suspend fun scanFolder(folder: LibraryFolderRef, files: LibraryFiles): Int {
         val listing = listTree(folder, files)
         val now = Instant.now().toString()
         val home = folder.kind == LibraryFolderRef.KIND_HOME
-        val rows = Recognize.recognize(listing.root, eachFile = home).map { candidateRow(folder, files, listing, it, now) }
+        // What the last scan left for this folder: fingerprints, and each concert's videos (for moves).
+        val known = db.readableDatabase.rawQuery("SELECT id, fingerprint FROM concert WHERE folder_id = ?", arrayOf(folder.id)).use { c ->
+            buildMap { while (c.moveToNext()) put(c.getString(0), c.getString(1)) }
+        }
+        val candidates = Recognize.recognize(listing.root, eachFile = home)
+        val rows = mutableListOf<Row>()
+        val unchanged = mutableListOf<String>()
+        for (c in candidates) {
+            pauseWhilePlaying()
+            val id = ConcertIds.concert(folder.share, inShare(folder, c.relPath))
+            val fp = LibraryDiff.fingerprint(c, chapterFilesOf(c, listing), folder.kind)
+            // Same files as last time: keep the row; don't read its sidecars or fetch its art again.
+            if (known[id] == fp) unchanged += id else rows += candidateRow(folder, files, listing, c, now).also { it.values.put("fingerprint", fp) }
+        }
+        val keep = (rows.map { it.id } + unchanged).toSet()
+        val vanished = known.keys - keep
+        val moved = if (vanished.isEmpty()) emptyMap() else {
+            val oldFiles = mainFiles(vanished)
+            LibraryDiff.moves(
+                vanished.map { LibraryDiff.Known(it, oldFiles[it].orEmpty().map { f -> f.location to f.size }) },
+                rows.filter { it.id !in known }.map { r -> LibraryDiff.Found(r.id, r.files.filter { it.getAsString("role") == "main" }.map { it.getAsString("location") to it.getAsLong("size") }) },
+            ).also { m ->
+                // Carry viewing data before the old rows go: file ids map by file name and size.
+                for ((to, from) in m) {
+                    val newFiles = rows.first { it.id == to }.files.associate { (it.getAsString("location").substringAfterLast('/').lowercase() to it.getAsLong("size")) to it.getAsString("id") }
+                    val fileMap = oldFiles[from].orEmpty().mapNotNull { f -> newFiles[f.location.substringAfterLast('/').lowercase() to f.size]?.let { f.id to it } }.toMap()
+                    onMoved(from, to, fileMap)
+                }
+            }
+        }
+        if (moved.isNotEmpty()) android.util.Log.i("LibraryScanner", "${folder.share}/${folder.path}: ${moved.size} moved")
+        // A moved concert keeps the day it was first added (it isn't new to the library).
+        val addedBefore = moved.mapNotNull { (to, from) ->
+            db.readableDatabase.rawQuery("SELECT added_at FROM concert WHERE id = ?", arrayOf(from)).use { c -> if (c.moveToFirst()) to to c.getString(0) else null }
+        }.toMap()
         db.transaction { d ->
             upsertFolder(d, folder, reachable = true)
-            val keep = rows.map { it.id }.toSet()
-            d.query("concert", arrayOf("id"), "folder_id = ?", arrayOf(folder.id), null, null, null).use { c ->
-                val gone = buildList { while (c.moveToNext()) c.getString(0).takeIf { it !in keep }?.let(::add) }
-                gone.forEach { d.delete("concert", "id = ?", arrayOf(it)) }
-            }
+            vanished.forEach { d.delete("concert", "id = ?", arrayOf(it)) }
+            // Unchanged concerts: seen again, and playable again if the folder was unreachable before.
+            for (id in unchanged) d.update("concert", ContentValues().apply { put("seen_at", now); put("available", 1) }, "id = ?", arrayOf(id))
             for (row in rows) {
                 row.art.forEach { d.insertWithOnConflict("library_art", null, it, SQLiteDatabase.CONFLICT_REPLACE) }
                 val added = d.query("concert", arrayOf("added_at"), "id = ?", arrayOf(row.id), null, null, null).use { c -> if (c.moveToFirst()) c.getString(0) else null }
-                row.values.put("added_at", added ?: now)
+                row.values.put("added_at", added ?: addedBefore[row.id] ?: now)
                 d.insertWithOnConflict("concert", null, row.values, SQLiteDatabase.CONFLICT_REPLACE)
                 d.delete("media_file", "concert_id = ?", arrayOf(row.id))
                 row.files.forEach { d.insert("media_file", null, it) }
             }
         }
-        return rows.size
+        return rows.size + unchanged.size
     }
+
+    private data class OldFile(val id: String, val location: String, val size: Long)
+
+    /** The main video files of these concerts, as the last scan stored them. */
+    private fun mainFiles(ids: Collection<String>): Map<String, List<OldFile>> {
+        if (ids.isEmpty()) return emptyMap()
+        val marks = ids.joinToString(",") { "?" }
+        return db.readableDatabase.rawQuery(
+            "SELECT concert_id, id, location, size FROM media_file WHERE role = 'main' AND concert_id IN ($marks)",
+            ids.toTypedArray(),
+        ).use { c -> buildList { while (c.moveToNext()) add(c.getString(0) to OldFile(c.getString(1), c.getString(2), c.getLong(3))) } }
+            .groupBy({ it.first }, { it.second })
+    }
+
+    /** The `.chapters.txt` files beside a concert's videos (part of its fingerprint). */
+    private fun chapterFilesOf(c: Candidate, listing: Listing): List<FileEntry> =
+        c.mediaFiles.mapNotNull { f ->
+            val path = f.relPath.replace(Regex("\\.[^./]+$"), "") + ".chapters.txt"
+            listing.texts.firstOrNull { it.equals(path, ignoreCase = true) }?.let { FileEntry(it.substringAfterLast('/'), it, listing.textSizes[it] ?: 0, listing.textTimes[it] ?: 0) }
+        }
 
     private fun candidateRow(folder: LibraryFolderRef, files: LibraryFiles, listing: Listing, c: Candidate, now: String): Row {
         val nfo = c.nfoFiles
@@ -204,12 +281,19 @@ class LibraryScanner(
 
         // Artwork: the Mac's ranking (poster.jpg > folder > cover > front; fanart / backdrop; clearlogo).
         val art = mutableListOf<ContentValues>()
-        fun copy(f: FileEntry?): String? {
+        fun copy(f: FileEntry?, kind: LibraryArt.Kind): String? {
             f ?: return null
             val source = "local:${folder.share}/${inShare(folder, f.relPath)}"
             val artId = ConcertIds.art(source, f.size, f.mtimeMs)
-            val target = File(artDir, "art/$artId.${MediaTypes.extensionOf(f.name)}")
-            if (!target.exists() && !files.download(folder.share, inShare(folder, f.relPath), target, f.size)) return null
+            // Kept at the size the TV shows it, as WebP (T027): the original is fetched, shrunk, then dropped.
+            val target = File(artDir, "art/$artId.webp")
+            if (!target.exists()) {
+                val original = File(artDir, "art/$artId.download")
+                val fetched = files.download(folder.share, inShare(folder, f.relPath), original, f.size)
+                val shrunk = fetched && LibraryArt.shrink(original, target, kind)
+                original.delete()
+                if (!shrunk) return null
+            }
             art += ContentValues().apply {
                 put("id", artId)
                 put("source", source)
@@ -220,9 +304,9 @@ class LibraryScanner(
         val logos = c.imageFiles.filter { MediaTypes.isLogo(it.name) }
         val backdrops = c.imageFiles.filter { it !in logos && MediaTypes.backdropRank(it.name) != null }
         val posters = c.imageFiles.filter { it !in logos && it !in backdrops }
-        val poster = copy(posters.minByOrNull { MediaTypes.posterRank(it.name) })
-        val backdrop = copy(backdrops.minByOrNull { MediaTypes.backdropRank(it.name)!! })
-        val logo = copy(logos.firstOrNull())
+        val poster = copy(posters.minByOrNull { MediaTypes.posterRank(it.name) }, LibraryArt.Kind.Poster)
+        val backdrop = copy(backdrops.minByOrNull { MediaTypes.backdropRank(it.name)!! }, LibraryArt.Kind.Backdrop)
+        val logo = copy(logos.firstOrNull(), LibraryArt.Kind.Logo)
 
         val title = details.venue
         val venue = if (details.city != null) details.venue else null

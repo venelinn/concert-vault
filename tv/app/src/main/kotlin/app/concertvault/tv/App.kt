@@ -316,7 +316,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     /** Fresh cards (with progress) for the shows' episodes, after one was played. */
     suspend fun refreshEpisodes() {
         val b = backend ?: return
-        val ids = playlists.orEmpty().filter { it.isShow }.flatMap { p -> p.items.map { it.concertId } }.distinct()
+        // Every playlist's entries, not only shows': list rows show how far each concert was watched too.
+        val ids = playlists.orEmpty().flatMap { p -> p.items.map { it.concertId } }.distinct()
         val cards = ids.chunked(200).flatMap { (b.api.summaries(it) as? ApiResult.Ok)?.value.orEmpty() }
         playlistConcerts = playlistConcerts + cards.associateBy { it.id }
     }
@@ -360,7 +361,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                     val end = clip.end ?: d.playlist[clip.fileIndex].durationSeconds ?: Double.MAX_VALUE
                     Screen.Player(d, StartAt(clip.fileIndex, clip.start), endAt = StartAt(clip.fileIndex, end), queue = queue)
                 } else {
-                    Screen.Player(d, null, queue = queue)
+                    // A whole concert goes on from where it was left, as from its page.
+                    Screen.Player(d, d.resumeAt(), queue = queue)
                 }
                 if (replace) stack[stack.lastIndex] = screen else push(screen)
                 return@launch
@@ -433,12 +435,18 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     val libraryDb = remember { app.concertvault.tv.data.library.LibraryDb(context) }
     val libraryStore = remember { SnapshotStore(File(context.filesDir, "library")) }
     val libraryScanner = remember {
-        app.concertvault.tv.data.library.LibraryScanner(libraryDb, libraryStore.file("")) {
-            // Never scan over a playing concert (FR-009): wait between folders until the player closes.
-            androidx.compose.runtime.snapshotFlow { stack.lastOrNull() is Screen.Player }.first { !it }
-        }
+        app.concertvault.tv.data.library.LibraryScanner(
+            libraryDb,
+            libraryStore.file(""),
+            // Never scan over a playing concert (FR-009): wait between folders and concerts until it closes.
+            pauseWhilePlaying = { androidx.compose.runtime.snapshotFlow { stack.lastOrNull() is Screen.Player }.first { !it } },
+            // A moved or renamed concert keeps its My list, progress and playlist places (FR-010).
+            onMoved = { from, to, files -> viewingLog.carryOver(from, to, files) },
+        )
     }
     val scanState by libraryScanner.state.collectAsState()
+    // Showing the TV's own library (not a Manager catalog): no Stats, band members or Collections there (FR-012a).
+    var onLibrary by remember { mutableStateOf(false) }
     // Items per library folder, refreshed whenever a scan finishes or makes progress.
     var libraryCounts by remember { mutableStateOf(emptyMap<String, Int>()) }
     LaunchedEffect(scanState.found, scanState.running) {
@@ -468,6 +476,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         val media = { location: String -> hostOf(settings?.shares ?: fs, location.substringBefore('/'))?.let { SmbTarget.uri(it, location) } }
         val source = NasSource(catalog, snapshots, media, viewingLog, shelfTitles, sessionStore)
         backend = Backend(source, imageLoaderFor(context, source))
+        onLibrary = false
         (source.home() as? ApiResult.Ok)?.let { home = it.value }
         return true
     }
@@ -480,6 +489,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         val media = { location: String -> hostOf(settings?.shares ?: fs, location.substringBefore('/'))?.let { SmbTarget.uri(it, location) } }
         val source = NasSource(catalog, libraryStore, media, viewingLog, shelfTitles, sessionStore)
         backend = Backend(source, imageLoaderFor(context, source))
+        onLibrary = true
         (source.home() as? ApiResult.Ok)?.let { home = it.value }
         return catalog.concerts.isNotEmpty()
     }
@@ -915,7 +925,10 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 val p = playlists?.firstOrNull { it.id == current.id }
                 if (p == null) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.loading)) }
-                } else PlaylistScreen(
+                } else {
+                // Back from the player (or opened): fresh progress for the rows.
+                LaunchedEffect(p.id) { refreshEpisodes() }
+                PlaylistScreen(
                     playlist = p,
                     concerts = playlistConcerts,
                     focusIndex = current.focus,
@@ -940,17 +953,29 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                             } else if (savePlaylist(p.deleted())) pop()
                         }
                     },
-                    onSetWatched = if (!p.isShow) null else ({ item, watched ->
+                    onSetWatched = { item, watched ->
                         scope.launch {
                             val length = playlistConcerts[item.concertId]?.durationSeconds
                             if (watched) call { it.markWatched(item.concertId, length) } else call { it.clearProgress(item.concertId) }
                             refreshEpisodes()
                         }
-                    }),
+                    },
+                    // A whole concert from its beginning: its progress is cleared, as Start over on its page.
+                    onStartOver = { i ->
+                        val item = p.items.getOrNull(i)
+                        if (item != null) scope.launch {
+                            call { it.clearProgress(item.concertId) }
+                            call { it.concert(item.concertId) }?.takeIf { it.available }?.let { d ->
+                                val rest = p.items.drop(i + 1).filter { !it.isSong }.map { it.concertId }
+                                push(Screen.Player(d, null, next = if (p.items.any { it.isSong }) emptyList() else rest))
+                            }
+                        }
+                    },
                     onSurprise = if (!p.auto || p.isShow) null else ({
                         p.items.randomOrNull()?.let { item -> scope.launch { call { it.concert(item.concertId) }?.let { push(Screen.Player(it, it.resumeAt())) } } }
                     }),
                 )
+                }
             }
             is Screen.Versions -> {
                 val b = backend
@@ -1358,7 +1383,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     CompositionLocalProvider(
         LocalSyncStatus provides syncBadge,
         app.concertvault.tv.ui.LocalSetWatched provides (if (backend != null) setWatched else null),
-        app.concertvault.tv.ui.LocalOpenStats provides (if (backend != null) ({ if (stack.lastOrNull() != Screen.Stats) push(Screen.Stats) }) else null),
+        app.concertvault.tv.ui.LocalOpenStats provides (if (backend != null && !onLibrary) ({ if (stack.lastOrNull() != Screen.Stats) push(Screen.Stats) }) else null),
         app.concertvault.tv.ui.LocalOpenDocumentaries provides (if (backend != null) ({ openDocumentaries() }) else null),
         LocalSyncPercent provides syncProgress?.let { (d, t) -> if (t > 0) (d * 100 / t).toInt() else null },
         app.concertvault.tv.ui.LocalScanFound provides scanState.found,

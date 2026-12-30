@@ -213,7 +213,8 @@ private fun RailCard(
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
-                    Text(headline(concert.artist, concert.show).first ?: concert.show ?: "", style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.Center).padding(8.dp))
+                    // No artwork: a poster drawn from the artist, the show and the year (spec 005 T030).
+                    GeneratedPoster(headline(concert.artist, concert.show).first ?: concert.artist, concert.show, concert.date?.take(4))
                 }
             }
             if (wide) {
@@ -226,7 +227,7 @@ private fun RailCard(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                         )
-                    }
+                    } ?: GeneratedPoster(concert.artist, concert.show, null, textless = true)
                     // One shade (not two stacked) keeps the text readable: fewer full-card fills per frame.
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.15f to Color.Transparent, 0.55f to Color.Black.copy(alpha = 0.45f), 1f to Color.Black.copy(alpha = 0.9f))))
                     Column(

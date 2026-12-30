@@ -274,6 +274,16 @@ class NasSource(
         return ApiResult.Ok(Unit)
     }
 
+    /**
+     * Marked watched without playing. The viewing log keeps an explicit watched flag, so a concert
+     * whose length isn't known (the TV's own library never opens videos, spec 005) can be marked too.
+     */
+    override suspend fun markWatched(concertId: String, durationSeconds: Double?): ApiResult<Unit> {
+        val length = durationSeconds?.takeIf { it > 0 } ?: byId[concertId]?.durationSeconds?.takeIf { it > 0 }
+        viewing.setProgress(concertId, null, 0.0, length ?: 0.0, length, watched = true)
+        return ApiResult.Ok(Unit)
+    }
+
     /** From the snapshot itself, so search works with the Mac off. */
     override suspend fun catalogIndex(): ApiResult<List<IndexConcert>> = ApiResult.Ok(catalog.concerts.map { it.toIndex() })
 

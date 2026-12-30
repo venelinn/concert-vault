@@ -63,6 +63,7 @@ fun LibraryScreen(
         }
         status?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
         for (u in scan.unreachable) Text(stringResource(R.string.scan_unreachable, u), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
+        for (r in scan.refused) Text(stringResource(R.string.scan_refused, r), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
 
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             if (hasServers) {
