@@ -470,6 +470,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         libraryCounts = withContext(Dispatchers.IO) { app.concertvault.tv.data.library.LibraryCatalog.counts(libraryDb) }
     }
     val recentlyAdded = stringResource(R.string.shelf_recently_added)
+    // Beside a Manager catalog, the TV's own scanned concerts get their own row (spec 005 US6).
+    val fromFolders = stringResource(R.string.shelf_from_folders)
     var syncing by remember { mutableStateOf(false) }
     // (bytes on the TV, bytes of the whole copy) while a sync downloads, for the progress bar.
     var syncProgress by remember { mutableStateOf<Pair<Long, Long>?>(null) }
@@ -488,7 +490,14 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
 
     /** Shows the copy we have as the catalog; false if there's none yet. */
     suspend fun showShares(fs: FileShares): Boolean {
-        val catalog = snapshots.catalog() ?: return false
+        val own = snapshots.catalog() ?: return false
+        // The TV's own folders too (spec 005 US6, FR-019): the scanned concerts the catalog doesn't have.
+        val folders = settings?.library?.folders.orEmpty()
+        val catalog = if (folders.isEmpty()) own else withContext(Dispatchers.IO) {
+            val everywhere = folders.filter { it.showEverywhere }.map { it.id }.toSet()
+            val library = app.concertvault.tv.data.library.LibraryCatalog.build(libraryDb, app.concertvault.tv.data.library.LibraryCatalog.Titles(fromFolders), everywhere)
+            app.concertvault.tv.data.library.CatalogMerge.merge(own, library) { path -> android.net.Uri.fromFile(libraryStore.file(path)).toString() }
+        }
         // Reads the current share map, so shares found after this (e.g. by a later sync) count at once.
         val media = { location: String -> hostOf(settings?.shares ?: fs, location.substringBefore('/'))?.let { SmbTarget.uri(it, location) } }
         val source = NasSource(catalog, snapshots, media, viewingLog, shelfTitles, sessionStore)
@@ -511,82 +520,9 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         return catalog.concerts.isNotEmpty()
     }
 
-    /**
-     * The Concertio folder for the TV's own library (spec 005 FR-005a, contracts/concertio-folder.md): when
-     * the catalog folder has no Manager catalog (`manifest.json`), reads every other TV's viewing file and
-     * applies it newest-wins, then writes this TV's own file (its whole history, compacted) and the
-     * settings copy. A folder with a catalog is left to the Manager's sync. Never in the way of browsing.
-     */
-    suspend fun syncConcertioFolder(): Boolean {
-        val fs = settings?.shares?.takeIf { it.configured } ?: return false
-        val host = hostOf(fs, fs.syncShare.substringBefore('/'))
-            ?: withContext(Dispatchers.IO) { fs.servers.firstOrNull { smbShares.serves(it.host, fs.syncShare.substringBefore('/')) } }?.also { server ->
-                repo.setShareHosts(fs.shareHosts + (fs.syncShare.substringBefore('/') to server.id))
-            }?.host
-            ?: return false
-        val files = SmbSyncFiles(smbShares, host, fs.syncShare)
-        return try {
-            val (manifest, check) = files.text("manifest.json")
-            if (manifest != null) return false
-            if (check != NasCheck.NoCatalog && check != NasCheck.Ok) {
-                android.util.Log.w("Folder", "Concertio folder not readable: $check")
-                return false
-            }
-            val names = files.list("viewing").filter { !it.isDir && it.name.endsWith(".json") }.map { it.name }
-            val texts = names.associateWith { files.text("viewing/$it").first }
-            withContext(Dispatchers.IO) { viewingLog.setOthers(app.concertvault.tv.data.library.ConcertioFolder.othersChanges(texts, viewingLog.deviceId)) }
-            viewingLog.payload(deviceName(context), compact = true)?.let { files.write("viewing/${viewingLog.deviceId}.json", it.toByteArray()) }
-            val there = SettingsBackup.parse(files.text(SettingsBackup.FILE_NAME).first)
-            if (there?.knowsMore(fs, settings?.library?.folders.orEmpty()) != true) files.write(SettingsBackup.FILE_NAME, backupOf(fs).encode().toByteArray())
-            repo.setNasCheck(NasCheck.Ok)
-            android.util.Log.i("Folder", "Concertio folder synced: ${names.size} viewing files")
-            if (onLibrary) showLibrary()
-            true
-        } catch (e: Exception) {
-            android.util.Log.w("Folder", "Concertio folder sync failed: ${e.message}")
-            false
-        }
-    }
-
-    /** Looks up posters and band info that the folders didn't give (spec 005 US4), when lookups are on. */
-    fun lookUpMissing() = scope.launch {
-        if (settings?.library?.lookupsOn != true || lookingUp) return@launch
-        lookingUp = true
-        try {
-            withContext(Dispatchers.IO) {
-                lookups.run { p -> if (p.concerts + p.bands > 0) withContext(Dispatchers.Main) { if (onLibrary) showLibrary() } }
-            }
-        } catch (e: Exception) {
-            // Lookups never get in the way of browsing or playing (FR-016).
-            android.util.Log.w("Lookups", "lookups stopped: ${e.message}")
-        } finally {
-            lookingUp = false
-        }
-    }
-
-    /** Scans the library folders (spec 005 FR-009/FR-012); Home fills in as each folder is done. */
-    fun scanLibrary(folders: List<app.concertvault.tv.data.LibraryFolderRef>? = null) = scope.launch {
-        val s0 = settings ?: return@launch
-        // The list just saved, when given: the settings flow catches up a moment later.
-        val list = folders ?: s0.library.folders
-        if (libraryScanner.state.value.running) return@launch
-        libraryScanner.scan(
-            list,
-            files = { share -> hostOf(settings?.shares ?: s0.shares, share)?.let { app.concertvault.tv.data.library.SmbLibraryFiles(smbShares, it) } },
-            onFolderDone = { withContext(Dispatchers.Main) { showLibrary() } },
-        )
-        repo.setLastScanAt(java.time.Instant.now().toString())
-        syncConcertioFolder()
-        lookUpMissing()
-    }
-
-    /** Opens the library: what's in library.db at once, and a scan when the last one is over 4 hours old. */
-    suspend fun openLibrary(lib: app.concertvault.tv.data.LibrarySettings) {
-        showLibrary()
-        root(Screen.Home)
-        scope.launch { syncConcertioFolder() }
-        val last = lib.lastScanAt?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() }
-        if (last == null || last.isBefore(java.time.Instant.now().minus(java.time.Duration.ofHours(4)))) scanLibrary()
+    /** Shows the library's latest state in whichever view is up: the library alone, or merged into the catalog. */
+    suspend fun refreshShown(folders: List<app.concertvault.tv.data.LibraryFolderRef>? = null) {
+        if (onLibrary || snapshots.catalog() == null) showLibrary(folders) else settings?.shares?.let { showShares(it) }
     }
 
     /**
@@ -602,6 +538,27 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         android.util.Log.i("Sync", "viewing sent at once: $sent")
     }
     LaunchedEffect(Unit) { viewingLog.onUrgent = { sendViewingNow() } }
+
+    /**
+     * A Concertio Manager published into the Concertio folder (spec 005 FR-019a): the TV's My list, progress
+     * and playlists move to the matching catalog concerts (once, with fresh times, so the Manager merges
+     * them like any TV's), other TVs' changes read from the folder are dropped (the Manager merges those
+     * files itself), and the catalog shows with the folders it doesn't cover.
+     */
+    suspend fun carryOverToCatalog() {
+        if (settings?.library?.configured != true || settings?.library?.carriedOver == true) return
+        val catalog = withContext(Dispatchers.IO) { snapshots.catalog() } ?: return
+        val moved = withContext(Dispatchers.IO) {
+            val library = app.concertvault.tv.data.library.LibraryCatalog.build(libraryDb, app.concertvault.tv.data.library.LibraryCatalog.Titles(recentlyAdded), emptySet())
+            val map = app.concertvault.tv.data.library.CatalogMerge.map(library.concerts, catalog.concerts)
+            for ((from, m) in map) viewingLog.carryOver(from, m.catalogId, m.fileIds)
+            viewingLog.setOthers(emptyList())
+            map.size
+        }
+        repo.setCarriedOver(true)
+        android.util.Log.i("Folder", "carried over to the catalog: $moved concerts")
+        sendViewingNow()
+    }
 
     /**
      * Syncs with the shares: finds the server of each share the catalog needs (one try per server,
@@ -668,6 +625,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
             // A new copy, or newly found shares (concerts that can play now): show it. An unchanged copy
             // with the same shares is already on screen (reloading it parses the whole catalog again).
             if (result == SyncResult.Updated || (result == SyncResult.UpToDate && fs.shareHosts != hostsBefore)) showShares(fs)
+            if (result !is SyncResult.Failed) carryOverToCatalog()
             lap("done")
             return result
         } finally {
@@ -675,11 +633,102 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         }
     }
 
+    /**
+     * The Concertio folder for the TV's own library (spec 005 FR-005a, contracts/concertio-folder.md): when
+     * the catalog folder has no Manager catalog (`manifest.json`), reads every other TV's viewing file and
+     * applies it newest-wins, then writes this TV's own file (its whole history, compacted) and the
+     * settings copy. A folder with a catalog is left to the Manager's sync. Never in the way of browsing.
+     */
+    suspend fun syncConcertioFolder(): Boolean {
+        val fs = settings?.shares?.takeIf { it.configured } ?: return false
+        val host = hostOf(fs, fs.syncShare.substringBefore('/'))
+            ?: withContext(Dispatchers.IO) { fs.servers.firstOrNull { smbShares.serves(it.host, fs.syncShare.substringBefore('/')) } }?.also { server ->
+                repo.setShareHosts(fs.shareHosts + (fs.syncShare.substringBefore('/') to server.id))
+            }?.host
+            ?: return false
+        val files = SmbSyncFiles(smbShares, host, fs.syncShare)
+        return try {
+            val (manifest, check) = files.text("manifest.json")
+            if (manifest != null) {
+                // A Manager publishes here now: take its catalog, then carry this TV's state over (FR-019a).
+                if (!onLibrary) return false
+                android.util.Log.i("Folder", "a Manager catalog appeared in the Concertio folder")
+                val result = syncShares(fs)
+                if (result !is SyncResult.Failed) carryOverToCatalog()
+                return result !is SyncResult.Failed
+            }
+            if (check != NasCheck.NoCatalog && check != NasCheck.Ok) {
+                android.util.Log.w("Folder", "Concertio folder not readable: $check")
+                return false
+            }
+            val names = files.list("viewing").filter { !it.isDir && it.name.endsWith(".json") }.map { it.name }
+            val texts = names.associateWith { files.text("viewing/$it").first }
+            withContext(Dispatchers.IO) { viewingLog.setOthers(app.concertvault.tv.data.library.ConcertioFolder.othersChanges(texts, viewingLog.deviceId)) }
+            viewingLog.payload(deviceName(context), compact = true)?.let { files.write("viewing/${viewingLog.deviceId}.json", it.toByteArray()) }
+            val there = SettingsBackup.parse(files.text(SettingsBackup.FILE_NAME).first)
+            if (there?.knowsMore(fs, settings?.library?.folders.orEmpty()) != true) files.write(SettingsBackup.FILE_NAME, backupOf(fs).encode().toByteArray())
+            repo.setNasCheck(NasCheck.Ok)
+            android.util.Log.i("Folder", "Concertio folder synced: ${names.size} viewing files")
+            refreshShown()
+            true
+        } catch (e: Exception) {
+            android.util.Log.w("Folder", "Concertio folder sync failed: ${e.message}")
+            false
+        }
+    }
+
+    /** Looks up posters and band info that the folders didn't give (spec 005 US4), when lookups are on. */
+    fun lookUpMissing() = scope.launch {
+        if (settings?.library?.lookupsOn != true || lookingUp) return@launch
+        lookingUp = true
+        try {
+            withContext(Dispatchers.IO) {
+                lookups.run { p -> if (p.concerts + p.bands > 0) withContext(Dispatchers.Main) { refreshShown() } }
+            }
+        } catch (e: Exception) {
+            // Lookups never get in the way of browsing or playing (FR-016).
+            android.util.Log.w("Lookups", "lookups stopped: ${e.message}")
+        } finally {
+            lookingUp = false
+        }
+    }
+
+    /** Scans the library folders (spec 005 FR-009/FR-012); Home fills in as each folder is done. */
+    fun scanLibrary(folders: List<app.concertvault.tv.data.LibraryFolderRef>? = null) = scope.launch {
+        val s0 = settings ?: return@launch
+        // The list just saved, when given: the settings flow catches up a moment later.
+        val list = folders ?: s0.library.folders
+        if (libraryScanner.state.value.running) return@launch
+        libraryScanner.scan(
+            list,
+            files = { share -> hostOf(settings?.shares ?: s0.shares, share)?.let { app.concertvault.tv.data.library.SmbLibraryFiles(smbShares, it) } },
+            onFolderDone = { withContext(Dispatchers.Main) { refreshShown() } },
+        )
+        repo.setLastScanAt(java.time.Instant.now().toString())
+        syncConcertioFolder()
+        lookUpMissing()
+    }
+
+    /** Opens the library: what's in library.db at once, and a scan when the last one is over 4 hours old. */
+    suspend fun openLibrary(lib: app.concertvault.tv.data.LibrarySettings) {
+        showLibrary()
+        root(Screen.Home)
+        scope.launch { syncConcertioFolder() }
+        val last = lib.lastScanAt?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() }
+        if (last == null || last.isBefore(java.time.Instant.now().minus(java.time.Duration.ofHours(4)))) scanLibrary()
+    }
+
     /** Opens the shared catalog: the local copy at once (then a sync), or a first sync. False if neither works. */
     suspend fun openShares(fs: FileShares): Boolean {
         if (showShares(fs)) {
             root(Screen.Home)
-            scope.launch { syncShares(fs) }
+            scope.launch {
+                syncShares(fs)
+                // The TV's own folders beside the catalog (US6): scanned like a library-only TV's.
+                val lib = settings?.library
+                val last = lib?.lastScanAt?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() }
+                if (lib?.configured == true && (last == null || last.isBefore(java.time.Instant.now().minus(java.time.Duration.ofHours(4))))) scanLibrary()
+            }
             return true
         }
         root(Screen.Syncing)
@@ -1314,7 +1363,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                         repo.setLibraryFolders(list)
                         repo.setShareHosts(settings?.shares?.shareHosts.orEmpty() + (share to current.serverId))
                         // Home at once, filling in while the first scan runs (US1-3/4).
-                        showLibrary()
+                        refreshShown(list)
                         root(Screen.Home)
                         scanLibrary(list)
                     }

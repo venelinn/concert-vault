@@ -128,6 +128,8 @@ data class LibrarySettings(
     val fanartKey: String = "",
     /** ISO time of the last finished scan; an automatic scan runs when it's older than 4 hours. */
     val lastScanAt: String? = null,
+    /** The library's My list, progress and playlists were carried over to a Manager catalog (FR-019a), once. */
+    val carriedOver: Boolean = false,
 ) {
     val configured get() = folders.isNotEmpty()
 }
@@ -185,6 +187,7 @@ private val LOOKUPS_ON = booleanPreferencesKey("lookups_on")
 private val TMDB_KEY = stringPreferencesKey("tmdb_key")
 private val FANART_KEY = stringPreferencesKey("fanart_key")
 private val LAST_SCAN_AT = stringPreferencesKey("last_scan_at")
+private val LIBRARY_CARRIED_OVER = booleanPreferencesKey("library_carried_over")
 private val SONG_NAME_SECONDS = intPreferencesKey("song_name_seconds")
 private val SETLIST_STYLE = stringPreferencesKey("setlist_style")
 
@@ -229,6 +232,7 @@ class SettingsRepository(private val context: Context) {
                 tmdbKey = p[TMDB_KEY] ?: "",
                 fanartKey = p[FANART_KEY] ?: "",
                 lastScanAt = p[LAST_SCAN_AT],
+                carriedOver = p[LIBRARY_CARRIED_OVER] ?: false,
             ),
         )
 
@@ -405,6 +409,10 @@ class SettingsRepository(private val context: Context) {
             it[TMDB_KEY] = tmdb.trim()
             it[FANART_KEY] = fanart.trim()
         }
+    }
+
+    suspend fun setCarriedOver(done: Boolean) {
+        context.store.edit { it[LIBRARY_CARRIED_OVER] = done }
     }
 
     suspend fun setLastScanAt(iso: String) {
