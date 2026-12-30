@@ -3,6 +3,10 @@ package app.concertvault.tv
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import app.concertvault.tv.ui.FolderPicker
+import app.concertvault.tv.ui.LibraryScreen
+import app.concertvault.tv.ui.FolderKindScreen
+import app.concertvault.tv.ui.WelcomeScreen
+import kotlinx.coroutines.flow.first
 import app.concertvault.tv.ui.ServerScreen
 import app.concertvault.tv.data.smb.SmbTarget
 import app.concertvault.tv.data.smb.SmbSyncFiles
@@ -149,7 +153,8 @@ private sealed interface Screen {
     /** TV shows and documentary films (spec 013). */
     data object Documentaries : Screen
     data object Stats : Screen
-    data class PlaylistPage(val id: String) : Screen
+    /** [focus]: the entry played from last, so Back from the player lands on it. */
+    data class PlaylistPage(val id: String, val focus: Int? = null) : Screen
     data object Settings : Screen
     data class Samples(val items: List<ConcertDetail>) : Screen
     /** [test]: a spec 003 SMB test: the file is on a share, no progress saved anywhere. */
@@ -175,6 +180,16 @@ private sealed interface Screen {
     data object SyncShare : Screen
     /** The first download of the NAS copy. */
     data object Syncing : Screen
+    /** First run with nothing set up (spec 005 FR-001): add a file server, or the other ways in. */
+    data object Welcome : Screen
+    /** The TV's own library folders (spec 005). */
+    data object Library : Screen
+    /** Picking a library folder on a file server. */
+    data object LibraryPicker : Screen
+    /** A just-picked library folder: what it holds (spec 005). */
+    data class FolderKind(val serverId: String, val folder: String) : Screen
+    /** A library folder's options: its kind, scan again, remove. */
+    data class LibraryFolder(val id: String) : Screen
 }
 
 /** Turns a failed call into the message shown to the owner. */
@@ -414,6 +429,22 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         onThisDay = stringResource(R.string.shelf_on_this_day),
         mostPlayed = stringResource(R.string.shelf_most_played),
     )
+    // ---- The TV's own library (spec 005): folders it scans itself into library.db; no Mac needed.
+    val libraryDb = remember { app.concertvault.tv.data.library.LibraryDb(context) }
+    val libraryStore = remember { SnapshotStore(File(context.filesDir, "library")) }
+    val libraryScanner = remember {
+        app.concertvault.tv.data.library.LibraryScanner(libraryDb, libraryStore.file("")) {
+            // Never scan over a playing concert (FR-009): wait between folders until the player closes.
+            androidx.compose.runtime.snapshotFlow { stack.lastOrNull() is Screen.Player }.first { !it }
+        }
+    }
+    val scanState by libraryScanner.state.collectAsState()
+    // Items per library folder, refreshed whenever a scan finishes or makes progress.
+    var libraryCounts by remember { mutableStateOf(emptyMap<String, Int>()) }
+    LaunchedEffect(scanState.found, scanState.running) {
+        libraryCounts = withContext(Dispatchers.IO) { app.concertvault.tv.data.library.LibraryCatalog.counts(libraryDb) }
+    }
+    val recentlyAdded = stringResource(R.string.shelf_recently_added)
     var syncing by remember { mutableStateOf(false) }
     // (bytes on the TV, bytes of the whole copy) while a sync downloads, for the progress bar.
     var syncProgress by remember { mutableStateOf<Pair<Long, Long>?>(null) }
@@ -439,6 +470,40 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         backend = Backend(source, imageLoaderFor(context, source))
         (source.home() as? ApiResult.Ok)?.let { home = it.value }
         return true
+    }
+
+    /** Shows the TV's own library as the catalog (spec 005); false when it has no concerts yet. */
+    suspend fun showLibrary(folders: List<app.concertvault.tv.data.LibraryFolderRef>? = null): Boolean {
+        val everywhere = (folders ?: settings?.library?.folders.orEmpty()).filter { it.showEverywhere }.map { it.id }.toSet()
+        val catalog = withContext(Dispatchers.IO) { app.concertvault.tv.data.library.LibraryCatalog.build(libraryDb, app.concertvault.tv.data.library.LibraryCatalog.Titles(recentlyAdded), everywhere) }
+        val fs = settings?.shares ?: FileShares()
+        val media = { location: String -> hostOf(settings?.shares ?: fs, location.substringBefore('/'))?.let { SmbTarget.uri(it, location) } }
+        val source = NasSource(catalog, libraryStore, media, viewingLog, shelfTitles, sessionStore)
+        backend = Backend(source, imageLoaderFor(context, source))
+        (source.home() as? ApiResult.Ok)?.let { home = it.value }
+        return catalog.concerts.isNotEmpty()
+    }
+
+    /** Scans the library folders (spec 005 FR-009/FR-012); Home fills in as each folder is done. */
+    fun scanLibrary(folders: List<app.concertvault.tv.data.LibraryFolderRef>? = null) = scope.launch {
+        val s0 = settings ?: return@launch
+        // The list just saved, when given: the settings flow catches up a moment later.
+        val list = folders ?: s0.library.folders
+        if (libraryScanner.state.value.running) return@launch
+        libraryScanner.scan(
+            list,
+            files = { share -> hostOf(settings?.shares ?: s0.shares, share)?.let { app.concertvault.tv.data.library.SmbLibraryFiles(smbShares, it) } },
+            onFolderDone = { withContext(Dispatchers.Main) { showLibrary() } },
+        )
+        repo.setLastScanAt(java.time.Instant.now().toString())
+    }
+
+    /** Opens the library: what's in library.db at once, and a scan when the last one is over 4 hours old. */
+    suspend fun openLibrary(lib: app.concertvault.tv.data.LibrarySettings) {
+        showLibrary()
+        root(Screen.Home)
+        val last = lib.lastScanAt?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() }
+        if (last == null || last.isBefore(java.time.Instant.now().minus(java.time.Duration.ofHours(4)))) scanLibrary()
     }
 
     /**
@@ -552,10 +617,14 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         val s: TvSettings = settings ?: return@LaunchedEffect
         if (stack.lastOrNull() != Screen.Loading) return@LaunchedEffect
         if (s.shares.configured && openShares(s.shares)) return@LaunchedEffect
-        // Nothing set up yet: start with the file server (the NAS catalog needs no Mac); pairing with a
-        // Mac is offered there as the other way.
+        // The TV's own library (spec 005): folders it scans itself.
+        if (s.library.configured) {
+            openLibrary(s.library)
+            return@LaunchedEffect
+        }
+        // Setup not finished: the first-run screen, showing how far it got (spec 005 FR-001).
         if (!s.isConnected) {
-            root(Screen.Settings)
+            root(Screen.Welcome)
             return@LaunchedEffect
         }
         val result = open(s.address, s.token)
@@ -849,6 +918,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 } else PlaylistScreen(
                     playlist = p,
                     concerts = playlistConcerts,
+                    focusIndex = current.focus,
+                    onRemember = { i -> stack.indexOfLast { it is Screen.PlaylistPage && it.id == p.id }.takeIf { it >= 0 }?.let { stack[it] = Screen.PlaylistPage(p.id, i) } },
                     onPlay = { from, shuffle ->
                         if (p.isShow) playEpisodes(p.items.drop(from).map { it.concertId })
                         else playPlaylist(playlistTitle(res, p), p.items, from, shuffle)
@@ -951,6 +1022,9 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 onAddServer = { push(Screen.Server(null)) },
                 onEditServer = { push(Screen.Server(it)) },
                 onEditSyncShare = { push(Screen.SyncShare) },
+                libraryFolders = s?.library?.folders?.size ?: 0,
+                libraryStatus = if (scanState.running) res.getString(R.string.scan_scanning, scanState.found) else null,
+                onOpenLibrary = { push(Screen.Library) },
                 onSyncNow = {
                     val fs = settings?.shares
                     if (fs != null && fs.configured && !syncing) scope.launch {
@@ -1006,7 +1080,9 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                     scope.launch {
                         repo.saveServer(server)
                         smbShares.forget(server.host)
-                        pop()
+                        // First run (spec 005 US1): a saved server goes straight on to picking a concert
+                        // folder; Back from there returns to Welcome with step 1 done.
+                        if (stack.getOrNull(stack.lastIndex - 1) == Screen.Welcome) stack[stack.lastIndex] = Screen.LibraryPicker else pop()
                     }
                 },
                 onRemove = { id ->
@@ -1043,6 +1119,99 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 },
                 onBack = { pop() },
             )
+            Screen.Welcome -> WelcomeScreen(
+                serverName = s?.shares?.servers?.firstOrNull()?.name,
+                onAddServer = { push(Screen.Server(null)) },
+                onPickFolders = { push(Screen.LibraryPicker) },
+                onUseCatalog = { root(Screen.Settings) },
+                onPairMac = { root(Screen.Connect()) },
+            )
+            Screen.Library -> LibraryScreen(
+                folders = s?.library?.folders.orEmpty(),
+                scan = scanState,
+                hasServers = s?.shares?.servers?.isNotEmpty() == true,
+                onAddFolder = { push(Screen.LibraryPicker) },
+                onAddServer = { push(Screen.Server(null)) },
+                counts = libraryCounts,
+                onOpen = { folder -> push(Screen.LibraryFolder(folder.id)) },
+                onScanNow = { scanLibrary() },
+                onSettings = { root(Screen.Settings) },
+                onDone = {
+                    scope.launch {
+                        if (backend == null || backend?.api !is NasSource) showLibrary()
+                        root(Screen.Home)
+                    }
+                },
+            )
+            Screen.LibraryPicker -> FolderPicker(
+                servers = s?.shares?.servers.orEmpty(),
+                listShares = { server -> withContext(Dispatchers.IO) { runCatching { smbShares.listShares(server.host) } } },
+                listFolders = { server, share, path -> withContext(Dispatchers.IO) { runCatching { smbShares.listFolders(server.host, share, path) } } },
+                title = stringResource(R.string.library_picker_title),
+                useLabel = stringResource(R.string.library_add_this),
+                // Next: what the folder holds (concerts, documentaries, home videos).
+                onPick = { server, folder -> stack[stack.lastIndex] = Screen.FolderKind(server.id, folder) },
+                onBack = { pop() },
+            )
+            is Screen.FolderKind -> FolderKindScreen(
+                path = current.folder,
+                kind = app.concertvault.tv.data.LibraryFolderRef.KIND_CONCERTS,
+                isNew = true,
+                onKind = { kind ->
+                    scope.launch {
+                        val share = current.folder.substringBefore('/')
+                        val path = current.folder.substringAfter('/', "")
+                        val ref = app.concertvault.tv.data.LibraryFolderRef(
+                            app.concertvault.tv.data.library.ConcertIds.folder(share, path), share, path, java.time.Instant.now().toString(), kind,
+                        )
+                        val list = settings?.library?.folders.orEmpty().filterNot { it.id == ref.id } + ref
+                        repo.setLibraryFolders(list)
+                        repo.setShareHosts(settings?.shares?.shareHosts.orEmpty() + (share to current.serverId))
+                        // Home at once, filling in while the first scan runs (US1-3/4).
+                        showLibrary()
+                        root(Screen.Home)
+                        scanLibrary(list)
+                    }
+                },
+            )
+            is Screen.LibraryFolder -> {
+                val folder = s?.library?.folders?.firstOrNull { it.id == current.id }
+                if (folder == null) {
+                    LaunchedEffect(Unit) { pop() }
+                } else FolderKindScreen(
+                    path = "${folder.share}/${folder.path}".trimEnd('/'),
+                    kind = folder.kind,
+                    isNew = false,
+                    items = libraryCounts[folder.id],
+                    onKind = { kind ->
+                        if (kind != folder.kind) scope.launch {
+                            val list = settings?.library?.folders.orEmpty().map { if (it.id == folder.id) it.copy(kind = kind) else it }
+                            repo.setLibraryFolders(list)
+                            // The kind decides how the folder is read (home: one item per file): scan it again.
+                            scanLibrary(list)
+                        }
+                    },
+                    showEverywhere = folder.showEverywhere,
+                    onShowEverywhere = { on ->
+                        scope.launch {
+                            val list = settings?.library?.folders.orEmpty().map { if (it.id == folder.id) it.copy(showEverywhere = on) else it }
+                            repo.setLibraryFolders(list)
+                            // Only what's shown changes: rebuild the catalog from the saved list, no scan.
+                            showLibrary(list)
+                        }
+                    },
+                    onScan = { scanLibrary(); pop() },
+                    onRemove = {
+                        scope.launch {
+                            val list = settings?.library?.folders.orEmpty().filterNot { it.id == folder.id }
+                            repo.setLibraryFolders(list)
+                            pop()
+                            // Its concerts go at the scan's start (removeFoldersNotIn), also when it was the last one.
+                            scanLibrary(list)
+                        }
+                    },
+                )
+            }
             Screen.NasTest -> NasTestScreen(server = s?.shares?.servers?.firstOrNull(), last = s?.smbTest.orEmpty(), onPlay = { t, path ->
                 smbLogins[t.host] = t.login
                 scope.launch { repo.saveSmbTest(t.host, t.login.user, t.login.password, path) }
@@ -1153,7 +1322,16 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     val shares = s?.shares
     val onShares = backend?.api is NasSource
     var syncBadge by remember { mutableStateOf<SyncState?>(null) }
-    LaunchedEffect(onShares, syncing, shares?.checkedAt, shares?.error) {
+    LaunchedEffect(onShares, syncing, shares?.checkedAt, shares?.error, scanState.running) {
+        // The TV's own scan (spec 005 US1-4): "Scanning… N found" while it runs.
+        if (scanState.running) {
+            syncBadge = SyncState.Scanning
+            return@LaunchedEffect
+        }
+        if (syncBadge == SyncState.Scanning) {
+            syncBadge = null
+            return@LaunchedEffect
+        }
         if (!onShares) {
             syncBadge = null
             return@LaunchedEffect
@@ -1183,6 +1361,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         app.concertvault.tv.ui.LocalOpenStats provides (if (backend != null) ({ if (stack.lastOrNull() != Screen.Stats) push(Screen.Stats) }) else null),
         app.concertvault.tv.ui.LocalOpenDocumentaries provides (if (backend != null) ({ openDocumentaries() }) else null),
         LocalSyncPercent provides syncProgress?.let { (d, t) -> if (t > 0) (d * 100 / t).toInt() else null },
+        app.concertvault.tv.ui.LocalScanFound provides scanState.found,
     ) {
         if (b != null) CompositionLocalProvider(LocalBackend provides b) { content() } else content()
     }

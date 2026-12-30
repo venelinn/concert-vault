@@ -9,7 +9,7 @@ next-env.d.ts
 
 # local data — catalog database, artwork cache, test fixtures
 /data/
-fixtures/
+/fixtures/
 design/
 
 # env & logs

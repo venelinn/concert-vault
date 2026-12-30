@@ -26,8 +26,36 @@ the TV app at all.
 This feature turns that around: the TV app is complete on its own with just file shares, like Kodi.
 The Mac app's catalog becomes an optional upgrade ("Make it better"), not a requirement.
 
+Names (constitution 3.11.0): the TV app is **Concertio**; "the Mac app" in this spec is **Concertio
+Manager**, the full experience. Online lookups from the TV are allowed by the constitution's "TV online
+lookups" exception.
+
 "User" below means whoever owns the TV and the file shares: the owner, or a friend running their own
 copy of the app on their own TV and shares. Each TV's library is private to that TV.
+
+## Clarifications
+
+### Session 2026-12-30
+
+- Q: Where does a standalone TV keep a copy of its own data (servers without passwords, library
+  folders, My list, progress, playlists) so a reset or new TV doesn't lose it? → A: In an optional
+  "Concertio folder" the user picks on a share, separate from the concert folders; the TV writes its
+  settings backup and viewing data there and a new TV restores from it. Without one, data stays on the
+  TV only.
+- Q: Which TV features beyond browsing and playing must work on a standalone TV? → A: Home shelves,
+  Concerts, search, sort, filters, My list, Continue watching and progress, plus playlists, watch
+  history (On this day, recently watched) and song search across setlists. Band members, Collections
+  and Stats stay Concertio Manager features.
+- Q: If a standalone user later installs Concertio Manager, does the TV's Concertio folder become the
+  Manager's catalog folder? → A: Yes. The Concertio folder uses the same layout as the spec 003
+  catalog folder (per-TV viewing files, `tv-settings.json`); when a Manager starts publishing there it
+  merges the TV's viewing data, and the TV switches to the Manager's catalog, keeping My list,
+  progress and playlists.
+- Q: Once online lookups are on, when does the TV look things up? → A: Automatically in the
+  background: right after they are turned on for every concert missing artwork or band info, then for
+  new concerts after each scan; low priority and paused during playback.
+- Q: Should the server address accept a custom port? → A: Yes: `host` or `host:port`, 445 when no
+  port is given, saved with the server and used for every connection.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -89,6 +117,10 @@ appears as one correct concert.
    from the folder or file name (as the Mac app parses them), and a generated poster is shown.
 6. **Given** a scanned library, **When** the user browses, **Then** Home shelves, Concerts, search,
    sort and filters, My list, Continue watching and progress work as they do with a Mac catalog.
+7. **Given** a scanned library with setlists, **When** the user makes playlists, watches concerts or
+   searches for a song, **Then** playlists, watch history (On this day, recently watched) and song
+   search across setlists work as they do with a Mac catalog; band members, Collections and Stats
+   are not shown.
 
 ---
 
@@ -181,6 +213,9 @@ check both sets of concerts appear once each.
    **Then** it appears once, using the catalog's details.
 3. **Given** a standalone TV, **When** the user later connects a catalog folder, **Then** My list,
    progress and watched marks for concerts found in both are kept.
+4. **Given** a standalone TV with a Concertio folder, **When** the user installs Concertio Manager and
+   has it publish to that same folder, **Then** the Manager merges the TV's My list, progress, watched
+   marks and playlists, and the TV switches to the Manager's catalog without losing them.
 
 ### Edge Cases
 
@@ -206,12 +241,27 @@ check both sets of concerts appear once each.
 - **FR-001**: On a fresh install the app MUST offer adding a file server as the first step, and MUST
   NOT require a Mac, pairing code or catalog folder to reach a usable library.
 - **FR-002**: Users MUST be able to add, edit, test and remove file servers (address, user, password),
-  stored only on that TV. A refused login MUST NOT be retried automatically.
+  stored only on that TV. A refused login MUST NOT be retried automatically. The address MAY include a
+  port (`host:port`); without one, port 445 is used, and the port is used for every connection to that
+  server (testing, browsing, scanning, playback).
 - **FR-003**: Users MUST be able to browse a server's shares and folders and add or remove library
   folders; the TV MUST only read those folders and MUST NOT write anything to them.
+- **FR-003a**: When a library folder is added, the TV MUST ask what it holds: Concerts (default),
+  Documentaries (shown under Documentaries, not Concerts) or Home videos (spec 018 rules: every video its
+  own item named after its file, kept out of Concerts and Home rows, one playlist per folder). Each folder
+  on the Concert folders screen MUST show its kind and item count and open its options: change the kind
+  (rescans the folder), scan again, remove (with a confirm). *Added 2026-12-30 at the owner's request.*
 - **FR-004**: After setup, the app MUST open straight to Home on every start.
 - **FR-005**: Settings MUST make "Connect a Mac catalog folder" and "Pair with a Mac" available as
   optional extras, reachable at any time.
+- **FR-005a**: Users MAY choose a "Concertio folder" on a share, which MUST NOT be inside a library
+  folder. When set, the TV MUST write there its settings without passwords (servers, library folders,
+  lookups on/off) and its viewing data (My list, progress, watched marks, playlists, watch history),
+  and a new or reset TV that is pointed at the same folder MUST restore them, asking only for each
+  server's password. Without it, all of this stays on the TV only. Online-lookup keys are never
+  written there. The Concertio folder MUST use the same file layout as the spec 003 catalog folder
+  (`contracts/nas-snapshot.md`: per-TV viewing files and `tv-settings.json`), so it can later become
+  a Concertio Manager's catalog folder without conversion.
 
 **Scanning**
 
@@ -233,6 +283,11 @@ check both sets of concerts appear once each.
 - **FR-012**: The TV MUST scan automatically when the app starts (at most once per a few hours) and
   offer "Scan now".
 
+- **FR-012a**: A standalone TV MUST support playlists (concerts and songs), watch history (On this
+  day, recently watched) and song search across setlists, built from its own index. Band members,
+  Collections and Stats MUST be hidden rather than shown empty; they remain Concertio Manager
+  features.
+
 **Online lookup (optional)**
 
 - **FR-013**: Online lookups MUST be off by default and turned on only by the user in Settings. When
@@ -241,6 +296,10 @@ check both sets of concerts appear once each.
   MUST use services that need no key, and MAY also use TMDb with a key the user enters.
 - **FR-015**: Local `.nfo` details and local artwork MUST take priority over online results.
 - **FR-016**: Lookup failures MUST NOT affect browsing or playback.
+- **FR-016a**: Once turned on, lookups MUST run automatically in the background: first for every
+  concert missing artwork or band info, then for concerts new since the last scan. They MUST run at low
+  priority, pause while a concert plays, and not repeat a lookup that found nothing until the user asks
+  (for example "Look up again" or Fix match).
 
 **Fixing and upgrades**
 
@@ -250,6 +309,10 @@ check both sets of concerts appear once each.
   existing TVs MUST keep their setup and viewing data on update.
 - **FR-019**: When a concert is in both a Mac catalog and a scanned folder, it MUST appear once, with
   the catalog's details.
+- **FR-019a**: When a Concertio Manager publishes its catalog into a standalone TV's Concertio folder,
+  the Manager MUST merge the TV's viewing data already there (as it merges TV viewing files today),
+  and the TV MUST carry its My list, progress, watched marks and playlists over to the matching
+  catalog concerts.
 
 **Limits**
 
@@ -258,13 +321,17 @@ check both sets of concerts appear once each.
 
 ### Key Entities
 
-- **File server**: a NAS or computer sharing folders over SMB; name, address, login. Stored on the TV.
+- **File server**: a NAS or computer sharing folders over SMB; name, address (optionally with a port,
+  445 by default), login. Stored on the TV.
 - **Library folder**: a folder on a file server that the user added; the scan's starting point.
 - **Concert**: one show found in a library folder: its files, artist, title, date, venue, details,
   artwork, quality, setlist, and where each value came from (`.nfo`, folder name, online, user's fix).
 - **Scan state**: what was seen in each folder at the last scan, so the next scan reads only changes.
 - **User's fix**: a chosen match or "use folder name" for one concert, kept across rescans.
 - **Viewing data**: My list, watched marks and progress, as today.
+- **Concertio folder**: an optional folder on a share (not inside a library folder) where a standalone
+  TV keeps its password-free settings and viewing data, so another or reset TV can restore them. The
+  same role the Mac's catalog folder plays for the settings backup today (spec 007).
 
 ## Success Criteria *(mandatory)*
 
@@ -286,17 +353,20 @@ check both sets of concerts appear once each.
 
 - The user's media is on SMB shares reachable on the home network (as in spec 003). Other protocols
   (NFS, WebDAV, cloud) are out of scope.
-- Online lookups from the TV need a constitution amendment (Principle I currently allows external
-  services only from the Mac app); this spec assumes it: opt-in, user-triggered by turning it on,
-  minimal queries, keys stay on the device.
+- Online lookups from the TV are allowed by constitution 3.11.0 ("TV online lookups"): opt-in,
+  off by default, minimal queries, keys stay on the device.
 - Fixing on the TV is limited to choosing a match or using the folder name; renaming, notes, merges
   and artwork uploads stay Mac features.
 - Song preview images are not generated on the TV (too heavy for the device); they remain a Mac catalog
   extra.
 - The TV never writes sidecars or anything else to library folders; Kodi-style "Save to folder" stays
   a Mac feature.
-- My list and progress of a standalone TV stay on that TV; sharing them across TVs needs a Mac catalog
-  folder (spec 003).
+- Without a Concertio folder (FR-005a), My list and progress of a standalone TV stay on that TV. With
+  one, a new TV restores them; live sharing between TVs that both play at once is not promised.
+- Testing: the quickstart uses the Google TV emulator against a Samba server in Docker serving a test
+  library with one concert per case in User Story 2 (spike 2026-12-30: login, share list and folder
+  browsing work from the emulator). On the owner's Mac, Mac File Sharing holds port 445, so the test
+  server is reached at its container address or on another port (FR-002).
 - The app is distributed as a signed APK (a GitHub Release) and installed by sideloading; the public
   setup guide on the Netlify site is a separate, later piece of work.
 - This spec supersedes spec 003 User Story 6 (tasks T049–T054, never built) and the ROADMAP item "TV

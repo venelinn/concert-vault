@@ -26,13 +26,16 @@ import app.concertvault.tv.R
 import app.concertvault.tv.ui.theme.Palette
 
 /** The shared copy's sync, shown beside the logo while it runs and for a few seconds after. */
-enum class SyncState { Syncing, Synced, Failed }
+enum class SyncState { Syncing, Synced, Failed, Scanning }
 
 /** Set by the app shell while the badge should show; null hides it. */
 val LocalSyncStatus = compositionLocalOf<SyncState?> { null }
 
 /** How far the running sync's downloads are (0–100), or null. */
 val LocalSyncPercent = compositionLocalOf<Int?> { null }
+
+/** Concerts found so far while the TV scans its own library folders (spec 005 US1-4). */
+val LocalScanFound = compositionLocalOf { 0 }
 
 private val SyncedDot = Color(0xFF3DD68C)
 private val BusyDot = Color(0xFFFFC857)
@@ -49,6 +52,7 @@ fun SyncBadge(state: SyncState?, modifier: Modifier = Modifier) {
             SyncState.Syncing -> BusyDot to (LocalSyncPercent.current?.let { stringResource(R.string.sync_syncing_percent, it) } ?: stringResource(R.string.sync_syncing))
             SyncState.Synced -> SyncedDot to stringResource(R.string.sync_synced)
             SyncState.Failed -> Palette.Error to stringResource(R.string.sync_failed)
+            SyncState.Scanning -> BusyDot to stringResource(R.string.scan_scanning, LocalScanFound.current)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.size(6.dp).background(dot, CircleShape))

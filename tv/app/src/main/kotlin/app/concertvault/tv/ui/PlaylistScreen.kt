@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +67,10 @@ fun PlaylistScreen(
     onSurprise: (() -> Unit)? = null,
     /** A show's episode (spec 013): holding OK marks it watched or unwatched. */
     onSetWatched: ((PlaylistItem, Boolean) -> Unit)? = null,
+    /** The entry that had focus when something was played from here (back from the player); null = the first. */
+    focusIndex: Int? = null,
+    /** Remembers the entry OK was pressed on, so Back from the player lands on it again. */
+    onRemember: (Int) -> Unit = {},
 ) {
     val backend = LocalBackend.current
     val play = remember { FocusRequester() }
@@ -78,7 +83,22 @@ fun PlaylistScreen(
             confirmDelete = false
         }
     }
-    LaunchedEffect(playlist.id) { runCatching { play.requestFocus() } }
+    val list = rememberLazyListState()
+    val entryFocus = remember { FocusRequester() }
+    // Focus starts on the list (the first entry, or the one played from last), not on Play all.
+    val target = if (playlist.items.isEmpty()) null else (focusIndex ?: 0).coerceIn(0, playlist.items.lastIndex)
+    LaunchedEffect(playlist.id) {
+        if (target == null) {
+            runCatching { play.requestFocus() }
+            return@LaunchedEffect
+        }
+        if (list.layoutInfo.visibleItemsInfo.none { it.index == target }) runCatching { list.scrollToItem(target) }
+        // The row is composed a frame after the scroll.
+        repeat(5) {
+            if (runCatching { entryFocus.requestFocus() }.isSuccess) return@LaunchedEffect
+            delay(40)
+        }
+    }
     val backdrop = playlist.backdrop ?: playlist.items.firstNotNullOfOrNull { concerts[it.concertId]?.backdrop }
 
     Box(Modifier.fillMaxSize().background(Palette.Background)) {
@@ -126,10 +146,12 @@ fun PlaylistScreen(
             if (playlist.items.isEmpty()) {
                 Text(stringResource(R.string.playlist_empty), style = MaterialTheme.typography.bodyLarge, color = Palette.TextMuted, modifier = Modifier.padding(top = 8.dp))
             } else {
-                LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = 40.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyColumn(state = list, contentPadding = PaddingValues(top = 4.dp, bottom = 40.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     itemsIndexed(playlist.items, key = { i, it -> "${it.key}-$i" }) { i, item ->
-                        if (playlist.isShow) EpisodeRow(item, concerts[item.concertId], onClick = { onPlay(i, false) }, onLongClick = if (onSetWatched == null) null else ({ episodeMenuFor = i }))
-                        else EntryRow(i, item, concerts[item.concertId], onClick = { onPlay(i, false) }, onLongClick = if (playlist.auto) null else ({ menuFor = i }))
+                        val focus = if (i == target) Modifier.focusRequester(entryFocus) else Modifier
+                        val open = { onRemember(i); onPlay(i, false) }
+                        if (playlist.isShow) EpisodeRow(item, concerts[item.concertId], onClick = open, onLongClick = if (onSetWatched == null) null else ({ episodeMenuFor = i }), modifier = focus)
+                        else EntryRow(i, item, concerts[item.concertId], onClick = open, onLongClick = if (playlist.auto) null else ({ menuFor = i }), modifier = focus)
                     }
                 }
             }
@@ -174,13 +196,13 @@ fun WatchedMenu(watched: Boolean, onToggle: () -> Unit, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun EntryRow(index: Int, item: PlaylistItem, concert: ConcertSummary?, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
+private fun EntryRow(index: Int, item: PlaylistItem, concert: ConcertSummary?, onClick: () -> Unit, onLongClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val backend = LocalBackend.current
     val missing = concert == null
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
         colors = ClickableSurfaceDefaults.colors(
@@ -248,12 +270,12 @@ fun ShowProgressBar(sp: ShowProgress, modifier: Modifier = Modifier) {
 
 /** A TV show's episode (spec 013): a wide frame with how far it was watched, number, name, length and what it's about. */
 @Composable
-private fun EpisodeRow(item: PlaylistItem, concert: ConcertSummary?, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
+private fun EpisodeRow(item: PlaylistItem, concert: ConcertSummary?, onClick: () -> Unit, onLongClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val backend = LocalBackend.current
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
         colors = ClickableSurfaceDefaults.colors(

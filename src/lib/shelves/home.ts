@@ -104,12 +104,12 @@ export function homeShelves(db: Db): HomeShelf[] {
   ensureDerivedUpToDate(db)
   const shelves: HomeShelf[] = [
     // Started on a TV but not finished, most recently played first (FR-021).
-    { id: "continue", titleKey: "continueWatching", seeAll: null, items: catalogItemsByIds(db, continueWatchingIds(db, LIMIT)) },
+    { id: "continue", titleKey: "continueWatching", seeAll: null, items: catalogItemsByIds(db, continueWatchingIds(db, 200)).filter((i) => !i.home).slice(0, LIMIT) },
     {
       id: "my-list",
       titleKey: "myList",
       seeAll: catalog({ list: true }),
-      items: homeRows(db, "c.id IN (SELECT concert_id FROM watchlist_entry)", "(SELECT w.added_at FROM watchlist_entry w WHERE w.concert_id = c.id) DESC, c.id"),
+      items: rows(db, "c.id IN (SELECT concert_id FROM watchlist_entry)", "(SELECT w.added_at FROM watchlist_entry w WHERE w.concert_id = c.id) DESC, c.id"),
     },
     { id: "recent", titleKey: "recent", seeAll: catalog({ sort: "added", dir: "desc" }), items: rows(db, "", "c.added_at DESC, c.sort_date DESC") },
     { id: "atmos", titleKey: "atmos", seeAll: null, items: rows(db, `json_extract(c.quality, '$.atmos') = 1`, "c.sort_date DESC") },

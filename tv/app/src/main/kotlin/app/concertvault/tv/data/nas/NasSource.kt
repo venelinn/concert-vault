@@ -136,9 +136,10 @@ class NasSource(
     )
 
     override suspend fun home(): ApiResult<Home> {
-        val continueIds = catalog.concerts.filter(::inProgress)
+        // Home videos (spec 018) stay off the Home tab, Continue watching and My list included.
+        val continueIds = catalog.concerts.filter { !it.home && inProgress(it) }
             .sortedByDescending { viewing.progressChange(it.id)?.at ?: it.progressAt ?: "" }
-        val listed = catalog.concerts.filter(::inList)
+        val listed = catalog.concerts.filter { !it.home && inList(it) }
             .sortedByDescending { viewing.listChange(it.id)?.at ?: it.listedAt ?: "" }
         val shelves = buildList {
             if (continueIds.isNotEmpty()) add(Shelf("continue", titles.continueWatching, continueIds.take(SHELF_LIMIT).map(::summary)))
@@ -157,19 +158,20 @@ class NasSource(
     private fun viewingShelves(): List<Shelf> {
         val ownLast = history?.lastPlayed().orEmpty()
         val ownNew = viewing.pendingSessionCounts()
-        val recent = catalog.concerts
+        val concerts = catalog.concerts.filterNot { it.home }
+        val recent = concerts
             .mapNotNull { c -> listOfNotNull(ownLast[c.id], c.lastPlayedAt).maxOrNull()?.let { c to it } }
             .sortedByDescending { it.second }
             .take(VIEWING_LIMIT)
             .map { summary(it.first) }
         val day = today()
         val md = "%02d-%02d".format(day.monthValue, day.dayOfMonth)
-        val onThisDay = catalog.concerts
+        val onThisDay = concerts
             .filter { c -> val d = c.date; d != null && d.length == 10 && d.substring(5) == md && (d.take(4).toIntOrNull() ?: Int.MAX_VALUE) < day.year }
             .sortedByDescending { it.date }
             .take(VIEWING_LIMIT)
             .map(::summary)
-        val mostPlayed = catalog.concerts
+        val mostPlayed = concerts
             .map { c -> c to c.playCount + (ownNew[c.id] ?: 0) }
             .filter { it.second >= 2 }
             .sortedWith(compareByDescending<Pair<ConcertNas, Int>> { it.second }.thenByDescending { it.first.lastPlayedAt ?: "" })

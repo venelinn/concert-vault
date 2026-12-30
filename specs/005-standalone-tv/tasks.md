@@ -1,0 +1,233 @@
+---
+description: "Tasks for spec 005: standalone TV app (Concertio with only file shares)"
+---
+
+# Tasks: Standalone TV app
+
+**Input**: Design documents from `specs/005-standalone-tv/` (plan.md, spec.md with Clarifications
+2026-12-30, research.md S1–S12, data-model.md, contracts/concertio-folder.md, contracts/scan-golden.md,
+quickstart.md)
+
+**Tests**: included. The plan names JVM unit tests (golden scan cases, `SmbAddress`, ids, newest-wins
+merge, upgrade re-keying) and a Node golden test; SC-004 and SC-006 rely on them.
+
+**Organization**: grouped by user story. US1 and US2 (both P1) share one MVP: a fresh TV that adds a
+server, scans and plays. The Concertio folder and standalone extras (FR-005a, FR-012a, FR-019a) are a
+cross-story phase after US3, because restoring needs stable scanning first.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: can run in parallel (different files, no dependency on unfinished tasks)
+- **[Story]**: US1–US6 from spec.md
+
+## Path conventions
+
+`TV/` means `tv/app/src/main/kotlin/app/concertvault/tv/`; `TVTEST/` means
+`tv/app/src/test/kotlin/app/concertvault/tv/`. TV strings go in `tv/app/src/main/res/values/strings.xml`
+(new copy says "Concertio" for the TV app and "Concertio Manager" for the Mac app; research S12). Mac
+side: `src/lib/**` uses relative imports with `.ts` extensions (CLAUDE.md). Every build installed on a
+device gets a new `versionName` in `tv/app/build.gradle.kts` (owner rule). Test on the emulator per
+quickstart.md with `adb -s emulator-5554`, never the owner's TV until T071.
+
+---
+
+## Phase 1: Setup
+
+**Purpose**: test harness and shared fixture both sides depend on.
+
+- [X] T001 [P] Write `scripts/tv-fake-nas.sh` with `up` / `down` / `ip`: build the test library from `tests/fixtures/scan-golden/cases.json` as real files (short ffmpeg videos like `scripts/fixture.ts`, sidecars from `text`) under `fixtures/fake-nas/`, run `dockurr/samba` with user `tv`/`concerts`, share `Concerts` read-only for `tv` and `ConcertioTV` read-write, on host port 1445; `ip` prints the container address (research S10, quickstart §1)
+- [X] T002 [P] Create `tests/fixtures/scan-golden/cases.json` in the format of contracts/scan-golden.md with every case it lists as required (US2 independent test, rule 2, disc folders, `Extras/`, sample file and folder, taper and dotted names, parent-folder artist, "Artist - Collection", venue/city split, audio-only, malformed `.nfo`, placeholder chapter names)
+- [X] T003 Write `tests/unit/scan-golden.test.ts`: build in-memory `DirNode` trees from each case and run `recognize` + `namesFrom` + `resolveDetails` (export `namesFrom` from `src/lib/scan/runner.ts` or move it to `src/lib/scan/names.ts` without behaviour change); compare only the listed `expect` fields; cases with `tvSkip` still run here
+- [X] T004 Add the sample rule (name without extension is `sample` or ends in `-sample`/`.sample`/`_sample`/` sample`, case-insensitive, files and folders) to `src/lib/scan/media-types.ts` and use it in `src/lib/scan/recognize.ts`; T003 must pass with the sample cases (research S2; 0 matching files in the owner's catalog, checked 2026-12-30)
+
+---
+
+## Phase 2: Foundational (blocks every story)
+
+**Purpose**: ports, the index database and the source switch.
+
+- [X] T005 [P] Write `TVTEST/data/smb/SmbAddressTest.kt`: `host`, `host:port`, `[v6]`, `[v6]:port`, spaces trimmed, invalid ports rejected, default 445
+- [X] T006 [P] Create `TV/data/smb/SmbAddress.kt` (`parse`, `format`) passing T005 (research S4)
+- [X] T007 Add `port` (default 445, absent = 445) to `SmbServer` in `TV/data/Settings.kt` and to the backup in `TV/data/backup/SettingsBackup.kt`; the server form's address field parses through `SmbAddress` (data-model.md Settings `smb_servers`)
+- [X] T008 Pass the port to every connect: `client.connect(host, port)` in `TV/data/smb/SmbShares.kt` (`share`, `test`, `listShares`), `TV/data/smb/SmbDataSource.kt`, `TV/data/smb/SmbSyncFiles.kt`; key the share→host map on `host:port`; log `listShares` failures like `test` failures
+- [X] T009 In the server form (the file-server screen in `TV/ui/`), make Test the default focus after the last field instead of Save (spike finding)
+- [X] T010 Create `TV/data/library/LibraryDb.kt`: `SQLiteOpenHelper` for `library.db`, schema v1 with tables `library_folder`, `scan_dir`, `concert`, `media_file`, `library_art`, `band`, `lookup`, `user_fix` and their columns as in data-model.md (`library_folder.*`, `scan_dir.*`, `concert.*`, `media_file.*`, `library_art.*`, `band.*`, `lookup.*`, `user_fix.*`), foreign keys on, WAL; small typed read/write helpers, every folder write in one transaction (research S1)
+- [X] T011 [P] Write `TVTEST/data/library/ConcertIdsTest.kt`: `lib-` ids from location keys (NFC, lower case, trimmed `/`), same id for the same concert on two "TVs", different ids for different paths (contracts/concertio-folder.md Concert ids)
+- [X] T012 [P] Create `TV/data/library/ConcertIds.kt` (concert id, `library_folder.id`, `media_file.id`, `library_art.id` per data-model.md) passing T011
+- [X] T013 Add settings keys to `TV/data/Settings.kt`: `library_folders`, `lookups_on` (default false), `tmdb_key`, `fanart_key`, `last_scan_at` (data-model.md Settings); `sync_share` doubles as the Concertio folder (no new key)
+
+**Checkpoint**: SMB works with ports; `library.db` opens; ids are stable.
+
+---
+
+## Phase 3: User Story 1 - Set up a new TV with only a file server (P1) 🎯 MVP
+
+**Goal**: fresh install → add a server → pick folders → Home with "Scanning…", no Mac asked for.
+
+**Independent Test**: quickstart Q1, Q2, Q3, Q6 on the emulator with the fake NAS.
+
+- [X] T014 [US1] Create `TV/ui/WelcomeScreen.kt`: "Add a file server" (primary), "Use a Concertio Manager catalog", "Pair with a Mac" (secondary), strings in `strings.xml` (research S8, FR-001)
+- [X] T015 [US1] Create `TV/ui/LibraryFoldersScreen.kt`: list library folders with status, "Add a folder" (reuses the share/folder picker with an "Add this folder" action instead of "Use this folder"), remove (with a confirm that says My list and progress for its concerts go), "Scan now"; refuse a folder inside the Concertio folder and vice versa (FR-003, FR-005a)
+- [ ] T016 [US1] Store added folders in `library_folder` (data-model.md `library_folder.id`, `library_folder.share`, `library_folder.path`) and mirror them in the `library_folders` setting; removing deletes its concerts and their viewing changes (spec edge case) — *2026-12-30: folders are stored and removing one drops its concerts (scan); dropping their viewing changes is still to do.*
+- [X] T017 [US1] Add a Library section to Settings (Connection area in `TV/ui/`) linking to `LibraryFoldersScreen` and keeping "Catalog folder" and "Pair with the Mac" as optional extras (FR-005)
+- [X] T018 [US1] Change the start decision in `TV/App.kt`: nothing configured → `Screen.Welcome`; library folders configured → `LibrarySource` (T028) and Home, with `NasCheck.NoCatalog` treated as the normal standalone state, not an error; existing catalog-folder and paired TVs unchanged (FR-004, FR-018)
+- [X] T019 [US1] Show scan status on Home ("Scanning… 120 of ~500", then nothing) from the scanner's progress flow in `TV/App.kt` / the Home screen in `TV/ui/` (US1-4)
+- [X] T019a [US1] Folder kind (FR-003a): `LibraryFolderRef.kind`, `concert.content` (db v2), home videos one item per file (`Recognize(eachFile)`, `Setlist.trackTitle`), `film`/`home` flags and Home-videos playlists in `LibraryCatalog`; `TV/ui/FolderKindScreen.kt` after Add this folder and as each folder's options (kind, Scan again, Remove); folder rows with kind and count in `TV/ui/LibraryScreen.kt`
+
+---
+
+## Phase 4: User Story 2 - The library describes itself from the folders (P1) 🎯 MVP
+
+**Goal**: scanned folders become correct concerts with names, art, quality and `.chapters.txt` setlists.
+
+**Independent Test**: quickstart Q4 and Q5; `ScanGoldenTest` green.
+
+### Tests
+
+- [X] T020 [P] [US2] Write `TVTEST/data/library/ScanGoldenTest.kt`: read `File("../../tests/fixtures/scan-golden/cases.json")` (as `SongKeyTest.kt` reads `song-keys.json`), run the Kotlin port, compare listed `expect` fields, skip `tvSkip` cases with their reason (contracts/scan-golden.md)
+
+### Scanner port (`TV/data/library/scan/`, pure functions mirroring the TS modules)
+
+- [X] T021 [P] [US2] `MediaTypes.kt` from `src/lib/scan/media-types.ts` (extension sets, `DISC_FOLDER_RE`, `IGNORED_FOLDER_RE`, `.vob` ignore, `posterRank`/`backdropRank`, the sample rule from T004)
+- [X] T022 [P] [US2] `ParseName.kt` from `src/lib/parse/name.ts` (`parseName`, `stripDiscMarker`, `discNumber`) and `src/lib/parse/date.ts`
+- [X] T023 [P] [US2] `Nfo.kt` from `src/lib/scan/nfo.ts` (`<movie>`, `<musicvideo>`, `<streamdetails>` width for resolution; malformed → null)
+- [X] T024 [P] [US2] `Setlist.kt` from `src/lib/setlist.ts` (`.chapters.txt` parse, `GENERIC` placeholder names) (`Various.kt` / `parsePerformers` deferred until the TV shows `.nfo` performers)
+- [X] T025 [US2] `Recognize.kt` from `src/lib/scan/recognize.ts` (rules 1, 2, 3, 3a, sidecar `<stem>-poster`/`-fanart`; not 2b episodes or home-video mode) and `NamesFrom.kt` from the `namesFrom` rules (T003); `Details.kt` from `src/lib/scan/details.ts` (`.nfo` > name; no tags on the TV); resolution from `.nfo` or name tokens / `BDMV` / `VIDEO_TS` (research S5); T020 green
+
+### Scanning and the source
+
+- [X] T026 [US2] Create `TV/data/library/LibraryScanner.kt`: per library folder, list directories over SMB (max 2 requests in flight), build the tree, run `Recognize` + `NamesFrom` + `Details`, read only sidecars (`.nfo`, `.chapters.txt`; images handled by T027), write each folder's concerts and files in one transaction (data-model.md `concert.*`, `media_file.location`, `media_file.role`, `media_file.disc`, `media_file.chapters`), expose a progress `StateFlow`, add concerts as found; never open videos, never write to a share (research S5, FR-006/007/009)
+- [X] T027 [US2] Create `TV/data/library/LibraryArt.kt`: copy local `poster`/`fanart`/`clearlogo` (and `<name>-…` forms, `posterRank`) over SMB once, resize to card and backdrop WebP under `files/library-art/`, keyed per data-model.md `library_art.id`; set `concert.poster`/`backdrop`/`logo` — *2026-12-30: copied as-is under `files/library/files/art/`; resizing to WebP still to do (Coil downsamples on load).*
+- [X] T028 [US2] Create `TV/data/library/LibrarySource.kt` implementing `CatalogSource`: load `concert` + `media_file` into `ConcertNas`-shaped values (playlist items with `location`, art as local paths, `searchText` normalized like the snapshot's), reuse `NasFilters.kt`, shelves and `ViewingLog`/`SessionStore` exactly as `NasSource` does; return no band members, Collections or Stats (data-model.md In-memory projection) — *2026-12-30: built as `LibraryCatalog.build()` → `NasCatalog`, shown through the existing `NasSource` with a `SnapshotStore` over the library art folder.*
+- [X] T029 [US2] Feed `LibrarySource` concerts into the search index in `TV/App.kt` (`CatalogIndex.toIndex()`, songs from `media_file.chapters`) and refresh it as the scan adds concerts
+- [ ] T030 [P] [US2] Generated poster for concerts with no art: a Compose drawing (artist, title, date on the theme's colours) where cards and the concert page show a poster (`TV/ui/`), no file written (US2-5) — *2026-12-30: for now cards without art show the existing text placeholder (artist/title).*
+- [X] T031 [US2] Play scanned concerts: `media_file.location` → `smb://` through the existing `SmbDataSource` with the server's port; setlist panel and jump-to-song from `media_file.chapters` (US2-4, `.chapters.txt` only in this release)
+
+**Checkpoint (MVP)**: quickstart Q1–Q6 pass on the emulator; bump `versionName` (minor) for the MVP build.
+
+---
+
+## Phase 5: User Story 3 - Rescans keep the library current (P2)
+
+**Goal**: background rescans read only changed folders; data survives renames and unreachable servers.
+
+**Independent Test**: quickstart Q7, Q8, Q9.
+
+- [ ] T032 [P] [US3] Write `TVTEST/data/library/RescanTest.kt` over a fake `SyncFiles`-style listing: unchanged fingerprint skips parsing; added/removed folders change only those concerts; a moved folder with the same file names and sizes keeps its viewing data under the new id; unreachable folder keeps its concerts unavailable
+- [ ] T033 [US3] Fingerprints in `LibraryScanner.kt`: SHA-256 of sorted `name|size|mtime` per directory into data-model.md `scan_dir.fingerprint`; skip subtrees whose fingerprint is unchanged (FR-010, SC-003)
+- [ ] T034 [US3] Concert lifecycle in `LibraryScanner.kt`: update `concert.seen_at`; remove concerts missing from a reachable folder (and their viewing changes); unreachable folder → `library_folder.reachable` = 0 and `concert.available` = 0, nothing removed (data-model.md `concert` lifecycle, FR-011)
+- [ ] T035 [US3] Moved-concert check in `TV/data/library/ConcertIds.kt` + scanner: a new concert whose files match a vanished one by names and `media_file.size` takes over its viewing data by logging re-keyed changes (My list, progress, watched, playlist items) in `ViewingLog` (research S3)
+- [ ] T036 [US3] Auto-scan at app start when `last_scan_at` is older than 4 h, after adding a folder, and on "Scan now"; one scan at a time; power loss mid-scan leaves a consistent db (per-folder transactions) and the next scan redoes the folder (FR-012, edge case)
+- [ ] T037 [US3] Pause between folders while the player is active (gate on the player's state flow) so playback never buffers because of a scan (FR-009, SC-005)
+- [ ] T038 [US3] Refused login during a scan: stop that server's folders, show "Login refused" on the Library screen pointing to the server settings, never retry automatically (edge case, FR-002)
+
+---
+
+## Phase 6: Concertio folder and standalone extras (FR-005a, FR-012a)
+
+**Goal**: an optional folder restores a reset TV; playlists, history and song search work standalone.
+
+**Independent Test**: quickstart Q13 and Q15.
+
+- [ ] T039 [P] Write `TVTEST/data/library/ConcertioFolderTest.kt`: newest-wins merge of several `viewing/*.json` (the Mac's rules from nas-snapshot.md), kind `fix`, compaction to the newest change per concert and kind group, a TV never writing another TV's file
+- [ ] T040 Create `TV/data/library/ConcertioFolder.kt`: when `sync_share` is set and has no `manifest.json`, read every `viewing/*.json` and apply them newest-wins into local state; write only this TV's `viewing/<deviceId>.json` (whole compacted history, no watermark) and `tv-settings.json` (contracts/concertio-folder.md)
+- [ ] T041 Extend `TV/data/backup/SettingsBackup.kt` with `libraryFolders`, `lookupsOn` and server `port`; restore on a fresh TV pointed at the folder (asks only for passwords); API keys never written (contracts/concertio-folder.md `tv-settings.json` additions, FR-005a)
+- [ ] T042 Let the user choose the Concertio folder from the Library screen (reusing the catalog-folder picker, writes `sync_share`), with copy explaining it's optional and must not be inside a library folder
+- [ ] T043 [P] Standalone extras in `LibrarySource.kt` and the UI: playlists (concerts and songs), watch history (On this day, recently watched) and song search over the index; hide Band members, Collections and Stats instead of showing them empty (FR-012a)
+
+---
+
+## Phase 7: User Story 4 - Optional online lookup, like Kodi (P2)
+
+**Goal**: opt-in lookups fill missing art and band info; nothing goes out while off.
+
+**Independent Test**: quickstart Q10 and Q11.
+
+- [ ] T044 [P] [US4] Write `TVTEST/data/library/LibraryHttpTest.kt`: refuses every request while `lookups_on` is false; per-host pacing; Wikimedia User-Agent with the repo URL; and a source scan that fails if `TV/data/library/` or `TV/ui/` use any HTTP client other than `LibraryHttp` or hand Coil an `http(s)` URL (research S6, SC-006)
+- [ ] T045 [US4] Create `TV/data/library/lookup/LibraryHttp.kt`: the only internet path (okhttp), gated on `lookups_on`, pacing as the Mac's `src/lib/online/http.ts` (MusicBrainz ≈ 1.1 s, Wikimedia 1 s, fanart 400 ms), downloads images into `files/library-art/` itself
+- [ ] T046 [P] [US4] `lookup/MusicBrainz.kt` (artist search → MBID; release-group search, score ≥ 85) and `lookup/CoverArt.kt` (Cover Art Archive `front-1200`) with the Mac's queries (artist, title, year only)
+- [ ] T047 [P] [US4] `lookup/TheAudioDb.kt` (`artist-mb.php`, free key `123`) and `lookup/Wikipedia.kt` (`page/summary` bio fallback)
+- [ ] T048 [P] [US4] `lookup/Tmdb.kt` and `lookup/Fanart.kt`, used only when `tmdb_key` / `fanart_key` are set; `lookup/Match.kt` porting `src/lib/online/match.ts` scoring
+- [ ] T049 [US4] Background lookup run after each scan in the scanner's scope: concerts without poster and bands without info first, local `.nfo`/art always win, results into data-model.md `band.*`, `lookup.result`, `concert.source_*`; set `band.looked_up_at` / `lookup.looked_up_at` even when nothing is found and don't repeat until asked; pause during playback (FR-014–FR-016a)
+- [ ] T050 [US4] Create `TV/ui/LookupsSettings.kt`: the switch (off by default, copy says what is sent), optional TMDb and fanart.tv keys shown masked, "Look up again"; keys only in private settings (FR-013, FR-014)
+- [ ] T051 [US4] Band page and concert page show band photo, background, logo and bio from `band` when present (existing band UI in `TV/ui/`)
+
+---
+
+## Phase 8: User Story 5 - Fix a wrong match with the remote (P3)
+
+**Goal**: pick another match or the folder name; the choice survives rescans and restores.
+
+**Independent Test**: quickstart Q12 and the fix part of Q13.
+
+- [ ] T052 [US5] Create `TV/ui/FixMatchPanel.kt`: up to 6 lookup results (when lookups are on) and "Use folder name", from the concert page's menu
+- [ ] T053 [US5] Store the choice in data-model.md `user_fix.choice` / `user_fix.at`, apply it after every scan in `LibraryScanner.kt`, and log a viewing change of kind `fix` so the Concertio folder carries it (contracts/concertio-folder.md kind `fix`, FR-017)
+
+---
+
+## Phase 9: User Story 6 - The Mac app as an upgrade (P3)
+
+**Goal**: Manager catalogs keep working, merge with scanned folders, and can take over a Concertio folder.
+
+**Independent Test**: quickstart Q14 and Q16.
+
+- [ ] T054 [P] [US6] Write `TVTEST/data/library/UpgradeTest.kt`: map `lib-` ids to catalog ids by `playlist[]`/`extras[]` locations, then by folder; re-keyed changes appended with fresh `at`; unmapped `lib-` changes left alone; playlists' item ids rewritten
+- [ ] T055 [US6] Catalog + scanned merge in `TV/App.kt` / `TV/data/nas/NasSource.kt`: catalog concerts first, a scanned concert hidden when any of its files' locations is in a catalog concert's `playlist[]` or `extras[]` (research S7, FR-019)
+- [ ] T056 [US6] Upgrade in `TV/data/library/ConcertioFolder.kt`: when a known `manifest.json` appears in the Concertio folder, map ids (T054), append the current state of mapped concerts under catalog ids to this TV's viewing file, then switch to `NasSource` keeping library folders not covered by the catalog (contracts/concertio-folder.md "When a Concertio Manager starts publishing here", FR-019a)
+- [ ] T057 [US6] Existing-install migration: a TV with a catalog folder or a pairing and no library folders starts exactly as before (no Welcome screen, no scan); old `smb_servers` without `port` mean 445 (FR-018, SC-007)
+
+---
+
+## Phase 10: Setlists inside videos (completes US2-4)
+
+**Goal**: setlists stored as chapters inside MKV/MP4 files, read without ffprobe.
+
+**Independent Test**: a fake-NAS MKV and MP4 with embedded chapters show their setlists after the chapter pass.
+
+- [ ] T058 [P] [US2] Write `TVTEST/data/library/ChapterReaderTest.kt` with tiny MKV and MP4 files in `tv/app/src/test/resources/chapters/` (made with ffmpeg: Matroska `Chapters`, MP4 `chpl` and QuickTime chapter track)
+- [ ] T059 [US2] Create `TV/data/library/ChapterReader.kt`: read only the bytes needed over SMB (Matroska `SeekHead` → `Chapters`; MP4 `moov/udta/chpl` or the chapter text track), generic names via `Setlist.kt` `GENERIC`
+- [ ] T060 [US2] Low-priority chapter pass after scans and lookups for files with data-model.md `media_file.chapters_read_at` null; `.chapters.txt` wins; pause during playback; refresh song search
+- [ ] T061 [US2] Add embedded-chapter MKV and MP4 cases to `scripts/tv-fake-nas.sh`'s library
+
+---
+
+## Phase 11: Polish & cross-cutting
+
+- [ ] T062 [P] Write `scripts/tv-parity.ts`: read a pulled `library.db` and the Mac catalog (`data/concert-vault.db`, read-only), match by file location, report artist and title-or-date agreement and the misses (SC-004, quickstart Q15b)
+- [ ] T063 Run Q15b against the owner's real NAS with a read-only login on the emulator; fix scanner gaps through new golden cases until ≥ 90% (SC-004)
+- [ ] T064 [P] Memory check on a 10,000-concert fake library (`pnpm fixture -- --large` copied into the fake NAS): heap and db size within research S11 on the emulator with a 2 GB profile (FR-020)
+- [ ] T065 [P] Timing check: first concerts ≤ 30 s, 500 concerts ≤ 10 min, no-change rescan ≤ 1 min on the fake NAS (SC-002, SC-003)
+- [ ] T066 [P] Update `specs/ROADMAP.md`: "TV app builds its own catalog" done in 005; "Catalog folder in the cloud" partly covered by spec 020
+- [ ] T067 [P] Update `CLAUDE.md` feature notes with spec 005 (standalone TV, `data/library/`, golden fixture rule, fake-NAS quickstart)
+- [ ] T068 Run `pnpm test`, `pnpm typecheck`, `pnpm lint` and `(cd tv && ./gradlew testDebugUnitTest lint)`; all clean
+- [ ] T069 Walk every quickstart scenario Q1–Q15 on the emulator with screenshots of each state
+- [ ] T070 Bump `versionName` in `tv/app/build.gradle.kts` (minor: new feature) for the release build
+- [ ] T071 Owner's TV (quickstart Q16): snapshot + restore script first (owner rule, `~/Documents/chromecast-backup`), update in place, check library, My list and progress unchanged with screenshots; then `/tv-apk-release`
+
+---
+
+## Dependencies
+
+- Phase 1 → Phase 2 → US1 + US2 (MVP, Phases 3–4; US1's T018 needs US2's T028).
+- US3 (Phase 5) needs the MVP. Phase 6 (Concertio folder, FR-012a) needs US3's stable ids and moves.
+- US4 (Phase 7) needs the MVP; independent of US3 and Phase 6.
+- US5 (Phase 8) needs US4 for matches ("Use folder name" works without it) and Phase 6 for carrying fixes.
+- US6 (Phase 9) needs Phase 6.
+- Phase 10 needs the MVP only; can run beside US3–US6.
+- Polish last; T071 after everything else is checked on the emulator.
+
+## Parallel examples
+
+- Phase 1: T001, T002 together; T003 after T002; T004 after T003.
+- Phase 2: T005+T006, T011+T012, T010 side by side.
+- US2: T020–T024 together (separate files), then T025; T030 beside T026–T029.
+- US4: T046, T047, T048 together after T045.
+- Polish: T062, T064, T065, T066, T067 together.
+
+## Implementation strategy
+
+1. **MVP** = Phases 1–4: a fresh emulator TV adds the fake NAS, scans and plays with names, art and
+   `.chapters.txt` setlists. Stop and run quickstart Q1–Q6.
+2. Then US3 (rescans), Phase 6 (Concertio folder, standalone extras), US4 (lookups), US5, US6, the
+   chapter pass, and polish, each checked on the emulator before the next.
+3. The owner's TV is touched once, at T071, after a backup.

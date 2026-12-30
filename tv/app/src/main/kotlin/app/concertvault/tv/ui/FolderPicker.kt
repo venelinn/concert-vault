@@ -1,5 +1,6 @@
 package app.concertvault.tv.ui
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,6 +54,9 @@ fun FolderPicker(
     listFolders: suspend (SmbServer, share: String, path: String) -> Result<List<String>>,
     onPick: (server: SmbServer, folder: String) -> Unit,
     onBack: () -> Unit,
+    /** Heading and pick button; the catalog folder's by default (spec 005 reuses it for library folders). */
+    title: String? = null,
+    useLabel: String? = null,
 ) {
     var place by remember { mutableStateOf(Place()) }
     var entries by remember { mutableStateOf<List<String>?>(null) }
@@ -96,12 +100,12 @@ fun FolderPicker(
             },
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.picker_title), style = MaterialTheme.typography.headlineSmall)
+        Text(title ?: stringResource(R.string.picker_title), style = MaterialTheme.typography.headlineSmall)
         Text(where.ifBlank { stringResource(R.string.picker_choose_server) }, style = MaterialTheme.typography.bodyLarge, color = Palette.TextMuted)
         if (place.share != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PillButton(
-                    stringResource(R.string.picker_use),
+                    useLabel ?: stringResource(R.string.picker_use),
                     onClick = { onPick(place.server!!, (listOf(place.share!!) + place.path).joinToString("/")) },
                     primary = true,
                     modifier = Modifier.focusRequester(use),
@@ -110,8 +114,42 @@ fun FolderPicker(
         }
         when {
             entries == null -> Text(stringResource(R.string.loading), color = Palette.TextMuted)
+            // A server that logs in but won't list its shares isn't a login problem: the hint below says what to do.
+            error && place.server != null && place.share == null -> {}
             error -> Text(stringResource(R.string.picker_error), color = Palette.Error)
             entries!!.isEmpty() -> Text(stringResource(R.string.picker_empty), color = Palette.TextMuted)
+        }
+        // Some servers (a Mac with a Sharing Only user) won't list their shares: type the share's name.
+        if (error && place.server != null && place.share == null) {
+            var typed by remember { mutableStateOf("") }
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            // A Mac names its shares with a curly apostrophe ("Venelin’s Public Folder"): a typed ' also
+            // finds it, so the name can be typed on any keyboard.
+            fun open() {
+                val name = typed.trim().trim('/').takeIf { it.isNotEmpty() } ?: return
+                val server = place.server ?: return
+                scope.launch {
+                    val candidates = listOf(name, name.replace('\'', '’')).distinct()
+                    val found = candidates.firstOrNull { listFolders(server, it, "").isSuccess } ?: name
+                    place = place.copy(share = found)
+                }
+            }
+            Text(stringResource(R.string.picker_type_share_hint), color = Palette.TextMuted, modifier = Modifier.width(760.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
+                TvTextField(
+                    stringResource(R.string.picker_share_name),
+                    typed,
+                    { typed = it },
+                    placeholder = stringResource(R.string.picker_share_example),
+                    width = 420.dp,
+                    onDone = { open() },
+                )
+                PillButton(
+                    stringResource(R.string.picker_open_share),
+                    onClick = { open() },
+                    enabled = typed.isNotBlank(),
+                )
+            }
         }
         LazyColumn(Modifier.width(760.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             items(entries.orEmpty(), key = { it }) { name ->

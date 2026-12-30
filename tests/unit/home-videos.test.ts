@@ -14,6 +14,9 @@ import { DEFAULT_STATE } from "../../src/lib/search/url-state.ts"
 import { recognize, type DirNode } from "../../src/lib/scan/recognize.ts"
 import { adoptFoldersAsFiles } from "../../src/lib/scan/runner.ts"
 import { replaceMediaFiles } from "../../src/lib/db/concerts.ts"
+import { reportProgress } from "../../src/lib/db/progress.ts"
+import { addToList } from "../../src/lib/db/watchlist.ts"
+import { homeShelves } from "../../src/lib/shelves/home.ts"
 
 const NOW = "2026-01-01T00:00:00.000Z"
 
@@ -110,4 +113,20 @@ test("a folder item hands its details to its longest video when its folder becom
   assert.equal(c.rel_path, "VenVess/VenVess Wedding.mkv")
   assert.equal(c.kind, "file")
   assert.equal(c.artist_override, "Ven & Vess Wedding")
+})
+
+test("no Home row shows a home video, Continue watching and My list included", () => {
+  const { db, concerts, lea, add } = seed()
+  const gig = add(concerts, "Metallica - Seattle 1989.mkv", "Metallica")
+  setHomeVideos(db, lea, true)
+  const jazz = add(lea, "Lea Jazz 10-03-2020.mkv", "Lea Jazz")
+  for (const id of [gig, jazz]) {
+    reportProgress(db, id, { fileId: null, positionSeconds: 200, playedSeconds: 200, durationSeconds: 600 })
+    addToList(db, id)
+  }
+  const shelves = homeShelves(db)
+  assert.ok(shelves.find((s) => s.id === "continue")!.items.some((i) => i.id === gig))
+  for (const s of shelves) assert.ok(!s.items.some((i) => i.id === jazz), s.id)
+  // The My list page still has it.
+  assert.ok(catalogQuery(db, { ...DEFAULT_STATE, group: false, list: true }).items.some((i) => i.id === jazz))
 })

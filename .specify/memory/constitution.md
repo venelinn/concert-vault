@@ -1,4 +1,20 @@
 <!--
+Sync Impact Report (3.10.0 → 3.11.0, MINOR, 2026-12-30, specs 005, 019, 020)
+- Title and wording: the products are named Concertio Manager (the Mac web app, formerly Concert
+  Vault), Concertio (the Google TV app) and Concertio Studio (the concert-chapters app). Technical
+  identifiers (TV applicationId `app.concertvault.tv`, database and setting names, the NAS folder
+  `ConcertVaultTV`, repository and package names) stay as they are, so updates in place keep data.
+- Principle I: new "TV online lookups" exception (spec 005): opt-in on that TV, off by default,
+  minimal queries, keys stay on the TV; zero internet requests while off.
+- Principle I: new "Google Drive backup" exception (spec 020): the owner's own Google account,
+  `drive.file` scope, a visible "Concertio" folder, the backup export only, owner-started or an
+  owner-enabled schedule; restore allowed; the Google token is stored like API keys.
+- Principle III: the TV client may also stand alone on a read-only index of the owner's shares.
+- Technology Constraints, Storage: the blanket "cloud storage violates I and II" rule now excepts the
+  Drive backup copy only; a hosted or cloud live database is still not allowed. Clients and External
+  metadata services mention the TV lookups and keys.
+- Templates: no change needed. Follow-up: rename copy in the apps (spec 019), CLAUDE.md title.
+
 Sync Impact Report (3.9.0 → 3.10.0, MINOR, 2026-12-20, spec 011)
 - Principle I and Technology Constraints: owner viewing data now includes playlists (named lists of
   concerts and songs). They change in production too, are exported in backups, are written by TVs
@@ -29,13 +45,18 @@ Sync Impact Report (3.5.0 → 3.6.0, MINOR, 2026-12-09, spec 007)
   speech recogniser on a button press only.
 - Templates: no change needed. Follow-up: none.
 -->
-# Concert Vault Constitution
+# Concertio Constitution
 
 ## Core Principles
 
 ### I. Private by Default
 
-Concert Vault is a single-user catalog of the owner's downloaded concerts.
+Concertio is a single-user catalog of the owner's downloaded concerts. It is made of three apps:
+**Concertio Manager** (the web app on the Mac, formerly Concert Vault; "the Mac app" below),
+**Concertio** (the Google TV app; "the TV" below) and **Concertio Studio** (the separate
+concert-chapters app). Technical identifiers that existing installs depend on (the TV's
+applicationId `app.concertvault.tv`, database and setting names, the NAS folder `ConcertVaultTV`,
+repository and package names) MUST NOT be renamed without a migration that keeps the owner's data.
 
 - All catalog data (metadata, notes, tags, settings) MUST be stored locally on the owner's machine.
 - The app MUST NOT send catalog data, file paths, usage data or telemetry to any third party.
@@ -89,6 +110,21 @@ Concert Vault is a single-user catalog of the owner's downloaded concerts.
   switch off in the TV app, and MAY use the TV's system speech recogniser for search, only after the
   owner presses the microphone button; no catalog data is passed to the recogniser. Watch history, like
   all viewing data, is exported in backups and never published or sent to third parties.
+- **TV online lookups**: a TV that builds its own index of the owner's shared folders MAY look up
+  missing posters, backgrounds, band photos and band information online. Lookups MUST be off by
+  default and turned on only by the user in that TV's settings; while they are off the TV MUST make no
+  internet requests at all. Lookups send only artist, title and year (and service ids found earlier),
+  never file paths, share names or viewing data. Local `.nfo` details and artwork win over online
+  results. API keys entered on a TV stay on that TV, are never shown in full, and are never exported,
+  written to the sync folder or published.
+- **Google Drive backup**: the owner MAY connect their own Google account in the Mac app's Settings →
+  Backup and save the backup export to a visible "Concertio" folder in their own Google Drive, using
+  only the `drive.file` permission (files the app created). It MUST be off by default and run only
+  when the owner starts it or on a schedule the owner turned on. It sends only the backup export, with
+  the same content rules as a local backup (API keys, pairing tokens, file-share logins and the Google
+  token are never included), and to no other service. The owner MAY restore from a Drive backup. The
+  Google sign-in token is stored like API keys: on the Mac only, never exported or published, and
+  removed when the owner disconnects. The live catalog never lives in or syncs with the cloud.
 
 Rationale: the catalog reflects a personal collection. Keeping it private is the product's
 baseline promise, not an add-on feature.
@@ -117,8 +153,9 @@ the files it describes.
 - Prefer platform and framework built-ins over libraries, and one process over several.
   There is no separate backend service unless a plan proves that Next.js alone cannot do it.
 - The Android TV client (spec 002) is the one justified second codebase: playing the library on
-  a TV needs a native player. It MUST stay a thin client of the local catalog, and any further
-  client MUST be justified the same way.
+  a TV needs a native player. It MUST stay a thin client of the Mac's catalog, or, on a TV without
+  one, of its own read-only index of the owner's shares (Principle I); full editing stays in the Mac
+  app. Any further client MUST be justified the same way.
 
 Rationale: this is a personal tool maintained by one person. Every moving part is a long-term
 maintenance cost with no team to share it.
@@ -131,7 +168,7 @@ maintenance cost with no team to share it.
   `fanart.jpg`, `clearlogo.png` and their `<name>-poster.jpg` forms), following the Kodi/Jellyfin
   conventions — ONLY when the owner turns this on for a source or explicitly asks ("Save to folder").
   It MUST NOT overwrite a sidecar it did not create, and MUST record which sidecars it wrote.
-- **Convert to MKV exception**: the owner's Concert Chapters app (started from Settings → Chapters)
+- **Convert to MKV exception**: the owner's Concertio Studio app (started from Settings → Chapters)
   MAY write a new MKV beside a video when the owner asks for it, for that one video. Every stream is
   copied as it is (no re-encoding), and the new file is kept under a hidden name until it has been
   checked packet by packet against the original. The original MAY then be moved to the macOS Trash,
@@ -172,18 +209,22 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
   services, apart from sending friend pick lists to its own host's form handling (Principle I).
 - **Clients**: a native Android TV client lives in this repository under `tv/` and is installed
   directly on the owner's devices (no app store). It keeps no catalog copy of its own, except the
-  read-only shared snapshot or a read-only index of the owner's shared folders (Principle I); the Mac's local catalog stays the only source of truth. Its signing key and device credentials are never
-  committed or exported.
+  read-only shared snapshot or a read-only index of the owner's shared folders (Principle I); the Mac's local catalog stays the only source of truth. Its signing key, device credentials and any API
+  keys entered on it are never committed or exported.
 - **Owner viewing data** (watch list, playlists, playback progress, watched marks, watch history) MAY change while the app
   runs in production mode; it lives in the local store and is included in the export
   (Principle IV), but never in the published snapshot.
-- **Storage**: a local, embedded, file-based store (for example SQLite) on the Mac. Using a hosted
-  database or cloud storage violates Principles I and II. Shared folders on the home network hold
-  copies only (the snapshot, backups), never the live database: SQLite is not opened over a network
-  share.
+- **Storage**: a local, embedded, file-based store (for example SQLite) on the Mac, and on a TV its
+  own local store for the snapshot copy or its index. Using a hosted database or cloud storage for the
+  live catalog violates Principles I and II. The only cloud copy allowed is the owner's Google Drive
+  backup (Principle I). Shared folders on the home network and Drive hold copies only (the snapshot,
+  backups), never the live database: SQLite is not opened over a network share or from the cloud.
 - **Dependencies**: no dependency may phone home or require a network connection at runtime.
-- **External metadata services** (TMDb, MusicBrainz/Cover Art Archive, TheAudioDB, Wikipedia) may
-  be used only under Principle I: opt-in, owner-triggered, minimal queries (artist, title, year).
+- **External metadata services** (TMDb, MusicBrainz/Cover Art Archive, TheAudioDB, fanart.tv,
+  Wikipedia) may be used only under Principle I: opt-in, owner-triggered, minimal queries (artist,
+  title, year), from the Mac app or, with TV online lookups turned on, from a TV.
+- **Google Drive** is used only for the owner's backup (Principle I), through its official API with
+  the `drive.file` permission.
 
 ## Development Workflow
 
@@ -211,4 +252,4 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
   design, and `/speckit-analyze` flags violations. Exceptions MUST be written down with a
   justification and never introduced silently.
 
-**Version**: 3.10.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-20
+**Version**: 3.11.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-30

@@ -31,15 +31,27 @@ export function isMedia(name: string): boolean {
 
 /** Raw disc structures, kept on disk as backups but never catalogued: Blu-ray (BDMV, its CERTIFICATE,
  *  MakeMKV's backup) and DVD (VIDEO_TS, AUDIO_TS). The playable copy is the .mkv beside them, if any. */
-export const IGNORED_FOLDER_RE = /^(?:bdmv|certificate|makemkv|video_ts|audio_ts)$/i
+export const IGNORED_FOLDER_RE = /^(?:bdmv|certificate|makemkv|video_ts|audio_ts|samples?)$/i
 
 export function isIgnoredFolder(name: string): boolean {
   return IGNORED_FOLDER_RE.test(name.trim())
 }
 
-/** Raw DVD video (VTS_01_1.VOB …), also when copied out of its VIDEO_TS folder. */
+/** A release's short preview clip ("sample.mkv", "show-sample.mkv"), skipped like a sample folder (spec 005). */
+const SAMPLE_STEM_RE = /(?:^|[-_. ])sample$/i
+
+/** A trailer clip ("trailer.mp4", "show-trailer.mkv"): an extra when its folder holds the show (spec 005). */
+const TRAILER_STEM_RE = /(?:^|[-_. ])trailer$/i
+
+const stemOf = (name: string) => name.replace(/\.[^.]+$/, "").trim()
+
+export function isTrailerFile(name: string): boolean {
+  return TRAILER_STEM_RE.test(stemOf(name))
+}
+
+/** Raw DVD video (VTS_01_1.VOB …), also when copied out of its VIDEO_TS folder, and sample clips. */
 export function isIgnoredFile(name: string): boolean {
-  return extensionOf(name) === "vob"
+  return extensionOf(name) === "vob" || SAMPLE_STEM_RE.test(stemOf(name))
 }
 
 export function isDiscFolder(name: string): boolean {

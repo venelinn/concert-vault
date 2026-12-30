@@ -241,7 +241,7 @@ fun PlayerScreen(
     var shapeOpen by remember { mutableStateOf(false) }
     var shape by remember(concert.id) { mutableStateOf(PictureShape.of(rememberedShape)) }
     // The file's own shape (width × pixel shape ÷ height), for "As the file says: 4:3".
-    var fileRatio by remember { mutableStateOf<Float?>(null) }
+    var fileRatio by remember(concert.id) { mutableStateOf<Float?>(null) }
     // "What's wrong?": the Flag button's reasons (spec 010).
     var flagOpen by remember { mutableStateOf(false) }
     // Subtitles on screen: a track is selected and shown ("Off" only hides it, so turning it back on is instant).
@@ -363,6 +363,8 @@ fun PlayerScreen(
             }
         }
         player.addListener(listener)
+        // The size may be known already (the listener comes after the player starts preparing).
+        listener.onVideoSizeChanged(player.videoSize)
         player.addAnalyticsListener(analytics)
         onDispose {
             report()
@@ -693,6 +695,7 @@ fun PlayerScreen(
                 }
             },
     ) {
+        val boxRatio = shape.ratio ?: fileRatio
         if (concert.playlist.isEmpty()) {
             Text(stringResource(R.string.player_nothing), Modifier.align(Alignment.Center), style = MaterialTheme.typography.headlineSmall)
         } else {
@@ -708,14 +711,28 @@ fun PlayerScreen(
                     }
                 },
                 update = { view ->
-                    // A chosen shape: the box below has that shape and the picture fills it (stretched).
-                    view.resizeMode = if (shape.ratio == null) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    // The box below has the picture's shape (the chosen one, else the file's) and the picture
+                    // fills it. Automatic used to leave the shape to PlayerView, whose re-layout inside Compose
+                    // could lag: a 4:3 video started stretched wide until a pause or skip redrew it.
+                    view.resizeMode = if (boxRatio == null) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    // The video surface takes a new size only when the window next draws; with nothing else
+                    // changing on screen it kept the old one (1920 wide) until a pause showed the controls.
+                    if (view.getTag(R.id.player_box_ratio) != boxRatio) {
+                        view.setTag(R.id.player_box_ratio, boxRatio)
+                        val redraw = Runnable {
+                            view.videoSurfaceView?.requestLayout()
+                            view.videoSurfaceView?.invalidate()
+                            view.invalidate()
+                        }
+                        view.post(redraw)
+                        view.postDelayed(redraw, 300)
+                    }
                     view.subtitleView?.let { sv ->
                         sv.applyLook(subtitles, subtitleFont, lifted = controls)
                         sv.visibility = if (subtitlesShown) android.view.View.VISIBLE else android.view.View.GONE
                     }
                 },
-                modifier = shape.ratio?.let { Modifier.fillMaxSize().wrapContentSize(Alignment.Center).aspectRatio(it) } ?: Modifier.fillMaxSize(),
+                modifier = boxRatio?.let { Modifier.fillMaxSize().wrapContentSize(Alignment.Center).aspectRatio(it) } ?: Modifier.fillMaxSize(),
             )
         }
 

@@ -1,6 +1,6 @@
 # Spec 018: Home videos
 
-Status: web built (2026-12-29); TV 0.17.0 pending.
+Status: built (web 2026-12-29, TV 0.17.0); Home tab rows without home videos: TV 0.17.3.
 
 ## Why
 
@@ -24,11 +24,12 @@ such, but they should play, be found, go into playlists and get covers like ever
 - Home videos are an ordinary catalog item underneath (`concert.content_type = 'home'`): playback,
   resume, history, My list, playlists, Fix details & artwork (cover, backdrop, video frames, own
   pictures) and Find cover all work as for a concert.
-- **Kept out of**: Concerts (unless searched or in My list), the Concerts filters' counts, Home rows
-  (Recently added, genres, decades, 4K, Atmos, On this day, Incomplete) and Featured, the band list and
+- **Kept out of**: Concerts (unless searched or in My list), the Concerts filters' counts, every Home
+  row (Continue watching, My list, Recently watched, Most played, Recently added, genres, decades, 4K,
+  Atmos, On this day, Incomplete; owner, 2026-12-30: "home videos should not show in Home tab") and Featured, the band list and
   known artists, Stats (library, lengths, backdrops, watching), duplicates, collections, Fix
   suggestions, the chapters queue.
-- **Still in**: search (web and TV suggestions), My list, Continue watching, playlists, and its folder's
+- **Still in**: search (web and TV suggestions), the My list page, playlists, and its folder's
   playlist (`/playlists/home-<source id>`, or `/playlists/home-videos` for hand-typed ones; newest first).
 - **Privacy**: never looked up online on their own (the library-wide poster and band lookups skip them;
   the owner can still search by hand from Fix or Find cover), and the published friends' copy deletes them.
@@ -49,5 +50,5 @@ such, but they should play, be found, go into playlists and get covers like ever
 - **FR-002** New items in a Home videos source are inserted as `'home'` (so the first artwork pass after
   the scan already sees them as home videos).
 - **FR-003** TV: the NAS snapshot and TV API carry `home` (additive). TV 0.17.0 hides home videos from
-  the Concerts tab, Home rows, Featured, Play next, the screensaver and stats, keeps them in search and
+  the Concerts tab, every Home row (Continue watching and My list too), Featured, Play next, the screensaver and stats, keeps them in search and
   playlists, and shows the home video playlists (category "home") right after My list in the Playlists tab.

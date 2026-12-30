@@ -1,0 +1,285 @@
+package app.concertvault.tv.data.library
+
+import android.content.ContentValues
+import android.database.sqlite.SQLiteDatabase
+import app.concertvault.tv.data.LibraryFolderRef
+import app.concertvault.tv.data.library.scan.Candidate
+import app.concertvault.tv.data.library.scan.Details
+import app.concertvault.tv.data.library.scan.DirNode
+import app.concertvault.tv.data.library.scan.FileEntry
+import app.concertvault.tv.data.library.scan.FileKind
+import app.concertvault.tv.data.library.scan.MediaTypes
+import app.concertvault.tv.data.library.scan.Names
+import app.concertvault.tv.data.library.scan.Nfo
+import app.concertvault.tv.data.library.scan.ParseName
+import app.concertvault.tv.data.library.scan.Recognize
+import app.concertvault.tv.data.library.scan.Setlist
+import java.io.File
+import java.time.Instant
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+/** What the scan reads from a share: listings, small sidecars, artwork. Never a write. */
+interface LibraryFiles {
+    /** Entries directly in [path] of [share]; throws when the folder can't be read. */
+    fun list(share: String, path: String): List<Entry>
+    /** A small text file (an .nfo, a chapters file), or null. */
+    fun text(share: String, path: String): String?
+    /** Copies a file to [to]; false on failure. */
+    fun download(share: String, path: String, to: File, size: Long): Boolean
+
+    data class Entry(val name: String, val isDir: Boolean, val size: Long, val mtimeMs: Long)
+}
+
+@Serializable
+data class StoredChapter(val start: Double, val title: String?)
+
+/** Where a scan is: running, how many concerts so far, and any folder it couldn't read. */
+data class ScanState(
+    val running: Boolean = false,
+    val found: Int = 0,
+    val folder: String? = null,
+    val unreachable: List<String> = emptyList(),
+    val finishedAt: String? = null,
+)
+
+/**
+ * The TV's own scan (spec 005 FR-006–FR-009, research S5): for each library folder, list it over SMB,
+ * recognize concerts with the Mac's rules (the Kotlin port in `scan/`, kept in step by the shared golden
+ * cases), read only sidecars (`.nfo`, `<video>.chapters.txt`) and copy local artwork, then write the
+ * folder's concerts in one transaction. It never opens a video and never writes to a share.
+ */
+class LibraryScanner(
+    private val db: LibraryDb,
+    /** Where library artwork is kept: `<artDir>/art/<id>.<ext>`, served like snapshot files. */
+    private val artDir: File,
+    /** Between folders: suspends while a concert plays (FR-009). */
+    private val pauseWhilePlaying: suspend () -> Unit = {},
+) {
+    private val json = Json { ignoreUnknownKeys = true }
+    private val lock = Mutex()
+    private val _state = MutableStateFlow(ScanState())
+    val state: StateFlow<ScanState> = _state.asStateFlow()
+
+    /** Scans every folder; [onFolderDone] runs after each, so Home shows concerts as they are found. */
+    suspend fun scan(folders: List<LibraryFolderRef>, files: (share: String) -> LibraryFiles?, onFolderDone: suspend () -> Unit = {}) = lock.withLock {
+        withContext(Dispatchers.IO) {
+            val unreachable = mutableListOf<String>()
+            var found = 0
+            _state.value = ScanState(running = true)
+            removeFoldersNotIn(folders)
+            for (folder in folders) {
+                pauseWhilePlaying()
+                _state.value = _state.value.copy(folder = "${folder.share}/${folder.path}".trimEnd('/'))
+                val source = files(folder.share)
+                val count = if (source == null) null else runCatching { scanFolder(folder, source) }
+                    .onFailure { android.util.Log.w("LibraryScanner", "${folder.share}/${folder.path}: ${it.javaClass.name}: ${it.message}") }
+                    .getOrNull()
+                if (count == null) {
+                    unreachable += "${folder.share}/${folder.path}".trimEnd('/')
+                    markUnreachable(folder)
+                } else {
+                    found += count
+                }
+                _state.value = _state.value.copy(found = found, unreachable = unreachable.toList())
+                onFolderDone()
+            }
+            _state.value = ScanState(running = false, found = found, unreachable = unreachable, finishedAt = Instant.now().toString())
+        }
+    }
+
+    // ---- Listing
+
+    private class Listing(val root: DirNode, val texts: Set<String>)
+
+    /** The tree the Mac's folder walk would build (hidden, ignored and non-media entries left out). */
+    private fun listTree(folder: LibraryFolderRef, files: LibraryFiles): Listing {
+        val texts = mutableSetOf<String>()
+        fun walk(relPath: String, name: String): DirNode {
+            val path = listOf(folder.path.trim('/'), relPath).filter { it.isNotEmpty() }.joinToString("/")
+            val entries = try {
+                files.list(folder.share, path)
+            } catch (e: Exception) {
+                if (relPath.isEmpty()) throw e // the library folder itself: unreachable
+                android.util.Log.w("LibraryScanner", "skipped $path: ${e.message}")
+                emptyList()
+            }
+            val fileEntries = mutableListOf<FileEntry>()
+            val dirs = mutableListOf<String>()
+            for (e in entries) {
+                if (e.name.startsWith(".")) continue
+                val childRel = if (relPath.isEmpty()) e.name else "$relPath/${e.name}"
+                if (e.isDir) {
+                    if (!MediaTypes.isIgnoredFolder(e.name)) dirs += e.name
+                } else {
+                    if (e.name.endsWith(".chapters.txt", ignoreCase = true)) texts += childRel
+                    val kind = MediaTypes.classify(e.name)
+                    if (kind == FileKind.Other || MediaTypes.isIgnoredFile(e.name)) continue
+                    fileEntries += FileEntry(e.name, childRel, e.size, e.mtimeMs)
+                }
+            }
+            return DirNode(
+                name,
+                relPath,
+                fileEntries.sortedWith(compareBy(Recognize.nameOrder) { it.name }),
+                dirs.sortedWith(Recognize.nameOrder).map { walk(if (relPath.isEmpty()) it else "$relPath/$it", it) },
+            )
+        }
+        return Listing(walk("", folder.path.substringAfterLast('/')), texts)
+    }
+
+    // ---- One folder
+
+    private data class Row(
+        val id: String,
+        val values: ContentValues,
+        val files: List<ContentValues>,
+        val art: List<ContentValues>,
+    )
+
+    private fun inShare(folder: LibraryFolderRef, relPath: String) =
+        listOf(folder.path.trim('/'), relPath).filter { it.isNotEmpty() }.joinToString("/")
+
+    /** Scans one library folder; the number of concerts, or throws when the folder can't be read. */
+    private fun scanFolder(folder: LibraryFolderRef, files: LibraryFiles): Int {
+        val listing = listTree(folder, files)
+        val now = Instant.now().toString()
+        val home = folder.kind == LibraryFolderRef.KIND_HOME
+        val rows = Recognize.recognize(listing.root, eachFile = home).map { candidateRow(folder, files, listing, it, now) }
+        db.transaction { d ->
+            upsertFolder(d, folder, reachable = true)
+            val keep = rows.map { it.id }.toSet()
+            d.query("concert", arrayOf("id"), "folder_id = ?", arrayOf(folder.id), null, null, null).use { c ->
+                val gone = buildList { while (c.moveToNext()) c.getString(0).takeIf { it !in keep }?.let(::add) }
+                gone.forEach { d.delete("concert", "id = ?", arrayOf(it)) }
+            }
+            for (row in rows) {
+                row.art.forEach { d.insertWithOnConflict("library_art", null, it, SQLiteDatabase.CONFLICT_REPLACE) }
+                val added = d.query("concert", arrayOf("added_at"), "id = ?", arrayOf(row.id), null, null, null).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                row.values.put("added_at", added ?: now)
+                d.insertWithOnConflict("concert", null, row.values, SQLiteDatabase.CONFLICT_REPLACE)
+                d.delete("media_file", "concert_id = ?", arrayOf(row.id))
+                row.files.forEach { d.insert("media_file", null, it) }
+            }
+        }
+        return rows.size
+    }
+
+    private fun candidateRow(folder: LibraryFolderRef, files: LibraryFiles, listing: Listing, c: Candidate, now: String): Row {
+        val nfo = c.nfoFiles
+            .sortedByDescending { it.name.equals("movie.nfo", ignoreCase = true) }
+            .filter { it.size <= 512 * 1024 }
+            .firstNotNullOfOrNull { f -> files.text(folder.share, inShare(folder, f.relPath))?.let(Nfo::parse) }
+        val details = Details.resolve(c, Names.nameFor(c, home = folder.kind == LibraryFolderRef.KIND_HOME), nfo)
+        val location = "${folder.share}/${inShare(folder, c.relPath)}"
+        val id = ConcertIds.concert(folder.share, inShare(folder, c.relPath))
+
+        fun fileRow(f: FileEntry, role: String): ContentValues = ContentValues().apply {
+            put("id", ConcertIds.file(folder.share, inShare(folder, f.relPath)))
+            put("concert_id", id)
+            put("location", "${folder.share}/${inShare(folder, f.relPath)}")
+            put("role", role)
+            ParseName.discNumber(f.relPath.substringBeforeLast('/', ""))?.let { put("disc", it) }
+            put("size", f.size)
+            put("mtime", f.mtimeMs)
+            if (MediaTypes.classify(f.name) == FileKind.Video) {
+                val chaptersPath = f.relPath.replace(Regex("\\.[^./]+$"), "") + ".chapters.txt"
+                val chapters = listing.texts.firstOrNull { it.equals(chaptersPath, ignoreCase = true) }
+                    ?.let { files.text(folder.share, inShare(folder, it)) }
+                    ?.let { Setlist.usableChapters(Setlist.parseOgmChapters(it)) }
+                if (chapters != null) {
+                    put("chapters", json.encodeToString(chapters.map { StoredChapter(it.start, it.title) }))
+                    put("chapters_read_at", now)
+                }
+            }
+        }
+
+        // Artwork: the Mac's ranking (poster.jpg > folder > cover > front; fanart / backdrop; clearlogo).
+        val art = mutableListOf<ContentValues>()
+        fun copy(f: FileEntry?): String? {
+            f ?: return null
+            val source = "local:${folder.share}/${inShare(folder, f.relPath)}"
+            val artId = ConcertIds.art(source, f.size, f.mtimeMs)
+            val target = File(artDir, "art/$artId.${MediaTypes.extensionOf(f.name)}")
+            if (!target.exists() && !files.download(folder.share, inShare(folder, f.relPath), target, f.size)) return null
+            art += ContentValues().apply {
+                put("id", artId)
+                put("source", source)
+                put("file_lg", "art/${target.name}")
+            }
+            return artId
+        }
+        val logos = c.imageFiles.filter { MediaTypes.isLogo(it.name) }
+        val backdrops = c.imageFiles.filter { it !in logos && MediaTypes.backdropRank(it.name) != null }
+        val posters = c.imageFiles.filter { it !in logos && it !in backdrops }
+        val poster = copy(posters.minByOrNull { MediaTypes.posterRank(it.name) })
+        val backdrop = copy(backdrops.minByOrNull { MediaTypes.backdropRank(it.name)!! })
+        val logo = copy(logos.firstOrNull())
+
+        val title = details.venue
+        val venue = if (details.city != null) details.venue else null
+        val values = ContentValues().apply {
+            put("id", id)
+            put("folder_id", folder.id)
+            put("location", location)
+            put("kind", c.kind)
+            put("media_type", details.mediaType)
+            put("content", folder.kind)
+            put("artist", details.artist)
+            put("title", title)
+            put("date", details.date)
+            details.date?.take(4)?.toIntOrNull()?.let { put("year", it) }
+            put("venue", venue)
+            put("city", details.city)
+            put("plot", details.plot)
+            put("source_artist", details.sourceArtist)
+            put("source_title", details.sourceVenue)
+            put("source_date", details.sourceDate)
+            put("source_venue", details.sourceVenue)
+            put("source_city", details.city?.let { "name" })
+            put("resolution", details.resolution)
+            put("poster", poster)
+            put("backdrop", backdrop)
+            put("logo", logo)
+            put("seen_at", now)
+            put("available", 1)
+            put("search_text", ParseName.normalizeText(listOfNotNull(details.artist, title, venue, details.city, details.date).joinToString(" ")))
+        }
+        return Row(id, values, c.mediaFiles.map { fileRow(it, "main") } + c.extraFiles.map { fileRow(it, "extra") }, art)
+    }
+
+    // ---- Folder rows
+
+    private fun upsertFolder(d: SQLiteDatabase, folder: LibraryFolderRef, reachable: Boolean) {
+        d.insertWithOnConflict("library_folder", null, ContentValues().apply {
+            put("id", folder.id)
+            put("share", folder.share)
+            put("path", folder.path)
+            put("added_at", folder.addedAt)
+            put("reachable", if (reachable) 1 else 0)
+        }, SQLiteDatabase.CONFLICT_IGNORE)
+        d.update("library_folder", ContentValues().apply { put("reachable", if (reachable) 1 else 0) }, "id = ?", arrayOf(folder.id))
+    }
+
+    /** An unreachable folder keeps its concerts, marked unavailable (FR-011). */
+    private fun markUnreachable(folder: LibraryFolderRef) = db.transaction { d ->
+        upsertFolder(d, folder, reachable = false)
+        d.update("concert", ContentValues().apply { put("available", 0) }, "folder_id = ?", arrayOf(folder.id))
+    }
+
+    /** A folder the user removed: its concerts go (their files stay untouched on the share). */
+    private fun removeFoldersNotIn(folders: List<LibraryFolderRef>) = db.transaction { d ->
+        val keep = folders.map { it.id }.toSet()
+        d.query("library_folder", arrayOf("id"), null, null, null, null, null).use { c ->
+            buildList { while (c.moveToNext()) c.getString(0).takeIf { it !in keep }?.let(::add) }
+        }.forEach { d.delete("library_folder", "id = ?", arrayOf(it)) }
+    }
+}

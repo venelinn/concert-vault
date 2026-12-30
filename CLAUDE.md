@@ -88,7 +88,7 @@ enhancement (the page must work without them). No polyfill packages.
   `src/actions/joins.ts`); nothing on disk moves. `naturalCompare` reads names without the extension.
 - Home videos (spec 018, `specs/018-home-videos/`): `content_type = 'home'`, set per source (Settings →
   Sources switch, `source.home_videos`, `applySourceType` after each sync) or per item (Type control,
-  `type_by_owner` wins). Out of Concerts, Home rows, bands, stats, collections and online lookups; in
+  `type_by_owner` wins). Out of Concerts, every Home row (Continue watching and My list too), bands, stats, collections and online lookups; in
   search, My list, playlists and one Playlists card per Home videos source (`homeLists`, id
   `home-<source id>`; hand-typed elsewhere: `home-videos`). Never published. New
   catalog queries must add `content_type IS NOT 'home'` where only concerts belong.

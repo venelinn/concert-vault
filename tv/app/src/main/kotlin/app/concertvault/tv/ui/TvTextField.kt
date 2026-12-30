@@ -1,5 +1,8 @@
 package app.concertvault.tv.ui
 
+import androidx.compose.ui.input.key.utf16CodePoint
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.BorderStroke
@@ -70,6 +73,11 @@ fun TvTextField(
     showLabel: Boolean = true,
 ) {
     var editing by remember { mutableStateOf(false) }
+    // Opened with OK: show the on-screen keyboard. Opened by typing on a keyboard: don't (it would
+    // take the D-pad, and Down would move through its keys instead of to the next field).
+    var softKeyboard by remember { mutableStateOf(true) }
+    // The text being edited, with the cursor: starts at the end of what's there.
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     var returnFocus by remember { mutableStateOf(false) }
     var hadFocus by remember { mutableStateOf(false) }
     val box = remember { FocusRequester() }
@@ -102,7 +110,7 @@ fun TvTextField(
     LaunchedEffect(editing, returnFocus) {
         if (editing) {
             input.requestFocus()
-            keyboard?.show()
+            if (softKeyboard) keyboard?.show() else keyboard?.hide()
         } else if (returnFocus) {
             returnFocus = false
             box.requestFocus()
@@ -113,12 +121,15 @@ fun TvTextField(
         if (showLabel) Text(label, style = MaterialTheme.typography.labelLarge, color = Palette.TextMuted)
         if (editing) {
             BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
+                value = field,
+                onValueChange = {
+                    field = it
+                    if (it.text != value) onValueChange(it.text)
+                },
                 singleLine = true,
                 textStyle = textStyle.copy(color = Palette.Text),
                 cursorBrush = SolidColor(Palette.Accent),
-                keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next, showKeyboardOnFocus = softKeyboard),
                 keyboardActions = KeyboardActions(onDone = { finish(submit = true) }, onNext = { finish(submit = false) }),
                 modifier = Modifier
                     .width(width)
@@ -166,8 +177,41 @@ fun TvTextField(
             )
         } else {
             Surface(
-                onClick = { editing = true },
-                modifier = modifier.width(width).focusRequester(box),
+                onClick = {
+                    field = TextFieldValue(value, TextRange(value.length))
+                    softKeyboard = true
+                    editing = true
+                },
+                modifier = modifier.width(width).focusRequester(box)
+                    // A keyboard (the emulator's, or a TV remote with keys): typing on a focused field
+                    // starts editing with that character, no need to press OK first.
+                    .onPreviewKeyEvent { e ->
+                        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        val ch = e.utf16CodePoint
+                        when {
+                            // Keys can arrive faster than the edit box takes focus: build on [field]
+                            // (not the caller's value, which updates a frame later) so none are lost.
+                            e.key == Key.Backspace -> {
+                                val base = if (editing) field.text else value
+                                if (base.isEmpty()) return@onPreviewKeyEvent false
+                                val next = base.dropLast(1)
+                                field = TextFieldValue(next, TextRange(next.length))
+                                onValueChange(next)
+                                softKeyboard = false
+                                editing = true
+                                true
+                            }
+                            ch > 31 && ch != 127 && !Character.isISOControl(ch) -> {
+                                val next = (if (editing) field.text else value) + String(Character.toChars(ch))
+                                field = TextFieldValue(next, TextRange(next.length))
+                                onValueChange(next)
+                                softKeyboard = false
+                                editing = true
+                                true
+                            }
+                            else -> false
+                        }
+                    },
                 shape = ClickableSurfaceDefaults.shape(shape),
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                 colors = ClickableSurfaceDefaults.colors(

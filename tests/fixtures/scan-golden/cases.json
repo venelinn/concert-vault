@@ -1,0 +1,640 @@
+{
+  "format": 1,
+  "cases": [
+    {
+      "name": "nfo, artwork and a chapter file win over the folder name",
+      "files": [
+        {
+          "path": "Pink Floyd - Pulse (1994)/Pink Floyd - Pulse (1994).mkv",
+          "size": 4000
+        },
+        {
+          "path": "Pink Floyd - Pulse (1994)/Pink Floyd - Pulse (1994).nfo",
+          "text": "<?xml version=\"1.0\"?><musicvideo><title>Pulse</title><artist>Pink Floyd</artist><premiered>1994-10-20</premiered><plot>Live at Earls Court, London.</plot></musicvideo>"
+        },
+        {
+          "path": "Pink Floyd - Pulse (1994)/poster.jpg"
+        },
+        {
+          "path": "Pink Floyd - Pulse (1994)/fanart.jpg"
+        },
+        {
+          "path": "Pink Floyd - Pulse (1994)/Pink Floyd - Pulse (1994).chapters.txt",
+          "text": "CHAPTER01=00:00:00.000\nCHAPTER01NAME=Shine On You Crazy Diamond\nCHAPTER02=00:13:30.000\nCHAPTER02NAME=Learning to Fly\nCHAPTER03=00:18:10.000\nCHAPTER03NAME=High Hopes\n"
+        }
+      ],
+      "expect": [
+        {
+          "location": "Pink Floyd - Pulse (1994)",
+          "kind": "folder",
+          "mediaType": "video",
+          "artist": "Pink Floyd",
+          "date": "1994-10-20",
+          "venue": "Pulse",
+          "city": null,
+          "files": [
+            "Pink Floyd - Pulse (1994).mkv"
+          ],
+          "extras": [],
+          "images": [
+            "fanart.jpg",
+            "poster.jpg"
+          ],
+          "songs": [
+            "Shine On You Crazy Diamond",
+            "Learning to Fly",
+            "High Hopes"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "artist, date, venue and city from a folder name",
+      "files": [
+        {
+          "path": "Depeche Mode - 2009-05-10 - Olympiastadion, Berlin/show.mkv"
+        }
+      ],
+      "expect": [
+        {
+          "location": "Depeche Mode - 2009-05-10 - Olympiastadion, Berlin",
+          "kind": "folder",
+          "mediaType": "video",
+          "artist": "Depeche Mode",
+          "date": "2009-05-10",
+          "venue": "Olympiastadion",
+          "city": "Berlin",
+          "files": [
+            "show.mkv"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        }
+      ]
+    },
+    {
+      "name": "a Blu-ray structure beside the playable copy is ignored",
+      "files": [
+        {
+          "path": "Queen - Rock Montreal 1981/BDMV/STREAM/00000.m2ts"
+        },
+        {
+          "path": "Queen - Rock Montreal 1981/CERTIFICATE/id.bdmv"
+        },
+        {
+          "path": "Queen - Rock Montreal 1981/Queen - Rock Montreal 1981.mkv"
+        }
+      ],
+      "expect": [
+        {
+          "location": "Queen - Rock Montreal 1981",
+          "kind": "folder",
+          "mediaType": "video",
+          "artist": "Queen",
+          "date": "1981",
+          "venue": "Rock Montreal",
+          "city": null,
+          "files": [
+            "Queen - Rock Montreal 1981.mkv"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        }
+      ]
+    },
+    {
+      "name": "a raw Blu-ray or DVD folder alone is not a concert",
+      "files": [
+        {
+          "path": "Queen - Live at Wembley 1986/BDMV/STREAM/00001.m2ts"
+        },
+        {
+          "path": "ACDC - Live at Donington 1991/VIDEO_TS/VTS_01_1.VOB"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "a lone video with its own nfo in the library root",
+      "files": [
+        {
+          "path": "Metallica 1989-04-02 Seattle.mp4"
+        },
+        {
+          "path": "Metallica 1989-04-02 Seattle.nfo",
+          "text": "<musicvideo><title>Live Shit: Binge & Purge</title><artist>Metallica</artist><year>1989</year></musicvideo>"
+        }
+      ],
+      "expect": [
+        {
+          "location": "Metallica 1989-04-02 Seattle.mp4",
+          "kind": "file",
+          "mediaType": "video",
+          "artist": "Metallica",
+          "date": "1989",
+          "venue": "Live Shit: Binge & Purge",
+          "city": null,
+          "files": [
+            "Metallica 1989-04-02 Seattle.mp4"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        }
+      ]
+    },
+    {
+      "name": "an Extras folder belongs to its concert",
+      "files": [
+        {
+          "path": "Radiohead - In Rainbows From the Basement (2008)/Radiohead - In Rainbows From the Basement.mkv"
+        },
+        {
+          "path": "Radiohead - In Rainbows From the Basement (2008)/Extras/Interview.mkv"
+        }
+      ],
+      "expect": [
+        {
+          "location": "Radiohead - In Rainbows From the Basement (2008)",
+          "kind": "folder",
+          "mediaType": "video",
+          "artist": "Radiohead",
+          "date": "2008",
+          "venue": "In Rainbows From the Basement",
+          "city": null,
+          "files": [
+            "Radiohead - In Rainbows From the Basement.mkv"
+          ],
+          "extras": [
+            "Extras/Interview.mkv"
+          ],
+          "images": [],
+          "songs": []
+        }
+      ]
+    },
+    {
+      "name": "sample files and folders are skipped",
+      "files": [
+        {
+          "path": "Foo Fighters - 2008-06-07 - Wembley Stadium, London/Foo Fighters Live at Wembley.mkv"
+        },
+        {
+          "path": "Foo Fighters - 2008-06-07 - Wembley Stadium, London/foo.fighters.wembley-sample.mkv"
+        },
+        {
+          "path": "Foo Fighters - 2008-06-07 - Wembley Stadium, London/Sample/sample.mkv"
+        }
+      ],
+      "expect": [
+        {
+          "location": "Foo Fighters - 2008-06-07 - Wembley Stadium, London",
+          "kind": "folder",
+          "mediaType": "video",
+          "artist": "Foo Fighters",
+          "date": "2008-06-07",
+          "venue": "Wembley Stadium",
+          "city": "London",
+          "files": [
+            "Foo Fighters Live at Wembley.mkv"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        }
+      ]
+    },
+    {
+      "name": "a trailer beside the show is an extra; a lone trailer stays a concert",
+      "files": [
+        {
+          "path": "Rush - 2003 - Rush in Rio/Rush in Rio.mkv"
+        },
+        {
+          "path": "Rush - 2003 - Rush in Rio/trailer.mp4"
+        },
+        {
+          "path": "Rush - 2003 - Rush in Rio/Trailers/teaser.mp4"
+        },
+        {
+          "path": "Feshana/trailer.mp4"
+        }
+      ],
+      "expect": [
+        {
+          "location": "Feshana",
+          "kind": "folder",
+          "mediaType": "video",
+          "artist": null,
+          "date": null,
+          "venue": null,
+          "city": null,
+          "files": [
+            "trailer.mp4"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        },
+        {
+          "location": "Rush - 2003 - Rush in Rio",
+          "kind": "folder",
+          "mediaType": "video",
+          "artist": "Rush",
+          "date": "2003",
+          "venue": "Rush in Rio",
+          "city": null,
+          "files": [
+            "Rush in Rio.mkv"
+          ],
+          "extras": [
+            "trailer.mp4",
+            "Trailers/teaser.mp4"
+          ],
+          "images": [],
+          "songs": []
+        }
+      ]
+    },
+    {
+      "name": "disc sub-folders make one concert",
+      "files": [
+        {
+          "path": "U2 - 2001-09-01 - Slane Castle, Ireland/Disc 1/U2 Slane Castle Disc 1.mkv"
+        },
+        {
+          "path": "U2 - 2001-09-01 - Slane Castle, Ireland/Disc 2/U2 Slane Castle Disc 2.mkv"
+        }
+      ],
+      "expect": [
+        {
+          "location": "U2 - 2001-09-01 - Slane Castle, Ireland",
+          "kind": "folder",
+          "mediaType": "video",
+          "artist": "U2",
+          "date": "2001-09-01",
+          "venue": "Slane Castle",
+          "city": "Ireland",
+          "files": [
+            "Disc 1/U2 Slane Castle Disc 1.mkv",
+            "Disc 2/U2 Slane Castle Disc 2.mkv"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        }
+      ]
+    },
+    {
+      "name": "an audio concert on two CDs",
+      "files": [
+        {
+          "path": "Sigur Rós - 2008-11-21 - Alexandra Palace, London/CD1/01 Svefn-g-englar.flac"
+        },
+        {
+          "path": "Sigur Rós - 2008-11-21 - Alexandra Palace, London/CD1/02 Glósóli.flac"
+        },
+        {
+          "path": "Sigur Rós - 2008-11-21 - Alexandra Palace, London/CD2/01 Popplagið.flac"
+        },
+        {
+          "path": "Sigur Rós - 2008-11-21 - Alexandra Palace, London/folder.jpg"
+        }
+      ],
+      "expect": [
+        {
+          "location": "Sigur Rós - 2008-11-21 - Alexandra Palace, London",
+          "kind": "folder",
+          "mediaType": "audio",
+          "artist": "Sigur Rós",
+          "date": "2008-11-21",
+          "venue": "Alexandra Palace",
+          "city": "London",
+          "files": [
+            "CD1/01 Svefn-g-englar.flac",
+            "CD1/02 Glósóli.flac",
+            "CD2/01 Popplagið.flac"
+          ],
+          "extras": [],
+          "images": [
+            "folder.jpg"
+          ],
+          "songs": []
+        }
+      ]
+    },
+    {
+      "name": "one concert per dated file in a shared folder",
+      "files": [
+        {
+          "path": "Videos/Phish 1995-12-31 MSG.mkv"
+        },
+        {
+          "path": "Videos/Phish 1997-11-22 Hampton.mkv"
+        }
+      ],
+      "expect": [
+        {
+          "location": "Videos/Phish 1995-12-31 MSG.mkv",
+          "kind": "file",
+          "mediaType": "video",
+          "artist": "Phish",
+          "date": "1995-12-31",
+          "venue": "MSG",
+          "city": null,
+          "files": [
+            "Phish 1995-12-31 MSG.mkv"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        },
+        {
+          "location": "Videos/Phish 1997-11-22 Hampton.mkv",
+          "kind": "file",
+          "mediaType": "video",
+          "artist": "Phish",
+          "date": "1997-11-22",
+          "venue": "Hampton",
+          "city": null,
+          "files": [
+            "Phish 1997-11-22 Hampton.mkv"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        }
+      ]
+    },
+    {
+      "name": "taper shorthand",
+      "files": [
+        {
+          "path": "gd1977-05-08.sbd.miller.flac16/gd77-05-08d1t01.flac"
+        },
+        {
+          "path": "gd1977-05-08.sbd.miller.flac16/gd77-05-08d1t02.flac"
+        }
+      ],
+      "expect": [
+        {
+          "location": "gd1977-05-08.sbd.miller.flac16",
+          "kind": "folder",
+          "mediaType": "audio",
+          "artist": "gd",
+          "date": "1977-05-08",
+          "venue": "sbd miller flac16",
+          "city": null,
+          "files": [
+            "gd77-05-08d1t01.flac",
+            "gd77-05-08d1t02.flac"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        }
+      ]
+    },
+    {
+      "name": "a dotted scene release name",
+      "files": [
+        {
+          "path": "Muse.Live.At.Rome.Olympic.Stadium.2013.1080p.BluRay.x264-GROUP.mkv"
+        }
+      ],
+      "expect": [
+        {
+          "location": "Muse.Live.At.Rome.Olympic.Stadium.2013.1080p.BluRay.x264-GROUP.mkv",
+          "kind": "file",
+          "mediaType": "video",
+          "artist": "Muse Live At Rome Olympic Stadium",
+          "date": "2013",
+          "venue": null,
+          "city": null,
+          "files": [
+            "Muse.Live.At.Rome.Olympic.Stadium.2013.1080p.BluRay.x264-GROUP.mkv"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        }
+      ]
+    },
+    {
+      "name": "a parent folder named after the artist",
+      "files": [
+        {
+          "path": "David Gilmour/David Gilmour Live at Pompeii/Live at Pompeii.mkv"
+        }
+      ],
+      "expect": [
+        {
+          "location": "David Gilmour/David Gilmour Live at Pompeii",
+          "kind": "folder",
+          "mediaType": "video",
+          "artist": "David Gilmour",
+          "date": null,
+          "venue": "Live at Pompeii",
+          "city": null,
+          "files": [
+            "Live at Pompeii.mkv"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        }
+      ]
+    },
+    {
+      "name": "an Artist - Collection folder owns its loose dated files",
+      "files": [
+        {
+          "path": "Pink Floyd - The Early Years/1967-01-01 Tonite Lets All Make Love.mkv"
+        },
+        {
+          "path": "Pink Floyd - The Early Years/1969-09-17 Dramatis Ation.mkv"
+        }
+      ],
+      "expect": [
+        {
+          "location": "Pink Floyd - The Early Years/1967-01-01 Tonite Lets All Make Love.mkv",
+          "kind": "file",
+          "mediaType": "video",
+          "artist": "Pink Floyd",
+          "date": "1967-01-01",
+          "venue": "Tonite Lets All Make Love",
+          "city": null,
+          "files": [
+            "1967-01-01 Tonite Lets All Make Love.mkv"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        },
+        {
+          "location": "Pink Floyd - The Early Years/1969-09-17 Dramatis Ation.mkv",
+          "kind": "file",
+          "mediaType": "video",
+          "artist": "Pink Floyd",
+          "date": "1969-09-17",
+          "venue": "Dramatis Ation",
+          "city": null,
+          "files": [
+            "1969-09-17 Dramatis Ation.mkv"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        }
+      ]
+    },
+    {
+      "name": "an artist folder holding several undated files",
+      "files": [
+        {
+          "path": "Tina Turner/Wildest Dreams.mp4"
+        },
+        {
+          "path": "Tina Turner/Private Dancer.mp4"
+        }
+      ],
+      "expect": [
+        {
+          "location": "Tina Turner",
+          "kind": "folder",
+          "mediaType": "video",
+          "artist": "Tina Turner",
+          "date": null,
+          "venue": null,
+          "city": null,
+          "files": [
+            "Private Dancer.mp4",
+            "Wildest Dreams.mp4"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        }
+      ]
+    },
+    {
+      "name": "a malformed nfo falls back to the name",
+      "files": [
+        {
+          "path": "Dream Theater - 2004-04-26 - Budokan, Tokyo/Live at Budokan.mkv"
+        },
+        {
+          "path": "Dream Theater - 2004-04-26 - Budokan, Tokyo/release.nfo",
+          "text": "  ____ Scene release by GROUP ____\nSource: DVD9\n"
+        }
+      ],
+      "expect": [
+        {
+          "location": "Dream Theater - 2004-04-26 - Budokan, Tokyo",
+          "kind": "folder",
+          "mediaType": "video",
+          "artist": "Dream Theater",
+          "date": "2004-04-26",
+          "venue": "Budokan",
+          "city": "Tokyo",
+          "files": [
+            "Live at Budokan.mkv"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        }
+      ]
+    },
+    {
+      "name": "placeholder chapter names are not a setlist",
+      "files": [
+        {
+          "path": "Iron Maiden - 2009 - Flight 666/Flight 666.mkv"
+        },
+        {
+          "path": "Iron Maiden - 2009 - Flight 666/Flight 666.chapters.txt",
+          "text": "CHAPTER01=00:00:00.000\nCHAPTER01NAME=Chapter 01\nCHAPTER02=00:05:00.000\nCHAPTER02NAME=Chapter 02\n"
+        }
+      ],
+      "expect": [
+        {
+          "location": "Iron Maiden - 2009 - Flight 666",
+          "kind": "folder",
+          "mediaType": "video",
+          "artist": "Iron Maiden",
+          "date": "2009",
+          "venue": "Flight 666",
+          "city": null,
+          "files": [
+            "Flight 666.mkv"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        }
+      ]
+    },
+    {
+      "name": "a lone undated folder stays without an artist",
+      "files": [
+        {
+          "path": "untitled bootleg/track01.mp3"
+        }
+      ],
+      "expect": [
+        {
+          "location": "untitled bootleg",
+          "kind": "folder",
+          "mediaType": "audio",
+          "artist": null,
+          "date": null,
+          "venue": null,
+          "city": null,
+          "files": [
+            "track01.mp3"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        }
+      ]
+    },
+    {
+      "name": "tags name an audio concert (the TV reads no tags)",
+      "tvSkip": "The TV doesn't read audio tags (research S2); the Mac names this from them.",
+      "files": [
+        {
+          "path": "untitled tape/track01.mp3"
+        }
+      ],
+      "tags": {
+        "untitled tape/track01.mp3": {
+          "artist": "The Grateful Dead",
+          "date": "1977-05-08",
+          "venue": "Barton Hall",
+          "city": "Ithaca"
+        }
+      },
+      "expect": [
+        {
+          "location": "untitled tape",
+          "kind": "folder",
+          "mediaType": "audio",
+          "artist": "The Grateful Dead",
+          "date": "1977-05-08",
+          "venue": "Barton Hall",
+          "city": "Ithaca",
+          "files": [
+            "track01.mp3"
+          ],
+          "extras": [],
+          "images": [],
+          "songs": []
+        }
+      ]
+    }
+  ]
+}

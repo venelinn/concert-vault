@@ -27,8 +27,8 @@ android {
         minSdk = 28
         targetSdk = 37
         // Bump with every install that changes the icon or banner: Google TV caches them per version.
-        versionCode = 76
-        versionName = "0.17.0"
+        versionCode = 80
+        versionName = "0.18.0"
     }
 
     signingConfigs {
@@ -90,4 +90,10 @@ dependencies {
     implementation(libs.datastore.preferences)
 
     testImplementation(libs.junit)
+}
+
+// Shared fixtures at the repository root (song keys, scanner golden cases, spec 005): a change there
+// re-runs the unit tests that read them, instead of Gradle calling the tests up to date.
+tasks.withType<Test>().configureEach {
+    inputs.dir(rootProject.file("../tests/fixtures")).withPropertyName("sharedFixtures").withPathSensitivity(PathSensitivity.RELATIVE)
 }

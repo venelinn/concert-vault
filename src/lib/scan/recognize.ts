@@ -1,7 +1,7 @@
 // Pure concert recognition over a directory tree (FR-002). No filesystem access here.
 
 import { dateInFileName } from "../parse/name.ts"
-import { classify, isDiscFolder } from "./media-types.ts"
+import { classify, isDiscFolder, isTrailerFile } from "./media-types.ts"
 import { showEpisodes, type EpisodeInfo } from "../shows/episodes.ts"
 
 export type FileEntry = { name: string; relPath: string; size: number; mtimeMs: number }
@@ -30,7 +30,7 @@ export type Candidate = {
 }
 
 /** Rule 3a: a concert's sub-folder of bonus material ("EXTRAS", "Bonus tracks", "Special Features"). */
-const EXTRAS_FOLDER = /^(extras?|bonus(es)?( (tracks?|features?|material|videos?|content))?|featurettes?|special features?|behind the scenes)$/i
+const EXTRAS_FOLDER = /^(extras?|bonus(es)?( (tracks?|features?|material|videos?|content))?|featurettes?|special features?|behind the scenes|trailers?)$/i
 
 export function isExtrasFolder(name: string): boolean {
   return EXTRAS_FOLDER.test(name.trim())
@@ -106,12 +106,16 @@ function visit(dir: DirNode, out: Candidate[], options: RecognizeOptions = {}): 
     // Rule 3: the folder is one concert, including its disc sub-folders.
     // Rule 3a: its extras folders belong to it too, as extras (not part of the show).
     const extrasDirs = otherDirs.filter((d) => isExtrasFolder(d.name))
-    const extraFiles = extrasDirs.flatMap((d) => collectAll(d, media))
+    // A trailer beside the show is an extra too; a folder holding only a trailer keeps it as its media.
+    const trailers = direct.filter((f) => isTrailerFile(f.name))
+    const show = direct.filter((f) => !isTrailerFile(f.name))
+    const looseTrailers = show.length + discMedia.length > 0 ? trailers : []
+    const extraFiles = [...looseTrailers, ...extrasDirs.flatMap((d) => collectAll(d, media))]
     out.push({
       relPath: dir.relPath,
       kind: "folder",
       name: dir.name,
-      mediaFiles: [...direct, ...discMedia],
+      mediaFiles: [...(looseTrailers.length > 0 ? show : direct), ...discMedia],
       imageFiles: [...images(dir.files), ...discDirs.flatMap((d) => collectAll(d, images))],
       nfoFiles: nfos(dir.files),
       ...(extraFiles.length > 0 ? { extraFiles } : {}),

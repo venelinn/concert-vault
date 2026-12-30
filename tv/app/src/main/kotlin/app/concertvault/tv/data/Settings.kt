@@ -91,8 +91,45 @@ data class TvSettings(
     val showCollections: Boolean = true,
     /** What was searched for on this TV, newest first (shown as pills on an empty search). */
     val recentSearches: List<String> = emptyList(),
+    /** The TV's own library (spec 005): folders it scans, online lookups, last scan. */
+    val library: LibrarySettings = LibrarySettings(),
 ) {
     val isConnected get() = address.isNotBlank() && token.isNotBlank()
+}
+
+/** A folder on a share that the TV scans for concerts (spec 005 data-model.md `library_folder`). */
+@Serializable
+data class LibraryFolderRef(
+    val id: String,
+    val share: String,
+    val path: String,
+    val addedAt: String,
+    /** What the folder holds: [KIND_CONCERTS], [KIND_DOCUMENTARIES] or [KIND_HOME] (asked when it's added). */
+    val kind: String = KIND_CONCERTS,
+    /** Home videos or documentaries that also show in Home rows and the Concerts tab (owner's switch). */
+    val showEverywhere: Boolean = false,
+) {
+    companion object {
+        const val KIND_CONCERTS = "concerts"
+        const val KIND_DOCUMENTARIES = "documentaries"
+        /** Home videos (spec 018): each video its own item, kept out of Concerts and Home rows. */
+        const val KIND_HOME = "home"
+    }
+}
+
+/**
+ * Spec 005 data-model.md Settings. The Concertio folder is [FileShares.syncShare] (one setting, research
+ * S3). Lookup keys live only here: never in tv-settings.json, the Concertio folder or a backup.
+ */
+data class LibrarySettings(
+    val folders: List<LibraryFolderRef> = emptyList(),
+    val lookupsOn: Boolean = false,
+    val tmdbKey: String = "",
+    val fanartKey: String = "",
+    /** ISO time of the last finished scan; an automatic scan runs when it's older than 4 hours. */
+    val lastScanAt: String? = null,
+) {
+    val configured get() = folders.isNotEmpty()
 }
 
 const val DEFAULT_SCREENSAVER_MINUTES = 5
@@ -143,6 +180,11 @@ const val RECENT_SEARCHES_MAX = 8
 private val STARTUP_SOUND = booleanPreferencesKey("startup_sound")
 private val PLAY_NEXT = booleanPreferencesKey("play_next")
 private val SHOW_MEMBERS = booleanPreferencesKey("show_members")
+private val LIBRARY_FOLDERS = stringPreferencesKey("library_folders")
+private val LOOKUPS_ON = booleanPreferencesKey("lookups_on")
+private val TMDB_KEY = stringPreferencesKey("tmdb_key")
+private val FANART_KEY = stringPreferencesKey("fanart_key")
+private val LAST_SCAN_AT = stringPreferencesKey("last_scan_at")
 private val SONG_NAME_SECONDS = intPreferencesKey("song_name_seconds")
 private val SETLIST_STYLE = stringPreferencesKey("setlist_style")
 
@@ -181,6 +223,13 @@ class SettingsRepository(private val context: Context) {
             songNameSeconds = p[SONG_NAME_SECONDS] ?: DEFAULT_SONG_NAME_SECONDS,
             setlistStyle = runCatching { SetlistStyle.valueOf(p[SETLIST_STYLE] ?: "") }.getOrDefault(SetlistStyle.Cards),
             showMembers = p[SHOW_MEMBERS] ?: true,
+            library = LibrarySettings(
+                folders = p[LIBRARY_FOLDERS]?.let { runCatching { settingsJson.decodeFromString<List<LibraryFolderRef>>(it) }.getOrNull() } ?: emptyList(),
+                lookupsOn = p[LOOKUPS_ON] ?: false,
+                tmdbKey = p[TMDB_KEY] ?: "",
+                fanartKey = p[FANART_KEY] ?: "",
+                lastScanAt = p[LAST_SCAN_AT],
+            ),
         )
 
     private fun subtitlesOf(p: Preferences): SubtitleSettings {
@@ -336,6 +385,25 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setShowCollections(on: Boolean) {
         context.store.edit { it[SHOW_COLLECTIONS] = on }
+    }
+
+    suspend fun setLibraryFolders(folders: List<LibraryFolderRef>) {
+        context.store.edit { it[LIBRARY_FOLDERS] = settingsJson.encodeToString(folders) }
+    }
+
+    suspend fun setLookupsOn(on: Boolean) {
+        context.store.edit { it[LOOKUPS_ON] = on }
+    }
+
+    suspend fun setLookupKeys(tmdb: String, fanart: String) {
+        context.store.edit {
+            it[TMDB_KEY] = tmdb.trim()
+            it[FANART_KEY] = fanart.trim()
+        }
+    }
+
+    suspend fun setLastScanAt(iso: String) {
+        context.store.edit { it[LAST_SCAN_AT] = iso }
     }
 
     suspend fun setPlayNext(on: Boolean) {

@@ -25,7 +25,9 @@ data class SmbTarget(val host: String, val share: String, val path: String) {
     companion object {
         fun parse(uri: Uri): SmbTarget? {
             if (uri.scheme != "smb") return null
-            val host = uri.host ?: return null
+            val name = uri.host ?: return null
+            // A port other than 445 stays part of the host key ("10.0.2.2:1445"), as the server was saved.
+            val host = if (uri.port > 0 && uri.port != SmbAddress.DEFAULT_PORT) SmbAddress(name.trim('[', ']'), uri.port).text else name
             val segments = uri.pathSegments
             if (segments.size < 2) return null
             return SmbTarget(host, segments[0], segments.drop(1).joinToString("\\") { smbName(it) })
@@ -73,9 +75,12 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
         val key = "$sessionKey/$name"
         shares[key]?.takeIf { it.isConnected }?.let { return it }
         val session = sessions[sessionKey]?.takeIf { it.connection.isConnected } ?: run {
-            val connection = client.connect(host)
+            val connection = connect(host)
             try {
-                connection.authenticate(AuthenticationContext(login.user, login.password.toCharArray(), login.domain)).also { sessions[sessionKey] = it }
+                connection.authenticate(AuthenticationContext(login.user, login.password.toCharArray(), login.domain)).also {
+                    if (isUnwantedGuest(it, login)) throw IOException("Login refused for ${login.user}@$host (server gave a guest session)")
+                    sessions[sessionKey] = it
+                }
             } catch (e: Exception) {
                 // Never leave a failed connection in smbj's pool: the next connect would get it back.
                 runCatching { connection.close(true) }
@@ -105,8 +110,11 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
      * retried: DSM blocks accounts after repeated failed logins.
      */
     fun test(host: String, login: SmbLogin, share: String? = null): NasCheck = try {
-        client.connect(host).use { c ->
+        connect(host).use { c ->
             c.authenticate(AuthenticationContext(login.user, login.password.toCharArray(), login.domain)).use { session ->
+                // A Mac (or Samba with guest access) answers a wrong password with a guest session
+                // instead of refusing it: that is a refused login, unless the user asked for guest.
+                if (isUnwantedGuest(session, login)) return@use NasCheck.WrongLogin
                 if (share != null) session.connectShare(share).close()
                 NasCheck.Ok
             }
@@ -140,15 +148,32 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
     /** The disk shares [host] offers this login (no admin "$" shares), for the folder picker. */
     fun listShares(host: String): List<String> {
         val login = logins(host) ?: throw IOException("No login for $host")
-        return client.connect(host).use { c ->
-            c.authenticate(AuthenticationContext(login.user, login.password.toCharArray(), login.domain)).use { session ->
-                ServerService(SMBTransportFactories.SRVSVC.getTransport(session)).shares1
-                    .filter { (it.type and 0xFF) == 0 && !it.netName.endsWith("$") }
-                    .map { it.netName }
-                    .sortedBy { it.lowercase() }
+        return try {
+            connect(host).use { c ->
+                c.authenticate(AuthenticationContext(login.user, login.password.toCharArray(), login.domain)).use { session ->
+                    val service = ServerService(SMBTransportFactories.SRVSVC.getTransport(session))
+                    // Level 1 names the share type (to leave printers and IPC out); some servers (macOS)
+                    // refuse it, so fall back to level 0, names only, with the "$" admin shares left out.
+                    runCatching {
+                        service.shares1.filter { (it.type and 0xFF) == 0 && !it.netName.endsWith("$") }.map { it.netName }
+                    }.recoverCatching { first ->
+                        android.util.Log.i("SmbShares", "listShares $host: level 1 refused (${first.message}); trying level 0")
+                        service.shares0.map { it.netName }.filter { !it.endsWith("$") }
+                    }.getOrThrow().sortedBy { it.lowercase() }
+                }
             }
+        } catch (e: Exception) {
+            // Like test(): the reason goes to the log (never the password); the picker says what it can.
+            android.util.Log.w("SmbShares", "listShares $host failed: ${e.javaClass.name}: ${e.message}", e)
+            throw e
         }
     }
+
+    private fun isUnwantedGuest(session: Session, login: SmbLogin) =
+        (session.isGuest || session.isAnonymous) && !login.user.equals("guest", ignoreCase = true) && login.user.isNotEmpty()
+
+    /** Connects to a saved host string, `host` or `host:port` (spec 005 FR-002). */
+    private fun connect(host: String) = (SmbAddress.parse(host) ?: SmbAddress(host)).let { client.connect(it.host, it.port) }
 
     /** Folders inside [path] of [share] (system folders like "@eaDir" and "#recycle" left out). */
     fun listFolders(host: String, share: String, path: String): List<String> =
@@ -157,6 +182,19 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
             .map { it.fileName }
             .filter { it != "." && it != ".." && !it.startsWith("@") && !it.startsWith("#") && !it.startsWith(".") }
             .sortedBy { it.lowercase() }
+
+    /** One entry of a folder listing (spec 005 scan): name, folder or file, size, modified time in ms. */
+    data class Entry(val name: String, val isDir: Boolean, val size: Long, val mtimeMs: Long)
+
+    /**
+     * Everything directly inside [path] of [share] (spec 005): system entries ("@eaDir", "#recycle",
+     * hidden names) left out. Throws when the folder can't be read, so the scan can tell an unreachable
+     * folder from an empty one. Read-only: only a directory query, never a write.
+     */
+    fun listEntries(host: String, share: String, path: String): List<Entry> =
+        share(host, share).list(smbPath(path))
+            .filter { it.fileName != "." && it.fileName != ".." && !it.fileName.startsWith("@") && !it.fileName.startsWith("#") && !it.fileName.startsWith(".") }
+            .map { Entry(it.fileName, it.fileAttributes and 0x10L != 0L, it.endOfFile, it.lastWriteTime.toEpochMillis()) }
 
     /** Whether [host] serves [share] for its login (used to find the server of each share). */
     fun serves(host: String, share: String): Boolean = try {

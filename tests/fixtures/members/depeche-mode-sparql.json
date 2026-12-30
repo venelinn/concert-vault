@@ -1,0 +1,86 @@
+{
+  "head" : {
+    "vars" : [ "mb", "item", "img" ]
+  },
+  "results" : {
+    "bindings" : [ {
+      "mb" : {
+        "type" : "literal",
+        "value" : "6ef12fc1-40f4-41ea-ac52-f487840255bd"
+      },
+      "item" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q312060"
+      },
+      "img" : {
+        "type" : "uri",
+        "value" : "http://commons.wikimedia.org/wiki/Special:FilePath/Erasure-vince-clarke.jpg"
+      }
+    }, {
+      "mb" : {
+        "type" : "literal",
+        "value" : "6ef12fc1-40f4-41ea-ac52-f487840255bd"
+      },
+      "item" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q312060"
+      },
+      "img" : {
+        "type" : "uri",
+        "value" : "http://commons.wikimedia.org/wiki/Special:FilePath/Yazoo%20%28band%29%202008.06.21%20002.jpg"
+      }
+    }, {
+      "mb" : {
+        "type" : "literal",
+        "value" : "9785d4c6-0922-408b-9ca7-bf46c0548f71"
+      },
+      "item" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q358567"
+      },
+      "img" : {
+        "type" : "uri",
+        "value" : "http://commons.wikimedia.org/wiki/Special:FilePath/Alan%20Wilder%20%282010%29.JPG"
+      }
+    }, {
+      "mb" : {
+        "type" : "literal",
+        "value" : "d547b148-cf1f-421b-9464-ce7411ba44b8"
+      },
+      "item" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q488994"
+      },
+      "img" : {
+        "type" : "uri",
+        "value" : "http://commons.wikimedia.org/wiki/Special:FilePath/Dave%20Gahan%20Oct%204%202022%20%281%29%20%28cropped%29.jpg"
+      }
+    }, {
+      "mb" : {
+        "type" : "literal",
+        "value" : "e08ac443-f1d2-4666-abd1-fa5859592981"
+      },
+      "item" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q491583"
+      },
+      "img" : {
+        "type" : "uri",
+        "value" : "http://commons.wikimedia.org/wiki/Special:FilePath/Martin%20Gore%20Oct%204%202022%20%281%29%20%28cropped%29.jpg"
+      }
+    }, {
+      "mb" : {
+        "type" : "literal",
+        "value" : "0042aa4d-a972-4a2a-b7cf-8044d09bbc67"
+      },
+      "item" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q501296"
+      },
+      "img" : {
+        "type" : "uri",
+        "value" : "http://commons.wikimedia.org/wiki/Special:FilePath/Andy%20Fletcher%20t.jpg"
+      }
+    } ]
+  }
+}

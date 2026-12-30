@@ -170,6 +170,10 @@ fun SettingsScreen(
     onEditServer: (id: String) -> Unit,
     onEditSyncShare: () -> Unit,
     onSyncNow: () -> Unit,
+    /** The TV's own library folders (spec 005): how many, and the Library screen. */
+    libraryFolders: Int = 0,
+    libraryStatus: String? = null,
+    onOpenLibrary: () -> Unit = {},
     onPairMac: () -> Unit,
     onUnpair: () -> Unit,
     onPlaybackTest: () -> Unit,
@@ -227,6 +231,16 @@ fun SettingsScreen(
                                 SettingRow(server.name, "${server.host} · ${server.user}", icon = Icons.Nas, status = status) { onEditServer(server.id) }
                             }
                             SettingRow(stringResource(R.string.settings_add_server), icon = Icons.Plus, chevron = false, onClick = onAddServer)
+                        }
+                        // Concert folders this TV scans itself (spec 005): the main way, no Mac needed.
+                        Group(stringResource(R.string.settings_library)) {
+                            SettingRow(
+                                stringResource(R.string.settings_library_folders),
+                                libraryStatus ?: if (libraryFolders == 0) stringResource(R.string.settings_not_set)
+                                    else pluralStringResource(R.plurals.library_folder_count, libraryFolders, libraryFolders),
+                                icon = Icons.Setlist,
+                                onClick = onOpenLibrary,
+                            )
                         }
                         // The catalog the Mac publishes, and syncing it.
                         Group(stringResource(R.string.settings_catalog)) {

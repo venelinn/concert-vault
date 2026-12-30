@@ -1,5 +1,7 @@
 package app.concertvault.tv.ui
 
+import androidx.compose.ui.focus.focusProperties
+import app.concertvault.tv.data.smb.SmbAddress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -59,6 +61,7 @@ fun ServerScreen(
     var missing by remember { mutableStateOf<Int?>(null) }
     val first = remember { FocusRequester() }
     val userField = remember { FocusRequester() }
+    val testButton = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     // Servers on the network (adding only): searching, then the list; stops when the screen closes.
     var found by remember { mutableStateOf(emptyList<FoundServer>()) }
@@ -72,8 +75,10 @@ fun ServerScreen(
         }
     }
 
-    fun server() = SmbServer(current?.id ?: UUID.randomUUID().toString(), name.trim().ifBlank { host.trim() }, host.trim(), user.trim(), password)
-    val complete = host.isNotBlank() && user.isNotBlank() && password.isNotEmpty()
+    // The address as typed, normalized ("nas.local:445" → "nas.local"); `host:port` allowed (spec 005 FR-002).
+    fun address() = SmbAddress.parse(host)?.text ?: host.trim()
+    fun server() = SmbServer(current?.id ?: UUID.randomUUID().toString(), name.trim().ifBlank { address() }, address(), user.trim(), password)
+    val complete = SmbAddress.parse(host) != null && user.isNotBlank() && password.isNotEmpty()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 64.dp, vertical = 40.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(stringResource(if (current == null) R.string.settings_add_server else R.string.server_edit_title), style = MaterialTheme.typography.headlineSmall)
@@ -110,9 +115,21 @@ fun ServerScreen(
             }
         }
         TvTextField(stringResource(R.string.server_name), name, { name = it }, modifier = Modifier.focusRequester(first))
-        TvTextField(stringResource(R.string.smb_test_server), host, { host = it; result = null; missing = null }, placeholder = stringResource(R.string.server_address_hint))
+        TvTextField(
+            stringResource(R.string.smb_test_server),
+            host,
+            {
+                // A name that was just the old address follows the address.
+                if (name.trim() == host.trim()) name = it
+                host = it
+                result = null
+                missing = null
+            },
+            placeholder = stringResource(R.string.server_address_hint),
+        )
         TvTextField(stringResource(R.string.nas_test_user), user, { user = it; result = null; missing = null }, modifier = Modifier.focusRequester(userField))
-        TvTextField(stringResource(R.string.nas_test_password), password, { password = it; result = null; missing = null }, secret = true)
+        // Down from the password goes to Test, not Save: check the login before keeping it (spike 2026-12-30).
+        TvTextField(stringResource(R.string.nas_test_password), password, { password = it; result = null; missing = null }, secret = true, modifier = Modifier.focusProperties { down = testButton })
         when {
             testing -> Text(stringResource(R.string.server_testing, host.trim()), style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted)
             missing != null -> Text(stringResource(missing!!), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
@@ -128,6 +145,7 @@ fun ServerScreen(
                 onClick = {
                     missing = when {
                         host.isBlank() -> R.string.server_missing_address
+                        SmbAddress.parse(host) == null -> R.string.server_bad_address
                         user.isBlank() -> R.string.server_missing_user
                         password.isEmpty() -> R.string.server_missing_password
                         else -> null
@@ -142,8 +160,30 @@ fun ServerScreen(
                     }
                 },
                 enabled = !testing,
+                modifier = Modifier.focusRequester(testButton),
             )
-            PillButton(stringResource(R.string.server_save), onClick = { onSave(server()) }, primary = true, enabled = complete)
+            // Save checks the login first (one try, never repeated): a wrong password is never kept.
+            // Only a server that can't be reached right now may be saved anyway, on a second press.
+            PillButton(
+                stringResource(if (result == NasCheck.Unreachable) R.string.server_save_anyway else R.string.server_save),
+                onClick = {
+                    if (testing) return@PillButton
+                    if (result == NasCheck.Ok || result == NasCheck.Unreachable) {
+                        onSave(server())
+                        return@PillButton
+                    }
+                    missing = null
+                    testing = true
+                    scope.launch {
+                        val check = onTest(server())
+                        testing = false
+                        result = check
+                        if (check == NasCheck.Ok) onSave(server())
+                    }
+                },
+                primary = true,
+                enabled = complete && !testing,
+            )
             if (current != null) PillButton(stringResource(R.string.nas_remove), onClick = { onRemove(current.id) })
         }
     }

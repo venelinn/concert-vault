@@ -11,6 +11,7 @@ export function recentlyWatchedIds(db: Db, limit = LIMIT): string[] {
     stmt(
       db,
       `SELECT ws.concert_id AS id FROM watch_session ws JOIN concert c ON c.id = ws.concert_id
+       WHERE c.content_type IS NOT 'home'
        GROUP BY ws.concert_id ORDER BY MAX(ws.ended_at) DESC LIMIT ?`,
     ).all(limit) as { id: string }[]
   ).map((r) => r.id)
@@ -22,6 +23,7 @@ export function mostPlayedIds(db: Db, limit = LIMIT): string[] {
     stmt(
       db,
       `SELECT ws.concert_id AS id FROM watch_session ws JOIN concert c ON c.id = ws.concert_id
+       WHERE c.content_type IS NOT 'home'
        GROUP BY ws.concert_id HAVING COUNT(*) >= 2 ORDER BY COUNT(*) DESC, MAX(ws.ended_at) DESC LIMIT ?`,
     ).all(limit) as { id: string }[]
   ).map((r) => r.id)
