@@ -325,6 +325,11 @@ class SettingsRepository(private val context: Context) {
     suspend fun restore(backup: app.concertvault.tv.data.backup.SettingsBackup) {
         editShares { backup.restoreOnto(it) }
         context.store.edit { p ->
+            // Library folders (spec 005): this TV's stay, the copy's are added; lookups only on a TV without folders.
+            val folders = p[LIBRARY_FOLDERS]?.let { runCatching { settingsJson.decodeFromString<List<LibraryFolderRef>>(it) }.getOrNull() }.orEmpty()
+            val restored = backup.foldersOnto(folders)
+            if (restored.size > folders.size) p[LIBRARY_FOLDERS] = settingsJson.encodeToString(restored)
+            if (folders.isEmpty() && backup.lookupsOn) p[LOOKUPS_ON] = true
             p[AUDIO_MODE] = backup.audio.name
             backup.track?.let { t -> p[AUDIO_TRACK] = t.name }
             // The Mac's address only pre-fills pairing; the pairing itself is never in a backup.

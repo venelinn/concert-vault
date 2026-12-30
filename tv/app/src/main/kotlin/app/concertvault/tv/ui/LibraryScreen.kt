@@ -47,6 +47,9 @@ fun LibraryScreen(
     onDone: () -> Unit,
     /** No folders yet: the way out to Settings (servers, the Manager catalog, pairing). */
     onSettings: () -> Unit,
+    /** The Concertio folder (spec 005 FR-005a): optional; "" when not chosen. */
+    concertioFolder: String = "",
+    onConcertioFolder: () -> Unit = {},
 ) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -81,8 +84,37 @@ fun LibraryScreen(
         }
         for (folder in folders) {
             // One row per folder: its place, what it holds and how many items; OK opens its options.
+            val items = counts[folder.id]
+            LibraryCard(
+                Icons.Folder,
+                "${folder.share}/${folder.path}".trimEnd('/'),
+                folderKindLabel(folder.kind) + (items?.let { " · " + pluralStringResource(R.plurals.library_items, it, it) } ?: ""),
+            ) { onOpen(folder) }
+        }
+        if (folders.isNotEmpty()) {
+            // Optional: where My list, progress and playlists are kept on the server (FR-005a).
+            Text(
+                stringResource(R.string.library_concertio_folder_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Palette.TextMuted,
+                modifier = Modifier.width(1100.dp).padding(top = 18.dp),
+            )
+            LibraryCard(
+                Icons.Setlist,
+                stringResource(R.string.library_concertio_folder),
+                concertioFolder.ifBlank { stringResource(R.string.library_concertio_folder_none) },
+                onClick = onConcertioFolder,
+            )
+        }
+    }
+}
+
+/** A card on the Library screen: an icon, a title and a line under it; OK opens it. */
+@Composable
+private fun LibraryCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+    run {
             androidx.tv.material3.Surface(
-                onClick = { onOpen(folder) },
+                onClick = onClick,
                 modifier = Modifier.width(1100.dp),
                 shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
                 scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1f),
@@ -94,19 +126,13 @@ fun LibraryScreen(
                 ),
             ) {
                 Row(Modifier.padding(horizontal = 22.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    androidx.tv.material3.Icon(Icons.Folder, contentDescription = null, tint = Palette.TextMuted)
+                    androidx.tv.material3.Icon(icon, contentDescription = null, tint = Palette.TextMuted)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("${folder.share}/${folder.path}".trimEnd('/'), style = MaterialTheme.typography.titleMedium)
-                        val items = counts[folder.id]
-                        Text(
-                            folderKindLabel(folder.kind) + (items?.let { " · " + pluralStringResource(R.plurals.library_items, it, it) } ?: ""),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Palette.TextMuted,
-                        )
+                        Text(title, style = MaterialTheme.typography.titleMedium)
+                        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted)
                     }
                     androidx.tv.material3.Icon(Icons.ChevronRight, contentDescription = null, tint = Palette.TextMuted)
                 }
             }
         }
     }
-}

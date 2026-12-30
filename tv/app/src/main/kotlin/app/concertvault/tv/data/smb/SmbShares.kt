@@ -62,6 +62,10 @@ class SmbShares(private val logins: (host: String) -> SmbLogin?) {
             .withSoTimeout(30, TimeUnit.SECONDS)
             .withReadBufferSize(1 shl 20)
             .withSecurityProvider(FastSecurity())
+            // smbj 0.15's directory cache is keyed by path only, not by share: the root of a second share on
+            // the same server came back as the first share's root (2026-12-30, fake NAS), and a cached listing
+            // could hide a new concert from a rescan. Every listing asks the server.
+            .withDirectoryLeasingEnabled(false)
             .build(),
     )
     private val sessions = HashMap<String, Session>()

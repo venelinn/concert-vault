@@ -18,6 +18,11 @@ class SmbSyncFiles(private val shares: SmbShares, private val host: String, fold
 
     override suspend fun download(path: String, to: File, size: Long?): Boolean = withContext(Dispatchers.IO) { shares.download(host, share, prefix + path, to, size) }
 
+    /** The entries of a folder inside the catalog folder; empty when it's missing or can't be read. */
+    suspend fun list(path: String): List<SmbShares.Entry> = withContext(Dispatchers.IO) {
+        runCatching { shares.listEntries(host, share, prefix + path) }.getOrElse { emptyList() }
+    }
+
     /** Writes this TV's viewing file (contract "viewing file"). */
     suspend fun write(path: String, bytes: ByteArray): Boolean = withContext(Dispatchers.IO) { shares.write(host, share, prefix + path, bytes) }
 }

@@ -25,6 +25,12 @@ data class SettingsBackup(
     /** Settings → Playback → Audio track (absent in older backups). */
     val audioTrack: String? = null,
     val macAddress: String = "",
+    /**
+     * The TV's own library folders (spec 005 contracts/concertio-folder.md; absent in older copies). A
+     * server's port travels inside its host ("nas.local:4445"). Online lookup keys are never in a copy.
+     */
+    val libraryFolders: List<app.concertvault.tv.data.LibraryFolderRef> = emptyList(),
+    val lookupsOn: Boolean = false,
 ) {
     /** A file server without its password. */
     @Serializable
@@ -35,7 +41,15 @@ data class SettingsBackup(
         const val FILE_NAME = "tv-settings.json"
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
-        fun of(shares: FileShares, audioMode: AudioMode, macAddress: String, deviceName: String, now: Instant = Instant.now(), audioTrack: AudioTrackPref? = null) = SettingsBackup(
+        fun of(
+            shares: FileShares,
+            audioMode: AudioMode,
+            macAddress: String,
+            deviceName: String,
+            now: Instant = Instant.now(),
+            audioTrack: AudioTrackPref? = null,
+            library: app.concertvault.tv.data.LibrarySettings? = null,
+        ) = SettingsBackup(
             savedAt = now.toString(),
             deviceName = deviceName.take(60),
             servers = shares.servers.map { ServerBackup(it.id, it.name, it.host, it.user) },
@@ -44,6 +58,8 @@ data class SettingsBackup(
             audioMode = audioMode.name,
             audioTrack = audioTrack?.name,
             macAddress = macAddress,
+            libraryFolders = library?.folders.orEmpty(),
+            lookupsOn = library?.lookupsOn == true,
         )
 
         /** The backup, or null when the text isn't one this app understands. */
@@ -61,6 +77,15 @@ data class SettingsBackup(
      * The file shares after restoring onto [current]: the backup's servers, keeping a password this TV
      * already has for the same server (same host and user), else empty, to be typed once.
      */
+    /** The library folders after restoring onto [current]: this TV's, plus the copy's it doesn't have. */
+    fun foldersOnto(current: List<app.concertvault.tv.data.LibraryFolderRef>): List<app.concertvault.tv.data.LibraryFolderRef> =
+        current + libraryFolders.filter { b -> current.none { it.share.equals(b.share, ignoreCase = true) && it.path.trim('/').equals(b.path.trim('/'), ignoreCase = true) } }
+
+    /** Whether restoring would bring anything this TV doesn't have: servers or library folders. */
+    fun knowsMore(shares: FileShares, folders: List<app.concertvault.tv.data.LibraryFolderRef>): Boolean =
+        servers.any { b -> shares.servers.none { it.host.equals(b.host, ignoreCase = true) && it.user == b.user } } ||
+            foldersOnto(folders).size > folders.size
+
     fun restoreOnto(current: FileShares): FileShares {
         val restored = servers.map { b ->
             val known = current.servers.firstOrNull { it.host.equals(b.host, ignoreCase = true) && it.user == b.user }

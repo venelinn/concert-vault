@@ -477,7 +477,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     /** The server host that serves [share], from the remembered mapping. */
     fun hostOf(fs: FileShares, share: String): String? = fs.server(fs.shareHosts[share])?.host
 
-    fun backupOf(fs: FileShares) = SettingsBackup.of(fs, settings?.audioMode ?: AudioMode.Auto, settings?.address.orEmpty(), deviceName(context), audioTrack = settings?.audioTrack)
+    fun backupOf(fs: FileShares) = SettingsBackup.of(fs, settings?.audioMode ?: AudioMode.Auto, settings?.address.orEmpty(), deviceName(context), audioTrack = settings?.audioTrack, library = settings?.library)
 
     /** The catalog folder's files on its server, or null when it isn't set up. */
     fun catalogFiles(fs: FileShares): SmbSyncFiles? =
@@ -511,6 +511,43 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         return catalog.concerts.isNotEmpty()
     }
 
+    /**
+     * The Concertio folder for the TV's own library (spec 005 FR-005a, contracts/concertio-folder.md): when
+     * the catalog folder has no Manager catalog (`manifest.json`), reads every other TV's viewing file and
+     * applies it newest-wins, then writes this TV's own file (its whole history, compacted) and the
+     * settings copy. A folder with a catalog is left to the Manager's sync. Never in the way of browsing.
+     */
+    suspend fun syncConcertioFolder(): Boolean {
+        val fs = settings?.shares?.takeIf { it.configured } ?: return false
+        val host = hostOf(fs, fs.syncShare.substringBefore('/'))
+            ?: withContext(Dispatchers.IO) { fs.servers.firstOrNull { smbShares.serves(it.host, fs.syncShare.substringBefore('/')) } }?.also { server ->
+                repo.setShareHosts(fs.shareHosts + (fs.syncShare.substringBefore('/') to server.id))
+            }?.host
+            ?: return false
+        val files = SmbSyncFiles(smbShares, host, fs.syncShare)
+        return try {
+            val (manifest, check) = files.text("manifest.json")
+            if (manifest != null) return false
+            if (check != NasCheck.NoCatalog && check != NasCheck.Ok) {
+                android.util.Log.w("Folder", "Concertio folder not readable: $check")
+                return false
+            }
+            val names = files.list("viewing").filter { !it.isDir && it.name.endsWith(".json") }.map { it.name }
+            val texts = names.associateWith { files.text("viewing/$it").first }
+            withContext(Dispatchers.IO) { viewingLog.setOthers(app.concertvault.tv.data.library.ConcertioFolder.othersChanges(texts, viewingLog.deviceId)) }
+            viewingLog.payload(deviceName(context), compact = true)?.let { files.write("viewing/${viewingLog.deviceId}.json", it.toByteArray()) }
+            val there = SettingsBackup.parse(files.text(SettingsBackup.FILE_NAME).first)
+            if (there?.knowsMore(fs, settings?.library?.folders.orEmpty()) != true) files.write(SettingsBackup.FILE_NAME, backupOf(fs).encode().toByteArray())
+            repo.setNasCheck(NasCheck.Ok)
+            android.util.Log.i("Folder", "Concertio folder synced: ${names.size} viewing files")
+            if (onLibrary) showLibrary()
+            true
+        } catch (e: Exception) {
+            android.util.Log.w("Folder", "Concertio folder sync failed: ${e.message}")
+            false
+        }
+    }
+
     /** Looks up posters and band info that the folders didn't give (spec 005 US4), when lookups are on. */
     fun lookUpMissing() = scope.launch {
         if (settings?.library?.lookupsOn != true || lookingUp) return@launch
@@ -539,6 +576,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
             onFolderDone = { withContext(Dispatchers.Main) { showLibrary() } },
         )
         repo.setLastScanAt(java.time.Instant.now().toString())
+        syncConcertioFolder()
         lookUpMissing()
     }
 
@@ -546,6 +584,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     suspend fun openLibrary(lib: app.concertvault.tv.data.LibrarySettings) {
         showLibrary()
         root(Screen.Home)
+        scope.launch { syncConcertioFolder() }
         val last = lib.lastScanAt?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() }
         if (last == null || last.isBefore(java.time.Instant.now().minus(java.time.Duration.ofHours(4)))) scanLibrary()
     }
@@ -558,7 +597,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         val fs = settings?.shares?.takeIf { it.configured } ?: return@launch
         if (syncing) return@launch
         val host = hostOf(fs, fs.syncShare.substringBefore('/')) ?: return@launch
-        val payload = viewingLog.payload(deviceName(context)) ?: return@launch
+        val payload = viewingLog.payload(deviceName(context), compact = onLibrary) ?: return@launch
         val sent = SmbSyncFiles(smbShares, host, fs.syncShare).write("viewing/${viewingLog.deviceId}.json", payload.toByteArray())
         android.util.Log.i("Sync", "viewing sent at once: $sent")
     }
@@ -623,7 +662,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
             // (a fresh TV that hasn't restored yet must not overwrite a good copy).
             if (result !is SyncResult.Failed) {
                 val there = SettingsBackup.parse(files.text(SettingsBackup.FILE_NAME).first)
-                val missing = there?.servers.orEmpty().any { b -> fs.servers.none { it.host.equals(b.host, ignoreCase = true) && it.user == b.user } }
+                val missing = there?.knowsMore(fs, settings?.library?.folders.orEmpty()) == true
                 if (!missing) files.write(SettingsBackup.FILE_NAME, backupOf(fs).encode().toByteArray())
             }
             // A new copy, or newly found shares (concerts that can play now): show it. An unchanged copy
@@ -660,7 +699,10 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     LaunchedEffect(settings == null) {
         val s: TvSettings = settings ?: return@LaunchedEffect
         if (stack.lastOrNull() != Screen.Loading) return@LaunchedEffect
-        if (s.shares.configured && openShares(s.shares)) return@LaunchedEffect
+        // A Manager catalog copy on the TV, or a TV that only uses a catalog: the catalog (spec 003). A
+        // Concertio folder without a catalog (spec 005) doesn't count: the library opens instead.
+        val hasCatalog = withContext(Dispatchers.IO) { snapshots.catalog() != null }
+        if (s.shares.configured && (hasCatalog || !s.library.configured) && openShares(s.shares)) return@LaunchedEffect
         // The TV's own library (spec 005): folders it scans itself.
         if (s.library.configured) {
             openLibrary(s.library)
@@ -698,7 +740,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     LaunchedEffect(usingShares) {
         while (usingShares) {
             delay(15 * 60 * 1000L)
-            settings?.shares?.takeIf { it.configured }?.let { syncShares(it) }
+            // The TV's own library: only the Concertio folder (no catalog to download).
+            if (onLibrary) syncConcertioFolder() else settings?.shares?.takeIf { it.configured }?.let { syncShares(it) }
         }
     }
 
@@ -1107,7 +1150,11 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 onSyncNow = {
                     val fs = settings?.shares
                     if (fs != null && fs.configured && !syncing) scope.launch {
-                        if (backend?.api is NasSource) syncShares(fs) else openShares(fs)
+                        when {
+                            onLibrary -> { syncing = true; try { syncConcertioFolder() } finally { syncing = false } }
+                            backend?.api is NasSource -> syncShares(fs)
+                            else -> openShares(fs)
+                        }
                     }
                 },
                 onPairMac = { root(Screen.Connect()) },
@@ -1179,10 +1226,22 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
             )
             Screen.SyncShare -> FolderPicker(
                 servers = s?.shares?.servers.orEmpty(),
+                // From the TV's own library it's the Concertio folder (spec 005 FR-005a).
+                title = if (onLibrary) res.getString(R.string.library_concertio_folder_pick) else null,
                 listShares = { server -> withContext(Dispatchers.IO) { runCatching { smbShares.listShares(server.host) } } },
                 listFolders = { server, share, path -> withContext(Dispatchers.IO) { runCatching { smbShares.listFolders(server.host, share, path) } } },
                 // The picked folder is the catalog folder, and that server serves its share.
                 onPick = { server, folder ->
+                    // Never inside a library folder (FR-005a): its files would be scanned as concerts.
+                    val key = folder.trim('/').lowercase()
+                    val inside = settings?.library?.folders.orEmpty().any { f ->
+                        val root = "${f.share}/${f.path}".trim('/').lowercase()
+                        key == root || key.startsWith("$root/")
+                    }
+                    if (inside) {
+                        notice = res.getString(R.string.library_concertio_folder_inside)
+                        return@FolderPicker
+                    }
                     scope.launch {
                         repo.setSyncShare(folder)
                         val hosts = (settings?.shares?.shareHosts.orEmpty()) + (folder.substringBefore('/') to server.id)
@@ -1191,9 +1250,9 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                         // Settings saved there by this or another TV (spec 007): offer them when they know more servers.
                         val fs = (settings?.shares ?: FileShares()).copy(syncShare = folder, shareHosts = hosts)
                         readBackup(fs)?.let { backup ->
-                            val more = backup.servers.any { b -> fs.servers.none { it.host.equals(b.host, ignoreCase = true) && it.user == b.user } }
-                            if (more) push(Screen.Restore(backup))
+                            if (backup.knowsMore(fs, settings?.library?.folders.orEmpty())) push(Screen.Restore(backup))
                         }
+                        if (onLibrary) syncConcertioFolder()
                     }
                 },
                 onBack = { pop() },
@@ -1221,6 +1280,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 onOpen = { folder -> push(Screen.LibraryFolder(folder.id)) },
                 onScanNow = { scanLibrary() },
                 onSettings = { root(Screen.Settings) },
+                concertioFolder = s?.shares?.syncShare.orEmpty(),
+                onConcertioFolder = { push(Screen.SyncShare) },
                 onDone = {
                     scope.launch {
                         if (backend == null || backend?.api !is NasSource) showLibrary()

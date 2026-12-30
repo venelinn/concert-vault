@@ -59,13 +59,40 @@ class ViewingLog(private val file: File) {
 
     @Synchronized fun all(): List<Change> = changes.toList()
 
+    /**
+     * Other TVs' changes read from the Concertio folder when no Manager merges them (spec 005 FR-005a,
+     * contracts/concertio-folder.md): applied newest-wins with this TV's own, never sent back.
+     */
+    private val othersFile = File(file.path + ".others")
+    private var others: List<Change> =
+        runCatching { json.decodeFromString<List<Change>>(othersFile.readText()) }.getOrElse { emptyList() }
+
+    /** Replaces the other TVs' changes (from their viewing files); an empty list forgets them. */
+    @Synchronized fun setOthers(list: List<Change>) {
+        if (list == others) return
+        others = list
+        runCatching {
+            if (list.isEmpty()) othersFile.delete()
+            else {
+                othersFile.parentFile?.mkdirs()
+                val tmp = File(othersFile.path + ".tmp")
+                tmp.writeText(json.encodeToString(list))
+                tmp.renameTo(othersFile)
+            }
+        }
+    }
+
+    /** Every change that counts for what the TV shows: this TV's and other TVs', oldest first. */
+    private fun view(): List<Change> = if (others.isEmpty()) changes else (others + changes).sortedBy { it.at }
+
     @Synchronized fun listChange(id: String): ListState? =
-        changes.lastOrNull { it.concertId == id && it.kind == "list" }?.let { ListState(it.inList == true, it.at) }
+        view().lastOrNull { it.concertId == id && it.kind == "list" }?.let { ListState(it.inList == true, it.at) }
 
     @Synchronized fun progressChange(id: String): ProgressState? {
-        val last = changes.lastOrNull { it.concertId == id && it.kind in PROGRESS_KINDS } ?: return null
+        val all = view()
+        val last = all.lastOrNull { it.concertId == id && it.kind in PROGRESS_KINDS } ?: return null
         if (last.kind == "clear") return ProgressState(null, 0.0, 0.0, null, watched = false, cleared = true, at = last.at)
-        val p = changes.lastOrNull { it.concertId == id && it.kind == "progress" }
+        val p = all.lastOrNull { it.concertId == id && it.kind == "progress" }
         return ProgressState(p?.fileId, p?.position ?: 0.0, p?.played ?: 0.0, p?.duration, last.watched == true || p?.watched == true, cleared = false, at = last.at)
     }
 
@@ -94,11 +121,11 @@ class ViewingLog(private val file: File) {
 
     /** Playlists changed on this TV and not merged yet, by id (the newest copy of each). */
     @Synchronized fun playlistChanges(): Map<String, app.concertvault.tv.data.Playlist> =
-        changes.filter { it.kind == "playlist" && it.playlist != null }.associate { it.concertId to it.playlist!! }
+        view().filter { it.kind == "playlist" && it.playlist != null }.associate { it.concertId to it.playlist!! }
 
     /** Song lists saved or deleted on this TV and not merged yet, by id (the newest of each). */
     @Synchronized fun songListChanges(): Map<String, app.concertvault.tv.data.SongList> =
-        changes.filter { it.kind == "songlist" && it.songList != null }.associate { it.concertId to it.songList!! }
+        view().filter { it.kind == "songlist" && it.songList != null }.associate { it.concertId to it.songList!! }
 
     fun setSongList(list: app.concertvault.tv.data.SongList) =
         add(Change(list.id, "songlist", list.deletedAt ?: list.updatedAt, songList = list))
@@ -111,7 +138,7 @@ class ViewingLog(private val file: File) {
     /** The flag's reasons as [base] (the snapshot's) with this TV's changes not merged yet on top. */
     @Synchronized fun reviewFlags(id: String, base: List<String>): List<String> {
         val set = base.toMutableSet()
-        for (c in changes) if (c.concertId == id && c.kind == "review") {
+        for (c in view()) if (c.concertId == id && c.kind == "review") {
             val r = c.reason ?: "chapters"
             if (c.review == true) set += r else set -= r
         }
@@ -129,7 +156,7 @@ class ViewingLog(private val file: File) {
 
     /** Viewings per concert still waiting for the Mac to merge them (not in the snapshot's counts yet). */
     @Synchronized fun pendingSessionCounts(): Map<String, Int> =
-        changes.filter { it.kind == "session" }.groupingBy { it.concertId }.eachCount()
+        view().filter { it.kind == "session" }.groupingBy { it.concertId }.eachCount()
 
     /** Adds a viewing for the Mac, once per id; `at` is its end, so the watermark drops it after merging. */
     @Synchronized fun addSession(session: Session) {
@@ -145,9 +172,11 @@ class ViewingLog(private val file: File) {
     }
 
     /** This TV's viewing file for the sync folder (contract "viewing file"), or null when there's nothing to send. */
-    @Synchronized fun payload(name: String): String? {
+    @Synchronized fun payload(name: String, compact: Boolean = false): String? {
         if (changes.isEmpty()) return null
-        return json.encodeToString(ViewingFile(1, deviceId, name.take(60), changes.toList()))
+        // Without a Manager nothing drops merged changes, so the whole history goes, compacted (contract).
+        val list = if (compact) app.concertvault.tv.data.library.ConcertioFolder.compact(changes) else changes.toList()
+        return json.encodeToString(ViewingFile(1, deviceId, name.take(60), list))
     }
 
     @Serializable
@@ -157,6 +186,8 @@ class ViewingLog(private val file: File) {
     @Synchronized fun clear() {
         changes.clear()
         file.delete()
+        others = emptyList()
+        othersFile.delete()
     }
 
     /** Drops changes the Mac has merged (the manifest's watermark for this TV). */

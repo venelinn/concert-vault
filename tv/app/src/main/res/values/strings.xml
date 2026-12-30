@@ -637,4 +637,10 @@
     <string name="lookup_keys_set">Added</string>
     <string name="lookup_keys_none">None</string>
     <string name="lookup_keys_cancel">Cancel</string>
+    <!-- The Concertio folder for the TV's own library (spec 005 FR-005a) -->
+    <string name="library_concertio_folder">Concertio folder</string>
+    <string name="library_concertio_folder_none">Not set (optional)</string>
+    <string name="library_concertio_folder_hint">Optional: a folder on your server where Concertio keeps My list, progress, playlists and these settings, so a reset or second TV gets them back. Pick a folder outside your concert folders.</string>
+    <string name="library_concertio_folder_pick">Choose the Concertio folder</string>
+    <string name="library_concertio_folder_inside">That folder is inside one of your concert folders. Pick one outside them.</string>
 </resources>
