@@ -623,4 +623,18 @@
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
     </plurals>
+    <!-- Online lookups for the TV's own library (spec 005 US4) -->
+    <string name="lookup_switch">Look up missing posters online</string>
+    <string name="lookup_switch_hint">Posters and band info for concerts your folders have no artwork for. Sends only the artist, title and year.</string>
+    <string name="lookup_running">Looking up posters and band info…</string>
+    <string name="lookup_again">Look up again</string>
+    <string name="lookup_again_hint">Asks again for every concert and band, also those found before</string>
+    <string name="lookup_keys_title">Service keys</string>
+    <string name="lookup_keys_row_hint">Optional: better posters from TMDb, HD band art from fanart.tv</string>
+    <string name="lookup_keys_hint">Optional. Without keys Concertio uses free services (MusicBrainz, Cover Art Archive, TheAudioDB, Wikipedia). The keys stay on this TV and are never copied to your folders or backups.</string>
+    <string name="lookup_key_tmdb">TMDb API key</string>
+    <string name="lookup_key_fanart">fanart.tv API key</string>
+    <string name="lookup_keys_set">Added</string>
+    <string name="lookup_keys_none">None</string>
+    <string name="lookup_keys_cancel">Cancel</string>
 </resources>

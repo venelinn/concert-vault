@@ -4,6 +4,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import app.concertvault.tv.ui.FolderPicker
 import app.concertvault.tv.ui.LibraryScreen
+import app.concertvault.tv.ui.LookupKeysScreen
 import app.concertvault.tv.ui.FolderKindScreen
 import app.concertvault.tv.ui.WelcomeScreen
 import kotlinx.coroutines.flow.first
@@ -190,6 +191,9 @@ private sealed interface Screen {
     data class FolderKind(val serverId: String, val folder: String) : Screen
     /** A library folder's options: its kind, scan again, remove. */
     data class LibraryFolder(val id: String) : Screen
+
+    /** Optional TMDb and fanart.tv keys for online lookups (spec 005 FR-016a). */
+    data object LookupKeys : Screen
 }
 
 /** Turns a failed call into the message shown to the owner. */
@@ -445,6 +449,19 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         )
     }
     val scanState by libraryScanner.state.collectAsState()
+    // Online lookups for the library (spec 005 US4): off until the user turns them on on this TV. Every
+    // request goes through LibraryHttp, which refuses them all while the switch is off.
+    val lookups = remember {
+        app.concertvault.tv.data.library.lookup.Lookups(
+            libraryDb,
+            app.concertvault.tv.data.library.lookup.LibraryHttp(enabled = { settings?.library?.lookupsOn == true }),
+            libraryStore.file(""),
+            tmdbKey = { settings?.library?.tmdbKey.orEmpty() },
+            fanartKey = { settings?.library?.fanartKey.orEmpty() },
+            pauseWhilePlaying = { androidx.compose.runtime.snapshotFlow { stack.lastOrNull() is Screen.Player }.first { !it } },
+        )
+    }
+    var lookingUp by remember { mutableStateOf(false) }
     // Showing the TV's own library (not a Manager catalog): no Stats, band members or Collections there (FR-012a).
     var onLibrary by remember { mutableStateOf(false) }
     // Items per library folder, refreshed whenever a scan finishes or makes progress.
@@ -494,6 +511,22 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         return catalog.concerts.isNotEmpty()
     }
 
+    /** Looks up posters and band info that the folders didn't give (spec 005 US4), when lookups are on. */
+    fun lookUpMissing() = scope.launch {
+        if (settings?.library?.lookupsOn != true || lookingUp) return@launch
+        lookingUp = true
+        try {
+            withContext(Dispatchers.IO) {
+                lookups.run { p -> if (p.concerts + p.bands > 0) withContext(Dispatchers.Main) { if (onLibrary) showLibrary() } }
+            }
+        } catch (e: Exception) {
+            // Lookups never get in the way of browsing or playing (FR-016).
+            android.util.Log.w("Lookups", "lookups stopped: ${e.message}")
+        } finally {
+            lookingUp = false
+        }
+    }
+
     /** Scans the library folders (spec 005 FR-009/FR-012); Home fills in as each folder is done. */
     fun scanLibrary(folders: List<app.concertvault.tv.data.LibraryFolderRef>? = null) = scope.launch {
         val s0 = settings ?: return@launch
@@ -506,6 +539,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
             onFolderDone = { withContext(Dispatchers.Main) { showLibrary() } },
         )
         repo.setLastScanAt(java.time.Instant.now().toString())
+        lookUpMissing()
     }
 
     /** Opens the library: what's in library.db at once, and a scan when the last one is over 4 hours old. */
@@ -1050,6 +1084,26 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 libraryFolders = s?.library?.folders?.size ?: 0,
                 libraryStatus = if (scanState.running) res.getString(R.string.scan_scanning, scanState.found) else null,
                 onOpenLibrary = { push(Screen.Library) },
+                lookupsOn = s?.library?.lookupsOn == true,
+                lookupStatus = if (lookingUp) res.getString(R.string.lookup_running) else null,
+                lookupKeysSet = !s?.library?.tmdbKey.isNullOrBlank() || !s?.library?.fanartKey.isNullOrBlank(),
+                onLookups = { on ->
+                    scope.launch {
+                        repo.setLookupsOn(on)
+                        if (on) {
+                            // The settings flow catches up a moment later; the switch is read on every request.
+                            settings?.let { repo.settings.first { it.library.lookupsOn } }
+                            lookUpMissing()
+                        }
+                    }
+                },
+                onLookUpAgain = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { lookups.forgetAll() }
+                        lookUpMissing()
+                    }
+                },
+                onLookupKeys = { push(Screen.LookupKeys) },
                 onSyncNow = {
                     val fs = settings?.shares
                     if (fs != null && fs.configured && !syncing) scope.launch {
@@ -1150,6 +1204,12 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 onPickFolders = { push(Screen.LibraryPicker) },
                 onUseCatalog = { root(Screen.Settings) },
                 onPairMac = { root(Screen.Connect()) },
+            )
+            Screen.LookupKeys -> LookupKeysScreen(
+                tmdbKey = s?.library?.tmdbKey.orEmpty(),
+                fanartKey = s?.library?.fanartKey.orEmpty(),
+                onSave = { tmdb, fanart -> scope.launch { repo.setLookupKeys(tmdb, fanart) }; pop() },
+                onCancel = { pop() },
             )
             Screen.Library -> LibraryScreen(
                 folders = s?.library?.folders.orEmpty(),

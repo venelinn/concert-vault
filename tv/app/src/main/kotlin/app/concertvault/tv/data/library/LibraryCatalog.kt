@@ -42,8 +42,23 @@ object LibraryCatalog {
             buildList { while (c.moveToNext()) add(FileRow(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getLong(4), c.getString(5))) }
         }.groupBy { it.concertId }
 
+        // Online results fill only what the folders didn't give (FR-015): a looked-up poster, backdrop and
+        // plot; the band's background as a backdrop and its logo.
+        val looked = d.rawQuery("SELECT concert_id, poster, backdrop, plot FROM lookup", null).use { c ->
+            buildMap { while (c.moveToNext()) put(c.getString(0), Triple(c.getString(1), c.getString(2), c.getString(3))) }
+        }
+        val bands = d.rawQuery("SELECT id, background, logo, bio FROM band", null).use { c ->
+            buildMap { while (c.moveToNext()) put(c.getString(0), Triple(c.getString(1), c.getString(2), c.getString(3))) }
+        }
         val concerts = d.rawQuery("SELECT * FROM concert", null).use { c ->
-            buildList { while (c.moveToNext()) add(concertOf(c, files[c.str("id")].orEmpty(), art, c.str("folder_id") in everywhere)) }
+            buildList {
+                while (c.moveToNext()) {
+                    val id = c.str("id")!!
+                    val online = looked[id]
+                    val band = c.str("artist")?.let { bands[ParseName.normalizeText(it)] }
+                    add(concertOf(c, files[id].orEmpty(), art, c.str("folder_id") in everywhere, online, band))
+                }
+            }
         }
         val recent = concerts.filter { !it.home }.sortedByDescending { it.addedAt }.take(24).map { it.id }
         val featured = concerts.filter { it.backdrop != null && it.available && !it.home && !it.film }.shuffled(java.util.Random(java.time.LocalDate.now().toEpochDay())).take(4).map { it.id }
@@ -84,7 +99,14 @@ object LibraryCatalog {
 
     private fun Cursor.str(name: String): String? = getColumnIndex(name).takeIf { it >= 0 && !isNull(it) }?.let(::getString)
 
-    private fun concertOf(c: Cursor, files: List<FileRow>, art: Map<String, String>, everywhere: Boolean = false): ConcertNas {
+    private fun concertOf(
+        c: Cursor,
+        files: List<FileRow>,
+        art: Map<String, String>,
+        everywhere: Boolean = false,
+        online: Triple<String?, String?, String?>? = null,
+        band: Triple<String?, String?, String?>? = null,
+    ): ConcertNas {
         val artist = c.str("artist")
         val date = c.str("date")
         val resolution = c.str("resolution")
@@ -107,10 +129,11 @@ object LibraryCatalog {
             mediaType = c.str("media_type") ?: "video",
             available = c.getInt(c.getColumnIndexOrThrow("available")) == 1,
             quality = when (resolution) { "4K" -> "4K"; "Full HD", "HD" -> "HD"; "SD" -> "SD"; else -> null },
-            poster = c.str("poster")?.let(art::get),
-            backdrop = c.str("backdrop")?.let(art::get),
-            logo = c.str("logo")?.let(art::get),
-            plot = c.str("plot"),
+            poster = (c.str("poster") ?: online?.first)?.let(art::get),
+            backdrop = (c.str("backdrop") ?: online?.second ?: band?.first)?.let(art::get),
+            logo = (c.str("logo") ?: band?.second)?.let(art::get),
+            // No plot of its own: the band's bio, so the details page still says something about it.
+            plot = c.str("plot") ?: online?.third ?: band?.third,
             formatLabel = files.firstOrNull { it.role == "main" }?.let { MediaTypes.extensionOf(it.location).uppercase() }.orEmpty(),
             playlist = files.filter { it.role == "main" }.map(::playable),
             extras = files.filter { it.role == "extra" }.map(::playable),

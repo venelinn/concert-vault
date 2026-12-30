@@ -174,6 +174,13 @@ fun SettingsScreen(
     libraryFolders: Int = 0,
     libraryStatus: String? = null,
     onOpenLibrary: () -> Unit = {},
+    /** Online lookups for the library (spec 005 US4): off by default. */
+    lookupsOn: Boolean = false,
+    lookupStatus: String? = null,
+    lookupKeysSet: Boolean = false,
+    onLookups: (Boolean) -> Unit = {},
+    onLookUpAgain: () -> Unit = {},
+    onLookupKeys: () -> Unit = {},
     onPairMac: () -> Unit,
     onUnpair: () -> Unit,
     onPlaybackTest: () -> Unit,
@@ -241,6 +248,23 @@ fun SettingsScreen(
                                 icon = Icons.Setlist,
                                 onClick = onOpenLibrary,
                             )
+                            if (libraryFolders > 0) {
+                                SettingRow(stringResource(R.string.lookup_switch), stringResource(R.string.lookup_switch_hint), toggle = lookupsOn, onClick = { onLookups(!lookupsOn) })
+                                if (lookupsOn) {
+                                    SettingRow(
+                                        stringResource(R.string.lookup_keys_title),
+                                        stringResource(R.string.lookup_keys_row_hint),
+                                        value = stringResource(if (lookupKeysSet) R.string.lookup_keys_set else R.string.lookup_keys_none),
+                                        onClick = onLookupKeys,
+                                    )
+                                    SettingRow(
+                                        stringResource(R.string.lookup_again),
+                                        lookupStatus ?: stringResource(R.string.lookup_again_hint),
+                                        chevron = false,
+                                        onClick = if (lookupStatus == null) onLookUpAgain else null,
+                                    )
+                                }
+                            }
                         }
                         // The catalog the Mac publishes, and syncing it.
                         Group(stringResource(R.string.settings_catalog)) {
