@@ -66,6 +66,14 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSIO
             )
             db.execSQL("ALTER TABLE band ADD COLUMN members_checked_at TEXT")
         }
+        if (oldVersion < 8) {
+            // What the video's header says (the chapter pass reads it): main audio track and running time, for
+            // the "Dolby Digital 5.1" and "1h 40min" labels. probed_at NULL = not read yet (all existing files).
+            db.execSQL("ALTER TABLE media_file ADD COLUMN audio_codec TEXT")
+            db.execSQL("ALTER TABLE media_file ADD COLUMN audio_channels INTEGER")
+            db.execSQL("ALTER TABLE media_file ADD COLUMN duration REAL")
+            db.execSQL("ALTER TABLE media_file ADD COLUMN probed_at TEXT")
+        }
     }
 
     /** Set by an upgrade that wants the folders read again soon (not waiting for the 4-hour rescan). */
@@ -92,7 +100,8 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSIO
         /** v5: no change to the tables; forgets 0.21's "nothing found" lookups once (see onUpgrade). */
         /** v6: no change to the tables; re-reads concerts whose art failed on Android 9 and older (see onUpgrade). */
         /** v7: `band_member`, `band.members_checked_at` (band members). */
-        const val VERSION = 7
+        /** v8: `media_file.audio_codec`, `.audio_channels`, `.duration`, `.probed_at` (header pass). */
+        const val VERSION = 8
 
         /** data-model.md "library.db tables", schema v1. */
         val SCHEMA_V1 = listOf(

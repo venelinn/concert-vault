@@ -36,10 +36,17 @@ object LibraryCatalog {
             buildMap { while (c.moveToNext()) c.getString(1)?.let { put(c.getString(0), it) } }
         }
         val files = d.rawQuery(
-            "SELECT concert_id, id, location, role, size, chapters FROM media_file ORDER BY concert_id, role, disc, location",
+            "SELECT concert_id, id, location, role, size, chapters, audio_codec, audio_channels, duration FROM media_file ORDER BY concert_id, role, disc, location",
             null,
         ).use { c ->
-            buildList { while (c.moveToNext()) add(FileRow(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getLong(4), c.getString(5))) }
+            buildList {
+                while (c.moveToNext()) add(
+                    FileRow(
+                        c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getLong(4), c.getString(5),
+                        c.getString(6), if (c.isNull(7)) null else c.getInt(7), if (c.isNull(8)) null else c.getDouble(8),
+                    ),
+                )
+            }
         }.groupBy { it.concertId }
 
         // Online results fill only what the folders didn't give (FR-015): a looked-up poster, backdrop and
@@ -133,7 +140,17 @@ object LibraryCatalog {
         }
     }
 
-    private data class FileRow(val concertId: String, val id: String, val location: String, val role: String, val size: Long, val chapters: String?)
+    private data class FileRow(
+        val concertId: String,
+        val id: String,
+        val location: String,
+        val role: String,
+        val size: Long,
+        val chapters: String?,
+        val audioCodec: String? = null,
+        val audioChannels: Int? = null,
+        val duration: Double? = null,
+    )
 
     private fun Cursor.str(name: String): String? = getColumnIndex(name).takeIf { it >= 0 && !isNull(it) }?.let(::getString)
 
@@ -151,6 +168,9 @@ object LibraryCatalog {
         fun playable(f: FileRow) = NasPlayableFile(
             id = f.id,
             bytes = f.size,
+            durationSeconds = f.duration,
+            audioCodec = f.audioCodec,
+            audioChannels = f.audioChannels,
             container = MediaTypes.extensionOf(f.location).uppercase(),
             chapters = f.chapters?.let { runCatching { json.decodeFromString<List<StoredChapter>>(it) }.getOrNull() }
                 ?.map { Chapter(it.start, it.title.orEmpty()) }.orEmpty(),
@@ -166,6 +186,10 @@ object LibraryCatalog {
             city = c.str("city"),
             mediaType = c.str("media_type") ?: "video",
             available = c.getInt(c.getColumnIndexOrThrow("available")) == 1,
+            // The sound and length from the videos' headers (the chapter pass), as the catalog's "DTS 5.1".
+            audioCodec = files.firstOrNull { it.role == "main" }?.audioCodec,
+            audioChannels = files.firstOrNull { it.role == "main" }?.audioChannels,
+            durationSeconds = files.filter { it.role == "main" }.map { it.duration }.takeIf { d -> d.isNotEmpty() && d.all { it != null } }?.sumOf { it!! },
             quality = when (resolution) { "4K" -> "4K"; "Full HD", "HD" -> "HD"; "SD" -> "SD"; else -> null },
             poster = (c.str("poster") ?: online?.first)?.let(art::get),
             backdrop = (c.str("backdrop") ?: online?.second ?: band?.first)?.let(art::get),

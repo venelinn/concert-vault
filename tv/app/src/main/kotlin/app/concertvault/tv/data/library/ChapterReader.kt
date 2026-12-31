@@ -41,13 +41,35 @@ object ChapterReader {
     /** Elements bigger than this are never read whole (a broken size can't make us download a video). */
     private const val MAX_READ = 4 shl 20
 
-    fun read(name: String, source: Source): List<Chapter>? = runCatching {
+    fun read(name: String, source: Source): List<Chapter>? = probe(name, source).chapters
+
+    /**
+     * What a video's header says besides chapters: its main audio track as the Manager names it (ffprobe codec
+     * names: "aac", "ac3", "dts"…) with its channels, and its running time, for the "DTS 5.1" and "1h 40min"
+     * labels. Read from the same few header bytes as the chapters.
+     */
+    data class Probe(val chapters: List<Chapter>?, val audioCodec: String?, val audioChannels: Int?, val durationSeconds: Double?)
+
+    fun probe(name: String, source: Source): Probe = runCatching {
         when (name.substringAfterLast('.', "").lowercase()) {
-            "mkv", "webm", "mka" -> Matroska(source).chapters()
-            "mp4", "m4v", "mov" -> Mp4(source).chapters()
+            "mkv", "webm", "mka" -> Matroska(source).probe()
+            "mp4", "m4v", "mov" -> Mp4(source).probe()
             else -> null
         }
-    }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }.getOrNull()?.let { it.copy(chapters = it.chapters?.takeIf { c -> c.isNotEmpty() }) } ?: Probe(null, null, null, null)
+
+    /** Matroska codec ids → the ffprobe names the Manager stores. */
+    private val MKV_AUDIO = mapOf(
+        "A_AAC" to "aac", "A_AC3" to "ac3", "A_EAC3" to "eac3", "A_DTS" to "dts", "A_TRUEHD" to "truehd", "A_FLAC" to "flac",
+        "A_MPEG/L3" to "mp3", "A_MPEG/L2" to "mp2", "A_OPUS" to "opus", "A_VORBIS" to "vorbis", "A_ALAC" to "alac",
+        "A_PCM/INT/LIT" to "pcm_s16le", "A_PCM/INT/BIG" to "pcm_s16le",
+    )
+
+    /** MP4 sample entry types → ffprobe names. */
+    private val MP4_AUDIO = mapOf(
+        "mp4a" to "aac", "ac-3" to "ac3", "ec-3" to "eac3", "alac" to "alac", "Opus" to "opus", "fLaC" to "flac", ".mp3" to "mp3",
+        "dtsc" to "dts", "dtsh" to "dts", "dtsl" to "dts", "dtse" to "dts", "mlpa" to "truehd", "lpcm" to "pcm_s16le", "sowt" to "pcm_s16le", "twos" to "pcm_s16le",
+    )
 
     // ---- Matroska (EBML)
 
@@ -100,33 +122,84 @@ object ChapterReader {
 
         private fun uint(b: ByteArray) = b.fold(0L) { acc, x -> (acc shl 8) or (x.toLong() and 0xFF) }
 
-        fun chapters(): List<Chapter>? {
+        private val CHAPTERS = 0x1043A770L
+        private val TRACKS = 0x1654AE6BL
+        private val INFO = 0x1549A966L
+
+        /** Where the top-level Chapters, Tracks and Info elements start (SeekHead, or met before the first Cluster). */
+        private fun topLevel(): Map<Long, Long>? {
             val ebml = header(0) ?: return null
             if (ebml.id != 0x1A45DFA3L) return null
             val segment = header(ebml.dataAt + ebml.size) ?: return null
             if (segment.id != 0x18538067L) return null
             val start = segment.dataAt
             val end = if (segment.size < 0) src.size else minOf(src.size, start + segment.size)
-            var chaptersAt: Long? = null
-            // Top-level elements by their headers: SeekHead says where Chapters is; stop at the first Cluster
-            // unless the SeekHead sent us past it.
+            val found = mutableMapOf<Long, Long>()
+            val wanted = setOf(CHAPTERS, TRACKS, INFO)
             var at = start
             var steps = 0
             while (at < end && steps++ < 64) {
                 val h = header(at) ?: break
                 when (h.id) {
-                    0x1043A770L -> { chaptersAt = at; break }
+                    in wanted -> found.putIfAbsent(h.id, at)
                     0x114D9B74L -> if (h.size in 1..MAX_READ) {
                         for ((id, seek) in children(src.read(h.dataAt, h.size.toInt()))) if (id == 0x4DBBL) {
                             val fields = children(seek).toMap()
-                            if (fields[0x53ABL]?.let(::uint) == 0x1043A770L) fields[0x53ACL]?.let { chaptersAt = start + uint(it) }
+                            val target = fields[0x53ABL]?.let(::uint)
+                            if (target in wanted) fields[0x53ACL]?.let { found.putIfAbsent(target!!, start + uint(it)) }
                         }
                     }
+                    // The first Cluster: what the SeekHead didn't point to isn't coming.
                     0x1F43B675L -> break
                 }
-                if (chaptersAt != null || h.size < 0) break
+                if (found.keys.containsAll(wanted) || h.size < 0) break
                 at = h.dataAt + h.size
             }
+            return found
+        }
+
+        private fun element(at: Long?, id: Long): ByteArray? {
+            val h = header(at ?: return null) ?: return null
+            if (h.id != id || h.size !in 1..MAX_READ) return null
+            return src.read(h.dataAt, h.size.toInt())
+        }
+
+        private fun float(b: ByteArray): Double? = when (b.size) {
+            4 -> java.lang.Float.intBitsToFloat(uint(b).toInt()).toDouble()
+            8 -> java.lang.Double.longBitsToDouble(uint(b))
+            else -> null
+        }
+
+        fun probe(): Probe? {
+            val top = topLevel() ?: return null
+            val chapters = runCatching { chapters(top[CHAPTERS]) }.getOrNull()
+            // The default audio track, else the first one.
+            val audio = runCatching {
+                element(top[TRACKS], TRACKS)?.let { tracks ->
+                    val entries = children(tracks).filter { it.first == 0xAEL }.map { children(it.second) }
+                        .filter { f -> f.firstOrNull { it.first == 0x83L }?.second?.let(::uint) == 2L }
+                    val pick = entries.firstOrNull { f -> f.firstOrNull { it.first == 0x88L }?.second?.let(::uint) != 0L } ?: entries.firstOrNull()
+                    pick?.let { f ->
+                        val id = f.firstOrNull { it.first == 0x86L }?.second?.toString(Charsets.US_ASCII)?.trim('\u0000', ' ')
+                        val codec = id?.let { MKV_AUDIO[it] ?: MKV_AUDIO.entries.firstOrNull { (k, _) -> it.startsWith(k) }?.value }
+                        val channels = f.firstOrNull { it.first == 0xE1L }?.second?.let { a -> children(a).firstOrNull { it.first == 0x9FL }?.second?.let(::uint)?.toInt() }
+                        codec to channels
+                    }
+                }
+            }.getOrNull()
+            val duration = runCatching {
+                element(top[INFO], INFO)?.let { info ->
+                    val f = children(info)
+                    val scale = f.firstOrNull { it.first == 0x2AD7B1L }?.second?.let(::uint) ?: 1_000_000L
+                    f.firstOrNull { it.first == 0x4489L }?.second?.let(::float)?.let { it * scale / 1e9 }
+                }
+            }.getOrNull()?.takeIf { it > 0 }
+            return Probe(chapters, audio?.first, audio?.second, duration)
+        }
+
+        fun chapters(): List<Chapter>? = chapters(topLevel()?.get(CHAPTERS))
+
+        private fun chapters(chaptersAt: Long?): List<Chapter>? {
             val c = header(chaptersAt ?: return null) ?: return null
             if (c.id != 0x1043A770L || c.size !in 1..MAX_READ) return null
             val edition = children(src.read(c.dataAt, c.size.toInt())).firstOrNull { it.first == 0x45B9L }?.second ?: return null
@@ -170,9 +243,39 @@ object ChapterReader {
 
         private fun child(parent: Box, type: String) = boxes(parent.dataAt, parent.end).firstOrNull { it.type == type }
 
-        fun chapters(): List<Chapter>? {
+        fun probe(): Probe? {
             val moov = boxes(0, src.size).firstOrNull { it.type == "moov" } ?: return null
             val parts = boxes(moov.dataAt, moov.end)
+            val chapters = runCatching { chapters(parts) }.getOrNull()
+            val duration = runCatching {
+                parts.firstOrNull { it.type == "mvhd" }?.let(::data)?.let { d ->
+                    if (d[0].toInt() == 1) u64(d, 28).toDouble() / u32(d, 20) else u32(d, 16).toDouble() / u32(d, 12)
+                }
+            }.getOrNull()?.takeIf { it.isFinite() && it > 0 }
+            // The first sound track's sample entry: its type is the codec, its channel count at a fixed place.
+            val audio = runCatching {
+                parts.filter { it.type == "trak" }.firstNotNullOfOrNull { t ->
+                    val mdia = child(t, "mdia") ?: return@firstNotNullOfOrNull null
+                    val handler = child(mdia, "hdlr")?.let(::data)?.takeIf { it.size >= 12 }?.let { String(it, 8, 4, Charsets.ISO_8859_1) }
+                    if (handler != "soun") return@firstNotNullOfOrNull null
+                    val stsd = child(mdia, "minf")?.let { child(it, "stbl") }?.let { child(it, "stsd") }?.let(::data) ?: return@firstNotNullOfOrNull null
+                    if (stsd.size < 34) return@firstNotNullOfOrNull null
+                    val type = String(stsd, 12, 4, Charsets.ISO_8859_1)
+                    val stated = ((stsd[32].toInt() and 0xFF) shl 8) or (stsd[33].toInt() and 0xFF)
+                    // Dolby audio in MP4 keeps "2" there; the real layout is in its dac3 / dec3 box.
+                    val channels = dolbyChannels(stsd, "dac3", acmodBit = 10) ?: dolbyChannels(stsd, "dec3", acmodBit = 28) ?: stated
+                    (MP4_AUDIO[type] ?: type.trim().lowercase()) to channels.takeIf { it in 1..16 }
+                }
+            }.getOrNull()
+            return Probe(chapters, audio?.first, audio?.second, duration)
+        }
+
+        fun chapters(): List<Chapter>? {
+            val moov = boxes(0, src.size).firstOrNull { it.type == "moov" } ?: return null
+            return chapters(boxes(moov.dataAt, moov.end))
+        }
+
+        private fun chapters(parts: List<Box>): List<Chapter>? {
             parts.firstOrNull { it.type == "udta" }?.let { udta -> child(udta, "chpl")?.let { nero(it) } }?.takeIf { it.isNotEmpty() }?.let { return it }
             return quickTime(parts.filter { it.type == "trak" })
         }
@@ -241,6 +344,21 @@ object ChapterReader {
                 val title = if (bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) String(bytes, Charset.forName("UTF-16")) else String(bytes, Charsets.UTF_8)
                 Chapter((times.getOrNull(i) ?: 0L).toDouble() / timescale, null, title.trim().ifBlank { null })
             }
+        }
+
+        /** Channels from an AC-3 `dac3` or E-AC-3 `dec3` box: acmod (3 bits at [acmodBit]) plus the LFE bit after it. */
+        private fun dolbyChannels(stsd: ByteArray, box: String, acmodBit: Int): Int? {
+            val tag = box.toByteArray(Charsets.ISO_8859_1)
+            val at = (0..stsd.size - 4).firstOrNull { i -> (0 until 4).all { stsd[i + it] == tag[it] } } ?: return null
+            val payload = at + 4
+            fun bit(n: Int): Int {
+                val byte = stsd.getOrNull(payload + n / 8)?.toInt() ?: return 0
+                return (byte shr (7 - n % 8)) and 1
+            }
+            if (payload + (acmodBit + 4) / 8 >= stsd.size) return null
+            val acmod = (bit(acmodBit) shl 2) or (bit(acmodBit + 1) shl 1) or bit(acmodBit + 2)
+            val lfe = bit(acmodBit + 3)
+            return intArrayOf(2, 1, 2, 3, 3, 4, 4, 5)[acmod] + lfe
         }
 
         private fun u32(b: ByteArray, p: Int): Long =

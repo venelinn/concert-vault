@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -119,7 +120,8 @@ fun ConcertScreen(
         val members = concert.members?.takeIf { showMembers && it.list.isNotEmpty() }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val screen = maxHeight
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        val pageScroll = rememberScrollState()
+        Column(Modifier.fillMaxSize().verticalScroll(pageScroll)) {
         Column(
             Modifier.fillMaxWidth()
                 .then(if (members == null) Modifier.height(screen) else Modifier.heightIn(min = screen))
@@ -155,7 +157,13 @@ fun ConcertScreen(
                 concert.plot?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Text.copy(alpha = 0.85f), maxLines = 3, overflow = TextOverflow.Ellipsis) }
                 Spacer(Modifier.height(2.dp))
                 val playable = concert.available && concert.playlist.isNotEmpty()
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Back on the buttons: the page goes back to its very top (focus alone only scrolls them into
+                // view, which left the band's logo and title above the screen after visiting the setlist).
+                Row(
+                    Modifier.onFocusChanged { if (it.hasFocus) scope.launch { pageScroll.animateScrollTo(0) } },
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     if (resume != null) {
                         PillButton(
                             stringResource(R.string.resume_at, clock(resume.seconds + concert.playlist.take(resume.fileIndex).sumOf { it.durationSeconds ?: 0.0 })),
@@ -220,10 +228,10 @@ fun ConcertScreen(
                 }
             }
 
-            members?.let { MembersRow(it, Modifier.fillMaxWidth().padding(top = 22.dp)) }
+            members?.let { MembersRow(it, Modifier.fillMaxWidth().padding(top = if (songs.isNotEmpty()) 12.dp else 22.dp), compact = songs.isNotEmpty()) }
 
             if (songs.isNotEmpty()) {
-                if (members == null) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(18.dp))
+                if (members == null) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(10.dp))
                 Row(Modifier.padding(start = 48.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     // A documentary's parts are chapters, not songs (spec 014).
                     Text(stringResource(if (concert.film) R.string.chapters else R.string.setlist), style = MaterialTheme.typography.titleSmall)

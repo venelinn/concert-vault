@@ -196,6 +196,11 @@ added while a scan ran was dropped.
 - [X] T051j Concert page: band members right after the buttons, then the setlist (the page scrolls when needed).
   Home cards: buttons that appear after resting on a card pick nothing, so OK still opens the concert (Play was picked
   and OK started playback under an "OK to open" hint); Right picks Play, holding OK picks Play at once.
+- [X] T051k (TV 0.23.1) Concert page with members and a setlist: smaller member photos so it nearly fits one screen, and
+  the page scrolls back to its very top when the buttons get focus (logo and title were left above the screen).
+  The chapter pass also reads each video's main audio track (codec, channels; Dolby layouts from `dac3`/`dec3` in MP4)
+  and running time (library.db v8), shown as "Dolby Digital 5.1" and "1h 40min" like a catalog's; it also runs
+  when the library opens. `ChapterReaderTest` (5.1 AC-3 MKV, E-AC-3 MP4).
 - [X] T051h Passwords stay dots while typed; service keys show while typed, then as dots and their last 4 characters.
 
 ## Phase 8: User Story 5 - Fix a wrong match with the remote (P3)

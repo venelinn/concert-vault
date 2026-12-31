@@ -44,4 +44,31 @@ class ChapterReaderTest {
         val junkMp4 = File.createTempFile("junk", ".mp4").apply { writeBytes(ByteArray(64)) }
         ChapterReader.LocalSource(junkMp4).use { assertNull(ChapterReader.read("junk.mp4", it)) }
     }
+
+    /** The sound and running time from the same header bytes (the "AAC Mono", "Dolby Digital 5.1" labels). */
+    @Test
+    fun audioAndDurationFromTheHeader() {
+        fun probe(name: String) = ChapterReader.LocalSource(res(name)).use { ChapterReader.probe(name, it) }
+        probe("songs.mkv").let {
+            assertEquals("aac", it.audioCodec)
+            assertEquals(1, it.audioChannels)
+            assertEquals(6.1, it.durationSeconds!!, 0.1)
+        }
+        probe("songs.mp4").let {
+            assertEquals("aac", it.audioCodec)
+            assertEquals(1, it.audioChannels)
+            assertEquals(6.0, it.durationSeconds!!, 0.1)
+        }
+        probe("surround.mkv").let {
+            assertEquals("ac3", it.audioCodec)
+            assertEquals(6, it.audioChannels)
+            assertEquals(2.0, it.durationSeconds!!, 0.2)
+            assertNull(it.chapters)
+        }
+        probe("surround.mp4").let {
+            assertEquals("eac3", it.audioCodec)
+            assertEquals(6, it.audioChannels)
+        }
+        assertEquals("Dolby Digital 5.1", app.concertvault.tv.data.soundLabel("ac3", 6))
+    }
 }

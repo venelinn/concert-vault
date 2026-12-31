@@ -43,8 +43,15 @@ private val TILE = 156.dp
  * "Members", as round photos with the name and, muted, what they play. Like a streaming app's cast row.
  */
 @Composable
-fun MembersRow(members: TvMembers, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+fun MembersRow(
+    members: TvMembers,
+    modifier: Modifier = Modifier,
+    /** Smaller photos (a setlist follows), so the concert page mostly fits on one screen. */
+    compact: Boolean = false,
+) {
+    val photo = if (compact) 84.dp else PHOTO
+    val tile = if (compact) 128.dp else TILE
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp)) {
         Text(
             stringResource(if (members.kind == "lineup") R.string.members_in_this_concert else R.string.members_title),
             style = MaterialTheme.typography.titleSmall,
@@ -54,10 +61,10 @@ fun MembersRow(members: TvMembers, modifier: Modifier = Modifier) {
             contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(members.list, key = { it.id }) { MemberTile(it) }
+            items(members.list, key = { it.id }) { MemberTile(it, photo, tile, compact) }
             if (members.more > 0) {
                 item {
-                    Box(Modifier.width(TILE).height(PHOTO), contentAlignment = Alignment.Center) {
+                    Box(Modifier.width(tile).height(photo), contentAlignment = Alignment.Center) {
                         Text(stringResource(R.string.members_more, members.more), style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted)
                     }
                 }
@@ -70,14 +77,14 @@ fun MembersRow(members: TvMembers, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MemberTile(member: TvMember) {
+private fun MemberTile(member: TvMember, photo: androidx.compose.ui.unit.Dp = PHOTO, tile: androidx.compose.ui.unit.Dp = TILE, compact: Boolean = false) {
     val backend = LocalBackend.current
     val tint = toneColor(member.tone)
-    Column(Modifier.width(TILE), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.width(tile), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
         // Focus only highlights (no person page in this version).
         Card(
             onClick = {},
-            modifier = Modifier.size(PHOTO),
+            modifier = Modifier.size(photo),
             shape = CardDefaults.shape(CircleShape),
             scale = CardDefaults.scale(focusedScale = 1.08f),
             border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Palette.Text), shape = CircleShape)),
@@ -93,7 +100,7 @@ private fun MemberTile(member: TvMember) {
                         modifier = Modifier.fillMaxSize().background(Palette.SurfaceRaised, CircleShape),
                     )
                 } else {
-                    Text(member.initials, style = MaterialTheme.typography.headlineMedium, color = tint)
+                    Text(member.initials, style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, color = tint)
                 }
             }
         }
@@ -103,7 +110,7 @@ private fun MemberTile(member: TvMember) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = if (compact) 4.dp else 6.dp),
         )
         if (member.roles.isNotEmpty()) {
             Text(

@@ -774,8 +774,12 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         val upgraded = withContext(Dispatchers.IO) { libraryDb.readableDatabase; libraryDb.rescanNeeded.also { libraryDb.rescanNeeded = false } }
         if (upgraded || last == null || last.isBefore(java.time.Instant.now().minus(java.time.Duration.ofHours(4)))) scanLibrary()
         // No scan due: still look up what's missing (after an update that reset old "nothing found"
-        // answers, or a run that stopped early); a pass with nothing to ask costs no requests.
-        else lookUpMissing()
+        // answers, or a run that stopped early), and read video headers not read yet (sound, length,
+        // chapters); a pass with nothing to do costs nothing.
+        else {
+            lookUpMissing()
+            scope.launch { readChapters() }
+        }
     }
 
     /** Opens the shared catalog: the local copy at once (then a sync), or a first sync. False if neither works. */

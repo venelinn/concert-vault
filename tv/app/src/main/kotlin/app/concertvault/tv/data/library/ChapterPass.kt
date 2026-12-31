@@ -26,7 +26,7 @@ class ChapterPass(
 
     private fun pending(): List<Pending> = db.readableDatabase.rawQuery(
         """SELECT f.id, f.location FROM media_file f JOIN concert c ON c.id = f.concert_id
-           WHERE f.role = 'main' AND f.chapters_read_at IS NULL
+           WHERE ((f.role = 'main' AND f.chapters_read_at IS NULL) OR f.probed_at IS NULL)
              AND (lower(f.location) LIKE '%.mkv' OR lower(f.location) LIKE '%.webm' OR lower(f.location) LIKE '%.mp4'
                   OR lower(f.location) LIKE '%.m4v' OR lower(f.location) LIKE '%.mov')
            ORDER BY c.added_at DESC""",
@@ -50,16 +50,26 @@ class ChapterPass(
                 if (++failures >= 3) return found
                 continue
             }
-            val chapters = source.use { ChapterReader.read(p.location, it) }?.let { Setlist.usableChapters(it) }
+            val probe = source.use { ChapterReader.probe(p.location, it) }
+            val chapters = probe.chapters?.let { Setlist.usableChapters(it) }
             failures = 0
+            val now = Instant.now().toString()
             db.transaction { d ->
+                // Chapters only where none were read yet (a `.chapters.txt` beside the video always wins).
                 d.update("media_file", ContentValues().apply {
                     if (chapters != null) put("chapters", json.encodeToString(chapters.map { StoredChapter(it.start, it.title) }))
-                    put("chapters_read_at", Instant.now().toString())
-                }, "id = ? AND chapters_read_at IS NULL", arrayOf(p.id))
+                    put("chapters_read_at", now)
+                }, "id = ? AND chapters_read_at IS NULL AND role = 'main'", arrayOf(p.id))
+                // The sound and running time, for the "Dolby Digital 5.1" and "1h 40min" labels.
+                d.update("media_file", ContentValues().apply {
+                    put("audio_codec", probe.audioCodec)
+                    if (probe.audioChannels != null) put("audio_channels", probe.audioChannels) else putNull("audio_channels")
+                    if (probe.durationSeconds != null) put("duration", probe.durationSeconds) else putNull("duration")
+                    put("probed_at", now)
+                }, "id = ?", arrayOf(p.id))
             }
-            if (chapters != null) {
-                found++
+            if (chapters != null || probe.audioCodec != null || probe.durationSeconds != null) {
+                if (chapters != null) found++
                 onFound()
             }
         }
