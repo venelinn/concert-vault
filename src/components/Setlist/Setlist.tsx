@@ -20,25 +20,29 @@ export function Setlist({ setlist, action, downloads = [] }: SetlistProps) {
   if (!setlist) return null
   const count = setlist.parts.reduce((n, p) => n + p.entries.length, 0)
   return (
-    <Section id="setlist" title={t("title")}>
+    <Section
+      id="setlist"
+      title={t("title")}
+      // The chapters as files, on the heading's line (published copy).
+      actions={
+        downloads.length > 0
+          ? downloads.map((d) => (
+              <Button
+                key={d.fileName}
+                href={`data:text/plain;charset=utf-8,${encodeURIComponent(d.text)}`}
+                download={d.fileName}
+                icon={Download}
+                size="sm"
+                variant="outline"
+                label={d.label ? t("downloadPart", { part: d.label }) : t("download")}
+              />
+            ))
+          : undefined
+      }
+    >
       <p className={styles.setlist__meta}>
         {t("count", { count })} · {t(setlist.source === "chapters" ? "fromChapters" : "fromFiles")}
       </p>
-      {downloads.length > 0 && (
-        <div className={styles.setlist__downloads}>
-          {downloads.map((d) => (
-            <Button
-              key={d.fileName}
-              href={`data:text/plain;charset=utf-8,${encodeURIComponent(d.text)}`}
-              download={d.fileName}
-              icon={Download}
-              size="sm"
-              variant="outline"
-              label={d.label ? t("downloadPart", { part: d.label }) : t("download")}
-            />
-          ))}
-        </div>
-      )}
       <div className={styles.setlist}>
         {setlist.parts.map((part, p) => (
           <div key={p} className={styles.setlist__part}>
