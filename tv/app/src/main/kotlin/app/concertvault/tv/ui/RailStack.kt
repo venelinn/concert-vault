@@ -256,7 +256,8 @@ fun RailStack(
                         if (!it.isFocused) selected = null
                     }
                     .onPreviewKeyEvent(::onKey)
-                    .focusable(),
+                    // No rails (a search before its first results): nothing to move to.
+                    .focusable(enabled = shelves.isNotEmpty()),
             ) {
                 shelves.forEachIndexed { r, shelf ->
                     // Rails far from focus keep their space but aren't composed.

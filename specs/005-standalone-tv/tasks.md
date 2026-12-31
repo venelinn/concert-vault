@@ -206,6 +206,10 @@ added while a scan ran was dropped.
   `<uniqueid type="tmdb">` is stored (`concert.tmdb_id`, library.db v9) and fetched directly. Titles lose the band's
   name in front before searching; a TMDb title naming the band whose other words all appear in the folder name is
   accepted ("INXS: Live Baby Live"); one more short search ("Sting olympia"). Owner's test list: 11 of 11 matched.
+- [X] T051m (TV 0.24.1) Settings → Screensaver → "Use every background": the screensaver also shows backdrops that aren't
+  graded sharp/full-screen (a TV's own library grades none, so it had 0). "Look up again" stays focusable but greyed
+  with what's happening while a run goes (it was skipped). Search: the header always lives in the rails' stack, so the
+  field isn't recreated when the first results come (that ended typing and closed the keyboard).
 - [X] T051h Passwords stay dots while typed; service keys show while typed, then as dots and their last 4 characters.
 
 ## Phase 8: User Story 5 - Fix a wrong match with the remote (P3)

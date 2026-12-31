@@ -77,6 +77,8 @@ data class TvSettings(
     val screensaverClock: Boolean = true,
     /** A soft dark shade along the bottom of the screensaver so its text stays readable. */
     val screensaverShade: Boolean = true,
+    /** The screensaver also uses backgrounds that aren't sharp or full-screen (band photos, smaller pictures). */
+    val screensaverAnyBackdrop: Boolean = false,
     /** A short sound with the opening animation when the app starts. */
     val startupSound: Boolean = true,
     /** When a concert ends, the next one starts after a 15 s countdown (Play next). */
@@ -176,6 +178,7 @@ private val SCREENSAVER_MINUTES = intPreferencesKey("screensaver_minutes")
 private val SCREENSAVER_SOUND = booleanPreferencesKey("screensaver_better_sound")
 private val SCREENSAVER_CLOCK = booleanPreferencesKey("screensaver_clock")
 private val SCREENSAVER_SHADE = booleanPreferencesKey("screensaver_shade")
+private val SCREENSAVER_ANY_BACKDROP = booleanPreferencesKey("screensaver_any_backdrop")
 private val SHOW_COLLECTIONS = booleanPreferencesKey("show_collections")
 private val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
 const val RECENT_SEARCHES_MAX = 8
@@ -219,6 +222,7 @@ class SettingsRepository(private val context: Context) {
             screensaverBetterSound = p[SCREENSAVER_SOUND] ?: false,
             screensaverClock = p[SCREENSAVER_CLOCK] ?: true,
             screensaverShade = p[SCREENSAVER_SHADE] ?: true,
+            screensaverAnyBackdrop = p[SCREENSAVER_ANY_BACKDROP] ?: false,
             showCollections = p[SHOW_COLLECTIONS] ?: true,
             recentSearches = p[RECENT_SEARCHES]?.let { runCatching { settingsJson.decodeFromString<List<String>>(it) }.getOrNull() } ?: emptyList(),
             startupSound = p[STARTUP_SOUND] ?: true,
@@ -376,6 +380,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setScreensaverClock(on: Boolean) {
         context.store.edit { it[SCREENSAVER_CLOCK] = on }
+    }
+
+    suspend fun setScreensaverAnyBackdrop(on: Boolean) {
+        context.store.edit { it[SCREENSAVER_ANY_BACKDROP] = on }
     }
 
     suspend fun setScreensaverShade(on: Boolean) {

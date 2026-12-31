@@ -17,9 +17,17 @@ object Ambient {
     fun betterSound(c: IndexConcert): Boolean =
         c.sound.any { it in SURROUND } || c.audioCodec?.lowercase() in RICH_CODECS
 
-    /** The concerts to show; with [betterSound] only those with surround sound, unless there are none. */
-    fun pool(concerts: List<IndexConcert>, betterSound: Boolean): List<IndexConcert> {
-        val all = concerts.filter { it.ambient != null && !it.home }
+    /**
+     * The concerts to show; with [betterSound] only those with surround sound, unless there are none. With
+     * [anyBackdrop] every concert with a backdrop counts, sharp or not (a TV's own library grades none, and a
+     * catalog leaves out band photos and small pictures); its backdrop is then what the screensaver shows.
+     */
+    fun pool(concerts: List<IndexConcert>, betterSound: Boolean, anyBackdrop: Boolean = false): List<IndexConcert> {
+        val all = if (anyBackdrop) {
+            concerts.filter { !it.home && (it.ambient ?: it.backdrop) != null }.map { it.copy(ambient = it.ambient ?: it.backdrop) }
+        } else {
+            concerts.filter { it.ambient != null && !it.home }
+        }
         if (!betterSound) return all
         return all.filter(::betterSound).ifEmpty { all }
     }

@@ -22,6 +22,8 @@ data class IndexConcert(
     val songs: List<IndexSong> = emptyList(),
     /** The large backdrop when it's good enough for the screensaver (spec 008), else null. */
     val ambient: String? = null,
+    /** Any backdrop, sharp or not: the screensaver's "Use every background" (older Macs: null). */
+    val backdrop: String? = null,
     val logo: String? = null,
     /** Sound filter tags (immersive, 7.1, 5.1, stereo, lossless, hires). */
     val sound: List<String> = emptyList(),
@@ -41,7 +43,7 @@ data class CatalogIndexFile(val version: String, val concerts: List<IndexConcert
 fun ConcertNas.toIndex(): IndexConcert = IndexConcert(
     id = id, artist = artist, title = title, date = date, venue = venue, city = city, poster = poster,
     playCount = playCount, lastPlayedAt = lastPlayedAt,
-    ambient = backdrop?.takeIf { ambient }, logo = logo, sound = sound,
+    ambient = backdrop?.takeIf { ambient }, backdrop = backdrop, logo = logo, sound = sound,
     audioCodec = playlist.firstOrNull()?.audioCodec, quality = quality, home = home,
     songs = buildList {
         playlist.forEachIndexed { f, file ->

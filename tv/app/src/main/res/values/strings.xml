@@ -444,8 +444,8 @@
     <string name="screensaver_title">Screensaver</string>
     <string name="screensaver_start">Start screensaver now</string>
     <plurals name="screensaver_count">
-        <item quantity="one">%d concert with a sharp backdrop</item>
-        <item quantity="other">%d concerts with a sharp backdrop</item>
+        <item quantity="one">%d concert with a backdrop to show</item>
+        <item quantity="other">%d concerts with a backdrop to show</item>
     </plurals>
     <string name="screensaver_after">Start after</string>
     <plurals name="screensaver_minutes">
@@ -466,9 +466,11 @@
     <string name="up_next_in">Starts in %1$d s</string>
     <string name="up_next_keys">OK  Play now   ·   Back  Cancel</string>
     <string name="screensaver_clock">Show clock</string>
+    <string name="screensaver_any_backdrop">Use every background</string>
+    <string name="screensaver_any_backdrop_hint">Also backgrounds that aren’t sharp or full-screen, like band photos and smaller pictures</string>
     <string name="screensaver_shade">Show shade</string>
     <string name="screensaver_shade_hint">A soft dark fade along the bottom, so the text stays readable</string>
-    <string name="screensaver_none">No concert has a sharp backdrop yet</string>
+    <string name="screensaver_none">No concert has a sharp backdrop yet. Turn on “Use every background” in Settings → Screensaver.</string>
     <string name="screensaver_hint">◀ ▶ to browse · OK to open · Play to watch</string>
     <string name="screensaver_paused_hint">%1$s paused at %2$s · Any key to go back · Play to resume</string>
     <string name="screensaver_sound_immersive">Atmos · DTS:X</string>
@@ -627,7 +629,7 @@
     <!-- Online lookups for the TV's own library (spec 005 US4) -->
     <string name="lookup_switch">Look up missing posters online</string>
     <string name="lookup_switch_hint">Posters and band info for concerts your folders have no artwork for. Sends only the artist, title and year.</string>
-    <string name="lookup_running">Looking up posters and band info…</string>
+    <string name="lookup_running">Looking up posters and band info… This can take a few minutes; Look up again is back when it’s done.</string>
     <string name="lookup_again">Look up again</string>
     <string name="lookup_again_hint">Asks again for every concert and band, also those found before</string>
     <string name="lookup_keys_title">Service keys</string>

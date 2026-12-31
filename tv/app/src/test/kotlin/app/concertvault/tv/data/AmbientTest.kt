@@ -17,6 +17,19 @@ class AmbientTest {
     }
 
     @Test
+    fun everyBackgroundAlsoTakesBackdropsThatArentSharp() {
+        val plain = IndexConcert(id = "band", backdrop = "art/band-photo.webp")
+        val none = IndexConcert(id = "none")
+        val home = IndexConcert(id = "home", backdrop = "art/h.webp", home = true)
+        val pool = Ambient.pool(listOf(c("sharp"), plain, none, home), betterSound = false, anyBackdrop = true)
+        assertEquals(listOf("sharp", "band"), pool.map { it.id })
+        // What the screensaver shows: the sharp one's own, else the plain backdrop.
+        assertEquals(listOf("art/sharp-lg.webp", "art/band-photo.webp"), pool.map { it.ambient })
+        // Off: only the sharp one, as before.
+        assertEquals(listOf("sharp"), Ambient.pool(listOf(c("sharp"), plain), betterSound = false).map { it.id })
+    }
+
+    @Test
     fun betterSoundKeepsSurroundAndDts() {
         val all = listOf(c("stereo", sound = listOf("stereo")), c("51", sound = listOf("5.1")), c("dts", codec = "dts"), c("atmos", sound = listOf("immersive")))
         assertEquals(listOf("51", "dts", "atmos"), Ambient.pool(all, betterSound = true).map { it.id })

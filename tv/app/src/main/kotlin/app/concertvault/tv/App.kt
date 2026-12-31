@@ -863,7 +863,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     var screensaver by remember { mutableStateOf<List<IndexConcert>?>(null) }
     val saverSteps = remember { ScreensaverSteps() }
     var onScreen by remember { mutableStateOf<IndexConcert?>(null) }
-    fun screensaverPool() = Ambient.pool(searchIndex?.concerts?.values?.toList().orEmpty(), settings?.screensaverBetterSound == true)
+    fun screensaverPool() = Ambient.pool(searchIndex?.concerts?.values?.toList().orEmpty(), settings?.screensaverBetterSound == true, settings?.screensaverAnyBackdrop == true)
     /** Starts it; false when no concert has a good enough backdrop (or the catalog isn't in yet). */
     fun startScreensaver(): Boolean {
         val pool = screensaverPool()
@@ -1227,6 +1227,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 onScreensaverClock = { on -> scope.launch { repo.setScreensaverClock(on) } },
                 screensaverShade = s?.screensaverShade != false,
                 onScreensaverShade = { on -> scope.launch { repo.setScreensaverShade(on) } },
+                screensaverAnyBackdrop = s?.screensaverAnyBackdrop == true,
+                onScreensaverAnyBackdrop = { on -> scope.launch { repo.setScreensaverAnyBackdrop(on) } },
                 startupSound = s?.startupSound != false,
                 onStartupSound = { on -> scope.launch { repo.setStartupSound(on) } },
                 playNext = s?.playNext != false,

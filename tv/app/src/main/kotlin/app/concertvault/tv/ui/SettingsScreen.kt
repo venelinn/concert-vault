@@ -145,6 +145,9 @@ fun SettingsScreen(
     onScreensaverClock: (Boolean) -> Unit,
     screensaverShade: Boolean,
     onScreensaverShade: (Boolean) -> Unit,
+    /** Settings → Screensaver → Use every background (not only sharp, full-screen ones). */
+    screensaverAnyBackdrop: Boolean = false,
+    onScreensaverAnyBackdrop: (Boolean) -> Unit = {},
     /** Player: seconds the song name shows when a new song starts (0 = off). */
     songNameSeconds: Int,
     onSongNameSeconds: (Int) -> Unit,
@@ -265,11 +268,13 @@ fun SettingsScreen(
                                         value = stringResource(if (lookupKeysSet) R.string.lookup_keys_set else if (lookupKeysBuiltIn) R.string.lookup_keys_built_in else R.string.lookup_keys_none),
                                         onClick = onLookupKeys,
                                     )
+                                    // While a run is going: greyed out with what's happening, never skipped by focus.
                                     SettingRow(
                                         stringResource(R.string.lookup_again),
                                         lookupStatus ?: stringResource(R.string.lookup_again_hint),
                                         chevron = false,
-                                        onClick = if (lookupStatus == null) onLookUpAgain else null,
+                                        busy = lookupStatus != null,
+                                        onClick = onLookUpAgain,
                                     )
                                 }
                             }
@@ -381,6 +386,7 @@ fun SettingsScreen(
                                 Option(stringResource(title), stringResource(hint), better == screensaverBetterSound) { onScreensaverBetterSound(better) }
                             }
                             ChoiceRow(stringResource(R.string.screensaver_which), which, pickers = pickers)
+                            SettingRow(stringResource(R.string.screensaver_any_backdrop), stringResource(R.string.screensaver_any_backdrop_hint), toggle = screensaverAnyBackdrop, onClick = { onScreensaverAnyBackdrop(!screensaverAnyBackdrop) })
                             SettingRow(stringResource(R.string.screensaver_clock), toggle = screensaverClock, onClick = { onScreensaverClock(!screensaverClock) })
                             SettingRow(stringResource(R.string.screensaver_shade), stringResource(R.string.screensaver_shade_hint), toggle = screensaverShade, onClick = { onScreensaverShade(!screensaverShade) })
                         }
@@ -712,6 +718,8 @@ private fun SettingRow(
     selected: Boolean = false,
     chevron: Boolean = true,
     toggle: Boolean? = null,
+    /** Working on it: still focusable (moving down doesn't skip it) but greyed out, and OK does nothing. */
+    busy: Boolean = false,
     onClick: (() -> Unit)?,
 ) {
     if (onClick == null) {
@@ -722,16 +730,25 @@ private fun SettingRow(
         return
     }
     Surface(
-        onClick = onClick,
+        onClick = if (busy) ({}) else onClick,
         modifier = modifier.fillMaxWidth(),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.Transparent,
-            contentColor = Palette.Text,
-            focusedContainerColor = Palette.Text,
-            focusedContentColor = Palette.Background,
-        ),
+        colors = if (busy) {
+            ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = Palette.TextMuted,
+                focusedContainerColor = Palette.Text.copy(alpha = 0.14f),
+                focusedContentColor = Palette.TextMuted,
+            )
+        } else {
+            ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = Palette.Text,
+                focusedContainerColor = Palette.Text,
+                focusedContentColor = Palette.Background,
+            )
+        },
     ) {
         RowContent(Modifier, title, hint, icon, value, status, selected, chevron = chevron && toggle == null, toggle = toggle)
     }

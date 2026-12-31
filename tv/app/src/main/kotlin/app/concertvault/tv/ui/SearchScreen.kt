@@ -232,7 +232,7 @@ fun SearchScreen(
         runCatching { if (state.rails.row >= 0 && rails.isNotEmpty()) railsFocus.requestFocus() else field.requestFocus() }
     }
 
-    val header: @Composable () -> Unit = {
+    val headerContent: @Composable () -> Unit = {
         Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 32.dp - RailsTop), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.search_title), style = MaterialTheme.typography.headlineMedium)
             // Bottom-aligned: the field has its label above, the mic sits beside the box itself.
@@ -320,10 +320,10 @@ fun SearchScreen(
         }
     }
 
+    // The header always sits in the rails' stack, results or not: moving it there when the first results
+    // came made a new field, which ended typing and closed the keyboard after the first letters.
     Box(Modifier.fillMaxSize().background(Palette.Background)) {
-        if (rails.isEmpty()) {
-            Box(Modifier.padding(top = RailsTop).fillMaxWidth().height(HeaderHeight)) { header() }
-        } else {
+        run {
             RailStack(
                 shelves = rails.map { it.shelf },
                 state = state.rails,
@@ -336,7 +336,7 @@ fun SearchScreen(
                 headerHeight = HeaderHeight,
                 songAt = { shelf, id -> songsByRail[shelf]?.get(id) },
                 onPlaySong = onPlaySong,
-                header = header,
+                header = headerContent,
             )
         }
     }
