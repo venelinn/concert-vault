@@ -32,7 +32,7 @@ class LibraryHttp(
     private val last = mutableMapOf<String, Long>()
 
     /** A JSON answer; null when the service says there's nothing (404). Throws [Failed] when it didn't answer properly. */
-    fun json(url: String): JsonElement? = get(url, strict = true)?.let {
+    fun json(url: String, headers: Map<String, String> = emptyMap()): JsonElement? = get(url, strict = true, headers = headers)?.let {
         runCatching { json.parseToJsonElement(it.decodeToString()) }.getOrElse { throw Failed("unreadable answer") }
     }
 
@@ -44,11 +44,12 @@ class LibraryHttp(
         return true
     }
 
-    private fun get(url: String, strict: Boolean = false): ByteArray? {
+    private fun get(url: String, strict: Boolean = false, headers: Map<String, String> = emptyMap()): ByteArray? {
         if (!enabled()) throw Refused()
         val host = url.toHttpUrlOrNull()?.host ?: return null
         pace(host)
-        val request = Request.Builder().url(url).header("User-Agent", userAgent(host)).header("Accept", "application/json, image/*").build()
+        val request = Request.Builder().url(url).header("User-Agent", userAgent(host)).header("Accept", "application/json, image/*")
+            .apply { headers.forEach { (k, v) -> header(k, v) } }.build()
         val result = runCatching {
             // Busy (503) or too fast (429): wait a little and ask again, twice at most.
             var attempt = 0
@@ -68,7 +69,8 @@ class LibraryHttp(
             }
             @Suppress("UNREACHABLE_CODE") null
         }
-        result.exceptionOrNull()?.let { e -> runCatching { android.util.Log.w("LibraryHttp", "$host: ${e.javaClass.simpleName}: ${e.message}") } }
+        // The query string can hold an API key: only the host goes to the log.
+        result.exceptionOrNull()?.let { e -> runCatching { android.util.Log.w("LibraryHttp", "$host: ${e.javaClass.simpleName}: ${e.message?.replace(url, host)}") } }
         // An image that won't download is simply left out; a query that fails must not count as "nothing found".
         return if (strict) result.getOrElse { throw it as? Failed ?: Failed(it.message ?: host) } else result.getOrNull()
     }
@@ -84,10 +86,16 @@ class LibraryHttp(
 
     companion object {
         private val MIN_GAP_MS = mapOf("musicbrainz.org" to 1100L, "www.theaudiodb.com" to 1100L, "webservice.fanart.tv" to 400L, "wikipedia.org" to 1000L, "commons.wikimedia.org" to 1000L)
-        private const val USER_AGENT = "concertio-tv/0.18 (personal media catalog)"
-        private const val WIKIMEDIA_USER_AGENT = "concertio-tv/0.18 (https://github.com/venelinn/concert-vault; personal media catalog)"
+        private const val USER_AGENT = "concertio-tv/0.22 (personal media catalog)"
+        private const val CONTACT_USER_AGENT = "concertio-tv/0.22 (https://github.com/venelinn/concert-vault; personal media catalog)"
 
-        fun userAgent(host: String) = if (host.endsWith("wikipedia.org") || host.endsWith("wikimedia.org")) WIKIMEDIA_USER_AGENT else USER_AGENT
+        /**
+         * Wikimedia answers 429 to a client that names no contact page, and MusicBrainz asks for one too
+         * (its rules: application, version, contact), throttling anonymous clients: both get the project's
+         * public page. Every other host a generic one.
+         */
+        fun userAgent(host: String) =
+            if (host.endsWith("wikipedia.org") || host.endsWith("wikimedia.org") || host.endsWith("musicbrainz.org")) CONTACT_USER_AGENT else USER_AGENT
 
     }
 }

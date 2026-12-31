@@ -52,7 +52,9 @@ class LookupTest {
     @Test
     fun wikimediaGetsTheProjectPageInItsUserAgent() {
         assertTrue("github.com" in LibraryHttp.userAgent("en.wikipedia.org"))
-        assertTrue("github.com" !in LibraryHttp.userAgent("musicbrainz.org"))
+        // MusicBrainz asks for a contact too; everyone else gets the generic one.
+        assertTrue("github.com" in LibraryHttp.userAgent("musicbrainz.org"))
+        assertTrue("github.com" !in LibraryHttp.userAgent("www.theaudiodb.com"))
     }
 
     /** SC-006: the library and its screens reach the internet only through LibraryHttp. */
@@ -78,8 +80,36 @@ class LookupTest {
         val ballet = Match.Movie(2, "Pulse", "1995-01-01", "/b.jpg", null, "A ballet")
         val late = Match.Movie(3, "Pink Floyd: Pulse", "2006-01-01", "/l.jpg", null, "Pink Floyd")
         assertEquals(1L, Match.pickMovie(listOf(ballet, pulse), "Pink Floyd", "Pulse", 1994)?.id)
-        assertNull(Match.pickMovie(listOf(late), "Pink Floyd", "Pulse", 1994))
         assertNull(Match.pickMovie(listOf(ballet), "Pink Floyd", "Pulse", 1994))
+        // The closest year wins between two releases of the same show.
+        assertEquals(1L, Match.pickMovie(listOf(late, pulse), "Pink Floyd", "Pulse", 1994)?.id)
+    }
+
+    @Test
+    fun aFilmNamingTheBandMayComeOutYearsAfterTheShow() {
+        val montreal = Match.Movie(4, "Queen: Rock Montreal & Live Aid", "2007-12-04", "/q.jpg", null, "Queen in Montreal, 1981")
+        assertEquals(4L, Match.pickMovie(listOf(montreal), "Queen", "Rock Montreal", 1981)?.id)
+        val slane = Match.Movie(5, "U2 Go Home: Live from Slane Castle, Ireland", "2003-11-17", "/u.jpg", null, "")
+        assertEquals(5L, Match.pickMovie(listOf(slane), "U2", "Slane Castle", 2001)?.id)
+        // The band only in the overview: still within a year, or nothing.
+        val other = Match.Movie(6, "Rock Montreal", "2007-01-01", "/o.jpg", null, "A film with a Queen song")
+        assertNull(Match.pickMovie(listOf(other), "Queen", "Rock Montreal", 1981))
+    }
+
+    @Test
+    fun wikipediaArticleMustBeALiveRecordingOfThatBand() {
+        val album = Match.Article("Live at Budokan (Dream Theater album)", "2004 live album by Dream Theater", "https://upload.wikimedia.org/a.jpg")
+        val band = Match.Article("Dream Theater", "American progressive metal band", "https://upload.wikimedia.org/b.jpg")
+        assertEquals(album, Match.pickArticle(listOf(band, album), "Dream Theater", "Budokan"))
+        val studio = Match.Article("In Rainbows", "2007 studio album by Radiohead", "https://upload.wikimedia.org/c.jpg")
+        val basement = Match.Article("In Rainbows – From the Basement", "2008 video by Radiohead", "https://upload.wikimedia.org/d.jpg")
+        assertEquals(basement, Match.pickArticle(listOf(studio, basement), "Radiohead", "In Rainbows From the Basement"))
+        assertNull(Match.pickArticle(listOf(studio), "Radiohead", "In Rainbows"))
+        // Another band's live album with the same name.
+        val gilmour = Match.Article("Live at Pompeii", "2017 live album by David Gilmour", "https://upload.wikimedia.org/e.jpg")
+        assertNull(Match.pickArticle(listOf(gilmour), "Pink Floyd", "Live at Pompeii"))
+        // No picture: nothing to show.
+        assertNull(Match.pickArticle(listOf(album.copy(image = null)), "Dream Theater", "Budokan"))
     }
 
     @Test

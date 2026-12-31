@@ -150,6 +150,16 @@ browsing work).
   lookups off, and a lint-style test greps `data/library/` and `ui/` for other HTTP clients (SC-006).
 - **Rationale**: same results as the Mac, nothing new to vet for privacy.
 
+- **Follow-up (2026-12-31, owner report "no posters even with a TMDb key")**: Jellyfin "works without
+  keys" only because it ships its own project keys (TMDb, TheAudioDB, fanart.tv in its source); it stores
+  images in its own metadata folder and the paths in its database, as `library_art` does here, and asks again
+  for missing metadata on later scans. Without an app key of our own (an owner decision: it would be
+  published in every APK), the TV now: looks up bands first (TheAudioDB is reliable, one band covers all its
+  concerts); adds Wikipedia search lead images as a keyless poster source; leaves a failing service out for
+  the rest of a run instead of stopping; asks again for "nothing found" after 14 days and at once when a key
+  changes; accepts TMDb v4 tokens. MusicBrainz answered 503 to most requests from a home IP during testing,
+  so it is no longer the only keyless poster source.
+
 ## S7. Merging a Manager catalog with scanned folders (FR-019)
 
 - **Decision**: when both exist, the catalog's concerts come first; a scanned concert is hidden if any

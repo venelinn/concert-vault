@@ -359,6 +359,7 @@
     <string name="nas_save_test">Save and test</string>
     <string name="nas_checking">Checking…</string>
     <string name="nas_remove">Remove</string>
+    <string name="nas_remove_confirm">OK again: remove it and its folders from this TV</string>
     <string name="nas_check_ok">Connected</string>
     <string name="nas_check_unreachable">Can\'t reach the NAS</string>
     <string name="nas_check_login">Login refused: wrong user or password, or SMB not allowed for this user</string>
@@ -631,12 +632,18 @@
     <string name="lookup_again_hint">Asks again for every concert and band, also those found before</string>
     <string name="lookup_keys_title">Service keys</string>
     <string name="lookup_keys_row_hint">Optional: better posters from TMDb, HD band art from fanart.tv</string>
-    <string name="lookup_keys_hint">Optional. Without keys Concertio uses free services (MusicBrainz, Cover Art Archive, TheAudioDB, Wikipedia). The keys stay on this TV and are never copied to your folders or backups.</string>
+    <string name="lookup_keys_hint">Optional. Without keys Concertio uses free services (TheAudioDB, Wikipedia, MusicBrainz, Cover Art Archive). For TMDb, type the API key or the Read Access Token from themoviedb.org → Settings → API. The keys stay on this TV and are never copied to your folders or backups.</string>
     <string name="lookup_key_tmdb">TMDb API key</string>
     <string name="lookup_key_fanart">fanart.tv API key</string>
     <string name="lookup_keys_set">Added</string>
     <string name="lookup_keys_none">None</string>
     <string name="lookup_keys_cancel">Cancel</string>
+    <string name="lookup_offer_title">Get posters and band info?</string>
+    <string name="lookup_offer_body">Your folders are being read now. Concertio can also look up posters, band photos, logos and bios online for the concerts that have no artwork of their own.</string>
+    <string name="lookup_offer_privacy">Only the artist, title and year are sent. You can turn this off any time in Settings → Library.</string>
+    <string name="lookup_offer_yes">Turn on</string>
+    <string name="lookup_offer_no">Not now</string>
+    <string name="lookup_key_refused">TMDb didn’t accept this key. Check it in Settings → Service keys (the short “API key” or the long “Read Access Token”).</string>
     <!-- The Concertio folder for the TV's own library (spec 005 FR-005a) -->
     <string name="shelf_from_folders">From your folders</string>
     <string name="library_concertio_folder">Concertio folder</string>

@@ -68,7 +68,7 @@ quickstart.md with `adb -s emulator-5554`, never the owner's TV until T071.
 
 - [X] T014 [US1] Create `TV/ui/WelcomeScreen.kt`: "Add a file server" (primary), "Use a Concertio Manager catalog", "Pair with a Mac" (secondary), strings in `strings.xml` (research S8, FR-001)
 - [X] T015 [US1] Create `TV/ui/LibraryFoldersScreen.kt`: list library folders with status, "Add a folder" (reuses the share/folder picker with an "Add this folder" action instead of "Use this folder"), remove (with a confirm that says My list and progress for its concerts go), "Scan now"; refuse a folder inside the Concertio folder and vice versa (FR-003, FR-005a)
-- [ ] T016 [US1] Store added folders in `library_folder` (data-model.md `library_folder.id`, `library_folder.share`, `library_folder.path`) and mirror them in the `library_folders` setting; removing deletes its concerts and their viewing changes (spec edge case) — *2026-12-30: folders are stored and removing one drops its concerts (scan); dropping their viewing changes is still to do.*
+- [X] T016 [US1] Store added folders in `library_folder` (data-model.md `library_folder.id`, `library_folder.share`, `library_folder.path`) and mirror them in the `library_folders` setting; removing deletes its concerts and their viewing changes (spec edge case) — *2026-12-30: folders are stored and removing one drops its concerts (scan); dropping their viewing changes is still to do.* *2026-12-31: done — a removed folder's concerts leave My list, progress, flags, viewings and playlists (`ViewingLog.forget`, via the scan's `onRemoved`); bands, artwork rows and image files nothing uses are deleted after every scan (`LibraryCleanup`); removing a server (now OK twice) removes its folders, and the Concertio folder when it was on it (`RemoveFolderTest`).*
 - [X] T017 [US1] Add a Library section to Settings (Connection area in `TV/ui/`) linking to `LibraryFoldersScreen` and keeping "Catalog folder" and "Pair with the Mac" as optional extras (FR-005)
 - [X] T018 [US1] Change the start decision in `TV/App.kt`: nothing configured → `Screen.Welcome`; library folders configured → `LibrarySource` (T028) and Home, with `NasCheck.NoCatalog` treated as the normal standalone state, not an error; existing catalog-folder and paired TVs unchanged (FR-004, FR-018)
 - [X] T019 [US1] Show scan status on Home ("Scanning… 120 of ~500", then nothing) from the scanner's progress flow in `TV/App.kt` / the Home screen in `TV/ui/` (US1-4)
@@ -153,6 +153,30 @@ quickstart.md with `adb -s emulator-5554`, never the owner's TV until T071.
 - [ ] T051 [US4] Band page and concert page show band photo, background, logo and bio from `band` when present (existing band UI in `TV/ui/`) — Partly: concert cards use the band background and logo when the folder has none, and the band bio is the concert's About text when it has no plot. The TV catalog has no band page or bio field yet.
 
 ---
+
+### Phase 7 follow-up: posters missing on a TV without a catalog (2026-12-31)
+
+Owner report: on a new standalone TV, covers, posters and fanart didn't show, even with a TMDb key; and adding a
+folder should fetch everything at once. Reproduced on the emulator: band lookups worked, but saving a key started
+nothing and every concert the keyless run had marked "none" was never asked again; the keys screen's Down went to
+Cancel (which looks unfocused next to the bright Save) and threw the typed key away; MusicBrainz answered 503 to
+most requests, which stopped the poster part after three; cards without a poster ignored the band art; a folder
+added while a scan ran was dropped.
+
+- [X] T051a [US4] Saving a changed key forgets what it could improve (TMDb: concerts without a poster; fanart.tv:
+  bands without art), checks a TMDb key with one request (a refused key says so) and starts a run; keys are shown
+  as typed and Down from the last field goes to Save (`App.kt`, `ui/LookupKeysScreen.kt`, `Lookups.forgetForNewKeys`, `checkTmdbKey`)
+- [X] T051b [US4] Lookup run: bands first; a service that fails three times in a row is left out for the rest of
+  the run while the others go on; nothing found is asked again after 14 days (as Jellyfin refreshes missing
+  metadata); TMDb v4 read tokens (Bearer) as well as v3 keys; TMDb `w780`/`w1280` images instead of originals;
+  MusicBrainz gets the contact User-Agent its rules ask for (`lookup/Lookups.kt`, `LibraryHttp.kt`)
+- [X] T051c [US4] Keyless posters from Wikipedia (allowed service): search artist + show, lead image of an article
+  about a live recording, concert, video or film of that artist (`Match.pickArticle`); a film whose title names the
+  band may come out years after the show (`Match.pickMovie`; the Mac keeps the strict year) (`LookupTest`)
+- [X] T051d [US4] A card without a poster draws its generated title over the band background (`GeneratedPoster`
+  `overImage`, `PosterCard`, `Rail`)
+- [X] T051e [US4] Scans and lookup runs asked for while one runs are queued, not dropped; after the first folder is
+  added with lookups off, "Get posters and band info?" offers to turn them on (`ui/LookupsOfferScreen.kt`)
 
 ## Phase 8: User Story 5 - Fix a wrong match with the remote (P3)
 

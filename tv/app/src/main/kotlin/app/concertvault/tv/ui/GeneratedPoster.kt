@@ -26,12 +26,25 @@ import app.concertvault.tv.ui.theme.Palette
  * the show and the year. Nothing is written to disk.
  */
 @Composable
-fun GeneratedPoster(artist: String?, show: String?, year: String?, modifier: Modifier = Modifier, textless: Boolean = false) {
+fun GeneratedPoster(
+    artist: String?,
+    show: String?,
+    year: String?,
+    modifier: Modifier = Modifier,
+    textless: Boolean = false,
+    /** Drawn over a picture (the band's background): only a shade that keeps the text readable, no colours. */
+    overImage: Boolean = false,
+) {
     val key = (artist ?: show ?: "").lowercase()
     val hue = ((key.hashCode() % 360) + 360) % 360f
     val top = Color.hsv(hue, 0.45f, 0.34f)
     val bottom = Color.hsv((hue + 28f) % 360f, 0.55f, 0.12f)
-    Box(modifier.fillMaxSize().background(Brush.verticalGradient(listOf(top, bottom)))) {
+    val fill = if (overImage) {
+        Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.78f), 0.45f to Color.Black.copy(alpha = 0.25f), 1f to Color.Black.copy(alpha = 0.6f))
+    } else {
+        Brush.verticalGradient(listOf(top, bottom))
+    }
+    Box(modifier.fillMaxSize().background(fill)) {
         // Behind a wide card that prints its own text: only the colours.
         if (textless) return@Box
         Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

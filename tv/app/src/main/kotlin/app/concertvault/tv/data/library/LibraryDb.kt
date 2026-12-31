@@ -33,6 +33,13 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSIO
             db.execSQL("ALTER TABLE lookup ADD COLUMN backdrop TEXT")
             db.execSQL("ALTER TABLE lookup ADD COLUMN plot TEXT")
         }
+        if (oldVersion in 1..4) {
+            // TV 0.22 looks up better (bands first, Wikipedia posters, TMDb tokens, a busy MusicBrainz no longer
+            // ends the run). Up to 0.21 a "nothing found" was never asked again, so TVs that looked up before
+            // (often keyless, before a TMDb key was typed) ask once more for what they're missing.
+            db.execSQL("DELETE FROM lookup WHERE poster IS NULL")
+            db.execSQL("UPDATE band SET looked_up_at = NULL WHERE photo IS NULL AND background IS NULL AND bio IS NULL")
+        }
     }
 
     /** Runs [block] in one transaction: all of it lands, or none of it. */
@@ -53,7 +60,8 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSIO
         /** v2: `concert.content` (concerts, documentaries, home: from the folder's kind). */
         /** v3: `concert.fingerprint` (LibraryDiff: an unchanged concert isn't read again). */
         /** v4: `lookup.poster`, `.backdrop`, `.plot` (online results). */
-        const val VERSION = 4
+        /** v5: no change to the tables; forgets 0.21's "nothing found" lookups once (see onUpgrade). */
+        const val VERSION = 5
 
         /** data-model.md "library.db tables", schema v1. */
         val SCHEMA_V1 = listOf(

@@ -48,32 +48,64 @@ class Lookups(
     suspend fun run(onProgress: suspend (Progress) -> Unit = {}): Progress {
         var concerts = 0
         var bands = 0
-        // A failed query isn't recorded, so it's asked again next time. A service that fails three times in a
-        // row (busy, offline) ends that part of the run instead of being hammered: posters come from
-        // MusicBrainz/TMDb, band info from TheAudioDB, so one being down doesn't stop the other.
-        suspend fun <T> each(items: List<T>, lookUp: (T) -> Unit, done: suspend () -> Unit) {
-            var failures = 0
-            for (item in items) {
-                pauseWhilePlaying()
-                try {
-                    lookUp(item)
-                    failures = 0
-                    done()
-                } catch (e: LibraryHttp.Failed) {
-                    if (++failures >= 3) {
-                        runCatching { android.util.Log.w("Lookups", "stopped after repeated failures: ${e.message}") }
-                        return
-                    }
-                }
-            }
-        }
+        down.clear()
+        failures.clear()
         try {
-            each(concertsToLookUp(), ::lookUpConcert) { if (++concerts % 5 == 0) onProgress(Progress(concerts, bands)) }
-            each(bandsToLookUp(), ::lookUpBand) { if (++bands % 5 == 0) onProgress(Progress(concerts, bands)) }
+            // Bands first: TheAudioDB answers quickly and one band gives the background, logo and bio of all
+            // its concerts, so every card has art long before the slower poster searches are done.
+            for (name in bandsToLookUp()) {
+                pauseWhilePlaying()
+                if (lookUpBand(name) && ++bands % 5 == 0) onProgress(Progress(concerts, bands))
+            }
+            for (w in concertsToLookUp()) {
+                pauseWhilePlaying()
+                if (lookUpConcert(w) && ++concerts % 5 == 0) onProgress(Progress(concerts, bands))
+            }
         } catch (_: LibraryHttp.Refused) {
             // Lookups were switched off meanwhile: stop at once.
         }
         return Progress(concerts, bands).also { onProgress(it) }
+    }
+
+    // A service that fails three times in a row (busy, offline: MusicBrainz often answers 503) is left out for
+    // the rest of the run, and the others go on. A failed query isn't recorded, so it's asked again next time.
+    private val failures = mutableMapOf<String, Int>()
+    private val down = mutableSetOf<String>()
+
+    /** [ask] against [service]; null when it's left out or didn't answer properly ([failed] is then set). */
+    private fun <T> ask(service: String, failed: BooleanArray, ask: () -> T?): T? {
+        if (service in down) {
+            failed[0] = true
+            return null
+        }
+        return try {
+            ask().also { failures[service] = 0 }
+        } catch (e: LibraryHttp.Failed) {
+            failed[0] = true
+            if ((failures.merge(service, 1, Int::plus) ?: 0) >= 3) {
+                down += service
+                runCatching { android.util.Log.w("Lookups", "$service left out for this run after repeated failures: ${e.message}") }
+            }
+            null
+        }
+    }
+
+    /** After a key changes: what it could find better is asked again (TMDb: concerts without a poster; fanart.tv: bands without art). */
+    fun forgetForNewKeys(tmdbChanged: Boolean, fanartChanged: Boolean) = db.transaction { d ->
+        if (tmdbChanged) d.delete("lookup", "poster IS NULL", null)
+        if (fanartChanged) d.update("band", ContentValues().apply { putNull("looked_up_at") }, "background IS NULL OR logo IS NULL", null)
+    }
+
+    /**
+     * Whether TMDb takes [key]: true yes, false refused (wrong key), null couldn't tell (offline, busy). One
+     * small request that carries no artist or title.
+     */
+    fun checkTmdbKey(key: String): Boolean? = try {
+        val k = key.trim()
+        if (k.isEmpty()) null
+        else http.json(tmdbUrl("https://api.themoviedb.org/3/configuration", k), tmdbHeaders(k)) != null
+    } catch (e: LibraryHttp.Failed) {
+        if (e.message?.contains("answered 401") == true) false else null
     }
 
     /** "Look up again": forgets earlier results (found or not) so the next run asks again. */
@@ -88,14 +120,20 @@ class Lookups(
 
     private fun concertsToLookUp(): List<Wanted> = db.readableDatabase.rawQuery(
         """SELECT c.id, c.artist, c.title, c.year FROM concert c LEFT JOIN lookup l ON l.concert_id = c.id
-           WHERE c.content != 'home' AND c.poster IS NULL AND l.looked_up_at IS NULL""",
-        null,
+           WHERE c.content != 'home' AND c.poster IS NULL
+             AND (l.looked_up_at IS NULL OR (l.poster IS NULL AND l.looked_up_at < ?))""",
+        arrayOf(retryBefore()),
     ).use { c -> buildList { while (c.moveToNext()) add(Wanted(c.getString(0), c.getString(1), c.getString(2), if (c.isNull(3)) null else c.getInt(3))) } }
 
-    private fun lookUpConcert(w: Wanted) {
+    /** True when the concert got an answer (found or not); false when a service failed and it's asked again later. */
+    private fun lookUpConcert(w: Wanted): Boolean {
         val key = tmdbKey().trim()
-        // A TMDb key that's wrong or a busy TMDb falls back to the free service.
-        val found = (if (key.isNotEmpty()) runCatching { tmdb(key, w) }.getOrElse { if (it is LibraryHttp.Failed) null else throw it } else null) ?: coverArt(w)
+        val failed = booleanArrayOf(false)
+        val found = (if (key.isNotEmpty()) ask("tmdb", failed) { tmdb(key, w) } else null)
+            ?: ask("musicbrainz", failed) { coverArt(w) }
+            ?: ask("wikipedia", failed) { wikipedia(w) }
+        // Nothing found while a service was away: not recorded, so the next run asks again.
+        if (found == null && failed[0]) return false
         val poster = found?.posterUrl?.let { save(it, LibraryArt.Kind.Poster) }
         val backdrop = found?.backdropUrl?.let { save(it, LibraryArt.Kind.Backdrop) }
         db.transaction { d ->
@@ -108,25 +146,39 @@ class Lookups(
                 put("plot", found?.plot)
             }, SQLiteDatabase.CONFLICT_REPLACE)
         }
+        return true
     }
 
     private data class Found(val provider: String, val id: String, val posterUrl: String?, val backdropUrl: String?, val plot: String?)
 
     private fun enc(v: String) = URLEncoder.encode(v, "UTF-8")
 
+    /**
+     * TMDb takes either key from its API page: the short "API key" (v3) as `api_key`, or the long "API Read
+     * Access Token" (v4, starts with "eyJ") as a Bearer header. People often paste the long one.
+     */
+    private fun isToken(key: String) = key.startsWith("eyJ")
+
+    private fun tmdbUrl(url: String, key: String) =
+        if (isToken(key)) url else url + (if ('?' in url) "&" else "?") + "api_key=${enc(key)}"
+
+    private fun tmdbHeaders(key: String) = if (isToken(key)) mapOf("Authorization" to "Bearer $key") else emptyMap()
+
     /** `tmdbFind`: the title alone, then artist + title. */
     private fun tmdb(key: String, w: Wanted): Found? {
         val queries = listOfNotNull(w.title, listOfNotNull(w.artist, w.title).joinToString(" ").ifBlank { null }).distinct()
         for (q in queries) {
-            val results = http.json("https://api.themoviedb.org/3/search/movie?api_key=${enc(key)}&query=${enc(q)}&include_adult=false")
+            val results = http.json(tmdbUrl("https://api.themoviedb.org/3/search/movie?query=${enc(q)}&include_adult=false", key), tmdbHeaders(key))
                 ?.obj()?.get("results")?.arr().orEmpty()
                 .mapNotNull { it.obj() }
                 .map { Match.Movie(it.long("id") ?: 0, it.str("title").orEmpty(), it.str("release_date"), it.str("poster_path"), it.str("backdrop_path"), it.str("overview")) }
             val pick = Match.pickMovie(results, w.artist, w.title, w.year) ?: continue
             return Found(
                 "tmdb", pick.id.toString(),
-                pick.posterPath?.let { "https://image.tmdb.org/t/p/original$it" },
-                pick.backdropPath?.let { "https://image.tmdb.org/t/p/original$it" },
+                // The sizes the TV shows (LibraryArt shrinks to 600×900 and 1920×1080), not 4K originals: a
+                // fraction of the download on a Chromecast.
+                pick.posterPath?.let { "https://image.tmdb.org/t/p/w780$it" },
+                pick.backdropPath?.let { "https://image.tmdb.org/t/p/w1280$it" },
                 pick.overview?.ifBlank { null },
             )
         }
@@ -145,10 +197,37 @@ class Lookups(
         return Found("musicbrainz", id, "https://coverartarchive.org/release-group/$id/front-1200", null, null)
     }
 
+    /**
+     * Keyless posters from Wikipedia (an allowed service, constitution): a search for artist + show, the
+     * article's lead image (album and film covers are kept small, around 300 px, which suits a card). Only an
+     * article about a live recording, concert, video or film of that artist counts ([Match.pickArticle]).
+     */
+    private fun wikipedia(w: Wanted): Found? {
+        val artist = w.artist ?: return null
+        val title = w.title ?: return null
+        val url = "https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=5" +
+            "&prop=pageimages%7Cdescription&piprop=thumbnail&pithumbsize=1000&pilicense=any&gsrsearch=${enc("$artist $title")}"
+        val pages = http.json(url)?.obj()?.get("query")?.obj()?.get("pages")?.obj()?.values.orEmpty()
+            .mapNotNull { it.obj() }
+            .sortedBy { it.int("index") ?: 0 }
+            .map { p ->
+                val thumb = p["thumbnail"]?.obj()
+                val big = (thumb?.int("width") ?: 0) >= 200
+                Match.Article(p.str("title").orEmpty(), p.str("description"), thumb?.str("source")?.takeIf { big })
+            }
+        val pick = Match.pickArticle(pages, artist, title) ?: return null
+        return Found("wikipedia", pick.title, pick.image, null, null)
+    }
+
     // ---- Bands
 
     private fun bandsToLookUp(): List<String> {
-        val known = db.readableDatabase.rawQuery("SELECT id FROM band WHERE looked_up_at IS NOT NULL", null).use { c ->
+        // Known: looked up, and either it found something or it was asked recently (nothing found is asked
+        // again after a while: a busy service, or a band the services didn't have yet).
+        val known = db.readableDatabase.rawQuery(
+            "SELECT id FROM band WHERE looked_up_at IS NOT NULL AND (photo IS NOT NULL OR background IS NOT NULL OR bio IS NOT NULL OR looked_up_at >= ?)",
+            arrayOf(retryBefore()),
+        ).use { c ->
             buildSet { while (c.moveToNext()) add(c.getString(0)) }
         }
         return db.readableDatabase.rawQuery("SELECT DISTINCT artist FROM concert WHERE content != 'home' AND artist IS NOT NULL", null).use { c ->
@@ -156,13 +235,18 @@ class Lookups(
         }.filter { ParseName.normalizeText(it) !in known }.distinctBy { ParseName.normalizeText(it) }
     }
 
-    private fun lookUpBand(name: String) {
+    /** True when the band got an answer (found or not); false when TheAudioDB failed and it's asked again later. */
+    private fun lookUpBand(name: String): Boolean {
+        val failed = booleanArrayOf(false)
         var artist: JsonObject? = null
         for (v in Match.bandNameVariants(name)) {
-            artist = http.json("https://www.theaudiodb.com/api/v1/json/123/search.php?s=${enc(v)}")?.obj()?.get("artists")?.arr().orEmpty()
-                .mapNotNull { it.obj() }.firstOrNull { Match.titleScore(v, it.str("strArtist").orEmpty()) >= 0.99 }
-            if (artist != null) break
+            artist = ask("theaudiodb", failed) {
+                http.json("https://www.theaudiodb.com/api/v1/json/123/search.php?s=${enc(v)}")?.obj()?.get("artists")?.arr().orEmpty()
+                    .mapNotNull { it.obj() }.firstOrNull { Match.titleScore(v, it.str("strArtist").orEmpty()) >= 0.99 }
+            }
+            if (artist != null || failed[0]) break
         }
+        if (artist == null && failed[0]) return false
         val mbid = artist?.str("strMusicBrainzID")?.ifBlank { null }
         var background = artist?.str("strArtistFanart")?.ifBlank { null }
         var logo = artist?.str("strArtistLogo")?.ifBlank { null }
@@ -178,7 +262,9 @@ class Lookups(
         }
         var bio = artist?.str("strBiographyEN")?.ifBlank { null } ?: artist?.str("strBiography")?.ifBlank { null }
         if (bio == null) {
-            val wiki = http.json("https://en.wikipedia.org/api/rest_v1/page/summary/${enc((artist?.str("strArtist") ?: name).replace(' ', '_'))}")?.obj()
+            val wiki = ask("wikipedia", booleanArrayOf(false)) {
+                http.json("https://en.wikipedia.org/api/rest_v1/page/summary/${enc((artist?.str("strArtist") ?: name).replace(' ', '_'))}")?.obj()
+            }
             if (wiki?.str("type") != "disambiguation") bio = wiki?.str("extract")?.ifBlank { null }
         }
         val values = ContentValues().apply {
@@ -192,6 +278,14 @@ class Lookups(
             put("looked_up_at", Instant.now().toString())
         }
         db.transaction { d -> d.insertWithOnConflict("band", null, values, SQLiteDatabase.CONFLICT_REPLACE) }
+        return true
+    }
+
+    /** Nothing found more than [RETRY_DAYS] ago is asked again (as Jellyfin refreshes missing metadata). */
+    private fun retryBefore(): String = Instant.now().minus(java.time.Duration.ofDays(RETRY_DAYS)).toString()
+
+    companion object {
+        const val RETRY_DAYS = 14L
     }
 
     // ---- Images

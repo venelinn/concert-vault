@@ -91,8 +91,18 @@ fun PosterCard(
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
-                    // No artwork: a poster drawn from the artist, the show and the year (spec 005 T030).
-                    GeneratedPoster(concert.artist, concert.show, concert.date?.take(4))
+                    // No poster: drawn from the artist, the show and the year (spec 005 T030), over the band's
+                    // background when a lookup found one, so the row isn't all plain colours.
+                    concert.backdrop?.let {
+                        AsyncImage(
+                            model = backend.api.resolve(it),
+                            imageLoader = backend.images,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    GeneratedPoster(concert.artist, concert.show, concert.date?.take(4), overImage = concert.backdrop != null)
                 }
                 if (concert.inMyList) {
                     Box(

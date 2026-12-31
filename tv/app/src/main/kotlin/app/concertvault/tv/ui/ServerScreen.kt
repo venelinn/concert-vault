@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
@@ -184,7 +185,16 @@ fun ServerScreen(
                 primary = true,
                 enabled = complete && !testing,
             )
-            if (current != null) PillButton(stringResource(R.string.nas_remove), onClick = { onRemove(current.id) })
+            if (current != null) {
+                // Removing a server also removes its folders and everything the TV found in them: the first OK
+                // asks, the second removes; moving away cancels.
+                var confirm by remember { mutableStateOf(false) }
+                PillButton(
+                    stringResource(if (confirm) R.string.nas_remove_confirm else R.string.nas_remove),
+                    onClick = { if (confirm) onRemove(current.id) else confirm = true },
+                    modifier = Modifier.onFocusChanged { if (!it.isFocused) confirm = false },
+                )
+            }
         }
     }
 }

@@ -179,6 +179,22 @@ class ViewingLog(private val file: File) {
         return json.encodeToString(ViewingFile(1, deviceId, name.take(60), list))
     }
 
+    /**
+     * The concerts went with a removed library folder (spec 005 edge case): their My list entries, progress,
+     * flags and viewings are dropped, and they leave every playlist. Others' changes are left alone (other
+     * TVs' files); without the concert they show nowhere.
+     */
+    fun forget(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        synchronized(this) {
+            if (changes.removeAll { it.kind != "playlist" && it.kind != "songlist" && it.concertId in ids }) save()
+        }
+        for (playlist in playlistChanges().values) {
+            if (playlist.deletedAt != null || playlist.items.none { it.concertId in ids }) continue
+            setPlaylist(playlist.copy(items = playlist.items.filter { it.concertId !in ids }, updatedAt = now()))
+        }
+    }
+
     @Serializable
     private data class ViewingFile(val format: Int, val deviceId: String, val name: String, val changes: List<Change>)
 

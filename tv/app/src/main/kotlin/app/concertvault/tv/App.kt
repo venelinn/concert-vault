@@ -194,6 +194,8 @@ private sealed interface Screen {
 
     /** Optional TMDb and fanart.tv keys for online lookups (spec 005 FR-016a). */
     data object LookupKeys : Screen
+    /** After the first folder: turn on online lookups? (spec 005 US4, asked once.) */
+    data object LookupsOffer : Screen
 }
 
 /** Turns a failed call into the message shown to the owner. */
@@ -462,6 +464,9 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         )
     }
     var lookingUp by remember { mutableStateOf(false) }
+    // Another lookup run, or scan, was asked for while one was going: run it once that one ends.
+    var lookupAgain by remember { mutableStateOf(false) }
+    var scanAgain by remember { mutableStateOf<List<app.concertvault.tv.data.LibraryFolderRef>?>(null) }
     // Setlists stored inside the videos (spec 005 Phase 10): read after scans and lookups, a few bytes each.
     val chapterPass = remember {
         app.concertvault.tv.data.library.ChapterPass(
@@ -689,18 +694,28 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     }
 
     /** Looks up posters and band info that the folders didn't give (spec 005 US4), when lookups are on. */
-    fun lookUpMissing() = scope.launch {
-        if (settings?.library?.lookupsOn != true || lookingUp) return@launch
+    fun lookUpMissing(): kotlinx.coroutines.Job = scope.launch {
+        if (settings?.library?.lookupsOn != true) return@launch
+        // Asked while a run is going (a key saved, a scan finished): one more run afterwards, so what was
+        // added or reset meanwhile isn't left until the next scan.
+        if (lookingUp) {
+            lookupAgain = true
+            return@launch
+        }
         lookingUp = true
         try {
-            withContext(Dispatchers.IO) {
-                lookups.run { p -> if (p.concerts + p.bands > 0) withContext(Dispatchers.Main) { refreshShown() } }
-            }
+            do {
+                lookupAgain = false
+                withContext(Dispatchers.IO) {
+                    lookups.run { p -> if (p.concerts + p.bands > 0) withContext(Dispatchers.Main) { refreshShown() } }
+                }
+            } while (lookupAgain && settings?.library?.lookupsOn == true)
         } catch (e: Exception) {
             // Lookups never get in the way of browsing or playing (FR-016).
             android.util.Log.w("Lookups", "lookups stopped: ${e.message}")
         } finally {
             lookingUp = false
+            lookupAgain = false
         }
     }
 
@@ -720,13 +735,26 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     fun scanLibrary(folders: List<app.concertvault.tv.data.LibraryFolderRef>? = null) = scope.launch {
         val s0 = settings ?: return@launch
         // The list just saved, when given: the settings flow catches up a moment later.
-        val list = folders ?: s0.library.folders
-        if (libraryScanner.state.value.running) return@launch
-        libraryScanner.scan(
-            list,
-            files = { share -> hostOf(settings?.shares ?: s0.shares, share)?.let { app.concertvault.tv.data.library.SmbLibraryFiles(smbShares, it) } },
-            onFolderDone = { withContext(Dispatchers.Main) { refreshShown() } },
-        )
+        var list = folders ?: s0.library.folders
+        // A folder added (or changed) while a scan runs: scan again with the newest list when it ends,
+        // instead of dropping the request (a second folder picked during the first one's scan).
+        if (libraryScanner.state.value.running) {
+            scanAgain = list
+            return@launch
+        }
+        while (true) {
+            libraryScanner.scan(
+                list,
+                files = { share -> hostOf(settings?.shares ?: s0.shares, share)?.let { app.concertvault.tv.data.library.SmbLibraryFiles(smbShares, it) } },
+                onFolderDone = { withContext(Dispatchers.Main) { refreshShown() } },
+                // A removed folder's concerts leave My list, progress and playlists too (spec 005 edge case).
+                onRemoved = { gone -> viewingLog.forget(gone) },
+            )
+            list = scanAgain ?: break
+            scanAgain = null
+        }
+        // What was removed (folders, the last one too) disappears from Home now, not at the next sync.
+        refreshShown(list)
         repo.setLastScanAt(java.time.Instant.now().toString())
         syncConcertioFolder()
         lookUpMissing().join()
@@ -740,6 +768,9 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         scope.launch { syncConcertioFolder() }
         val last = lib.lastScanAt?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() }
         if (last == null || last.isBefore(java.time.Instant.now().minus(java.time.Duration.ofHours(4)))) scanLibrary()
+        // No scan due: still look up what's missing (after an update that reset old "nothing found"
+        // answers, or a run that stopped early); a pass with nothing to ask costs no requests.
+        else lookUpMissing()
     }
 
     /** Opens the shared catalog: the local copy at once (then a sync), or a first sync. False if neither works. */
@@ -1286,14 +1317,27 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 },
                 onRemove = { id ->
                     scope.launch {
-                        val host = settings?.shares?.server(id)?.host
+                        val before = settings
+                        val host = before?.shares?.server(id)?.host
+                        val lastServer = before?.shares?.servers?.all { it.id == id } != false
+                        // Shares this server served: with the last server, all of them.
+                        fun onIt(share: String) = lastServer || before?.shares?.shareHosts?.get(share) == id
                         repo.removeServer(id)
                         host?.let { smbShares.forget(it) }
-                        if (settings?.shares?.servers?.isEmpty() == true) {
+                        // Its library folders go, with their concerts, art and viewing data (the scan below
+                        // removes them first and cleans up what's left behind), and the Concertio folder
+                        // when it was on it.
+                        val folders = before?.library?.folders.orEmpty()
+                        val keep = folders.filterNot { onIt(it.share) }
+                        if (keep.size != folders.size) repo.setLibraryFolders(keep)
+                        val sync = before?.shares?.syncShare.orEmpty()
+                        if (sync.isNotBlank() && onIt(sync.substringBefore('/'))) repo.setSyncShare("")
+                        if (lastServer) {
                             snapshots.clear()
                             viewingLog.clear()
                         }
                         pop()
+                        if (keep.size != folders.size) scanLibrary(keep)
                     }
                 },
             )
@@ -1337,10 +1381,42 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 onUseCatalog = { root(Screen.Settings) },
                 onPairMac = { root(Screen.Connect()) },
             )
+            Screen.LookupsOffer -> app.concertvault.tv.ui.LookupsOfferScreen(
+                onTurnOn = {
+                    pop()
+                    scope.launch {
+                        repo.setLookupsOn(true)
+                        androidx.compose.runtime.snapshotFlow { settings?.library?.lookupsOn }.first { it == true }
+                        // Runs now for what's scanned so far; the scan's own run follows when it ends.
+                        lookUpMissing()
+                    }
+                },
+                onNotNow = { pop() },
+            )
             Screen.LookupKeys -> LookupKeysScreen(
                 tmdbKey = s?.library?.tmdbKey.orEmpty(),
                 fanartKey = s?.library?.fanartKey.orEmpty(),
-                onSave = { tmdb, fanart -> scope.launch { repo.setLookupKeys(tmdb, fanart) }; pop() },
+                onSave = { tmdb, fanart ->
+                    val before = s?.library
+                    pop()
+                    scope.launch {
+                        repo.setLookupKeys(tmdb, fanart)
+                        val tmdbChanged = tmdb != before?.tmdbKey.orEmpty()
+                        val fanartChanged = fanart != before?.fanartKey.orEmpty()
+                        if (!tmdbChanged && !fanartChanged) return@launch
+                        // The settings state catches up a moment later; lookups read the keys from it.
+                        androidx.compose.runtime.snapshotFlow { settings?.library }.first { it?.tmdbKey == tmdb && it.fanartKey == fanart }
+                        if (settings?.library?.lookupsOn != true) return@launch
+                        // Say at once when TMDb refuses the key (a 32-letter key typed with a remote). An accepted
+                        // one just shows "Looking up…" in Settings (the notice line is for problems).
+                        if (tmdbChanged && tmdb.isNotEmpty() && withContext(Dispatchers.IO) { lookups.checkTmdbKey(tmdb) } == false) {
+                            notice = res.getString(R.string.lookup_key_refused)
+                        }
+                        // What the new key can find better is asked again, now.
+                        withContext(Dispatchers.IO) { lookups.forgetForNewKeys(tmdbChanged, fanartChanged) }
+                        lookUpMissing()
+                    }
+                },
                 onCancel = { pop() },
             )
             Screen.Library -> LibraryScreen(
@@ -1390,6 +1466,8 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                         refreshShown(list)
                         root(Screen.Home)
                         scanLibrary(list)
+                        // The first folder, with lookups off: offer them now, so the scan's end fills the cards.
+                        if (list.size == 1 && settings?.library?.lookupsOn != true) push(Screen.LookupsOffer)
                     }
                 },
             )

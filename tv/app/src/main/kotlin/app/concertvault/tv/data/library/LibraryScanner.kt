@@ -74,14 +74,23 @@ class LibraryScanner(
     val state: StateFlow<ScanState> = _state.asStateFlow()
 
     /** Scans every folder; [onFolderDone] runs after each, so Home shows concerts as they are found. */
-    suspend fun scan(folders: List<LibraryFolderRef>, files: (share: String) -> LibraryFiles?, onFolderDone: suspend () -> Unit = {}) = lock.withLock {
+    suspend fun scan(
+        folders: List<LibraryFolderRef>,
+        files: (share: String) -> LibraryFiles?,
+        onFolderDone: suspend () -> Unit = {},
+        /** The concerts of removed folders, deleted at the scan's start: their viewing data goes too. */
+        onRemoved: suspend (Set<String>) -> Unit = {},
+    ) = lock.withLock {
         withContext(Dispatchers.IO) {
             val unreachable = mutableListOf<String>()
             val refused = mutableListOf<String>()
             val refusedShares = mutableSetOf<String>()
             var found = 0
             _state.value = ScanState(running = true)
-            removeFoldersNotIn(folders)
+            // Removed folders first, with their concerts (spec 005 edge case), so they vanish even when
+            // no folder is left or the server is unreachable.
+            val removed = LibraryCleanup.removeFolders(db, folders.map { it.id }.toSet())
+            if (removed.isNotEmpty()) onRemoved(removed)
             for (folder in folders) {
                 pauseWhilePlaying()
                 _state.value = _state.value.copy(folder = "${folder.share}/${folder.path}".trimEnd('/'))
@@ -111,6 +120,8 @@ class LibraryScanner(
                 _state.value = _state.value.copy(found = found, unreachable = unreachable.toList(), refused = refused.toList())
                 onFolderDone()
             }
+            // Bands, artwork and image files nothing uses any more (removed folders, replaced art).
+            runCatching { LibraryCleanup.pruneOrphans(db, artDir) }.onFailure { android.util.Log.w("LibraryScanner", "cleanup: ${it.message}") }
             _state.value = ScanState(running = false, found = found, unreachable = unreachable, refused = refused, finishedAt = Instant.now().toString())
         }
     }
@@ -357,13 +368,5 @@ class LibraryScanner(
     private fun markUnreachable(folder: LibraryFolderRef) = db.transaction { d ->
         upsertFolder(d, folder, reachable = false)
         d.update("concert", ContentValues().apply { put("available", 0) }, "folder_id = ?", arrayOf(folder.id))
-    }
-
-    /** A folder the user removed: its concerts go (their files stay untouched on the share). */
-    private fun removeFoldersNotIn(folders: List<LibraryFolderRef>) = db.transaction { d ->
-        val keep = folders.map { it.id }.toSet()
-        d.query("library_folder", arrayOf("id"), null, null, null, null, null).use { c ->
-            buildList { while (c.moveToNext()) c.getString(0).takeIf { it !in keep }?.let(::add) }
-        }.forEach { d.delete("library_folder", "id = ?", arrayOf(it)) }
     }
 }
