@@ -859,7 +859,9 @@
     "title": "Setlist",
     "fromChapters": "From the video's chapters",
     "fromFiles": "From the file names",
-    "count": "{count, plural, one {# song} other {# songs}}"
+    "count": "{count, plural, one {# song} other {# songs}}",
+    "download": "Download chapters",
+    "downloadPart": "Download chapters: {part}"
   },
   "Stats": {
     "title": "Stats",

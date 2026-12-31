@@ -1,17 +1,21 @@
 import type { ReactNode } from "react"
 import { useTranslations } from "next-intl"
+import { Download } from "lucide-react"
+import { Button } from "@/components/ui/Button"
 import { Section } from "@/components/ui/Section"
-import { formatClock, type Setlist as SetlistData, type SetlistEntry } from "@/lib/setlist"
+import { formatClock, type ChapterFile, type Setlist as SetlistData, type SetlistEntry } from "@/lib/setlist"
 import styles from "./Setlist.module.scss"
 
 type SetlistProps = {
   setlist: SetlistData | null
   /** Something at the end of a song's row (Save to playlist, spec 011); nothing when it returns null. */
   action?: (entry: SetlistEntry) => ReactNode
+  /** The chapters as files to download (published copy): one per video with song names. */
+  downloads?: ChapterFile[]
 }
 
 // Concert setlist: chapter titles with start times, or one-file-per-song folders (FR-065).
-export function Setlist({ setlist, action }: SetlistProps) {
+export function Setlist({ setlist, action, downloads = [] }: SetlistProps) {
   const t = useTranslations("Setlist")
   if (!setlist) return null
   const count = setlist.parts.reduce((n, p) => n + p.entries.length, 0)
@@ -20,6 +24,21 @@ export function Setlist({ setlist, action }: SetlistProps) {
       <p className={styles.setlist__meta}>
         {t("count", { count })} · {t(setlist.source === "chapters" ? "fromChapters" : "fromFiles")}
       </p>
+      {downloads.length > 0 && (
+        <div className={styles.setlist__downloads}>
+          {downloads.map((d) => (
+            <Button
+              key={d.fileName}
+              href={`data:text/plain;charset=utf-8,${encodeURIComponent(d.text)}`}
+              download={d.fileName}
+              icon={Download}
+              size="sm"
+              variant="outline"
+              label={d.label ? t("downloadPart", { part: d.label }) : t("download")}
+            />
+          ))}
+        </div>
+      )}
       <div className={styles.setlist}>
         {setlist.parts.map((part, p) => (
           <div key={p} className={styles.setlist__part}>

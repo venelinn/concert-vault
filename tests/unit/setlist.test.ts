@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { buildSetlist, formatClock, namedChapters, ogmChapters, parseOgmChapters, trackTitle } from "../../src/lib/setlist.ts"
+import { buildSetlist, chapterFiles, formatClock, namedChapters, ogmChapters, parseOgmChapters, trackTitle } from "../../src/lib/setlist.ts"
 import { parseProbeOutput } from "../../src/lib/scan/probe.ts"
 
 test("ffprobe chapters are read with titles and times", () => {
@@ -103,4 +103,24 @@ test("everyChapterNamed: all chapters need a real name, and there must be two", 
   assert.equal(everyChapterNamed(ch("Badge", null)), false)
   assert.equal(everyChapterNamed(ch("Badge")), false)
   assert.equal(everyChapterNamed({ chapters: null }), false)
+})
+
+test("published chapter downloads: one OGM file per video with named chapters, named after the concert", () => {
+  const file = (rel_path: string, titles: (string | null)[]) => ({ rel_path, duration_seconds: 3600, chapters: ch(titles) })
+  const one = chapterFiles([file("001. Olympia.mkv", ["Synchronicity II", "Englishman in New York", "Fields of Gold"])], "Sting - l'Olympia: Paris (2017)")
+  assert.equal(one.length, 1)
+  assert.equal(one[0].fileName, "Sting - l'Olympia Paris (2017).chapters.txt")
+  assert.equal(
+    one[0].text,
+    "CHAPTER01=00:00:00.000\nCHAPTER01NAME=Synchronicity II\nCHAPTER02=00:04:00.000\nCHAPTER02NAME=Englishman in New York\nCHAPTER03=00:08:00.000\nCHAPTER03NAME=Fields of Gold\n",
+  )
+  // Several videos: one file each, with the part; a video without song names gets none.
+  const parts = chapterFiles(
+    [file("CD2/b.mkv", ["Song D", "Song E", "Song F"]), file("CD1/a.mkv", ["Song A", "Song B", "Song C"]), file("extra.mkv", [null, null, null])],
+    "Band - Show",
+  )
+  assert.equal(parts.length, 2)
+  assert.ok(parts[0].fileName.startsWith("Band - Show - "))
+  assert.ok(parts[0].text.includes("Song A"))
+  assert.deepEqual(chapterFiles([file("x.mkv", ["Chapter 1", "Chapter 2", "Chapter 3"])], "X"), [])
 })

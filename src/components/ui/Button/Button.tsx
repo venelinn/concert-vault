@@ -16,8 +16,8 @@ type ButtonProps = {
   icon?: LucideIcon
   iconAfter?: LucideIcon
   href?: string
-  /** With `href`: a file download (plain link, no client-side navigation). */
-  download?: boolean
+  /** With `href`: a file download (plain link, no client-side navigation); a string names the saved file. */
+  download?: boolean | string
   isRounded?: boolean
   full?: boolean
   /** Work in progress: a spinner replaces the icon, the button is disabled and marked busy. */
@@ -68,7 +68,7 @@ export function Button({
 
   if (href && download) {
     return (
-      <a href={href} download className={classes} aria-label={ariaLabel}>
+      <a href={href} download={typeof download === "string" ? download : true} className={classes} aria-label={ariaLabel}>
         {content}
       </a>
     )

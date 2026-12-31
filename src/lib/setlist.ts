@@ -88,6 +88,26 @@ export function ogmChapters(chapters: Chapter[]): string {
     .concat("\n")
 }
 
+export type ChapterFile = { label: string | null; fileName: string; text: string }
+
+/**
+ * The setlist as downloadable chapter files (published copy): one OGM file ("CHAPTER01=…") per video that
+ * has named chapters, named after the concert ("Sting - l'Olympia de Paris (2017).chapters.txt") with the
+ * part ("CD1") when there are several. The file names never come from the owner's folders.
+ */
+export function chapterFiles(files: FileIn[], baseName: string): ChapterFile[] {
+  const sorted = [...files].sort((a, b) => a.rel_path.localeCompare(b.rel_path, undefined, { numeric: true }))
+  const real = sorted.filter((f) => f.duration_seconds === null || f.duration_seconds >= MIN_SONG_SECONDS)
+  const withChapters = real.map((f) => ({ f, chapters: parseChapters(f.chapters) })).filter(({ chapters }) => named(chapters))
+  const base = baseName.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim() || "Concert"
+  const several = withChapters.length > 1
+  return withChapters.map(({ f, chapters }, i) => {
+    const label = several ? (partLabel(f.rel_path) ?? `Part ${i + 1}`) : null
+    const name = label ? `${base} - ${label.replace(/[\\/:*?"<>|]+/g, " ").trim()}` : base
+    return { label, fileName: `${name}.chapters.txt`, text: ogmChapters(chapters) }
+  })
+}
+
 /** Reads an OGM chapter file back (the inverse of `ogmChapters`); each chapter ends where the next starts. */
 export function parseOgmChapters(text: string, durationSeconds: number | null = null): Chapter[] {
   const starts = new Map<string, number>()

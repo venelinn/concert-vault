@@ -12,7 +12,7 @@ import { ConcertNotes } from "@/components/ConcertNotes"
 import { PickButton, pickTitle } from "@/components/PickButton"
 import { MoreFromBand } from "@/components/MoreFromBand"
 import { Setlist } from "@/components/Setlist"
-import { buildSetlist } from "@/lib/setlist"
+import { buildSetlist, chapterFiles } from "@/lib/setlist"
 import { artistLogo, postersFor, resolveConcertArt } from "@/lib/artwork/repo"
 import { effective, effectiveTitle, listMediaFiles } from "@/lib/db/concerts"
 import { getDb } from "@/lib/db/connection"
@@ -59,7 +59,12 @@ export default async function PublishedConcertPage({ params }: Props) {
   const others = moreFromBand(db, concert.id, concert.artist_key)
   const tCommon = await getTranslations("Common")
   const tConcert = await getTranslations("Concert")
-  const setlist = buildSetlist(listMediaFiles(db, concert.id))
+  const files = listMediaFiles(db, concert.id)
+  const setlist = buildSetlist(files)
+  // The setlist as chapter files to download ("CHAPTER01=…"), named after the concert, not the owner's files.
+  const showTitle = stripArtistPrefix(effectiveTitle(concert), e.artist)
+  const year = e.date?.slice(0, 4)
+  const downloads = chapterFiles(files, [e.artist, showTitle].filter(Boolean).join(" - ") + (year ? ` (${year})` : ""))
   const performers = parsePerformers(concert.performers)
   const bandSlugs = performers.length ? Object.fromEntries(listBands(db, "name").map((b) => [b.artistKey, b.slug])) : {}
   return (
@@ -91,7 +96,7 @@ export default async function PublishedConcertPage({ params }: Props) {
       <div className={styles.concert__body}>
         <div className={styles.concert__main}>
           <div className={styles.concert__card}>
-            <Setlist setlist={setlist} />
+            <Setlist setlist={setlist} downloads={downloads} />
           </div>
           <MoreFromBand artist={e.artist} concerts={others} posters={postersFor(db, others.map((o) => o.id))} />
           {members && (
