@@ -183,20 +183,29 @@ class Lookups(
 
     // ---- Concerts
 
-    private data class Wanted(val id: String, val artist: String?, val title: String?, val year: Int?)
+    private data class Wanted(val id: String, val artist: String?, val title: String?, val year: Int?, val tmdbId: String? = null)
 
     private fun concertsToLookUp(): List<Wanted> = db.readableDatabase.rawQuery(
-        """SELECT c.id, c.artist, c.title, c.year FROM concert c LEFT JOIN lookup l ON l.concert_id = c.id
+        """SELECT c.id, c.artist, c.title, c.year, c.tmdb_id FROM concert c LEFT JOIN lookup l ON l.concert_id = c.id
            WHERE c.content != 'home' AND c.poster IS NULL
              AND (l.looked_up_at IS NULL OR (l.poster IS NULL AND l.looked_up_at < ?))""",
         arrayOf(retryBefore()),
-    ).use { c -> buildList { while (c.moveToNext()) add(Wanted(c.getString(0), c.getString(1), c.getString(2), if (c.isNull(3)) null else c.getInt(3))) } }
+    ).use { c ->
+        buildList {
+            while (c.moveToNext()) {
+                val artist = c.getString(1)
+                add(Wanted(c.getString(0), artist, Match.withoutArtist(c.getString(2), artist), if (c.isNull(3)) null else c.getInt(3), c.getString(4)))
+            }
+        }
+    }
 
     /** True when the concert got an answer (found or not); false when a service failed and it's asked again later. */
     private fun lookUpConcert(w: Wanted): Boolean {
         val key = tmdbKey().trim()
         val failed = booleanArrayOf(false)
-        val found = (if (key.isNotEmpty()) ask("tmdb", failed) { tmdb(key, w) } else null)
+        // The film the folder's `.nfo` names, when it names one; else a search.
+        val found = (if (key.isNotEmpty() && w.tmdbId != null) ask("tmdb", failed) { tmdbById(key, w.tmdbId) } else null)
+            ?: (if (key.isNotEmpty()) ask("tmdb", failed) { tmdb(key, w) } else null)
             ?: ask("musicbrainz", failed) { coverArt(w) }
             ?: ask("wikipedia", failed) { wikipedia(w) }
         // Nothing found while a service was away: not recorded, so the next run asks again.
@@ -231,9 +240,25 @@ class Lookups(
 
     private fun tmdbHeaders(key: String) = if (isToken(key)) mapOf("Authorization" to "Bearer $key") else emptyMap()
 
+    /** The film a `.nfo` names by its TMDb id: no matching needed. */
+    private fun tmdbById(key: String, id: String): Found? {
+        if (!id.all { it.isDigit() }) return null
+        val m = http.json(tmdbUrl("https://api.themoviedb.org/3/movie/$id", key), tmdbHeaders(key))?.obj() ?: return null
+        val poster = m.str("poster_path") ?: return null
+        return Found(
+            "tmdb", id,
+            "https://image.tmdb.org/t/p/w780$poster",
+            m.str("backdrop_path")?.let { "https://image.tmdb.org/t/p/w1280$it" },
+            m.str("overview")?.ifBlank { null },
+        )
+    }
+
     /** `tmdbFind`: the title alone, then artist + title. */
     private fun tmdb(key: String, w: Wanted): Found? {
-        val queries = listOfNotNull(w.title, listOfNotNull(w.artist, w.title).joinToString(" ").ifBlank { null }).distinct()
+        // The show, then band + show, then band + the show's most telling word: a long folder name ("l'Olympia
+        // de Paris - 57th & 9th Tour") finds nothing on TMDb, "Sting olympia" finds the film.
+        val short = Match.keyWord(w.title)?.let { k -> w.artist?.let { "$it $k" } }
+        val queries = listOfNotNull(w.title, listOfNotNull(w.artist, w.title).joinToString(" ").ifBlank { null }, short).distinct()
         for (q in queries) {
             val results = http.json(tmdbUrl("https://api.themoviedb.org/3/search/movie?query=${enc(q)}&include_adult=false", key), tmdbHeaders(key))
                 ?.obj()?.get("results")?.arr().orEmpty()

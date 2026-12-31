@@ -117,4 +117,30 @@ class LookupTest {
         assertEquals(listOf("Heaven and Hell", "Heaven & Hell"), Match.bandNameVariants("Heaven and Hell"))
         assertEquals(listOf("Slash ft. Myles Kennedy", "Slash featuring Myles Kennedy"), Match.bandNameVariants("Slash ft. Myles Kennedy"))
     }
+
+    @Test
+    fun titlesLoseTheBandNameInFront() {
+        assertEquals("40 Tours Around The Sun", Match.withoutArtist("Toto - 40 Tours Around The Sun", "Toto"))
+        assertEquals("35th Anniversary Tour - Live in Poland", Match.withoutArtist("Toto: 35th Anniversary Tour - Live in Poland", "toto"))
+        assertEquals("Totally Live", Match.withoutArtist("Totally Live", "Toto"))
+        assertEquals("Toto", Match.withoutArtist("Toto", "Toto"))
+        assertNull(Match.withoutArtist(null, "Toto"))
+        // TMDb's own title keeps the band; it still matches the shortened show.
+        val film = Match.Movie(9, "Toto - 40 Tours Around The Sun", "2019-02-07", "/t.jpg", null, "")
+        assertEquals(9L, Match.pickMovie(listOf(film), "Toto", "40 Tours Around The Sun", 2019)?.id)
+    }
+
+    @Test
+    fun aShorterTmdbTitleNamingTheBandStillMatches() {
+        val inxs = Match.Movie(66099, "INXS: Live Baby Live", "1991-07-13", "/i.jpg", null, "")
+        assertEquals(66099L, Match.pickMovie(listOf(inxs), "INXS", "Live Baby Live Wembley Stadium", 1991)?.id)
+        val sting = Match.Movie(474949, "Sting: Live at the Olympia Paris", "2017-08-18", "/s.jpg", null, "")
+        assertEquals(474949L, Match.pickMovie(listOf(sting), "Sting", "l'Olympia de Paris - 57th & 9th Tour", 2017)?.id)
+        // Another of the band's films with words the show doesn't have: no.
+        val other = Match.Movie(1, "INXS: Live at Wembley", "1991-07-13", "/w.jpg", null, "")
+        assertEquals(1L, Match.pickMovie(listOf(other), "INXS", "Live Baby Live Wembley Stadium", 1991)?.id) // all of its words are in the name
+        val germany = Match.Movie(2, "INXS: Live Germany 1984", "1984-01-01", "/g.jpg", null, "")
+        assertNull(Match.pickMovie(listOf(germany), "INXS", "Live Baby Live Wembley Stadium", 1991))
+        assertEquals("olympia", Match.keyWord("l'Olympia de Paris - 57th & 9th Tour"))
+    }
 }

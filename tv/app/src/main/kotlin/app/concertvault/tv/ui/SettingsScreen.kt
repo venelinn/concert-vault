@@ -178,6 +178,8 @@ fun SettingsScreen(
     lookupsOn: Boolean = false,
     lookupStatus: String? = null,
     lookupKeysSet: Boolean = false,
+    /** Keys built into the app: "Built in" when none were typed on this TV. */
+    lookupKeysBuiltIn: Boolean = false,
     onLookups: (Boolean) -> Unit = {},
     onLookUpAgain: () -> Unit = {},
     onLookupKeys: () -> Unit = {},
@@ -260,7 +262,7 @@ fun SettingsScreen(
                                     SettingRow(
                                         stringResource(R.string.lookup_keys_title),
                                         stringResource(R.string.lookup_keys_row_hint),
-                                        value = stringResource(if (lookupKeysSet) R.string.lookup_keys_set else R.string.lookup_keys_none),
+                                        value = stringResource(if (lookupKeysSet) R.string.lookup_keys_set else if (lookupKeysBuiltIn) R.string.lookup_keys_built_in else R.string.lookup_keys_none),
                                         onClick = onLookupKeys,
                                     )
                                     SettingRow(
@@ -457,6 +459,10 @@ private fun UpdatesGroup(
     Group(stringResource(R.string.update_group)) {
         SettingRow(stringResource(R.string.settings_version), value = version, onClick = null)
         SettingRow(row.title, row.hint, icon = Icons.Next, status = row.status, chevron = false, onClick = row.onClick)
+    }
+    // Credits the services ask for (TMDb's terms; fanart.tv, TheAudioDB, MusicBrainz, Wikimedia).
+    Group(stringResource(R.string.about_credits)) {
+        SettingRow(stringResource(R.string.about_credits_tmdb), stringResource(R.string.about_credits_others), onClick = null)
     }
     // The release notes of a newer version, as plain text (GitHub's Markdown without its marks).
     val notes = (state as? app.concertvault.tv.data.update.AppUpdates.State.Available)?.release?.notes

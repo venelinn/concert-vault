@@ -1,4 +1,10 @@
 <!--
+Sync Impact Report (3.12.0 → 3.13.0, MINOR, 2026-12-31, TV 0.24.0)
+- "TV online lookups": the TV app MAY carry TMDb and fanart.tv keys built in (like Jellyfin and Kodi), kept out
+  of the repository (tv/local.properties) and so as public as the APK; a key typed on a TV wins. Owner decision:
+  the owner's own keys for now (the app is shared with friends only); a separate app key is the later step.
+  The TMDb credit shows in Settings → About.
+
 Sync Impact Report (3.11.0 → 3.12.0, MINOR, 2026-12-31, TV 0.23.0)
 - Principle I: new "App updates" exception: the TV app MAY ask GitHub's public releases API for a newer
   version of itself, only when the user presses Settings → About → Check for updates; the request carries
@@ -122,7 +128,10 @@ repository and package names) MUST NOT be renamed without a migration that keeps
   internet requests at all. Lookups send only artist, title and year (and service ids found earlier),
   never file paths, share names or viewing data. Local `.nfo` details and artwork win over online
   results. API keys entered on a TV stay on that TV, are never shown in full (except while the user types
-  them), and are never exported, written to the sync folder or published.
+  them), and are never exported, written to the sync folder or published. The TV app MAY have TMDb and
+  fanart.tv keys built in for these lookups: they are kept out of the repository (`tv/local.properties`), are
+  as public as the APK that carries them, and a key typed on a TV replaces them. The services' required
+  credits show in the TV's settings.
 - **App updates**: the TV app MAY ask the project's public GitHub releases for a newer version of itself,
   but only when the user presses "Check for updates" in its settings (no background or scheduled checks).
   The request carries no user, library or viewing data. A newer release is downloaded only on the user's
@@ -264,4 +273,4 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
   design, and `/speckit-analyze` flags violations. Exceptions MUST be written down with a
   justification and never introduced silently.
 
-**Version**: 3.12.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-31
+**Version**: 3.13.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-31

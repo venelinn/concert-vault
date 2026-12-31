@@ -201,6 +201,11 @@ added while a scan ran was dropped.
   The chapter pass also reads each video's main audio track (codec, channels; Dolby layouts from `dac3`/`dec3` in MP4)
   and running time (library.db v8), shown as "Dolby Digital 5.1" and "1h 40min" like a catalog's; it also runs
   when the library opens. `ChapterReaderTest` (5.1 AC-3 MKV, E-AC-3 MP4).
+- [X] T051l (TV 0.24.0) TMDb and fanart.tv keys built in (owner's own for now, from `tv/local.properties`, never
+  committed; constitution 3.13.0), a key typed on a TV wins; TMDb credit in Settings → About. The `.nfo`'s
+  `<uniqueid type="tmdb">` is stored (`concert.tmdb_id`, library.db v9) and fetched directly. Titles lose the band's
+  name in front before searching; a TMDb title naming the band whose other words all appear in the folder name is
+  accepted ("INXS: Live Baby Live"); one more short search ("Sting olympia"). Owner's test list: 11 of 11 matched.
 - [X] T051h Passwords stay dots while typed; service keys show while typed, then as dots and their last 4 characters.
 
 ## Phase 8: User Story 5 - Fix a wrong match with the remote (P3)

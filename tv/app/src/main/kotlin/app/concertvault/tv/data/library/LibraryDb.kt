@@ -74,6 +74,15 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSIO
             db.execSQL("ALTER TABLE media_file ADD COLUMN duration REAL")
             db.execSQL("ALTER TABLE media_file ADD COLUMN probed_at TEXT")
         }
+        if (oldVersion < 9) {
+            // The TMDb id a Kodi/Jellyfin `.nfo` names (`<uniqueid type="tmdb">`): the poster comes straight
+            // from that film, no search. Folders are read again once to pick the ids up, and online results
+            // without a poster are asked again (keys are now built in, TV 0.24).
+            db.execSQL("ALTER TABLE concert ADD COLUMN tmdb_id TEXT")
+            db.execSQL("UPDATE concert SET fingerprint = NULL")
+            db.execSQL("DELETE FROM lookup WHERE poster IS NULL")
+            if (oldVersion > 1) rescanNeeded = true
+        }
     }
 
     /** Set by an upgrade that wants the folders read again soon (not waiting for the 4-hour rescan). */
@@ -101,7 +110,8 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSIO
         /** v6: no change to the tables; re-reads concerts whose art failed on Android 9 and older (see onUpgrade). */
         /** v7: `band_member`, `band.members_checked_at` (band members). */
         /** v8: `media_file.audio_codec`, `.audio_channels`, `.duration`, `.probed_at` (header pass). */
-        const val VERSION = 8
+        /** v9: `concert.tmdb_id` (from the `.nfo`). */
+        const val VERSION = 9
 
         /** data-model.md "library.db tables", schema v1. */
         val SCHEMA_V1 = listOf(

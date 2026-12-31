@@ -335,6 +335,7 @@ class LibraryScanner(
             put("venue", venue)
             put("city", details.city)
             put("plot", details.plot)
+            put("tmdb_id", nfo?.tmdbId)
             put("source_artist", details.sourceArtist)
             put("source_title", details.sourceVenue)
             put("source_date", details.sourceDate)

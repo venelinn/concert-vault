@@ -632,11 +632,15 @@
     <string name="lookup_again_hint">Asks again for every concert and band, also those found before</string>
     <string name="lookup_keys_title">Service keys</string>
     <string name="lookup_keys_row_hint">Optional: better posters from TMDb, HD band art from fanart.tv</string>
-    <string name="lookup_keys_hint">Optional. Without keys Concertio uses free services (TheAudioDB, Wikipedia, MusicBrainz, Cover Art Archive). For TMDb, type the API key or the Read Access Token from themoviedb.org → Settings → API. The keys stay on this TV and are never copied to your folders or backups.</string>
+    <string name="lookup_keys_hint">Optional. Concertio has TMDb and fanart.tv keys built in; type your own to use yours instead. For TMDb, type the API key or the Read Access Token from themoviedb.org → Settings → API. The keys stay on this TV and are never copied to your folders or backups.</string>
     <string name="lookup_key_tmdb">TMDb API key</string>
     <string name="lookup_key_fanart">fanart.tv API key</string>
     <string name="lookup_keys_set">Added</string>
     <string name="lookup_keys_none">None</string>
+    <string name="lookup_keys_built_in">Built in</string>
+    <string name="about_credits">Credits</string>
+    <string name="about_credits_tmdb">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
+    <string name="about_credits_others">Posters and band art from TMDB, fanart.tv and TheAudioDB; band members from MusicBrainz and Wikidata; photos from Wikimedia Commons.</string>
     <string name="lookup_keys_cancel">Cancel</string>
     <!-- Settings → About: the app's own updates (GitHub releases) -->
     <string name="settings_about">About</string>

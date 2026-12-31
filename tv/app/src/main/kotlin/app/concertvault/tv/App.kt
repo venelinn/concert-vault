@@ -458,8 +458,9 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
             libraryDb,
             app.concertvault.tv.data.library.lookup.LibraryHttp(enabled = { settings?.library?.lookupsOn == true }),
             libraryStore.file(""),
-            tmdbKey = { settings?.library?.tmdbKey.orEmpty() },
-            fanartKey = { settings?.library?.fanartKey.orEmpty() },
+            // A key typed on this TV, else the one built into the app (TV 0.24, like Jellyfin's).
+            tmdbKey = { settings?.library?.tmdbKey?.ifBlank { null } ?: app.concertvault.tv.BuildConfig.TMDB_KEY },
+            fanartKey = { settings?.library?.fanartKey?.ifBlank { null } ?: app.concertvault.tv.BuildConfig.FANART_KEY },
             pauseWhilePlaying = { androidx.compose.runtime.snapshotFlow { stack.lastOrNull() is Screen.Player }.first { !it } },
         )
     }
@@ -1243,6 +1244,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 lookupsOn = s?.library?.lookupsOn == true,
                 lookupStatus = if (lookingUp) res.getString(R.string.lookup_running) else null,
                 lookupKeysSet = !s?.library?.tmdbKey.isNullOrBlank() || !s?.library?.fanartKey.isNullOrBlank(),
+                lookupKeysBuiltIn = app.concertvault.tv.BuildConfig.TMDB_KEY.isNotBlank() || app.concertvault.tv.BuildConfig.FANART_KEY.isNotBlank(),
                 update = updateState,
                 onCheckUpdate = { scope.launch(Dispatchers.IO) { appUpdates.check() } },
                 onInstallUpdate = { release -> scope.launch(Dispatchers.IO) { appUpdates.install(release) } },

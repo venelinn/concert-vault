@@ -39,11 +39,26 @@ object Match {
             val gap = if (year != null && y != null) kotlin.math.abs(y - year) else 0
             val named = a != null && a in ParseName.normalizeText(m.title)
             if (gap > 1 && !named) continue
-            if (score < 0.6) continue
-            if (best == null || score > best.second || (score == best.second && gap < best.third)) best = Triple(m, score, gap)
+            // A film named after the band whose other words all appear in the show's name ("INXS: Live Baby
+            // Live" for "Live Baby Live Wembley Stadium"): the folder name just says more than TMDb's title.
+            val covered = named && covers(m.title, title ?: wanted, artist)
+            val accepted = if (score >= 0.6) score else if (covered) 0.6 else continue
+            if (best == null || accepted > best.second || (accepted == best.second && gap < best.third)) best = Triple(m, accepted, gap)
         }
         return best?.first
     }
+
+    /** Every word of [film] (without the band's own) appears in [local], and there is at least one. */
+    fun covers(film: String, local: String, artist: String?): Boolean {
+        val band = artist?.let { words(it).toSet() }.orEmpty()
+        val rest = words(film).filter { it !in band }
+        val have = words(local).toSet()
+        return rest.isNotEmpty() && rest.all { it in have }
+    }
+
+    /** The show's most telling word (the longest that isn't a number), for a short search: "Sting Olympia". */
+    fun keyWord(title: String?): String? =
+        title?.let { words(it) }?.filter { w -> w.length >= 4 && w.none { it.isDigit() } }?.maxByOrNull { it.length }
 
     /**
      * A Wikipedia article for a concert (keyless posters): its title (without the "(… album)" part) mostly
@@ -70,6 +85,17 @@ object Match {
 
     private val LIVE = Regex("\\b(live|concert|video|film|documentary)\\b")
     private val NOT_LIVE = Regex("\\b(studio album|single|song|discography|compilation)\\b")
+
+    /**
+     * The show without the band's name in front ("Toto - 40 Tours Around The Sun" → "40 Tours Around The Sun",
+     * "Toto: 35th Anniversary Tour" → "35th Anniversary Tour"), as folder and `.nfo` titles often repeat it:
+     * searches then don't ask for "Toto Toto - …". The title stays as it is when nothing would be left.
+     */
+    fun withoutArtist(title: String?, artist: String?): String? {
+        if (title == null || artist.isNullOrBlank()) return title
+        val m = Regex("^\\s*" + Regex.escape(artist.trim()) + "\\s*[-–—:|]+\\s*(.+)$", RegexOption.IGNORE_CASE).find(title) ?: return title
+        return m.groupValues[1].trim().ifBlank { title }
+    }
 
     /** `src/lib/various.ts` bandNameVariants: "Heaven and Hell" ↔ "Heaven & Hell", "ft." → "featuring". */
     fun bandNameVariants(name: String): List<String> {
