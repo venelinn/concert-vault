@@ -48,6 +48,7 @@ object LibraryCleanup {
                     "SELECT poster, backdrop, logo FROM concert",
                     "SELECT photo, background, logo FROM band",
                     "SELECT poster, backdrop, NULL FROM lookup",
+                    "SELECT photo, NULL, NULL FROM band_member",
                 )) d.rawQuery(q, null).use { c -> while (c.moveToNext()) for (i in 0..2) c.getString(i)?.let(::add) }
             }
             d.rawQuery("SELECT id, file_lg FROM library_art", null).use { c ->

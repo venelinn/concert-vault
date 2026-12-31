@@ -49,7 +49,10 @@ object CatalogMerge {
     fun merge(catalog: NasCatalog, library: NasCatalog, art: (String) -> String): NasCatalog {
         val covered = map(library.concerts, catalog.concerts).keys
         val extra = library.concerts.filter { it.id !in covered }.map { c ->
-            c.copy(poster = c.poster?.let(art), backdrop = c.backdrop?.let(art), logo = c.logo?.let(art))
+            c.copy(
+                poster = c.poster?.let(art), backdrop = c.backdrop?.let(art), logo = c.logo?.let(art),
+                members = c.members?.let { m -> m.copy(list = m.list.map { it.copy(photo = it.photo?.let(art)) }) },
+            )
         }
         if (extra.isEmpty() && library.playlists.isEmpty()) return catalog
         val known = catalog.playlists.map { it.id }.toSet()

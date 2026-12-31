@@ -309,7 +309,7 @@ private fun CardButtons(concert: ConcertSummary, selected: Int?, inList: Boolean
         if (removable) RoundButton(Icons.Close, labels[4], selected = selected == 4)
         // The selected button's name, as Netflix shows on hover.
         // Play pressed: say so until the player opens (fetching the concert takes a moment).
-        val label = if (loading) stringResource(R.string.loading) else selected?.let { labels[it] }
+        val label = if (loading) stringResource(R.string.loading) else selected?.let { labels.getOrNull(it) } ?: stringResource(R.string.card_hold_hint)
         label?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1) }
     }
 }

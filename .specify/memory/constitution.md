@@ -1,4 +1,10 @@
 <!--
+Sync Impact Report (3.11.0 → 3.12.0, MINOR, 2026-12-31, TV 0.23.0)
+- Principle I: new "App updates" exception: the TV app MAY ask GitHub's public releases API for a newer
+  version of itself, only when the user presses Settings → About → Check for updates; the request carries
+  nothing about the user or the library; installing needs the user's confirm and Android's signature check.
+- "TV online lookups": keys may be shown in full only while the user types them.
+
 Sync Impact Report (3.10.0 → 3.11.0, MINOR, 2026-12-30, specs 005, 019, 020)
 - Title and wording: the products are named Concertio Manager (the Mac web app, formerly Concert
   Vault), Concertio (the Google TV app) and Concertio Studio (the concert-chapters app). Technical
@@ -115,8 +121,14 @@ repository and package names) MUST NOT be renamed without a migration that keeps
   default and turned on only by the user in that TV's settings; while they are off the TV MUST make no
   internet requests at all. Lookups send only artist, title and year (and service ids found earlier),
   never file paths, share names or viewing data. Local `.nfo` details and artwork win over online
-  results. API keys entered on a TV stay on that TV, are never shown in full, and are never exported,
-  written to the sync folder or published.
+  results. API keys entered on a TV stay on that TV, are never shown in full (except while the user types
+  them), and are never exported, written to the sync folder or published.
+- **App updates**: the TV app MAY ask the project's public GitHub releases for a newer version of itself,
+  but only when the user presses "Check for updates" in its settings (no background or scheduled checks).
+  The request carries no user, library or viewing data. A newer release is downloaded only on the user's
+  press, checked against its published SHA-256, and installed through Android's installer with the user's
+  confirmation; Android refuses any APK not signed with the app's key. Updates install in place and keep
+  the TV's data. With the button never pressed, this exception adds no internet requests.
 - **Google Drive backup**: the owner MAY connect their own Google account in the Mac app's Settings →
   Backup and save the backup export to a visible "Concertio" folder in their own Google Drive, using
   only the `drive.file` permission (files the app created). It MUST be off by default and run only
@@ -252,4 +264,4 @@ Rationale: a catalog is only as useful as how quickly the owner can find a show 
   design, and `/speckit-analyze` flags violations. Exceptions MUST be written down with a
   justification and never introduced silently.
 
-**Version**: 3.11.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-30
+**Version**: 3.12.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-31

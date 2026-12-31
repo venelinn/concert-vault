@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -112,12 +113,18 @@ fun ConcertScreen(
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Palette.Background, 0.45f to Palette.Background.copy(alpha = 0.8f), 1f to Palette.Background.copy(alpha = 0.15f))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Palette.Background)))
 
-        // The page fills the screen; the band's members (spec 017) sit below it, and moving down to them
-        // scrolls the page up (the backdrop stays put).
+        // The band's members (spec 017) come right after the buttons, then the setlist; the page scrolls when
+        // that's taller than the screen (the backdrop stays put). Without members the page fills the screen
+        // with the setlist at the bottom, as before.
+        val members = concert.members?.takeIf { showMembers && it.list.isNotEmpty() }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val screen = maxHeight
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Column(Modifier.fillMaxWidth().height(screen).padding(top = 40.dp, bottom = 24.dp)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .then(if (members == null) Modifier.height(screen) else Modifier.heightIn(min = screen))
+                .padding(top = 40.dp, bottom = 24.dp),
+        ) {
             Column(Modifier.padding(start = 48.dp).width(560.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val (head, under) = headline(concert.artist, concert.show, concert.logo)
                 BandTitle(head, concert.logo, maxWidth = 280.dp, maxHeight = 84.dp)
@@ -213,8 +220,10 @@ fun ConcertScreen(
                 }
             }
 
+            members?.let { MembersRow(it, Modifier.fillMaxWidth().padding(top = 22.dp)) }
+
             if (songs.isNotEmpty()) {
-                Spacer(Modifier.weight(1f))
+                if (members == null) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(18.dp))
                 Row(Modifier.padding(start = 48.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     // A documentary's parts are chapters, not songs (spec 014).
                     Text(stringResource(if (concert.film) R.string.chapters else R.string.setlist), style = MaterialTheme.typography.titleSmall)
@@ -245,14 +254,6 @@ fun ConcertScreen(
                     },
                 ) { onPlay(it.startAt()) }
             }
-        }
-        concert.members?.takeIf { showMembers && it.list.isNotEmpty() }?.let { members ->
-            MembersRow(
-                members,
-                Modifier.fillMaxWidth()
-                    .background(Brush.verticalGradient(0f to Color.Transparent, 0.25f to Palette.Background.copy(alpha = 0.92f), 1f to Palette.Background))
-                    .padding(top = 28.dp, bottom = 48.dp),
-            )
         }
         }
         }

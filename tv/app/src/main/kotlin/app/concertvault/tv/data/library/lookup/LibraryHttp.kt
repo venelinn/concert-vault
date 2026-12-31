@@ -85,7 +85,7 @@ class LibraryHttp(
     }
 
     companion object {
-        private val MIN_GAP_MS = mapOf("musicbrainz.org" to 1100L, "www.theaudiodb.com" to 1100L, "webservice.fanart.tv" to 400L, "wikipedia.org" to 1000L, "commons.wikimedia.org" to 1000L)
+        private val MIN_GAP_MS = mapOf("musicbrainz.org" to 1100L, "www.theaudiodb.com" to 1100L, "webservice.fanart.tv" to 400L, "wikipedia.org" to 1000L, "commons.wikimedia.org" to 1000L, "query.wikidata.org" to 1000L)
         private const val USER_AGENT = "concertio-tv/0.22 (personal media catalog)"
         private const val CONTACT_USER_AGENT = "concertio-tv/0.22 (https://github.com/venelinn/concert-vault; personal media catalog)"
 
@@ -95,7 +95,7 @@ class LibraryHttp(
          * public page. Every other host a generic one.
          */
         fun userAgent(host: String) =
-            if (host.endsWith("wikipedia.org") || host.endsWith("wikimedia.org") || host.endsWith("musicbrainz.org")) CONTACT_USER_AGENT else USER_AGENT
+            if (host.endsWith("wikipedia.org") || host.endsWith("wikimedia.org") || host.endsWith("wikidata.org") || host.endsWith("musicbrainz.org")) CONTACT_USER_AGENT else USER_AGENT
 
     }
 }

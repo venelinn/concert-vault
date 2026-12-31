@@ -77,7 +77,7 @@ import app.concertvault.tv.player.AudioOutput
 import app.concertvault.tv.player.AudioTrackPref
 import app.concertvault.tv.ui.theme.Palette
 
-private enum class Section { Connection, Playback, Screensaver, Backup, Tests }
+private enum class Section { Connection, Playback, Screensaver, Backup, Tests, About }
 
 private val Ok = Color(0xFF3DD68C)
 private val CardShape = RoundedCornerShape(14.dp)
@@ -190,6 +190,11 @@ fun SettingsScreen(
     onRestoreBackup: (() -> Unit)? = null,
     /** The last save/restore attempt's result, shown next to the rows. */
     backupStatus: String? = null,
+    /** Settings → About: the app's own updates (checked only when the user asks). */
+    update: app.concertvault.tv.data.update.AppUpdates.State = app.concertvault.tv.data.update.AppUpdates.State.Idle,
+    onCheckUpdate: () -> Unit = {},
+    onInstallUpdate: (app.concertvault.tv.data.update.AppUpdates.Release) -> Unit = {},
+    onUpdatePermission: (app.concertvault.tv.data.update.AppUpdates.Release) -> Unit = {},
 ) {
     var section by rememberSaveable { mutableStateOf(Section.Connection) }
     val pickers = remember { Pickers() }
@@ -219,6 +224,7 @@ fun SettingsScreen(
                 SectionTab(Icons.Rails, stringResource(R.string.screensaver_title), section == Section.Screensaver) { section = Section.Screensaver }
                 SectionTab(Icons.Folder, stringResource(R.string.settings_backup), section == Section.Backup) { section = Section.Backup }
                 SectionTab(Icons.Check, stringResource(R.string.settings_tests), section == Section.Tests) { section = Section.Tests }
+                SectionTab(Icons.Info, stringResource(R.string.settings_about), section == Section.About) { section = Section.About }
                 Spacer(Modifier.weight(1f))
                 Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = Palette.TextMuted, modifier = Modifier.padding(start = 14.dp))
             }
@@ -394,10 +400,76 @@ fun SettingsScreen(
                             SettingRow(stringResource(R.string.nas_test_title), stringResource(R.string.settings_nas_test_hint), icon = Icons.Nas, onClick = onNasTest)
                         }
                     }
+                    Section.About -> UpdatesGroup(update, onCheckUpdate, onInstallUpdate, onUpdatePermission)
                 }
             }
         }
         ChoicePanel(pickers.shown.takeIf { pickers.open != null }, onClose = ::close)
+    }
+}
+
+/** Settings → About: the version, Check for updates, and installing a newer release. */
+@Composable
+private fun UpdatesGroup(
+    state: app.concertvault.tv.data.update.AppUpdates.State,
+    onCheck: () -> Unit,
+    onInstall: (app.concertvault.tv.data.update.AppUpdates.Release) -> Unit,
+    onPermission: (app.concertvault.tv.data.update.AppUpdates.Release) -> Unit,
+) {
+    val version = BuildConfig.VERSION_NAME
+    val failed = Color(0xFFFF6B6B)
+    // One row for every state (not one per state): a row that's replaced loses focus, which falls back to
+    // the first tab and switches the section.
+    data class Row(val title: String, val hint: String?, val status: Status?, val onClick: () -> Unit)
+    val row = when (state) {
+        is app.concertvault.tv.data.update.AppUpdates.State.Available -> Row(
+            stringResource(R.string.update_install, state.release.version),
+            stringResource(R.string.update_install_hint),
+            Status(stringResource(R.string.update_available, state.release.version), Ok),
+        ) { onInstall(state.release) }
+        is app.concertvault.tv.data.update.AppUpdates.State.Downloading ->
+            Row(stringResource(R.string.update_downloading, state.release.version, state.percent), null, null) {}
+        app.concertvault.tv.data.update.AppUpdates.State.Installing ->
+            Row(stringResource(R.string.update_installing), null, null) {}
+        is app.concertvault.tv.data.update.AppUpdates.State.NeedsPermission ->
+            Row(stringResource(R.string.update_permission), stringResource(R.string.update_permission_hint), null) { onPermission(state.release) }
+        else -> Row(
+            stringResource(R.string.update_check),
+            stringResource(R.string.update_check_hint),
+            when (state) {
+                app.concertvault.tv.data.update.AppUpdates.State.Checking -> Status(stringResource(R.string.update_checking), Palette.TextMuted)
+                app.concertvault.tv.data.update.AppUpdates.State.UpToDate -> Status(stringResource(R.string.update_up_to_date, version), Ok)
+                is app.concertvault.tv.data.update.AppUpdates.State.Failed -> Status(
+                    stringResource(
+                        when (state.reason) {
+                            app.concertvault.tv.data.update.AppUpdates.Reason.Offline -> R.string.update_failed_offline
+                            app.concertvault.tv.data.update.AppUpdates.Reason.NoApk -> R.string.update_failed_no_apk
+                            app.concertvault.tv.data.update.AppUpdates.Reason.Corrupt -> R.string.update_failed_corrupt
+                            app.concertvault.tv.data.update.AppUpdates.Reason.Refused -> R.string.update_failed_refused
+                        },
+                    ),
+                    failed,
+                )
+                else -> null
+            },
+        ) { if (state != app.concertvault.tv.data.update.AppUpdates.State.Checking) onCheck() }
+    }
+    Group(stringResource(R.string.update_group)) {
+        SettingRow(stringResource(R.string.settings_version), value = version, onClick = null)
+        SettingRow(row.title, row.hint, icon = Icons.Next, status = row.status, chevron = false, onClick = row.onClick)
+    }
+    // The release notes of a newer version, as plain text (GitHub's Markdown without its marks).
+    val notes = (state as? app.concertvault.tv.data.update.AppUpdates.State.Available)?.release?.notes
+        ?: (state as? app.concertvault.tv.data.update.AppUpdates.State.Downloading)?.release?.notes
+    if (!notes.isNullOrBlank()) {
+        Group(stringResource(R.string.update_whats_new)) {
+            Text(
+                notes.substringAfter("**New since", "").let { if (it.isEmpty()) notes else "New since$it" }.substringBefore("**Verify").replace("**", "").replace("`", "").replace(Regex("(?m)^#+\\s*"), "").trim(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Palette.TextMuted,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+        }
     }
 }
 

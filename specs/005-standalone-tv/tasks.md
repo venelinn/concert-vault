@@ -178,6 +178,26 @@ added while a scan ran was dropped.
 - [X] T051e [US4] Scans and lookup runs asked for while one runs are queued, not dropped; after the first folder is
   added with lookups off, "Get posters and band info?" offers to turn them on (`ui/LookupsOfferScreen.kt`)
 
+### TV 0.23.0 follow-up (2026-12-31)
+
+- [X] T051f Android 9 and older saved no image at all: `LibraryArt` used `WEBP_LOSSY`/`WEBP_LOSSLESS` (Android 11+),
+  every shrink failed (owner's Mi Box 3). Older TVs use `WEBP`; library.db v6 re-reads concerts without art and asks
+  again for online results that lost their images, with a rescan at the next start. Checked on an Android 9 emulator:
+  51 image errors on 0.22.0, none after updating in place, posters and band art shown.
+- [X] T051g Settings → About → Check for updates (constitution 3.12.0 "App updates"): asks GitHub's latest release only
+  when pressed, shows its notes, downloads the APK on a second press, checks its `.sha256`, asks once for "Install
+  unknown apps", and installs through Android's installer (`data/update/AppUpdates.kt`, `AppUpdatesTest`). Checked on
+  the emulator: 0.21.99 → 0.22.0 installed itself, data kept.
+- [X] T051i Band members on a standalone TV (owner's request 2026-12-31, reverses Q2 "Manager-only"): after each band,
+  MusicBrainz `member of band` (roles, founder, dates; a band without an MBID is found by name), one Wikidata query for
+  portraits, Commons thumbnails (`lookup/Members.kt` ports `src/lib/members/parse.ts` + `lineup.ts`; table `band_member`,
+  library.db v7). Each concert shows "In this concert" for its date (or current members) in the existing members row.
+  No key needed. `MembersTest`. Checked on the emulator: Phish, MSG 1995, four members with photos.
+- [X] T051j Concert page: band members right after the buttons, then the setlist (the page scrolls when needed).
+  Home cards: buttons that appear after resting on a card pick nothing, so OK still opens the concert (Play was picked
+  and OK started playback under an "OK to open" hint); Right picks Play, holding OK picks Play at once.
+- [X] T051h Passwords stay dots while typed; service keys show while typed, then as dots and their last 4 characters.
+
 ## Phase 8: User Story 5 - Fix a wrong match with the remote (P3)
 
 **Goal**: pick another match or the folder name; the choice survives rescans and restores.

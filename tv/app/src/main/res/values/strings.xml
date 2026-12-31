@@ -638,6 +638,26 @@
     <string name="lookup_keys_set">Added</string>
     <string name="lookup_keys_none">None</string>
     <string name="lookup_keys_cancel">Cancel</string>
+    <!-- Settings → About: the app's own updates (GitHub releases) -->
+    <string name="settings_about">About</string>
+    <string name="update_group">Updates</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_check_hint">Asks GitHub for a newer Concertio. Nothing about you or your library is sent.</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">You have the latest version (%1$s)</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_install">Download and install %1$s</string>
+    <string name="update_install_hint">Keeps your settings, file servers, logins and My list. Android asks you to confirm.</string>
+    <string name="update_downloading">Downloading %1$s… %2$d%%</string>
+    <string name="update_installing">Installing… confirm on the screen Android shows</string>
+    <string name="update_permission">Allow Concertio to install apps</string>
+    <string name="update_permission_hint">Android asks once: turn on “Allow from this source” for Concertio, come back, and press install again.</string>
+    <string name="update_failed_offline">Couldn’t reach GitHub. Check the TV’s internet connection and try again.</string>
+    <string name="update_failed_no_apk">The latest release has no TV app to download.</string>
+    <string name="update_failed_corrupt">The download didn’t match its checksum, or Android refused it. Nothing was changed.</string>
+    <string name="update_failed_refused">The update was cancelled.</string>
+    <string name="update_whats_new">What’s new</string>
+    <string name="settings_version">Version</string>
     <string name="lookup_offer_title">Get posters and band info?</string>
     <string name="lookup_offer_body">Your folders are being read now. Concertio can also look up posters, band photos, logos and bios online for the concerts that have no artwork of their own.</string>
     <string name="lookup_offer_privacy">Only the artist, title and year are sent. You can turn this off any time in Settings → Library.</string>

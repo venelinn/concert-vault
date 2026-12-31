@@ -57,6 +57,12 @@ class Lookups(
                 pauseWhilePlaying()
                 if (lookUpBand(name) && ++bands % 5 == 0) onProgress(Progress(concerts, bands))
             }
+            // Members next (MusicBrainz + Wikidata portraits), before the poster searches can make a busy
+            // MusicBrainz be left out for the run.
+            for ((band, mbid) in membersToLookUp()) {
+                pauseWhilePlaying()
+                if (lookUpMembers(band, mbid)) onProgress(Progress(concerts, bands))
+            }
             for (w in concertsToLookUp()) {
                 pauseWhilePlaying()
                 if (lookUpConcert(w) && ++concerts % 5 == 0) onProgress(Progress(concerts, bands))
@@ -111,8 +117,69 @@ class Lookups(
     /** "Look up again": forgets earlier results (found or not) so the next run asks again. */
     fun forgetAll() = db.transaction { d ->
         d.delete("lookup", null, null)
-        d.update("band", ContentValues().apply { putNull("looked_up_at") }, null, null)
+        d.update("band", ContentValues().apply { putNull("looked_up_at"); putNull("members_checked_at") }, null, null)
     }
+
+    // ---- Band members (spec 017 on a standalone TV)
+
+    /** Bands looked up whose members weren't asked yet (or failed last time). */
+    private fun membersToLookUp(): List<Pair<String, String?>> = db.readableDatabase.rawQuery(
+        "SELECT id, mbid FROM band WHERE looked_up_at IS NOT NULL AND members_checked_at IS NULL",
+        null,
+    ).use { c -> buildList { while (c.moveToNext()) add(c.getString(0) to c.getString(1)) } }
+
+    /**
+     * Who is and was in the band: MusicBrainz `member of band` (sends the band's MusicBrainz id only), then one
+     * Wikidata query for the members' portraits (MusicBrainz ids only) and the Commons images. A band with no
+     * MusicBrainz id yet is found by name first. False when MusicBrainz didn't answer: asked again next run.
+     */
+    private fun lookUpMembers(bandId: String, known: String?): Boolean {
+        val failed = booleanArrayOf(false)
+        val name = db.readableDatabase.rawQuery("SELECT name FROM band WHERE id = ?", arrayOf(bandId)).use { if (it.moveToFirst()) it.getString(0) else null }
+        val mbid = known ?: name?.let { n -> ask("musicbrainz", failed) { musicbrainzBand(n) } }
+        if (mbid == null) {
+            if (failed[0]) return false
+            markMembersChecked(bandId, emptyList(), emptyMap())
+            return true
+        }
+        val artist = ask("musicbrainz", failed) { http.json("https://musicbrainz.org/ws/2/artist/${enc(mbid)}?inc=artist-rels&fmt=json")?.obj() }
+        if (artist == null && failed[0]) return false
+        val members = artist?.let(Members::parse).orEmpty()
+        val portraits = if (members.isEmpty()) emptyMap() else ask("wikidata", booleanArrayOf(false)) {
+            http.json("https://query.wikidata.org/sparql?format=json&query=${enc(Members.portraitsQuery(members.map { it.mbid }))}")?.obj()?.let(Members::parsePortraits)
+        }.orEmpty()
+        val photos = members.take(MAX_PHOTOS).mapNotNull { m -> portraits[m.mbid]?.let { f -> save(Members.commonsThumbUrl(f), LibraryArt.Kind.Portrait)?.let { m.mbid to it } } }.toMap()
+        if (known == null) db.transaction { d -> d.update("band", ContentValues().apply { put("mbid", mbid) }, "id = ?", arrayOf(bandId)) }
+        markMembersChecked(bandId, members, photos)
+        return true
+    }
+
+    /** MusicBrainz artist search by name: a group whose name matches exactly (score 100). */
+    private fun musicbrainzBand(name: String): String? {
+        val q = "artist:\"${name.replace(Regex("[\"\\\\]"), " ")}\""
+        return http.json("https://musicbrainz.org/ws/2/artist/?query=${enc(q)}&fmt=json&limit=3")?.obj()?.get("artists")?.arr().orEmpty()
+            .mapNotNull { it.obj() }
+            .firstOrNull { (it.int("score") ?: 0) >= 100 && it.str("type") != "Person" && Match.titleScore(name, it.str("name").orEmpty()) >= 0.99 }
+            ?.str("id")
+    }
+
+    private fun markMembersChecked(bandId: String, members: List<Members.Member>, photos: Map<String, String>) = db.transaction { d ->
+        d.delete("band_member", "band_id = ?", arrayOf(bandId))
+        for (m in members) {
+            d.insertWithOnConflict("band_member", null, ContentValues().apply {
+                put("band_id", bandId)
+                put("mbid", m.mbid)
+                put("name", m.name)
+                put("roles", spanJson.encodeToString(m.roles))
+                put("founder", if (m.founder) 1 else 0)
+                put("spans", spanJson.encodeToString(m.spans))
+                put("photo", photos[m.mbid])
+            }, SQLiteDatabase.CONFLICT_REPLACE)
+        }
+        d.update("band", ContentValues().apply { put("members_checked_at", Instant.now().toString()) }, "id = ?", arrayOf(bandId))
+    }
+
+    private val spanJson = kotlinx.serialization.json.Json { encodeDefaults = false }
 
     // ---- Concerts
 
@@ -286,6 +353,9 @@ class Lookups(
 
     companion object {
         const val RETRY_DAYS = 14L
+
+        /** Most member portraits downloaded for one band (orchestras, collectives), as the Mac. */
+        const val MAX_PHOTOS = 40
     }
 
     // ---- Images

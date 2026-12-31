@@ -40,10 +40,11 @@ fun LookupKeysScreen(tmdbKey: String, fanartKey: String, onSave: (tmdb: String, 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 64.dp, vertical = 40.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(stringResource(R.string.lookup_keys_title), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.lookup_keys_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.TextMuted, modifier = Modifier.width(720.dp))
-        // Shown as typed (not dots): a 32-letter key typed with a remote needs checking before it's saved.
-        TvTextField(stringResource(R.string.lookup_key_tmdb), tmdb, { tmdb = it }, modifier = Modifier.focusRequester(first))
+        // Shown as typed while typing (a 32-letter key typed with a remote needs checking), then as dots and
+        // its last 4 characters (constitution: keys are never shown in full).
+        TvTextField(stringResource(R.string.lookup_key_tmdb), tmdb, { tmdb = it }, modifier = Modifier.focusRequester(first), tail = 4)
         // Down from the last field goes to Save, never Cancel (which threw a typed key away).
-        TvTextField(stringResource(R.string.lookup_key_fanart), fanart, { fanart = it }, modifier = Modifier.focusProperties { down = save })
+        TvTextField(stringResource(R.string.lookup_key_fanart), fanart, { fanart = it }, modifier = Modifier.focusProperties { down = save }, tail = 4)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PillButton(stringResource(R.string.server_save), onClick = { onSave(tmdb.trim(), fanart.trim()) }, primary = true, modifier = Modifier.focusRequester(save))
             PillButton(stringResource(R.string.lookup_keys_cancel), onClick = onCancel)

@@ -463,6 +463,9 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
             pauseWhilePlaying = { androidx.compose.runtime.snapshotFlow { stack.lastOrNull() is Screen.Player }.first { !it } },
         )
     }
+    // Settings → About → Check for updates: GitHub is asked only when the user presses it.
+    val appUpdates = remember { app.concertvault.tv.data.update.AppUpdates(context, app.concertvault.tv.BuildConfig.VERSION_NAME) }
+    val updateState by appUpdates.state.collectAsState()
     var lookingUp by remember { mutableStateOf(false) }
     // Another lookup run, or scan, was asked for while one was going: run it once that one ends.
     var lookupAgain by remember { mutableStateOf(false) }
@@ -767,7 +770,9 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         root(Screen.Home)
         scope.launch { syncConcertioFolder() }
         val last = lib.lastScanAt?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() }
-        if (last == null || last.isBefore(java.time.Instant.now().minus(java.time.Duration.ofHours(4)))) scanLibrary()
+        // Opening the database runs its upgrades; one may ask for the folders to be read again now.
+        val upgraded = withContext(Dispatchers.IO) { libraryDb.readableDatabase; libraryDb.rescanNeeded.also { libraryDb.rescanNeeded = false } }
+        if (upgraded || last == null || last.isBefore(java.time.Instant.now().minus(java.time.Duration.ofHours(4)))) scanLibrary()
         // No scan due: still look up what's missing (after an update that reset old "nothing found"
         // answers, or a run that stopped early); a pass with nothing to ask costs no requests.
         else lookUpMissing()
@@ -1234,6 +1239,14 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
                 lookupsOn = s?.library?.lookupsOn == true,
                 lookupStatus = if (lookingUp) res.getString(R.string.lookup_running) else null,
                 lookupKeysSet = !s?.library?.tmdbKey.isNullOrBlank() || !s?.library?.fanartKey.isNullOrBlank(),
+                update = updateState,
+                onCheckUpdate = { scope.launch(Dispatchers.IO) { appUpdates.check() } },
+                onInstallUpdate = { release -> scope.launch(Dispatchers.IO) { appUpdates.install(release) } },
+                onUpdatePermission = { release ->
+                    // Back from Android's screen with the permission on: install now; otherwise open it.
+                    if (appUpdates.canInstall()) scope.launch(Dispatchers.IO) { appUpdates.install(release) }
+                    else runCatching { context.startActivity(appUpdates.permissionIntent()) }
+                },
                 onLookups = { on ->
                     scope.launch {
                         repo.setLookupsOn(on)

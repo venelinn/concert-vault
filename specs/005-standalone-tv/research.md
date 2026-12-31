@@ -140,7 +140,8 @@ browsing work).
     Concertio folder (constitution "TV online lookups").
   - Wikimedia hosts get a User-Agent with the repository URL (they answer 429 otherwise, as on the Mac);
     other hosts a generic one. Pacing per host as on the Mac (MusicBrainz ≈ 1.1 s).
-  - Band members and Wikidata portraits: not on a standalone TV (Q2: Manager-only).
+  - Band members and Wikidata portraits: ~~not on a standalone TV (Q2: Manager-only)~~ added 2026-12-31 at the
+    owner's request, the Mac's method (MusicBrainz relations + Wikidata P18 + Commons), during lookups.
 - **Matching**: port `online/match.ts` scoring with its golden cases where it exists; otherwise accept
   only MusicBrainz score ≥ 85 and exact normalized artist.
 - **One way out**: every internet request goes through `LibraryHttp`, which refuses when lookups are

@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  * The TV's own library as the catalog the screens already know (spec 005 data-model.md "In-memory
  * projection"): `library.db` → [NasCatalog], so `NasSource` gives Home, Concerts, filters, search, My
  * list, playlists and history over scanned concerts exactly as over a Mac snapshot. Artwork paths are
- * `art/<id>.<ext>` under the library's art folder. Band members, Collections and Stats are absent (FR-012a).
+ * `art/<id>.<ext>` under the library's art folder. Band members come from lookups (MusicBrainz + Wikidata); Collections and Stats are absent (FR-012a).
  */
 object LibraryCatalog {
     private val json = Json { ignoreUnknownKeys = true }
@@ -50,13 +50,51 @@ object LibraryCatalog {
         val bands = d.rawQuery("SELECT id, background, logo, bio FROM band", null).use { c ->
             buildMap { while (c.moveToNext()) put(c.getString(0), Triple(c.getString(1), c.getString(2), c.getString(3))) }
         }
+        // Band members (spec 017): who was in the band on each concert's date, with their round photos.
+        val memberJson = Json { ignoreUnknownKeys = true }
+        val members = d.rawQuery("SELECT band_id, mbid, name, roles, founder, spans, photo FROM band_member", null).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val m = app.concertvault.tv.data.library.lookup.Members.Member(
+                        mbid = c.getString(1),
+                        name = c.getString(2),
+                        roles = c.getString(3)?.let { runCatching { memberJson.decodeFromString<List<String>>(it) }.getOrNull() }.orEmpty(),
+                        founder = c.getInt(4) == 1,
+                        spans = c.getString(5)?.let { runCatching { memberJson.decodeFromString<List<app.concertvault.tv.data.library.lookup.Members.Span>>(it) }.getOrNull() }.orEmpty(),
+                    )
+                    add(Triple(c.getString(0), m, c.getString(6)))
+                }
+            }
+        }.groupBy({ it.first }, { it.second to it.third })
+        fun membersOf(artist: String?, date: String?): app.concertvault.tv.data.TvMembers? {
+            val band = members[artist?.let(ParseName::normalizeText) ?: return null] ?: return null
+            val photos = band.associate { (m, photo) -> m.mbid to photo?.let(art::get) }
+            val lineup = app.concertvault.tv.data.library.lookup.Members.lineupFor(band.map { it.first }, date) ?: return null
+            val shown = lineup.members.take(app.concertvault.tv.data.library.lookup.Members.ROW_LIMIT)
+            return app.concertvault.tv.data.TvMembers(
+                kind = lineup.kind,
+                list = shown.map { m ->
+                    app.concertvault.tv.data.TvMember(
+                        id = m.mbid,
+                        name = m.name,
+                        roles = m.roles,
+                        photo = photos[m.mbid],
+                        initials = app.concertvault.tv.data.library.lookup.Members.initialsOf(m.name),
+                        tone = app.concertvault.tv.data.library.lookup.Members.toneOf(m.name),
+                    )
+                },
+                more = (lineup.members.size - shown.size).coerceAtLeast(0),
+            )
+        }
         val concerts = d.rawQuery("SELECT * FROM concert", null).use { c ->
             buildList {
                 while (c.moveToNext()) {
                     val id = c.str("id")!!
                     val online = looked[id]
                     val band = c.str("artist")?.let { bands[ParseName.normalizeText(it)] }
-                    add(concertOf(c, files[id].orEmpty(), art, c.str("folder_id") in everywhere, online, band))
+                    add(concertOf(c, files[id].orEmpty(), art, c.str("folder_id") in everywhere, online, band).let { concert ->
+                        if (concert.home) concert else concert.copy(members = membersOf(concert.artist, concert.date))
+                    })
                 }
             }
         }

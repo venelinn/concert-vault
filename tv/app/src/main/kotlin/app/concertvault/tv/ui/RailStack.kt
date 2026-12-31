@@ -74,6 +74,9 @@ private const val LOADING_GIVE_UP_MS = 10_000L
 /** How long a card must keep focus before its buttons appear. */
 private const val ButtonsAfterMs = 4_000L
 
+/** The card's buttons show, but none is picked: OK opens the concert, Right picks Play. */
+internal const val NONE_PICKED = -1
+
 /** Pages and rails slide with a critically damped spring: no bounce, and holding a key stays smooth. */
 val RailSlide = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 420f)
 
@@ -113,7 +116,10 @@ fun RailStack(
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    /** The card button the remote has picked (0 Play, 1 My list, 2 More info, 3 Remove), or null. */
+    /**
+     * The card button the remote has picked (0 Play, 1 My list, 2 More info, 3 Watched, 4 Remove), [NONE_PICKED]
+     * when the buttons show but none is picked yet, or null (no buttons).
+     */
     var selected by remember { mutableStateOf<Int?>(null) }
     // OK is being held: its release must not also open the concert.
     var held by remember { mutableStateOf(false) }
@@ -138,12 +144,14 @@ fun RailStack(
     }
 
     if (state.row > shelves.lastIndex) state.row = shelves.lastIndex
-    // Resting on a card for a few seconds brings up its buttons with Play picked; moving on hides them.
+    // Resting on a card for a few seconds brings up its buttons, none picked: OK still opens the concert (the
+    // card said "OK to open" a moment before; with Play picked, that OK used to start playback). Right picks
+    // Play and the others; holding OK picks Play at once. Moving on hides them.
     val card = shelves.getOrNull(state.row)?.let { it.id to railOf(it).index }
     LaunchedEffect(card, hasFocus) {
         if (!hasFocus || card == null || card.first == PLAYLISTS_SHELF) return@LaunchedEffect
         delay(ButtonsAfterMs)
-        if (selected == null && !held) selected = 0
+        if (selected == null && !held) selected = NONE_PICKED
     }
     val target = with(density) { if (state.row < 0) 0f else (headerHeight + size.pitch * state.row).toPx() }
     LaunchedEffect(target) { state.y.animateTo(target, RailSlide) }
@@ -177,7 +185,7 @@ fun RailStack(
                 selected = null
                 onRemove?.invoke(concert.id)
             }
-            null -> if (song != null) run(shelf, concert, 0) else onOpen(concert.id)
+            null, NONE_PICKED -> if (song != null) run(shelf, concert, 0) else onOpen(concert.id)
             else -> onOpen(concert.id)
         }
     }
@@ -201,7 +209,7 @@ fun RailStack(
         return when (e.key) {
             Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
                 // Held (the key repeats): show the card's buttons with Play picked.
-                if (e.nativeKeyEvent.repeatCount > 0 && sel == null && !held && shelf.id != PLAYLISTS_SHELF) {
+                if (e.nativeKeyEvent.repeatCount > 0 && (sel == null || sel == NONE_PICKED) && !held && shelf.id != PLAYLISTS_SHELF) {
                     held = true
                     selected = 0
                 }
@@ -227,8 +235,8 @@ fun RailStack(
                 true
             }
             Key.DirectionUp -> when {
-                sel != null -> { selected = null; true }
-                state.row > 0 -> { state.row--; true }
+                sel != null && sel != NONE_PICKED -> { selected = null; true }
+                state.row > 0 -> { selected = null; state.row--; true }
                 else -> onExitTop().also { if (it) state.row = -1 }
             }
             else -> false

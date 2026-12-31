@@ -40,7 +40,36 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSIO
             db.execSQL("DELETE FROM lookup WHERE poster IS NULL")
             db.execSQL("UPDATE band SET looked_up_at = NULL WHERE photo IS NULL AND background IS NULL AND bio IS NULL")
         }
+        if (oldVersion in 1..5) {
+            // TVs before Android 11 saved no image at all (LibraryArt used WEBP_LOSSY/LOSSLESS): concerts
+            // without art are read again at the next scan (their folder art copied this time), and online
+            // results that lost their images are asked again. Harmless where images worked.
+            db.execSQL("UPDATE concert SET fingerprint = NULL WHERE poster IS NULL AND backdrop IS NULL AND logo IS NULL")
+            db.execSQL("DELETE FROM lookup WHERE poster IS NULL")
+            db.execSQL("UPDATE band SET looked_up_at = NULL WHERE photo IS NULL AND background IS NULL AND logo IS NULL")
+            if (oldVersion > 1) rescanNeeded = true
+        }
+        if (oldVersion < 7) {
+            // Band members (spec 017 on a standalone TV): MusicBrainz "member of band" with dates and roles,
+            // portraits from Wikidata/Commons. Kept apart from what the folders give, like lookups.
+            db.execSQL(
+                """CREATE TABLE band_member (
+                    band_id TEXT NOT NULL REFERENCES band(id) ON DELETE CASCADE,
+                    mbid TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    roles TEXT,
+                    founder INTEGER NOT NULL DEFAULT 0,
+                    spans TEXT,
+                    photo TEXT REFERENCES library_art(id) ON DELETE SET NULL,
+                    PRIMARY KEY (band_id, mbid)
+                )""",
+            )
+            db.execSQL("ALTER TABLE band ADD COLUMN members_checked_at TEXT")
+        }
     }
+
+    /** Set by an upgrade that wants the folders read again soon (not waiting for the 4-hour rescan). */
+    @Volatile var rescanNeeded = false
 
     /** Runs [block] in one transaction: all of it lands, or none of it. */
     fun <T> transaction(block: (SQLiteDatabase) -> T): T {
@@ -61,7 +90,9 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSIO
         /** v3: `concert.fingerprint` (LibraryDiff: an unchanged concert isn't read again). */
         /** v4: `lookup.poster`, `.backdrop`, `.plot` (online results). */
         /** v5: no change to the tables; forgets 0.21's "nothing found" lookups once (see onUpgrade). */
-        const val VERSION = 5
+        /** v6: no change to the tables; re-reads concerts whose art failed on Android 9 and older (see onUpgrade). */
+        /** v7: `band_member`, `band.members_checked_at` (band members). */
+        const val VERSION = 7
 
         /** data-model.md "library.db tables", schema v1. */
         val SCHEMA_V1 = listOf(

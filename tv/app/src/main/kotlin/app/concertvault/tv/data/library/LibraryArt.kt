@@ -14,6 +14,8 @@ object LibraryArt {
         Poster(600, 900),
         Backdrop(1920, 1080),
         Logo(800, 400),
+        /** A band member's round photo. */
+        Portrait(500, 500),
     }
 
     /** Shrinks [source] into [target] (WebP); false when the image can't be read. [source] is left as it is. */
@@ -30,9 +32,14 @@ object LibraryArt {
         target.parentFile?.mkdirs()
         val tmp = File(target.path + ".part")
         tmp.outputStream().use { out ->
-            // Lossless keeps a logo's transparent edges clean; photos are fine lossy.
-            @Suppress("DEPRECATION")
-            val format = if (kind == Kind.Logo) Bitmap.CompressFormat.WEBP_LOSSLESS else Bitmap.CompressFormat.WEBP_LOSSY
+            // Lossless keeps a logo's transparent edges clean; photos are fine lossy. WEBP_LOSSY/LOSSLESS exist
+            // only from Android 11: older TVs (a Mi Box 3 on Android 9) failed every image with them. There
+            // the old WEBP format does the same: quality 100 is lossless.
+            val format = when {
+                android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R ->
+                    if (kind == Kind.Logo) Bitmap.CompressFormat.WEBP_LOSSLESS else Bitmap.CompressFormat.WEBP_LOSSY
+                else -> @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP
+            }
             fitted.compress(format, if (kind == Kind.Logo) 100 else 85, out)
         }
         if (fitted !== decoded) fitted.recycle()

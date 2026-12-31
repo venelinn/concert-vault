@@ -65,6 +65,8 @@ fun TvTextField(
     placeholder: String = "",
     keyboardType: KeyboardType = KeyboardType.Text,
     secret: Boolean = false,
+    /** Not [secret], but shown as dots with only its last [tail] characters once typed (API keys). */
+    tail: Int = 0,
     width: Dp = 640.dp,
     onDone: (() -> Unit)? = null,
     /** A small icon at the start of the box (e.g. the search magnifier). */
@@ -127,6 +129,8 @@ fun TvTextField(
                     if (it.text != value) onValueChange(it.text)
                 },
                 singleLine = true,
+                // A password stays dots while it's typed too (it showed as plain text until the field closed).
+                visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
                 textStyle = textStyle.copy(color = Palette.Text),
                 cursorBrush = SolidColor(Palette.Accent),
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next, showKeyboardOnFocus = softKeyboard),
@@ -228,6 +232,7 @@ fun TvTextField(
                 val shown = when {
                     value.isEmpty() -> placeholder
                     secret -> PasswordVisualTransformation().filter(androidx.compose.ui.text.AnnotatedString(value)).text.text
+                    tail > 0 && value.length > tail -> "•".repeat(value.length - tail) + value.takeLast(tail)
                     else -> value
                 }
                 androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
