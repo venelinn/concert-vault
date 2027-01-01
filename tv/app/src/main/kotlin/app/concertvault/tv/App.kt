@@ -400,6 +400,13 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         val browse = (b.api.browse(app.concertvault.tv.data.BrowseFilters(group = false, kind = app.concertvault.tv.data.Kind.Film)) as? ApiResult.Ok)?.value
         docFilms = browse?.rails?.flatMap { it.items }?.filter { it.id !in episodes }.orEmpty()
     }
+    // The Documentaries tab shows only when there's a documentary film or show to put in it.
+    var hasDocumentaries by remember { mutableStateOf(false) }
+    LaunchedEffect(backend?.api, home) {
+        if (backend == null) { hasDocumentaries = false; return@LaunchedEffect }
+        loadDocumentaries()
+        hasDocumentaries = docFilms.orEmpty().isNotEmpty() || playlists.orEmpty().any { it.isShow }
+    }
     fun openDocumentaries() {
         // The episodes' progress too: the shows' cards show how far into each one.
         scope.launch { loadDocumentaries(); refreshEpisodes() }
@@ -1677,7 +1684,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         LocalSyncStatus provides syncBadge,
         app.concertvault.tv.ui.LocalSetWatched provides (if (backend != null) setWatched else null),
         app.concertvault.tv.ui.LocalOpenStats provides (if (backend != null) ({ if (stack.lastOrNull() != Screen.Stats) push(Screen.Stats) }) else null),
-        app.concertvault.tv.ui.LocalOpenDocumentaries provides (if (backend != null) ({ openDocumentaries() }) else null),
+        app.concertvault.tv.ui.LocalOpenDocumentaries provides (if (backend != null && hasDocumentaries) ({ openDocumentaries() }) else null),
         LocalSyncPercent provides syncProgress?.let { (d, t) -> if (t > 0) (d * 100 / t).toInt() else null },
         app.concertvault.tv.ui.LocalScanFound provides scanState.found,
     ) {
