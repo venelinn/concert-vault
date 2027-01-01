@@ -210,6 +210,7 @@ added while a scan ran was dropped.
   graded sharp/full-screen (a TV's own library grades none, so it had 0). "Look up again" stays focusable but greyed
   with what's happening while a run goes (it was skipped). Search: the header always lives in the rails' stack, so the
   field isn't recreated when the first results come (that ended typing and closed the keyboard).
+- [X] T051n (TV 0.25.0) Stats on a TV without a catalog (reverses FR-012a's "Stats hidden"): `StatsMath.summarize` in `data/Stats.kt` ports the Mac's `src/lib/history/tv-stats.ts`; `NasSource.libraryStats` counts this TV's viewings and other TVs' (`ViewingLog.sessions()` plus `SessionStore`, once per id), leaves home videos out, and takes the band's background from `NasCatalog.bandBackdrops`. Tests: `StatsMathTest`.
 - [X] T051h Passwords stay dots while typed; service keys show while typed, then as dots and their last 4 characters.
 
 ## Phase 8: User Story 5 - Fix a wrong match with the remote (P3)

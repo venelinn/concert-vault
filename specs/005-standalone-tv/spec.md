@@ -284,9 +284,10 @@ check both sets of concerts appear once each.
   offer "Scan now".
 
 - **FR-012a**: A standalone TV MUST support playlists (concerts and songs), watch history (On this
-  day, recently watched) and song search across setlists, built from its own index. Band members,
-  Collections and Stats MUST be hidden rather than shown empty; they remain Concertio Manager
-  features.
+  day, recently watched) and song search across setlists, built from its own index. Collections
+  MUST be hidden rather than shown empty; they remain a Concertio Manager feature. Band members
+  (TV 0.23.0) come from the TV's own lookups; Stats (TV 0.25.0) are worked out on the TV from its
+  viewings and other TVs' in the Concertio folder, with the Manager's rules.
 
 **Online lookup (optional)**
 

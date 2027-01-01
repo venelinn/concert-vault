@@ -27,8 +27,8 @@ android {
         minSdk = 28
         targetSdk = 37
         // Bump with every install that changes the icon or banner: Google TV caches them per version.
-        versionCode = 90
-        versionName = "0.24.1"
+        versionCode = 91
+        versionName = "0.25.0"
         // Lookup keys built into the app (like Jellyfin's), from tv/local.properties (never committed): a key
         // typed on a TV wins. They end up in the APK, so they are as public as the APK (constitution 3.13.0).
         buildConfigField("String", "TMDB_KEY", "\"${localProps.getProperty("lookups.tmdbKey", "").trim()}\"")

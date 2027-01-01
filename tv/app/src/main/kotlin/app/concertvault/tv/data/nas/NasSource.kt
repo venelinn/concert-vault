@@ -47,6 +47,9 @@ class NasSource(
     private val history: SessionStore? = null,
     /** Today, for "On this day". */
     private val today: () -> LocalDate = { LocalDate.now() },
+    /** The TV's own library (spec 005): no Mac works the stats out, so the TV does, from the viewings it has. */
+    private val localStats: Boolean = false,
+    private val now: () -> java.time.Instant = { java.time.Instant.now() },
 ) : CatalogSource {
 
     /** The shelves the TV builds itself, in the app's language. */
@@ -240,7 +243,37 @@ class NasSource(
     }
 
     override suspend fun stats(days: Int): ApiResult<app.concertvault.tv.data.TvStats> =
-        catalog.stats[days.toString()]?.let { ApiResult.Ok(it) } ?: ApiResult.Failed("notFound")
+        if (localStats) ApiResult.Ok(libraryStats(days))
+        else catalog.stats[days.toString()]?.let { ApiResult.Ok(it) } ?: ApiResult.Failed("notFound")
+
+    /**
+     * The stats of the last [days] days from this TV's viewings and other TVs' (read from the Concertio
+     * folder), as the Mac works them out (src/lib/history/tv-stats.ts): home videos left out, the top bands
+     * with the band's background (else a concert's backdrop), genre and posters.
+     */
+    fun libraryStats(days: Int): app.concertvault.tv.data.TvStats {
+        val since = now().minusSeconds(days * 86_400L)
+        val all = (viewing.sessions() + history?.all().orEmpty()).distinctBy { it.id.lowercase() }
+        val picked = all.mapNotNull { s ->
+            val started = runCatching { java.time.Instant.parse(s.startedAt) }.getOrNull() ?: return@mapNotNull null
+            val c = byId[s.concertId]
+            if (started < since || c?.home == true) null else s to started
+        }
+        val sessions = picked.map { (s, started) ->
+            val c = byId[s.concertId]
+            app.concertvault.tv.data.StatsSession(s.concertId, started, s.played, c?.film == true, c?.artistKey, c?.artist)
+        }
+        val songs = picked.flatMap { (s, _) -> s.songs.map { "${byId[s.concertId]?.artistKey.orEmpty()}|${normalize(it.title)}" } }.toSet().size
+        val stats = app.concertvault.tv.data.StatsMath.summarize(sessions, songs, days)
+        return stats.copy(top = stats.top.map { t ->
+            val concerts = t.concertIds.mapNotNull { byId[it] }
+            t.copy(
+                genre = concerts.firstNotNullOfOrNull { it.genres.firstOrNull() },
+                backdrop = catalog.bandBackdrops[t.artistKey] ?: concerts.firstNotNullOfOrNull { it.backdrop },
+                posters = concerts.mapNotNull { it.poster }.take(5),
+            )
+        })
+    }
 
     /** Kept in the viewing file; the Mac saves and fills it on its next publish. */
     override suspend fun saveSongList(list: app.concertvault.tv.data.SongList): ApiResult<Boolean> {

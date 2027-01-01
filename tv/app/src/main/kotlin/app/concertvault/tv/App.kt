@@ -482,7 +482,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
             pauseWhilePlaying = { androidx.compose.runtime.snapshotFlow { stack.lastOrNull() is Screen.Player }.first { !it } },
         )
     }
-    // Showing the TV's own library (not a Manager catalog): no Stats, band members or Collections there (FR-012a).
+    // Showing the TV's own library (not a Manager catalog): no Collections there (FR-012a); Stats are worked out on the TV.
     var onLibrary by remember { mutableStateOf(false) }
     // Items per library folder, refreshed whenever a scan finishes or makes progress.
     var libraryCounts by remember { mutableStateOf(emptyMap<String, Int>()) }
@@ -533,7 +533,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
         val catalog = withContext(Dispatchers.IO) { app.concertvault.tv.data.library.LibraryCatalog.build(libraryDb, app.concertvault.tv.data.library.LibraryCatalog.Titles(recentlyAdded), everywhere) }
         val fs = settings?.shares ?: FileShares()
         val media = { location: String -> hostOf(settings?.shares ?: fs, location.substringBefore('/'))?.let { SmbTarget.uri(it, location) } }
-        val source = NasSource(catalog, libraryStore, media, viewingLog, shelfTitles, sessionStore)
+        val source = NasSource(catalog, libraryStore, media, viewingLog, shelfTitles, sessionStore, localStats = true)
         backend = Backend(source, imageLoaderFor(context, source))
         onLibrary = true
         (source.home() as? ApiResult.Ok)?.let { home = it.value }
@@ -1676,7 +1676,7 @@ fun App(repo: SettingsRepository, idle: IdleWatch) {
     CompositionLocalProvider(
         LocalSyncStatus provides syncBadge,
         app.concertvault.tv.ui.LocalSetWatched provides (if (backend != null) setWatched else null),
-        app.concertvault.tv.ui.LocalOpenStats provides (if (backend != null && !onLibrary) ({ if (stack.lastOrNull() != Screen.Stats) push(Screen.Stats) }) else null),
+        app.concertvault.tv.ui.LocalOpenStats provides (if (backend != null) ({ if (stack.lastOrNull() != Screen.Stats) push(Screen.Stats) }) else null),
         app.concertvault.tv.ui.LocalOpenDocumentaries provides (if (backend != null) ({ openDocumentaries() }) else null),
         LocalSyncPercent provides syncProgress?.let { (d, t) -> if (t > 0) (d * 100 / t).toInt() else null },
         app.concertvault.tv.ui.LocalScanFound provides scanState.found,

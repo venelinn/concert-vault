@@ -108,7 +108,7 @@ removed, unless the moved-check (S3) re-keys it).
 `LibrarySource` builds the same `ConcertNas`-shaped values `NasSource` uses (playlist from `media_file`
 with `location`, art paths pointing at `library_art` files), so the UI, filters (`NasFilters.kt`) and
 `SearchIndex` need no change. Songs for song search come from `media_file.chapters` through the existing
-`toIndex()`. Band members, Collections and Stats are absent (FR-012a).
+`toIndex()`. Collections are absent; Stats are worked out on the TV (`libraryStats`, FR-012a).
 
 ## Viewing data (unchanged formats)
 

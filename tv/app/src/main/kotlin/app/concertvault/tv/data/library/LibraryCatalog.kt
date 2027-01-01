@@ -113,6 +113,7 @@ object LibraryCatalog {
             shelves = if (recent.isEmpty()) emptyList() else listOf(NasShelf("recent", titles.recentlyAdded, recent)),
             concerts = concerts,
             playlists = homeLists(d, concerts),
+            bandBackdrops = bands.mapNotNull { (id, b) -> b.first?.let(art::get)?.let { id to it } }.toMap(),
         )
     }
 

@@ -155,7 +155,10 @@ class ViewingLog(private val file: File) {
     @Volatile var onUrgent: (() -> Unit)? = null
 
     /** Viewings per concert still waiting for the Mac to merge them (not in the snapshot's counts yet). */
-    @Synchronized fun pendingSessionCounts(): Map<String, Int> =
+    /** Every viewing this TV and other TVs have (the stats of a TV showing its own library). */
+    @Synchronized fun sessions(): List<Session> = view().mapNotNull { if (it.kind == "session") it.session else null }
+
+        @Synchronized fun pendingSessionCounts(): Map<String, Int> =
         view().filter { it.kind == "session" }.groupingBy { it.concertId }.eachCount()
 
     /** Adds a viewing for the Mac, once per id; `at` is its end, so the watermark drops it after merging. */

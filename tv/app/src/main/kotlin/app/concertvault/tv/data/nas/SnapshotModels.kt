@@ -113,4 +113,6 @@ data class NasCatalog(
     val playlists: List<app.concertvault.tv.data.Playlist> = emptyList(),
     /** The stats screen by period ("7", "30", "180"), as of the Mac's last publish. */
     val stats: Map<String, app.concertvault.tv.data.TvStats> = emptyMap(),
+    /** The TV's own library only (spec 005): each band's background by artist key, for the stats screen. */
+    val bandBackdrops: Map<String, String> = emptyMap(),
 )

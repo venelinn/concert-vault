@@ -62,7 +62,8 @@ fun spanText(seconds: Double): String {
  * Stats (in the style of Cinaura's): hours watched in the last 7, 30 or 180 days, concerts against
  * documentaries, when you watch (busiest day and hours, a weekday × hour grid) and the bands watched
  * most, each a card with the band's image and posters. OK on a card opens that band's most watched
- * concert. The Mac works the numbers out from every TV's viewings.
+ * concert. The Mac works the numbers out from every TV's viewings; a TV showing its own library (spec 005)
+ * works them out itself from its viewings and other TVs' in the Concertio folder.
  */
 @Composable
 fun StatsScreen(load: suspend (days: Int) -> TvStats?, onOpenConcert: (String) -> Unit) {
